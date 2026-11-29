@@ -3731,6 +3731,17 @@ a:focus-visible,
   white-space: nowrap;
 }
 
+.x-MCP日志实时 {
+  margin-left: 7px;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--x-主) 30%, transparent);
+  border-radius: 999px;
+  color: var(--x-主);
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
 .x-团队记录导出 {
   display: flex;
   align-items: center;
@@ -3750,6 +3761,50 @@ a:focus-visible,
   min-width: 0;
   word-break: break-all;
   line-height: 1.5;
+}
+
+.x-团队记录格式 {
+  width: auto;
+  min-width: 118px;
+}
+
+.x-团队记录筛选 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.x-团队记录筛选状态 {
+  width: auto;
+  min-width: 104px;
+}
+
+.x-团队记录搜索 {
+  flex: 1 1 220px;
+  min-width: 160px;
+}
+
+.x-团队记录筛选数 {
+  color: var(--x-弱);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.x-团队记录跳 {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--x-主);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.x-团队记录跳:hover {
+  text-decoration: underline;
 }
 
 .x-团队记录列 {

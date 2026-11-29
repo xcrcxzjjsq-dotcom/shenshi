@@ -1594,6 +1594,8 @@ export interface 专家团导出结果 {
   路径?: string
 }
 
+export type 专家团导出格式 = 'md' | 'csv' | 'json'
+
 /** 技能历史版本：技能进化落盘时留存，支持对比与一键回滚 */
 export interface 技能版本 {
   id: number
@@ -2415,6 +2417,7 @@ export interface 小M接口 {
     设置标签(id: string, 标签: string): Promise<void>
     置顶(id: string, 置顶: boolean): Promise<void>
     搜索(关键词: string): Promise<会话[]>
+    请求打开(id: string): Promise<boolean>
     移到项目(id: string, 项目id: string): Promise<void>
   }
   项目: {
@@ -2696,7 +2699,10 @@ export interface 小M接口 {
     运行记录(团队id?: string): Promise<专家团运行记录[]>
     清空运行记录(团队id?: string): Promise<专家团运行记录[]>
     /** 把该团最近记录导出为 Markdown，返回数据根“导出”目录下的文件路径 */
-    导出运行记录(团队id: string): Promise<专家团导出结果>
+    导出运行记录(
+      团队id: string,
+      选项?: { 格式?: 专家团导出格式; 记录ids?: string[] }
+    ): Promise<专家团导出结果>
   }
   自改造: {
     状态(会话id?: string): Promise<自改造状态>
@@ -2851,6 +2857,10 @@ export interface 小M接口 {
     炼神(回调: (数据: { 新发布: number }) => void): () => void
     /** 专家团运行记录落盘后广播；团队 id 与本轮记录 id，用于设置页实时刷新 */
     专家团记录(回调: (数据: { 团队id: string; 记录id: string }) => void): () => void
+    /** MCP 连接日志写入后广播；设置页据此实时刷新日志列表 */
+    MCP日志(回调: (数据: { 时间: number; 服务器: string; 事件: string }) => void): () => void
+    /** 从设置窗口请求主窗口切到指定会话 */
+    打开会话(回调: (数据: { 会话id: string }) => void): () => void
   }
   快速窗: {
     提交(文本: string): Promise<{ ok: boolean }>

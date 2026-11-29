@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { MCP连接状态, MCP连接日志项, MCP服务器条目, MCP日志级别, MCP工具条目, MCP状态 } from '../../共享/推理'
 import { 读取设置 } from '../数据层/设置仓库'
 import { 数据根目录 } from '../数据层/数据根'
+import { 广播全部, 频道 } from '../事件总线'
 import { 检查沙箱目录, 沙箱启动器路径, 沙箱运行时目录 } from '../沙箱/进程沙箱'
 
 function 引用命令行参数(文本: string): string {
@@ -30,6 +31,27 @@ function 沙箱MCP参数(
     允许互联网 ? '1' : '0'
   ]
   if (运行时目录) 参数.push('--install-dir', 运行时目录)
+  // AppContainer 模式下列表/脚本路径不会自动继承用户目录权限，显式把命令、脚本和它们所在目录
+  // 交给启动器授权；restricted 模式会忽略这些参数，不影响现有受限令牌路径。
+  const 候选授权 = [条目.命令, ...(条目.参数 || [])]
+  for (const 原始 of 候选授权) {
+    const 值 = String(原始 || '').trim()
+    if (!值 || 值.startsWith('-')) continue
+    try {
+      const 完整 = path.resolve(工作目录, 值)
+      if (!fs.existsSync(完整)) continue
+      const 真实 = fs.realpathSync(完整)
+      if (fs.statSync(真实).isDirectory()) {
+        参数.push('--grant-dir', 真实)
+      } else {
+        参数.push('--grant-file', 真实)
+        const 所在 = path.dirname(真实)
+        if (所在 && 所在 !== 真实) 参数.push('--grant-dir', 所在)
+      }
+    } catch {
+      // 路径解析失败不阻断启动，交由启动器按原命令处理
+    }
+  }
   参数.push('--', 命令行)
   return 参数
 }
@@ -282,12 +304,14 @@ function 读MCP日志(): MCP连接日志项[] {
   return 日志们!
 }
 
-function 存MCP日志(): void {
+function 存MCP日志(): boolean {
   try {
     fs.mkdirSync(path.dirname(MCP日志文件()), { recursive: true })
     fs.writeFileSync(MCP日志文件(), JSON.stringify(日志们 || [], null, 2), 'utf8')
+    return true
   } catch {
     /* 日志写入失败不影响 MCP 连接 */
+    return false
   }
 }
 
@@ -302,7 +326,7 @@ function 记MCP日志(
   const 表 = 读MCP日志()
   表.push({ 时间: Date.now(), 服务器, 传输, 事件, 级别, 消息: 消息.slice(0, 500), 耗时ms })
   if (表.length > MCP日志上限) 表.splice(0, 表.length - MCP日志上限)
-  存MCP日志()
+  if (存MCP日志()) 广播全部(频道.MCP日志, { 时间: Date.now(), 服务器, 事件 })
 }
 
 export function 读取MCP连接日志(): MCP连接日志项[] {
@@ -312,7 +336,7 @@ export function 读取MCP连接日志(): MCP连接日志项[] {
 export function 清空MCP连接日志(): number {
   const 数 = 读MCP日志().length
   日志们 = []
-  存MCP日志()
+  if (存MCP日志()) 广播全部(频道.MCP日志, { 时间: Date.now(), 服务器: '', 事件: '清空' })
   return 数
 }
 

@@ -25,6 +25,7 @@ import type {
   专家团信息,
   专家团写入,
   专家团运行记录,
+  专家团导出格式,
   专家工具项,
   记忆条目
 } from '../../共享/类型'
@@ -898,19 +899,20 @@ function 智能体页(属性: 页面属性) {
   const [MCP日志, 设MCP日志] = useState<MCP连接日志项[]>([])
   const [日志载入, 设日志载入] = useState(false)
 
-  const 刷MCP日志 = async () => {
-    设日志载入(true)
+  const 刷MCP日志 = async (静默 = false) => {
+    if (!静默) 设日志载入(true)
     try {
       设MCP日志(await 桥.MCP.连接日志())
     } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
+      if (!静默) 属性.提示('错误', 错误文本(错误))
     } finally {
-      设日志载入(false)
+      if (!静默) 设日志载入(false)
     }
   }
 
   useEffect(() => {
     void 刷MCP日志()
+    return 桥.事件.MCP日志(() => void 刷MCP日志(true))
   }, [])
 
   useEffect(() => {
@@ -1120,7 +1122,7 @@ function 智能体页(属性: 页面属性) {
         </div>
         <div className="x-设置块">
           <div className="x-设置块头">
-            <span className="x-设置块标题">连接日志</span>
+            <span className="x-设置块标题">连接日志<span className="x-MCP日志实时">实时</span></span>
             <div className="x-设置卡按钮组">
               <button type="button" className="x-按钮 x-小钮" disabled={日志载入} onClick={() => void 刷MCP日志()}>
                 {日志载入 ? '读取中…' : '刷新'}
@@ -1185,6 +1187,9 @@ function 能力页(属性: 页面属性) {
   const [记录团队, 设记录团队] = useState('')
   const [导出中, 设导出中] = useState(false)
   const [导出路径, 设导出路径] = useState('')
+  const [记录状态, 设记录状态] = useState<'全部' | '完成' | '部分失败' | '失败' | '中止'>('全部')
+  const [记录搜索, 设记录搜索] = useState('')
+  const [导出格式, 设导出格式] = useState<专家团导出格式>('md')
   const 记录请求号 = useRef(0)
   const 记录团队引用 = useRef('')
   const [市场们, 设市场们] = useState<外部市场配置[]>([])
@@ -1192,6 +1197,24 @@ function 能力页(属性: 页面属性) {
   const [关键词, 设关键词] = useState('')
   const [搜索中, 设搜索中] = useState(false)
   const [载入中, 设载入中] = useState(true)
+
+  const 显示团队记录 = useMemo(() => {
+    const 词 = 记录搜索.trim().toLowerCase()
+    return 团队记录.filter((项) => {
+      if (记录状态 !== '全部' && 项.状态 !== 记录状态) return false
+      if (!词) return true
+      const 文本 = [
+        项.状态,
+        项.编排,
+        项.会话id,
+        项.说明,
+        ...项.参与者.flatMap((人) => [人.名称, 人.角色, 人.摘要, 人.错误 || ''])
+      ]
+        .join('\n')
+        .toLowerCase()
+      return 文本.includes(词)
+    })
+  }, [团队记录, 记录状态, 记录搜索])
 
   const 刷新专家 = async () => {
     try {
@@ -1254,14 +1277,14 @@ function 能力页(属性: 页面属性) {
     }
   }
 
-  const 导出团队记录 = async (团队id: string) => {
-    if (导出中 || 团队记录.length === 0) return
+  const 导出团队记录 = async (团队id: string, 格式: 专家团导出格式, 记录ids: string[]) => {
+    if (导出中 || 记录ids.length === 0) return
     设导出中(true)
     try {
-      const 结果 = await 桥.专家团.导出运行记录(团队id)
+      const 结果 = await 桥.专家团.导出运行记录(团队id, { 格式, 记录ids })
       if (!结果.ok) throw new Error(结果.message)
       if (记录团队引用.current === 团队id) 设导出路径(结果.路径 || '')
-      属性.提示('成功', `已导出 ${结果.条数} 条运行记录`)
+      属性.提示('成功', 结果.message)
     } catch (错误) {
       属性.提示('错误', 错误文本(错误))
     } finally {
@@ -1576,13 +1599,23 @@ function 能力页(属性: 页面属性) {
                 <span className="x-团队记录实时">自动刷新</span>
               </div>
               <div className="x-行组">
+                <select
+                  className="x-输入小 x-团队记录格式"
+                  value={导出格式}
+                  title="导出格式"
+                  onChange={(事件) => 设导出格式(事件.target.value as 专家团导出格式)}
+                >
+                  <option value="md">Markdown</option>
+                  <option value="csv">CSV（Excel）</option>
+                  <option value="json">JSON（完整记录）</option>
+                </select>
                 <button
                   type="button"
                   className="x-按钮 x-小钮"
-                  disabled={导出中 || 团队记录.length === 0}
-                  onClick={() => void 导出团队记录(记录团队)}
+                  disabled={导出中 || 显示团队记录.length === 0}
+                  onClick={() => void 导出团队记录(记录团队, 导出格式, 显示团队记录.map((项) => 项.id))}
                 >
-                  {导出中 ? '导出中…' : '导出'}
+                  {导出中 ? '导出中…' : 记录状态 !== '全部' || 记录搜索.trim() ? '导出筛选' : '导出'}
                 </button>
                 <button type="button" className="x-按钮 x-小钮" onClick={() => void 清空团队记录(记录团队)}>清空</button>
                 <button type="button" className="x-按钮 x-小钮" onClick={关闭团队记录}>关闭</button>
@@ -1594,16 +1627,65 @@ function 能力页(属性: 页面属性) {
                 <button type="button" className="x-按钮 x-小钮" onClick={() => void 桥.系统.打开路径(导出路径)}>打开</button>
               </div>
             ) : null}
+            <div className="x-团队记录筛选">
+              <select
+                className="x-输入小 x-团队记录筛选状态"
+                value={记录状态}
+                title="按状态筛选"
+                onChange={(事件) => 设记录状态(事件.target.value as typeof 记录状态)}
+              >
+                <option value="全部">全部状态</option>
+                <option value="完成">完成</option>
+                <option value="部分失败">部分失败</option>
+                <option value="失败">失败</option>
+                <option value="中止">中止</option>
+              </select>
+              <input
+                className="x-输入小 x-团队记录搜索"
+                value={记录搜索}
+                placeholder="搜索会话、成员、说明、错误…"
+                onChange={(事件) => 设记录搜索(事件.target.value)}
+              />
+              <span className="x-团队记录筛选数">
+                显示 {显示团队记录.length} / 共 {团队记录.length} 次
+              </span>
+              {记录状态 !== '全部' || 记录搜索.trim() ? (
+                <button
+                  type="button"
+                  className="x-小钮"
+                  onClick={() => {
+                    设记录状态('全部')
+                    设记录搜索('')
+                  }}
+                >
+                  清除筛选
+                </button>
+              ) : null}
+            </div>
             {团队记录.length === 0 ? (
               <div className="x-设置空">这个团还没有运行记录。去对话输入区召唤一次，完成或失败都会留档。</div>
+            ) : 显示团队记录.length === 0 ? (
+              <div className="x-设置空">没有符合当前筛选的运行记录。清除筛选后可查看全部。</div>
             ) : (
               <div className="x-团队记录列">
-                {团队记录.map((项) => (
+                {显示团队记录.map((项) => (
                   <div key={项.id} className="x-团队记录行" data-状态={项.状态}>
                     <div className="x-团队记录头2">
                       <span className="x-团队记录状态" data-状态={项.状态}>{项.状态}</span>
                       <span>{new Date(项.开始时间).toLocaleString('zh-CN', { hour12: false })}</span>
                       <span className="x-团队记录耗">{Math.max(0, 项.结束时间 - 项.开始时间) / 1000 < 10 ? (Math.max(0, 项.结束时间 - 项.开始时间) / 1000).toFixed(1) : Math.round((项.结束时间 - 项.开始时间) / 1000)}s</span>
+                      {项.会话id ? (
+                        <button
+                          type="button"
+                          className="x-团队记录跳"
+                          title={`打开这次运行所在的会话：${项.会话id}`}
+                          onClick={() => {
+                            void 桥.会话.请求打开(项.会话id).catch((错误) => 属性.提示('错误', 错误文本(错误)))
+                          }}
+                        >
+                          打开会话
+                        </button>
+                      ) : null}
                     </div>
                     {(项.预算秒 || 项.允许只读工具 || 项.团队Token预算 || 项.token用量) ? (
                       <div className="x-团队记录说明">

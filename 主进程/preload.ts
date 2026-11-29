@@ -76,6 +76,7 @@ const 接口: 小M接口 = {
     设置标签: (id: string, 标签: string) => ipcRenderer.invoke('会话:设置标签', id, 标签) as Promise<void>,
     置顶: (id: string, 置顶: boolean) => ipcRenderer.invoke('会话:置顶', id, 置顶) as Promise<void>,
     搜索: (关键词: string) => ipcRenderer.invoke('会话:搜索', 关键词),
+    请求打开: (id: string) => ipcRenderer.invoke('会话:请求打开', id) as Promise<boolean>,
     移到项目: (id: string, 项目id: string) => ipcRenderer.invoke('会话:移到项目', id, 项目id) as Promise<void>
   },
   项目: {
@@ -329,7 +330,10 @@ const 接口: 小M接口 = {
     删除: (id: string) => ipcRenderer.invoke('专家团:删除', id),
     运行记录: (团队id?: string) => ipcRenderer.invoke('专家团:运行记录', 团队id),
     清空运行记录: (团队id?: string) => ipcRenderer.invoke('专家团:清空运行记录', 团队id),
-    导出运行记录: (团队id: string) => ipcRenderer.invoke('专家团:导出运行记录', 团队id)
+    导出运行记录: (
+      团队id: string,
+      选项?: { 格式?: import('../共享/类型').专家团导出格式; 记录ids?: string[] }
+    ) => ipcRenderer.invoke('专家团:导出运行记录', 团队id, 选项)
   },
   自改造: {
     状态: (会话id?: string) => ipcRenderer.invoke('自改造:状态', 会话id),
@@ -515,7 +519,11 @@ const 接口: 小M接口 = {
       订阅<import('../共享/类型').对话队列状态>('对话:队列', 回调),
     炼神: (回调: (数据: { 新发布: number }) => void) => 订阅<{ 新发布: number }>('炼神:事件', 回调),
     专家团记录: (回调: (数据: { 团队id: string; 记录id: string }) => void) =>
-      订阅<{ 团队id: string; 记录id: string }>('专家团:记录变更', 回调)
+      订阅<{ 团队id: string; 记录id: string }>('专家团:记录变更', 回调),
+    MCP日志: (回调: (数据: { 时间: number; 服务器: string; 事件: string }) => void) =>
+      订阅<{ 时间: number; 服务器: string; 事件: string }>('MCP:日志变更', 回调),
+    打开会话: (回调: (数据: { 会话id: string }) => void) =>
+      订阅<{ 会话id: string }>('会话:打开', 回调)
   },
   推理: {
     快照: () => ipcRenderer.invoke('推理:快照'),

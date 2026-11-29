@@ -3409,6 +3409,16 @@ export function 新壳应用() {
     设面(项)
   }
 
+  useEffect(
+    () =>
+      桥.事件.打开会话(({ 会话id }) => {
+        if (!会话id) return
+        设初会话(会话id)
+        切面('对话')
+      }),
+    []
+  )
+
   const 打开设置 = (模型id?: string) => {
     if (浏览开) 设浏览开(false)
     void 桥.设置窗口.打开(模型id ? { 页: '模型', 模型id } : undefined)

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { 数据子目录 } from '../数据层/数据根'
 import { 取专家团 } from './专家团库'
-import type { 专家团运行记录, 专家团成员记录 } from '../../共享/类型'
+import type { 专家团运行记录, 专家团成员记录, 专家团导出格式 } from '../../共享/类型'
 
 const 库文件名 = '运行记录.json'
 const 记录上限 = 60
@@ -244,6 +244,94 @@ function 导出正文(团队名: string, 团队id: string, 记录: 专家团运�
   return `${行.join('\n').trim()}\n`
 }
 
+function 导出CSV(团队名: string, 团队id: string, 记录: 专家团运行记录[]): string {
+  const 行: string[] = [
+    [
+      '团队id',
+      '团队名称',
+      '记录id',
+      '状态',
+      '编排',
+      '会话id',
+      '开始时间',
+      '结束时间',
+      '耗时ms',
+      '预算秒',
+      '团队Token预算',
+      'Token用量',
+      'Token估算',
+      '工具配置',
+      '说明',
+      '参与者名称',
+      '参与者角色',
+      '参与者成功',
+      '参与者耗时ms',
+      '参与者Token',
+      '参与者工具',
+      '参与者摘要',
+      '参与者错误'
+    ].join(',')
+  ]
+  const 字段 = (值: unknown): string => `"${String(值 ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ').trim()}"`
+  for (const 项 of 记录) {
+    const 工具 = 记录工具文本(项)
+    const 公共 = [
+      团队id,
+      团队名,
+      项.id,
+      项.状态,
+      项.编排,
+      项.会话id,
+      时间文本(项.开始时间),
+      时间文本(项.结束时间),
+      Math.max(0, 项.结束时间 - 项.开始时间),
+      项.预算秒 ?? 180,
+      项.团队Token预算 || '不限',
+      项.token用量,
+      项.token估算 ? '是' : '否',
+      工具,
+      单行(项.说明, 300)
+    ]
+    if (项.参与者.length === 0) {
+      行.push([...公共, '', '', '', '', '', '', '', ''].map(字段).join(','))
+      continue
+    }
+    for (const 人 of 项.参与者) {
+      const 人工具 = 人.工具列表 ?? []
+      行.push(
+        [
+          ...公共,
+          单行(人.名称, 40),
+          人.角色,
+          人.成功 ? '是' : '否',
+          Math.max(0, 人.耗时ms),
+          人.tokens,
+          人工具.join('、'),
+          单行(人.摘要, 1200),
+          单行(人.错误, 300)
+        ]
+          .map(字段)
+          .join(',')
+      )
+    }
+  }
+  return `\uFEFF${行.join('\r\n')}\r\n`
+}
+
+function 导出JSON(团队名: string, 团队id: string, 记录: 专家团运行记录[]): string {
+  return `${JSON.stringify(
+    {
+      团队id,
+      团队名称: 团队名,
+      导出时间: 时间文本(Date.now()),
+      记录数: 记录.length,
+      记录
+    },
+    null,
+    2
+  )}\n`
+}
+
 export interface 导出运行记录结果 {
   ok: boolean
   message: string
@@ -251,25 +339,36 @@ export interface 导出运行记录结果 {
   路径?: string
 }
 
-export function 导出专家团运行记录(团队id: string): 导出运行记录结果 {
+export function 导出专家团运行记录(
+  团队id: string,
+  选项: { 格式?: 专家团导出格式; 记录ids?: string[] } = {}
+): 导出运行记录结果 {
   const 目标 = 文本(团队id, 80)
   if (!目标) return { ok: false, message: '请先选择一个专家团', 条数: 0 }
   const 团队 = 取专家团(目标)
   if (!团队) return { ok: false, message: '找不到这个专家团', 条数: 0 }
-  const 记录 = 列出专家团运行记录(目标)
-  if (记录.length === 0) return { ok: false, message: '这个团还没有运行记录', 条数: 0 }
+  const 全部 = 列出专家团运行记录(目标)
+  const 指定 = Array.isArray(选项.记录ids) ? new Set(选项.记录ids.map((id) => 文本(id, 80)).filter(Boolean)) : null
+  const 记录 = 指定 ? 全部.filter((项) => 指定.has(项.id)) : 全部
+  if (记录.length === 0) {
+    return { ok: false, message: 指定 ? '当前筛选没有可导出的运行记录' : '这个团还没有运行记录', 条数: 0 }
+  }
 
+  const 格式: 专家团导出格式 = 选项.格式 === 'csv' || 选项.格式 === 'json' ? 选项.格式 : 'md'
   const 团队名 = 团队.名称 || 记录[0].团队名称 || 目标
   const 目录 = 数据子目录('导出')
-  const 文件名 = `专家团运行记录-${安全文件名(团队名)}-${文件名时间(Date.now())}.md`
+  const 扩展名 = 格式 === 'csv' ? 'csv' : 格式 === 'json' ? 'json' : 'md'
+  const 文件名 = `专家团运行记录-${安全文件名(团队名)}-${文件名时间(Date.now())}.${扩展名}`
   const 目标路径 = path.join(目录, 文件名)
   const 临时路径 = `${目标路径}.tmp`
+  const 正文 = 格式 === 'csv' ? 导出CSV(团队名, 目标, 记录) : 格式 === 'json' ? 导出JSON(团队名, 目标, 记录) : 导出正文(团队名, 目标, 记录)
   try {
-    fs.writeFileSync(临时路径, 导出正文(团队名, 目标, 记录), 'utf-8')
+    fs.writeFileSync(临时路径, 正文, 'utf-8')
     fs.renameSync(临时路径, 目标路径)
+    const 格式名 = 格式 === 'csv' ? 'CSV' : 格式 === 'json' ? 'JSON' : 'Markdown'
     return {
       ok: true,
-      message: `已导出 ${记录.length} 条运行记录`,
+      message: `已导出 ${记录.length} 条运行记录（${格式名}）`,
       条数: 记录.length,
       路径: 目标路径
     }
