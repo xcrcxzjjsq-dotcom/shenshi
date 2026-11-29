@@ -18,6 +18,14 @@ export default defineConfig({
     outDir: path.join(项目根, 'dist-renderer'),
     emptyOutDir: true,
     target: 'chrome120',
-    sourcemap: false
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ['react', 'react-dom'],
+          markdown: ['react-markdown', 'remark-gfm']
+        }
+      }
+    }
   }
 })
