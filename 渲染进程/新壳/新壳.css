@@ -8306,3 +8306,440 @@ body {
 @media (max-width: 1080px) {
   .x-悬赏统计 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ------------------------------ 专家团独立页 ------------------------------ */
+.x-ExpertHub {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 26px 30px;
+  background: var(--x-底);
+  overflow: auto;
+}
+.x-ExpertHubHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--x-线);
+}
+.x-ExpertHubHead h1 {
+  margin: 0 0 6px;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+.x-ExpertHubHead p {
+  margin: 0;
+  max-width: 720px;
+  color: var(--x-次);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.x-ExpertHubStats {
+  display: flex;
+  gap: 18px;
+  color: var(--x-次);
+  font-size: 12px;
+}
+.x-ExpertHubStats b {
+  display: block;
+  color: var(--x-字);
+  font-size: 20px;
+  font-weight: 600;
+}
+.x-ExpertHubBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.x-ExpertHubSearch {
+  width: min(330px, 100%);
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  background: var(--x-面);
+  color: var(--x-字);
+  font: inherit;
+  font-size: 13px;
+}
+.x-ExpertHubBarNote {
+  color: var(--x-弱);
+  font-size: 12px;
+  margin-right: auto;
+}
+.x-ExpertHubNotice {
+  border: 1px solid color-mix(in srgb, var(--x-主) 30%, var(--x-线));
+  border-radius: var(--x-圆小);
+  background: var(--x-主浅);
+  color: var(--x-主);
+  padding: 9px 12px;
+  font-size: 12.5px;
+}
+.x-ExpertHubEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: auto 0;
+  padding: 52px 26px;
+  border: 1px dashed var(--x-线强);
+  border-radius: var(--x-圆);
+  color: var(--x-次);
+  font-size: 13px;
+  text-align: center;
+}
+.x-ExpertHubBody {
+  display: grid;
+  grid-template-columns: 286px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  min-height: 0;
+}
+.x-ExpertHubList {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding-bottom: 4px;
+}
+.x-ExpertHubCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid var(--x-线);
+  border-radius: var(--x-圆);
+  background: var(--x-面);
+  color: var(--x-字);
+  box-shadow: var(--x-影小);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+.x-ExpertHubCard:hover {
+  border-color: var(--x-线强);
+  transform: translateY(-1px);
+}
+.x-ExpertHubCard[data-选='是'] {
+  border-color: var(--x-主);
+  box-shadow: 0 0 0 1px var(--x-主浅), var(--x-影小);
+  background: linear-gradient(180deg, var(--x-主浅), var(--x-面) 58%);
+}
+.x-ExpertHubCard[data-停='是'] {
+  opacity: 0.72;
+}
+.x-ExpertHubCardTop,
+.x-ExpertHubCardMeta,
+.x-ExpertHubCardFoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.x-ExpertHubName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.x-ExpertHubTag {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--x-块);
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.6;
+  font-style: normal;
+}
+.x-ExpertHubTag[data-类型='启用'],
+.x-ExpertHubTag[data-类型='完成'] {
+  background: var(--x-主浅);
+  color: var(--x-主);
+}
+.x-ExpertHubTag[data-类型='部分失败'] {
+  background: #f6efdf;
+  color: #8a641c;
+}
+.x-ExpertHubTag[data-类型='失败'],
+.x-ExpertHubTag[data-类型='中止'] {
+  background: var(--x-危浅);
+  color: var(--x-危);
+}
+:root[data-主题='深色'] .x-ExpertHubTag[data-类型='部分失败'] {
+  background: #2f2818;
+  color: #d8b36a;
+}
+.x-ExpertHubCardMeta span,
+.x-ExpertHubCardFoot span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--x-次);
+  font-size: 11.5px;
+}
+.x-ExpertHubCardMeta span + span::before,
+.x-ExpertHubCardFoot span + span::before {
+  content: '·';
+  margin-right: 7px;
+  color: var(--x-弱);
+}
+.x-ExpertHubDot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--x-弱);
+}
+.x-ExpertHubDot[data-态='完成'] { background: var(--x-主); }
+.x-ExpertHubDot[data-态='部分失败'] { background: #b98a32; }
+.x-ExpertHubDot[data-态='失败'],
+.x-ExpertHubDot[data-态='中止'] { background: var(--x-危); }
+.x-ExpertHubDetail {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--x-线);
+  border-radius: var(--x-圆);
+  background: var(--x-面);
+  box-shadow: var(--x-影小);
+  padding: 16px 18px 18px;
+}
+.x-ExpertHubDetailHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.x-ExpertHubDetailTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.x-ExpertHubDetailTitle h2 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+}
+.x-ExpertHubActions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.x-ExpertHubDesc {
+  margin: 0;
+  color: var(--x-次);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.x-ExpertHubChips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.x-ExpertHubChips span {
+  padding: 4px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+.x-ExpertHubRun {
+  border: 1px solid var(--x-线);
+  border-radius: var(--x-圆小);
+  background: var(--x-面2);
+  padding: 12px 13px;
+}
+.x-ExpertHubRunHead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.x-ExpertHubRunTitle {
+  font-size: 13px;
+  font-weight: 600;
+}
+.x-ExpertHubRunNote {
+  color: var(--x-弱);
+  font-size: 11.5px;
+}
+.x-ExpertHubCompose textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: 70px;
+  max-height: 180px;
+  padding: 10px 12px;
+  border: 1px solid var(--x-线);
+  border-radius: var(--x-圆小);
+  background: var(--x-面);
+  color: var(--x-字);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.x-ExpertHubCompose textarea::placeholder { color: var(--x-弱); }
+.x-ExpertHubComposeFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 9px;
+}
+.x-ExpertHubRunStatus {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--x-次);
+  font-size: 12px;
+}
+.x-ExpertHubRecords {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  border-top: 1px solid var(--x-线);
+  padding-top: 12px;
+}
+.x-ExpertHubRecordsHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.x-ExpertHubRecordsTitle {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.x-ExpertHubRecordsNote {
+  display: block;
+  margin-top: 3px;
+  color: var(--x-弱);
+  font-size: 11.5px;
+}
+.x-ExpertHubFilters {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.x-ExpertHubFilters button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--x-次);
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.x-ExpertHubFilters button[data-选='是'] {
+  border-color: var(--x-线);
+  background: var(--x-面2);
+  color: var(--x-字);
+}
+.x-ExpertHubRecordEmpty {
+  border: 1px dashed var(--x-线强);
+  border-radius: var(--x-圆小);
+  padding: 22px 16px;
+  color: var(--x-次);
+  font-size: 12.5px;
+  text-align: center;
+}
+.x-ExpertHubRecordList {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.x-ExpertHubRecord {
+  border: 1px solid var(--x-线);
+  border-radius: var(--x-圆小);
+  background: var(--x-面);
+  padding: 11px 12px;
+}
+.x-ExpertHubRecord[data-态='失败'],
+.x-ExpertHubRecord[data-态='中止'] { border-color: color-mix(in srgb, var(--x-危) 28%, var(--x-线)); }
+.x-ExpertHubRecord[data-态='部分失败'] { border-color: color-mix(in srgb, #b98a32 28%, var(--x-线)); }
+.x-ExpertHubRecordHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.x-ExpertHubRecordTime,
+.x-ExpertHubRecordToken {
+  color: var(--x-次);
+  font-size: 11.5px;
+}
+.x-ExpertHubRecordHead .x-按钮 { margin-left: auto; }
+.x-ExpertHubRequest {
+  margin: 9px 0 0;
+  color: var(--x-字);
+  font-size: 12.5px;
+  line-height: 1.65;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.x-ExpertHubRecordDesc {
+  margin: 5px 0 0;
+  color: var(--x-次);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.x-ExpertHubParticipants {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.x-ExpertHubPerson {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.x-ExpertHubPerson b { font-weight: 600; color: var(--x-字); }
+.x-ExpertHubPerson i { font-style: normal; color: var(--x-弱); }
+.x-ExpertHubPerson em { font-style: normal; color: var(--x-次); }
+.x-ExpertHubPerson[data-成='否'] { border-color: color-mix(in srgb, var(--x-危) 26%, var(--x-线)); }
+.x-ExpertHubPerson[data-成='否'] em { color: var(--x-危); }
+.x-ExpertHubPerson[data-成='是'] em { color: var(--x-主); }
+@media (max-width: 1100px) {
+  .x-ExpertHubBody { grid-template-columns: 240px minmax(0, 1fr); gap: 14px; }
+}
+@media (max-width: 900px) {
+  .x-ExpertHubBody { grid-template-columns: 1fr; }
+  .x-ExpertHubList { flex-direction: row; overflow-x: auto; padding-bottom: 6px; }
+  .x-ExpertHubCard { min-width: 230px; }
+}
+@media (max-width: 640px) {
+  .x-ExpertHub { padding: 18px 16px 24px; }
+  .x-ExpertHubStats { gap: 12px; }
+  .x-ExpertHubChips span { font-size: 11px; }
+}
