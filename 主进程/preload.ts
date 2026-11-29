@@ -332,7 +332,7 @@ const 接口: 小M接口 = {
     清空运行记录: (团队id?: string) => ipcRenderer.invoke('专家团:清空运行记录', 团队id),
     导出运行记录: (
       团队id: string,
-      选项?: { 格式?: import('../共享/类型').专家团导出格式; 记录ids?: string[] }
+      选项?: import('../共享/类型').专家团导出选项
     ) => ipcRenderer.invoke('专家团:导出运行记录', 团队id, 选项)
   },
   自改造: {

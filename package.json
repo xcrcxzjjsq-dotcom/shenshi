@@ -1,6 +1,6 @@
 {
   "name": "xiaom-desktop",
-  "version": "1.7.19",
+  "version": "1.7.20",
   "private": true,
   "description": "神识 - 本地桌面 AI 助手（Electron + React + TypeScript + SQLite）",
   "author": {
@@ -16,6 +16,7 @@
     "build": "npm run build:sandbox && npm run build:main && npm run build:renderer",
     "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.json --noEmit",
     "version:check": "node 脚本/版本检查.mjs",
+    "serve:update": "node 脚本/本地更新源.mjs",
     "start": "npm run build && electron .",
     "rebuild": "electron-rebuild -f -w better-sqlite3",
     "dist": "npm run build && electron-builder",

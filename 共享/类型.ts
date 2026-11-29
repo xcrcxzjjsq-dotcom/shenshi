@@ -1598,6 +1598,13 @@ export interface 专家团导出结果 {
 
 export type 专家团导出格式 = 'md' | 'csv' | 'json'
 
+export interface 专家团导出选项 {
+  格式?: 专家团导出格式
+  记录ids?: string[]
+  /** 导出时隐藏请求原文，只保留长度提示 */
+  隐藏请求?: boolean
+}
+
 /** 技能历史版本：技能进化落盘时留存，支持对比与一键回滚 */
 export interface 技能版本 {
   id: number
@@ -2700,11 +2707,8 @@ export interface 小M接口 {
     删除(id: string): Promise<专家团信息[]>
     运行记录(团队id?: string): Promise<专家团运行记录[]>
     清空运行记录(团队id?: string): Promise<专家团运行记录[]>
-    /** 把该团最近记录导出为 Markdown，返回数据根“导出”目录下的文件路径 */
-    导出运行记录(
-      团队id: string,
-      选项?: { 格式?: 专家团导出格式; 记录ids?: string[] }
-    ): Promise<专家团导出结果>
+    /** 把该团最近记录导出为 Markdown/CSV/JSON，返回数据根“导出”目录下的文件路径 */
+    导出运行记录(团队id: string, 选项?: 专家团导出选项): Promise<专家团导出结果>
   }
   自改造: {
     状态(会话id?: string): Promise<自改造状态>

@@ -190,6 +190,13 @@ function 单行(值: unknown, 上限 = 1200): string {
   return 文本(值, 上限).replace(/\r?\n/g, ' ').trim()
 }
 
+/** 导出时隐藏请求原文，只保留长度提示；默认导出原文 */
+function 请求导出文本(项: 专家团运行记录, 隐藏请求: boolean): string {
+  if (!项.请求) return ''
+  if (隐藏请求) return `[已隐藏] 原文 ${项.请求.length} 字`
+  return 单行(项.请求, 4000)
+}
+
 function 记录工具文本(项: 专家团运行记录): string {
   if (项.工具分配) {
     const 名称表 = new Map(项.参与者.map((人) => [人.专家id, 人.名称]))
@@ -204,7 +211,7 @@ function 记录工具文本(项: 专家团运行记录): string {
   return 项.允许只读工具 ? '全部内置只读工具' : '未开放只读工具'
 }
 
-function 导出正文(团队名: string, 团队id: string, 记录: 专家团运行记录[]): string {
+function 导出正文(团队名: string, 团队id: string, 记录: 专家团运行记录[], 隐藏请求: boolean): string {
   const 标题团队 = 单行(团队名, 40) || '专家团'
   const 行: string[] = [
     `# 专家团运行记录 · ${标题团队}`,
@@ -212,6 +219,7 @@ function 导出正文(团队名: string, 团队id: string, 记录: 专家团运�
     `- 团队 id：${团队id}`,
     `- 导出时间：${时间文本(Date.now())}`,
     `- 记录数：${记录.length} 条（按开始时间倒序）`,
+    ...(隐藏请求 ? ['- 请求原文：已隐藏'] : []),
     ''
   ]
 
@@ -226,7 +234,7 @@ function 导出正文(团队名: string, 团队id: string, 记录: 专家团运�
     )
     行.push(`- 工具：${记录工具文本(项)}`)
     行.push(`- 说明：${单行(项.说明, 300) || '已结束'}`)
-    if (项.请求) 行.push(`- 请求：${单行(项.请求, 4000)}`)
+    if (项.请求) 行.push(`- 请求：${请求导出文本(项, 隐藏请求)}`)
     行.push('', '### 参与者', '')
     if (项.参与者.length === 0) {
       行.push('- 没有参与者记录')
@@ -247,7 +255,7 @@ function 导出正文(团队名: string, 团队id: string, 记录: 专家团运�
   return `${行.join('\n').trim()}\n`
 }
 
-function 导出CSV(团队名: string, 团队id: string, 记录: 专家团运行记录[]): string {
+function 导出CSV(团队名: string, 团队id: string, 记录: 专家团运行记录[], 隐藏请求: boolean): string {
   const 行: string[] = [
     [
       '团队id',
@@ -295,7 +303,7 @@ function 导出CSV(团队名: string, 团队id: string, 记录: 专家团运行�
       项.token估算 ? '是' : '否',
       工具,
       单行(项.说明, 300),
-      单行(项.请求, 4000)
+      请求导出文本(项, 隐藏请求)
     ]
     if (项.参与者.length === 0) {
       行.push([...公共, '', '', '', '', '', '', '', '', ''].map(字段).join(','))
@@ -323,14 +331,21 @@ function 导出CSV(团队名: string, 团队id: string, 记录: 专家团运行�
   return `\uFEFF${行.join('\r\n')}\r\n`
 }
 
-function 导出JSON(团队名: string, 团队id: string, 记录: 专家团运行记录[]): string {
+function 导出JSON(团队名: string, 团队id: string, 记录: 专家团运行记录[], 隐藏请求: boolean): string {
+  const 输出记录 = 隐藏请求
+    ? 记录.map((项) => {
+        if (!项.请求) return 项
+        return { ...项, 请求: `[已隐藏] 原文 ${项.请求.length} 字` }
+      })
+    : 记录
   return `${JSON.stringify(
     {
       团队id,
       团队名称: 团队名,
       导出时间: 时间文本(Date.now()),
       记录数: 记录.length,
-      记录
+      ...(隐藏请求 ? { 请求原文已隐藏: true } : {}),
+      记录: 输出记录
     },
     null,
     2
@@ -346,7 +361,7 @@ export interface 导出运行记录结果 {
 
 export function 导出专家团运行记录(
   团队id: string,
-  选项: { 格式?: 专家团导出格式; 记录ids?: string[] } = {}
+  选项: { 格式?: 专家团导出格式; 记录ids?: string[]; 隐藏请求?: boolean } = {}
 ): 导出运行记录结果 {
   const 目标 = 文本(团队id, 80)
   if (!目标) return { ok: false, message: '请先选择一个专家团', 条数: 0 }
@@ -360,20 +375,26 @@ export function 导出专家团运行记录(
   }
 
   const 格式: 专家团导出格式 = 选项.格式 === 'csv' || 选项.格式 === 'json' ? 选项.格式 : 'md'
+  const 隐藏请求 = Boolean(选项.隐藏请求)
   const 团队名 = 团队.名称 || 记录[0].团队名称 || 目标
   const 目录 = 数据子目录('导出')
   const 扩展名 = 格式 === 'csv' ? 'csv' : 格式 === 'json' ? 'json' : 'md'
-  const 文件名 = `专家团运行记录-${安全文件名(团队名)}-${文件名时间(Date.now())}.${扩展名}`
+  const 文件名 = `专家团运行记录-${安全文件名(团队名)}-${文件名时间(Date.now())}${隐藏请求 ? '-已隐藏请求' : ''}.${扩展名}`
   const 目标路径 = path.join(目录, 文件名)
   const 临时路径 = `${目标路径}.tmp`
-  const 正文 = 格式 === 'csv' ? 导出CSV(团队名, 目标, 记录) : 格式 === 'json' ? 导出JSON(团队名, 目标, 记录) : 导出正文(团队名, 目标, 记录)
+  const 正文 =
+    格式 === 'csv'
+      ? 导出CSV(团队名, 目标, 记录, 隐藏请求)
+      : 格式 === 'json'
+        ? 导出JSON(团队名, 目标, 记录, 隐藏请求)
+        : 导出正文(团队名, 目标, 记录, 隐藏请求)
   try {
     fs.writeFileSync(临时路径, 正文, 'utf-8')
     fs.renameSync(临时路径, 目标路径)
     const 格式名 = 格式 === 'csv' ? 'CSV' : 格式 === 'json' ? 'JSON' : 'Markdown'
     return {
       ok: true,
-      message: `已导出 ${记录.length} 条运行记录（${格式名}）`,
+      message: `已导出 ${记录.length} 条运行记录（${格式名}${隐藏请求 ? '，请求原文已隐藏' : ''}）`,
       条数: 记录.length,
       路径: 目标路径
     }

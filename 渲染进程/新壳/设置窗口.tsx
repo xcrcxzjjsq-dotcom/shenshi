@@ -1190,6 +1190,7 @@ function 能力页(属性: 页面属性) {
   const [记录状态, 设记录状态] = useState<'全部' | '完成' | '部分失败' | '失败' | '中止'>('全部')
   const [记录搜索, 设记录搜索] = useState('')
   const [导出格式, 设导出格式] = useState<专家团导出格式>('md')
+  const [导出隐藏请求, 设导出隐藏请求] = useState(false)
   const 记录请求号 = useRef(0)
   const 记录团队引用 = useRef('')
   const [市场们, 设市场们] = useState<外部市场配置[]>([])
@@ -1278,11 +1279,11 @@ function 能力页(属性: 页面属性) {
     }
   }
 
-  const 导出团队记录 = async (团队id: string, 格式: 专家团导出格式, 记录ids: string[]) => {
+  const 导出团队记录 = async (团队id: string, 格式: 专家团导出格式, 记录ids: string[], 隐藏请求: boolean) => {
     if (导出中 || 记录ids.length === 0) return
     设导出中(true)
     try {
-      const 结果 = await 桥.专家团.导出运行记录(团队id, { 格式, 记录ids })
+      const 结果 = await 桥.专家团.导出运行记录(团队id, { 格式, 记录ids, 隐藏请求 })
       if (!结果.ok) throw new Error(结果.message)
       if (记录团队引用.current === 团队id) 设导出路径(结果.路径 || '')
       属性.提示('成功', 结果.message)
@@ -1600,6 +1601,14 @@ function 能力页(属性: 页面属性) {
                 <span className="x-团队记录实时">自动刷新</span>
               </div>
               <div className="x-行组">
+                <label className="x-团队记录脱敏" title="导出时只保留请求长度，不写用户原文">
+                  <input
+                    type="checkbox"
+                    checked={导出隐藏请求}
+                    onChange={(事件) => 设导出隐藏请求(事件.target.checked)}
+                  />
+                  <span>隐藏请求</span>
+                </label>
                 <select
                   className="x-输入小 x-团队记录格式"
                   value={导出格式}
@@ -1614,7 +1623,9 @@ function 能力页(属性: 页面属性) {
                   type="button"
                   className="x-按钮 x-小钮"
                   disabled={导出中 || 显示团队记录.length === 0}
-                  onClick={() => void 导出团队记录(记录团队, 导出格式, 显示团队记录.map((项) => 项.id))}
+                  onClick={() =>
+                    void 导出团队记录(记录团队, 导出格式, 显示团队记录.map((项) => 项.id), 导出隐藏请求)
+                  }
                 >
                   {导出中 ? '导出中…' : 记录状态 !== '全部' || 记录搜索.trim() ? '导出筛选' : '导出'}
                 </button>

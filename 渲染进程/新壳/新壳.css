@@ -3768,6 +3768,23 @@ a:focus-visible,
   min-width: 118px;
 }
 
+.x-团队记录脱敏 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--x-弱);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.x-团队记录脱敏 input {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--x-主);
+}
+
 .x-团队记录筛选 {
   display: flex;
   align-items: center;
