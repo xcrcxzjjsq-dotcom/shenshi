@@ -111,12 +111,6 @@ a:focus-visible,
   border-bottom: 1px solid var(--x-线);
 }
 
-.x-顶栏标 {
-  font-size: 11.5px;
-  letter-spacing: 0.16em;
-  color: var(--x-弱);
-}
-
 .x-窗口钮组 {
   display: flex;
   -webkit-app-region: no-drag;
@@ -431,30 +425,6 @@ a:focus-visible,
   font-size: 12px;
 }
 
-.x-工具条 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  max-width: 100%;
-  padding: 5px 10px;
-  border: 1px solid var(--x-线);
-  border-radius: 999px;
-  background: var(--x-面2);
-  font-size: 12px;
-  color: var(--x-次);
-}
-
-.x-工具条[data-状态='运行'] .x-导航点 {
-  background: var(--x-主);
-  animation: x-呼吸 1.1s ease-in-out infinite;
-}
-
-.x-工具条[data-状态='失败'] {
-  border-color: var(--x-危浅);
-  color: var(--x-危);
-}
-
 .x-思考行 {
   font-size: 13px;
   color: var(--x-次);
@@ -751,36 +721,7 @@ a:focus-visible,
   border-color: var(--x-主线);
 }
 
-/* ------------------------------ 设置抽屉 ------------------------------ */
-
-.x-抽屉遮罩 {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 24, 20, 0.22);
-  display: flex;
-  justify-content: flex-end;
-  z-index: 20;
-}
-
-.x-抽屉 {
-  width: min(420px, 92vw);
-  height: 100%;
-  background: var(--x-面);
-  border-left: 1px solid var(--x-线);
-  display: flex;
-  flex-direction: column;
-  padding: 20px 20px 16px;
-  gap: 14px;
-  overflow: auto;
-}
-
-.x-抽屉标题 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 16px;
-  font-weight: 650;
-}
+/* ------------------------------ 字段行 ------------------------------ */
 
 .x-字段 {
   display: flex;
@@ -892,43 +833,6 @@ a:focus-visible,
   background: #174f46;
   border-color: #174f46;
   opacity: 1;
-}
-
-.x-赏格 {
-  white-space: nowrap;
-}
-
-/* 设置抽屉：模型表单 */
-.x-表单 {
-  display: grid;
-  gap: 8px;
-  padding: 10px 0 14px;
-}
-
-.x-表单 .x-输入小,
-.x-表单 select {
-  width: 100%;
-  height: 34px;
-  border: 1px solid var(--x-线);
-  border-radius: var(--x-圆小);
-  background: var(--x-面);
-  color: var(--x-字);
-  padding: 0 10px;
-  font-size: 12px;
-  outline: none;
-}
-
-.x-表单 .x-输入小:focus,
-.x-表单 select:focus {
-  border-color: var(--x-主);
-}
-
-.x-表单脚 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 2px;
 }
 
 /* ============================== 编排画布 ============================== */
@@ -1659,15 +1563,6 @@ a:focus-visible,
   max-height: 240px;
   overflow: auto;
 }
-.x-知识题 {
-  flex: 1;
-  min-width: 0;
-  font-size: 12.5px;
-  color: var(--x-字);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .x-知识列 .x-知识行 {
   justify-content: space-between;
 }
@@ -1859,45 +1754,11 @@ a:focus-visible,
   max-height: 300px;
   overflow: auto;
 }
-.x-MCP块 {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--x-线);
-}
-.x-MCP块:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-.x-MCP行 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
 .x-MCP名 {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--x-字);
   white-space: nowrap;
-}
-.x-MCP行 .x-小字 {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.x-MCP工具 {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.x-MCP错 {
-  font-size: 12px;
-  color: var(--x-危);
-  line-height: 1.5;
 }
 .x-徽标 {
   display: inline-flex;
@@ -1945,16 +1806,6 @@ a:focus-visible,
 .x-授权行:last-child {
   border-bottom: 0;
 }
-.x-授权名 {
-  flex: 1;
-  min-width: 0;
-  font-family: 'Consolas', 'SFMono-Regular', monospace;
-  font-size: 12.5px;
-  color: var(--x-字);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .x-授权行 .x-小字 {
   white-space: nowrap;
   max-width: 110px;
@@ -1976,41 +1827,13 @@ a:focus-visible,
   box-shadow: 0 0 0 3px var(--x-主浅);
 }
 
-/* 设置抽屉里用 scrollIntoView 定位时，给标题留出一点上边距，避免贴顶被裁 */
-.x-抽屉 .x-字段名 {
-  scroll-margin-top: 18px;
-}
-
 @media (max-width: 720px) {
-  .x-MCP行 {
-    flex-wrap: wrap;
-  }
   .x-授权行 .x-小字 {
     display: none;
   }
 }
 
-/* 抽屉是纵向 flex 且自身滚动：禁止子项被压缩，否则列表会被挤成一条细缝 */
-.x-抽屉 > * {
-  flex-shrink: 0;
-}
-
 /* 推理体验：设置行与对话里的路由/折叠提示 */
-.x-推理行 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--x-线);
-}
-.x-推理行 .x-输入小 {
-  flex: 0 0 150px;
-}
-.x-输入窄 {
-  flex: 0 0 78px !important;
-  text-align: center;
-}
 .x-推理条 {
   display: flex;
   flex-direction: column;
@@ -2032,57 +1855,7 @@ a:focus-visible,
   color: var(--x-主);
 }
 
-.x-下拉宽 {
-  width: 100%;
-  margin-top: 8px;
-  height: 32px;
-}
-
 /* 运行可观测：定时执行器与命令沙箱 */
-.x-运行卡 {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--x-线);
-  border-radius: var(--x-圆小);
-  background: var(--x-面2);
-}
-.x-运行卡头 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.x-运行卡题 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--x-字);
-}
-.x-运行点 {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--x-弱);
-}
-.x-运行点[data-态="在线"] { background: var(--x-主); }
-.x-运行点[data-态="离线"] { background: var(--x-弱); }
-.x-运行点[data-态="警告"] { background: var(--x-危); }
-.x-运行标 {
-  font-size: 10.5px;
-  font-weight: 500;
-  color: var(--x-弱);
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--x-块);
-}
-.x-运行标[data-态="在线"] { color: var(--x-主); background: var(--x-主浅); }
-.x-运行标[data-态="离线"] { color: var(--x-次); background: var(--x-块); }
-.x-运行标[data-态="警告"] { color: var(--x-危); background: var(--x-危浅); }
 .x-运行行 {
   display: flex;
   align-items: baseline;
@@ -2109,72 +1882,12 @@ a:focus-visible,
   color: var(--x-次);
   overflow-wrap: anywhere;
 }
-.x-运行错 {
-  font-size: 11px;
-  line-height: 1.55;
-  color: var(--x-危);
-  background: var(--x-危浅);
-  border-radius: 8px;
-  padding: 5px 8px;
-  overflow-wrap: anywhere;
-}
 .x-运行列 {
   display: flex;
   flex-direction: column;
   gap: 5px;
   padding-top: 7px;
   border-top: 1px solid var(--x-线);
-}
-.x-运行任务 {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 8px;
-  font-size: 11.5px;
-}
-.x-运行任务名 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--x-字);
-}
-.x-运行任务态 {
-  font-size: 10.5px;
-  color: var(--x-次);
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--x-块);
-}
-.x-运行任务态[data-态="成功"] { color: var(--x-主); background: var(--x-主浅); }
-.x-运行任务态[data-态="失败"] { color: var(--x-危); background: var(--x-危浅); }
-.x-运行任务态[data-态="运行中"] { color: #8a6116; background: #fbf1dc; }
-.x-运行任务时 {
-  color: var(--x-弱);
-  white-space: nowrap;
-}
-.x-日志块 {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.x-日志题 {
-  font-size: 10.5px;
-  color: var(--x-弱);
-}
-.x-日志尾,
-.x-命令尾 {
-  margin: 0;
-  padding: 6px 8px;
-  max-height: 92px;
-  overflow: auto;
-  border-radius: 8px;
-  background: var(--x-块);
-  color: var(--x-次);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 10.5px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 .x-小钮 {
   height: 26px;
@@ -2184,12 +1897,6 @@ a:focus-visible,
 }
 
 /* 批 L：定时任务管理面板 */
-.x-运行卡钮 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 0 0 auto;
-}
 
 .x-定时遮罩 {
   position: fixed;
@@ -3472,25 +3179,6 @@ a:focus-visible,
 
 /* ------------------------------ 能力入口（设置页索引） ------------------------------ */
 
-.x-能力卡 {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  margin: 4px 0 12px;
-  padding: 10px 12px 6px;
-  border: 1px solid var(--x-线);
-  border-radius: var(--x-圆);
-  background: var(--x-面2);
-}
-
-.x-能力卡头 {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 0 0 8px;
-  border-bottom: 1px solid var(--x-线);
-}
-
 .x-能力行 {
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr) auto;
@@ -4003,20 +3691,6 @@ a:focus-visible,
   font-weight: 600;
 }
 
-.x-能力去向 {
-  min-width: 0;
-  color: var(--x-次);
-  font-size: 11.5px;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
-
-.x-能力注 {
-  color: var(--x-弱);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
 /* ------------------------------ 内置浏览器 ------------------------------ */
 
 .x-浏览面 {
@@ -4146,18 +3820,9 @@ a:focus-visible,
   .x-能力行 {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .x-能力去向 {
-    grid-column: 1;
-    grid-row: 2;
-  }
   .x-能力行 button {
     grid-column: 2;
     grid-row: 1 / span 2;
-    align-self: center;
-  }
-  .x-能力注 {
-    grid-column: 2;
-    grid-row: 2;
     align-self: center;
   }
 }
@@ -4166,35 +3831,11 @@ a:focus-visible,
 
 /* ------------------------------ 自定义模型 ------------------------------ */
 
-.x-模型库标题行 {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-}
-
-.x-模型页提示 {
-  color: var(--x-主);
-}
-
 .x-模型库列表 {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding-bottom: 4px;
-}
-
-.x-模型库空 {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 16px;
-  border: 1px dashed var(--x-线强);
-  border-radius: var(--x-圆小);
-  color: var(--x-次);
-  font-size: 12px;
 }
 
 .x-模型库行 {
@@ -4285,11 +3926,6 @@ a:focus-visible,
   display: flex;
   flex: 0 0 auto;
   gap: 5px;
-}
-
-.x-模型库补配 {
-  color: var(--x-危);
-  border-color: #eccdc9;
 }
 
 .x-模型弹窗遮罩 {
@@ -4742,11 +4378,6 @@ a:focus-visible,
   font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.02em;
-}
-
-.x-设置侧副 {
-  color: var(--x-弱);
-  font-size: 10px;
 }
 
 .x-设置搜索 {
@@ -5297,17 +4928,6 @@ a:focus-visible,
   background:
     radial-gradient(90% 120% at 82% 8%, rgba(95, 179, 163, 0.18), transparent 60%),
     linear-gradient(180deg, #ffffff, #f2f5f3);
-}
-
-.x-主题预览-深色 {
-  --p-侧: #5fb3a3;
-  --p-字: #cfe9e2;
-  --p-面: rgba(255, 255, 255, 0.07);
-  --p-线: rgba(255, 255, 255, 0.16);
-  border-color: #3a413d;
-  background:
-    radial-gradient(90% 120% at 82% 8%, rgba(95, 179, 163, 0.22), transparent 60%),
-    linear-gradient(180deg, #1b2320, #141917);
 }
 
 .x-预览侧 {
@@ -7348,7 +6968,6 @@ body {
 
 /* 浮层必须优先保证可读性：玻璃只留在边缘，主体接近不透明 */
 .x-模型弹窗遮罩,
-.x-抽屉遮罩,
 .x-画布遮罩,
 .x-定时遮罩,
 .x-编码遮罩 {
@@ -7356,7 +6975,6 @@ body {
 }
 
 /* 大字号时 body 有 1.1 倍 zoom，整屏浮层会被放大并裁掉上下边；用反缩放抵消 */
-.x-抽屉遮罩,
 .x-画布遮罩,
 .x-定时遮罩,
 .x-编码遮罩 {
@@ -7364,7 +6982,6 @@ body {
 }
 
 .x-模型弹窗,
-.x-抽屉,
 .x-画布,
 .x-定时面板,
 .x-编码确认,
