@@ -1396,6 +1396,18 @@ function 能力页(属性: 页面属性) {
       return { ...旧, 工具分配: 分配, 工具成员ids: [], 允许工具ids: [] }
     })
   }
+  const 设单人Token = (id: string, 原值: string) => {
+    const 数 = Math.max(0, Math.min(2000000, Math.round(Number(原值) || 0)))
+    设团队编辑((旧) => {
+      if (!旧) return 旧
+      const 映射 = { ...(旧.成员Token预算 ?? {}) }
+      if (数 > 0) 映射[id] = 数
+      else delete 映射[id]
+      return { ...旧, 成员Token预算: Object.keys(映射).length > 0 ? 映射 : undefined }
+    })
+  }
+  const 成员Token数 = (编辑: 专家团写入): number =>
+    Object.values(编辑.成员Token预算 ?? {}).filter((值) => Number(值) > 0).length
   const 专家名单 = (ids?: string[]): string =>
     ids === undefined ? '全部' : ids.length === 0 ? '未指定' : ids.map((id) => 团队里的专家(id)?.名称 || id).join('、')
   const 工具总名 = 专家工具.map((项) => 项.名称)
@@ -1464,7 +1476,7 @@ function 能力页(属性: 页面属性) {
   }
 
   const 新建团队 = () => {
-    设团队编辑({ 名称: '', 描述: '', 团长id: '', 成员ids: [], 替补ids: [], 成员超时秒: 45, 团队预算秒: 180, 团队Token预算: 120000, 允许只读工具: false, 允许工具ids: undefined, 工具分配: undefined, 编排: '并行', 启用: true })
+    设团队编辑({ 名称: '', 描述: '', 团长id: '', 成员ids: [], 替补ids: [], 成员超时秒: 45, 团队预算秒: 180, 团队Token预算: 120000, 成员Token预算: undefined, 允许只读工具: false, 允许工具ids: undefined, 工具分配: undefined, 编排: '并行', 启用: true })
   }
 
   const 编辑团队 = (项: 专家团信息) => {
@@ -1478,6 +1490,9 @@ function 能力页(属性: 页面属性) {
       成员超时秒: 项.成员超时秒 ?? 45,
       团队预算秒: 项.团队预算秒 ?? 180,
       团队Token预算: 项.团队Token预算 ?? 0,
+      成员Token预算: 项.成员Token预算
+        ? Object.fromEntries(Object.entries(项.成员Token预算).map(([id, 值]) => [id, Number(值) || 0]))
+        : undefined,
       允许只读工具: Boolean(项.允许只读工具),
       工具成员ids: 项.工具成员ids === undefined ? undefined : [...项.工具成员ids],
       允许工具ids: 项.允许工具ids === undefined ? undefined : [...项.允许工具ids],
@@ -1708,6 +1723,12 @@ function 能力页(属性: 页面属性) {
                             Token {Token用量文本(项.token用量, 项.token估算)}/{Token文本(项.团队Token预算)}
                           </>
                         ) : null}
+                        {项.成员Token预算 && Object.keys(项.成员Token预算).length > 0 ? (
+                          <>
+                            {' · '}
+                            个人上限 {Object.keys(项.成员Token预算).length} 位
+                          </>
+                        ) : null}
                         {' · '}
                         工具 {工具摘要(项, true)}
                       </div>
@@ -1736,7 +1757,9 @@ function 能力页(属性: 页面属性) {
                               : 人.工具数
                                 ? ` · 工具 ${人.工具数}`
                                 : ''}
-                            {人.tokens ? ` · Token ${人.tokens.toLocaleString('zh-CN')}` : ''}
+                            {人.tokens || 人.token预算
+                              ? ` · Token ${Token用量文本(人.tokens)}${人.token预算 ? `/${Token文本(人.token预算)}` : ''}`
+                              : ''}
                           </span>
                         ))
                       )}
@@ -1849,6 +1872,49 @@ function 能力页(属性: 页面属性) {
                 />
                 <span className="x-设置行说明">0 表示不限制；优先按精确用量累计，缺失时用估算并标“约”；到线后不再启动新成员，并尝试中止正在输出的成员。</span>
               </label>
+              <div className="x-团队字段">
+                <div className="x-团队工具头">
+                  <span className="x-设置行标题">逐成员 Token 上限</span>
+                  {成员Token数(团队编辑) > 0 ? (
+                    <button
+                      type="button"
+                      className="x-按钮 x-小钮"
+                      onClick={() => 设团队编辑((旧) => (旧 ? { ...旧, 成员Token预算: undefined } : 旧))}
+                    >
+                      全部跟随团队
+                    </button>
+                  ) : null}
+                </div>
+                <span className="x-设置行说明">0 表示跟随团队总预算；填写后只限制这一位专家，到线只中止该成员并记失败，其他成员继续。团队总预算仍然生效，谁先到线谁截断。</span>
+                {团队工具候选(团队编辑).length === 0 ? (
+                  <div className="x-设置行说明">先选团长、成员或替补，再给单个专家设上限。</div>
+                ) : (
+                  <div className="x-团队Token矩阵">
+                    {团队工具候选(团队编辑).map((id) => {
+                      const 专家 = 团队里的专家(id)
+                      return (
+                        <label key={`token_${id}`} className="x-团队Token行">
+                          <span className="x-团队Token名" title={专家?.名称 || id}>
+                            <span>{专家?.名称 || id}</span>
+                            <small>{团队角色(团队编辑, id)}</small>
+                          </span>
+                          <input
+                            className="x-输入小 x-团队Token输入"
+                            type="number"
+                            min={0}
+                            max={2000000}
+                            step={1000}
+                            value={团队编辑.成员Token预算?.[id] ?? 0}
+                            aria-label={`${专家?.名称 || id} 的 Token 上限`}
+                            onChange={(事件) => 设单人Token(id, 事件.target.value)}
+                          />
+                          <span className="x-团队Token单位">tokens</span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
               <label className="x-团队字段">
                 <span className="x-设置行标题">成员工具</span>
                 <label className="x-团队开关">
@@ -2018,6 +2084,7 @@ function 能力页(属性: 页面属性) {
                     总时长：{项.团队预算秒 ?? 180}s
                     {' · '}
                     Token：{Token文本(项.团队Token预算)}
+                    {成员Token数(项) > 0 ? ` · 逐成员 ${成员Token数(项)} 位` : ''}
                   </div>
                   <div className="x-团队元">
                     工具：{工具摘要(项, true)}

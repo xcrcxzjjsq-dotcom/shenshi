@@ -23,6 +23,7 @@ interface 单专家结果 {
   工具数?: number
   工具列表?: string[]
   tokens?: number
+  token预算?: number
   错误?: string
 }
 
@@ -34,7 +35,19 @@ interface 团队用量账 {
   停止者们: Set<() => void>
 }
 
+interface 单人用量账 {
+  token上限: number
+  已用: number
+  估算: boolean
+  超限: boolean
+  停止者们: Set<() => void>
+}
+
 function 创建团队用量(token上限: number): 团队用量账 {
+  return { token上限, 已用: 0, 估算: false, 超限: false, 停止者们: new Set() }
+}
+
+function 创建单人用量(token上限: number): 单人用量账 {
   return { token上限, 已用: 0, 估算: false, 超限: false, 停止者们: new Set() }
 }
 
@@ -76,6 +89,42 @@ function Token已耗尽(账: 团队用量账): boolean {
   return 账.超限 || (账.token上限 > 0 && 账.已用 >= 账.token上限)
 }
 
+/** 单人预算到线只中止这一位专家，不影响同团其他成员 */
+function 触发单人Token超限(账: 单人用量账): void {
+  if (账.超限) return
+  账.超限 = true
+  const 停止们 = [...账.停止者们]
+  账.停止者们.clear()
+  for (const 停 of 停止们) {
+    try {
+      停()
+    } catch {
+      // 单个中止失败不能拖住其他专家
+    }
+  }
+}
+
+function 挂单人Token停止(账: 单人用量账, 停: () => void): () => void {
+  if (账.超限) {
+    停()
+    return () => undefined
+  }
+  账.停止者们.add(停)
+  return () => {
+    账.停止者们.delete(停)
+  }
+}
+
+function 记单人用量(账: 单人用量账, 增量: number, 估算: boolean): void {
+  if (增量 > 0) 账.已用 += 增量
+  if (估算) 账.估算 = true
+  if (账.token上限 > 0 && 账.已用 >= 账.token上限) 触发单人Token超限(账)
+}
+
+function 单人Token已耗尽(账: 单人用量账): boolean {
+  return 账.超限 || (账.token上限 > 0 && 账.已用 >= 账.token上限)
+}
+
 function 专家提示(专家: 专家个性信息): string {
   const 正文 = String(专家.提示词 || '').trim() || String(专家.描述 || '').trim()
   return 正文 || `你是「${专家.名称}」，请从你的专业角度给出可执行意见。`
@@ -92,6 +141,7 @@ function 转成记录(项: 单专家结果): 专家团成员记录 {
     工具数: 项.工具数 ?? 0,
     工具列表: 项.工具列表 ?? [],
     tokens: 项.tokens ?? 0,
+    ...(项.token预算 ? { token预算: 项.token预算 } : {}),
     错误: 项.错误
   }
 }
@@ -112,6 +162,26 @@ function 预算耗尽结果(
     工具数: 0,
     tokens: 0,
     错误: 说明
+  }
+}
+
+/** 单人额度在本次启动前已经到线；只跳过这一位，团队与其他人继续 */
+function 单人预算耗尽结果(
+  专家: 专家个性信息,
+  角色: '成员' | '替补' | '团长',
+  账: 单人用量账
+): 单专家结果 {
+  return {
+    id: 专家.id,
+    名称: 专家.名称,
+    角色,
+    ok: false,
+    摘要: '个人 token 预算已耗尽，未启动',
+    耗时ms: 0,
+    工具数: 0,
+    tokens: 账.已用,
+    ...(账.token上限 > 0 ? { token预算: 账.token上限 } : {}),
+    错误: '个人 token 预算耗尽'
   }
 }
 
@@ -162,12 +232,16 @@ async function 问一位(
   角色: '成员' | '替补' | '团长',
   预算截止: number,
   工具白名单: string[],
-  团队用量: 团队用量账
+  团队用量: 团队用量账,
+  单人用量: 单人用量账
 ): Promise<单专家结果> {
   const 开始 = Date.now()
   const 剩余ms = 预算截止 - 开始
   if (Token已耗尽(团队用量)) {
     return 预算耗尽结果(专家, 角色, 'token')
+  }
+  if (单人Token已耗尽(单人用量)) {
+    return 单人预算耗尽结果(专家, 角色, 单人用量)
   }
   if (剩余ms <= 0) {
     return {
@@ -201,10 +275,15 @@ async function 问一位(
   let 超时 = false
   let 预算耗尽 = false
   let token耗尽 = false
+  let 单人token耗尽 = false
   let 有精确用量 = false
   let 已报token = 0
   const 注销Token停止 = 挂Token停止(团队用量, () => {
     token耗尽 = true
+    本地.abort()
+  })
+  const 注销单人停止 = 挂单人Token停止(单人用量, () => {
+    单人token耗尽 = true
     本地.abort()
   })
   const 本地上限ms = Math.min(Math.max(10, 超时秒) * 1000, 剩余ms)
@@ -232,6 +311,7 @@ async function 问一位(
             有精确用量 = true
             已报token += 总
             记团队用量(团队用量, 总, false)
+            记单人用量(单人用量, 总, false)
           }
         },
         最终用量回调: (用量) => {
@@ -241,6 +321,7 @@ async function 问一位(
             const 增量 = 总 - 已报token
             已报token = 总
             记团队用量(团队用量, 增量, true)
+            记单人用量(单人用量, 增量, true)
           }
         },
         错误回调: (信息: string) => {
@@ -264,18 +345,20 @@ async function 问一位(
       .pop()
     const 摘要 = String(答复?.content || '').replace(/\s+/g, ' ').trim().slice(0, 600)
     const 是错误正文 = 摘要.includes('本轮生成失败') || 摘要.includes('本轮不标记成功')
-    if (摘要 && !错误信息 && !是错误正文 && !超时 && !信号?.aborted && !工具被拒) {
-      return { id: 专家.id, 名称: 专家.名称, 角色, ok: true, 摘要, 耗时ms: Date.now() - 开始, 工具数, 工具列表, tokens: 已报token }
+    if (摘要 && !错误信息 && !是错误正文 && !超时 && !token耗尽 && !单人token耗尽 && !信号?.aborted && !工具被拒) {
+      return { id: 专家.id, 名称: 专家.名称, 角色, ok: true, 摘要, 耗时ms: Date.now() - 开始, 工具数, 工具列表, tokens: 已报token, ...(单人用量.token上限 > 0 ? { token预算: 单人用量.token上限 } : {}) }
     }
     const 原因 = token耗尽
       ? '团队 token 预算耗尽'
-      : 超时
-        ? 预算耗尽
-          ? '团队总时长预算耗尽'
-          : `超时（${超时秒}s）`
-        : 工具被拒
-          ? '工具调用未获授权或已失败'
-          : 错误信息 || (信号?.aborted ? '已停止' : 摘要 ? '模型返回失败正文' : '没有给出意见')
+      : 单人token耗尽
+        ? '个人 token 预算耗尽'
+        : 超时
+          ? 预算耗尽
+            ? '团队总时长预算耗尽'
+            : `超时（${超时秒}s）`
+          : 工具被拒
+            ? '工具调用未获授权或已失败'
+            : 错误信息 || (信号?.aborted ? '已停止' : 摘要 ? '模型返回失败正文' : '没有给出意见')
     return {
       id: 专家.id,
       名称: 专家.名称,
@@ -286,18 +369,21 @@ async function 问一位(
       工具数,
       工具列表,
       tokens: 已报token,
+      ...(单人用量.token上限 > 0 ? { token预算: 单人用量.token上限 } : {}),
       错误: 原因
     }
   } catch (错误) {
     const 原因 = token耗尽
       ? '团队 token 预算耗尽'
-      : 超时
-        ? 预算耗尽
-          ? '团队总时长预算耗尽'
-          : `超时（${超时秒}s）`
-        : 信号?.aborted
-          ? '已停止'
-          : `执行失败：${错误 instanceof Error ? 错误.message : String(错误)}`
+      : 单人token耗尽
+        ? '个人 token 预算耗尽'
+        : 超时
+          ? 预算耗尽
+            ? '团队总时长预算耗尽'
+            : `超时（${超时秒}s）`
+          : 信号?.aborted
+            ? '已停止'
+            : `执行失败：${错误 instanceof Error ? 错误.message : String(错误)}`
     return {
       id: 专家.id,
       名称: 专家.名称,
@@ -307,11 +393,13 @@ async function 问一位(
       耗时ms: Date.now() - 开始,
       工具数: 0,
       tokens: 已报token,
+      ...(单人用量.token上限 > 0 ? { token预算: 单人用量.token上限 } : {}),
       错误: 原因
     }
   } finally {
     clearTimeout(计时)
     注销Token停止()
+    注销单人停止()
     信号?.removeEventListener('abort', 跟随停止)
     销毁影子会话(会话.id)
   }
@@ -332,9 +420,10 @@ async function 问一位带替补(
   完成一位?: (项: 单专家结果) => void,
   预算截止 = Date.now() + 180000,
   可工具: (专家id: string) => string[] = () => [],
-  团队用量: 团队用量账 = 创建团队用量(0)
+  团队用量: 团队用量账 = 创建团队用量(0),
+  取单人用量: (专家id: string) => 单人用量账 = () => 创建单人用量(0)
 ): Promise<单专家结果[]> {
-  const 主 = await 问一位(专家, 任务, 前序, 信号, 超时秒, '成员', 预算截止, 可工具(专家.id), 团队用量)
+  const 主 = await 问一位(专家, 任务, 前序, 信号, 超时秒, '成员', 预算截止, 可工具(专家.id), 团队用量, 取单人用量(专家.id))
   完成一位?.(主)
   const 结果 = [主]
   if (主.ok) return 结果
@@ -344,7 +433,7 @@ async function 问一位带替补(
     if (Token已耗尽(团队用量)) break
     if (Date.now() >= 预算截止) break
     已用替补.add(替补.id)
-    const 备用 = await 问一位(替补, 任务, 前序, 信号, 超时秒, '替补', 预算截止, 可工具(替补.id), 团队用量)
+    const 备用 = await 问一位(替补, 任务, 前序, 信号, 超时秒, '替补', 预算截止, 可工具(替补.id), 团队用量, 取单人用量(替补.id))
     完成一位?.(备用)
     结果.push(备用)
     if (备用.ok) break
@@ -363,7 +452,8 @@ async function 并行问(
   完成一位: (项: 单专家结果) => void,
   预算截止: number,
   可工具: (专家id: string) => string[],
-  团队用量: 团队用量账
+  团队用量: 团队用量账,
+  取单人用量: (专家id: string) => 单人用量账
 ): Promise<单专家结果[]> {
   const 席位 = new Map<string, 单专家结果[]>()
   let 下一位 = 0
@@ -388,7 +478,7 @@ async function 并行问(
       }
       const 当前 = 专家们[下一位]
       下一位 += 1
-      const 单项 = await 问一位带替补(当前, 任务, '', 信号, 超时秒, 替补池, 已用替补, 完成一位, 预算截止, 可工具, 团队用量)
+      const 单项 = await 问一位带替补(当前, 任务, '', 信号, 超时秒, 替补池, 已用替补, 完成一位, 预算截止, 可工具, 团队用量, 取单人用量)
       席位.set(当前.id, 单项)
     }
   }
@@ -422,6 +512,20 @@ export async function 运行专家团(
   const 团队预算秒 = Math.max(30, Math.min(600, Number(团队.团队预算秒) || 180))
   const token预算 = Math.max(0, Math.min(2_000_000, Math.round(Number(团队.团队Token预算) || 0)))
   const 团队用量 = 创建团队用量(token预算)
+  const 成员Token预算: Record<string, number> = {}
+  for (const [id, 值] of Object.entries(团队.成员Token预算 ?? {})) {
+    const 数 = Math.round(Number(值) || 0)
+    if (数 > 0) 成员Token预算[id] = Math.min(2_000_000, 数)
+  }
+  const 单人账 = new Map<string, 单人用量账>()
+  const 取单人用量 = (专家id: string): 单人用量账 => {
+    const 已有 = 单人账.get(专家id)
+    if (已有) return 已有
+    const 新 = 创建单人用量(成员Token预算[专家id] ?? 0)
+    单人账.set(专家id, 新)
+    return 新
+  }
+  const 单人预算数 = Object.keys(成员Token预算).length
   const 允许工具 = Boolean(团队.允许只读工具)
   const 可工具 = (专家id: string) => 可工具名单(团队, 专家id)
   const 工具范围 = 工具范围文本(团队, 按id)
@@ -458,7 +562,7 @@ export async function 运行专家团(
       阶段: '开始',
       团队: 团队.名称,
       编排: 团队.编排,
-      说明: `${团队.编排}${团长 ? `，团长 ${团长.名称}` : '，无团长'}，共 ${成员.length} 位成员；单人超时 ${超时秒}s，团队总预算 ${团队预算秒}s，Token 预算 ${token预算 > 0 ? token预算.toLocaleString('zh-CN') : '不限制'}，工具：${工具范围}${替补池.length ? `，替补 ${替补池.length} 位` : ''}`
+      说明: `${团队.编排}${团长 ? `，团长 ${团长.名称}` : '，无团长'}，共 ${成员.length} 位成员；单人超时 ${超时秒}s，团队总预算 ${团队预算秒}s，Token 预算 ${token预算 > 0 ? token预算.toLocaleString('zh-CN') : '不限制'}${单人预算数 ? `，逐成员上限 ${单人预算数} 位` : ''}，工具：${工具范围}${替补池.length ? `，替补 ${替补池.length} 位` : ''}`
     })
 
     let 成员结果: 单专家结果[] = []
@@ -480,10 +584,17 @@ export async function 运行专家团(
           失败提示.push(`${专家.名称}：团队总时长预算耗尽，未启动`)
           continue
         }
+        if (单人Token已耗尽(取单人用量(专家.id))) {
+          const 跳过 = 单人预算耗尽结果(专家, '成员', 取单人用量(专家.id))
+          推一位(跳过, 团队.名称)
+          成员结果.push(跳过)
+          失败提示.push(`${专家.名称}：个人 token 预算耗尽，未启动`)
+          continue
+        }
         const 单项组 = await 问一位带替补(专家, 任务, 前序, 信号, 超时秒, 替补池, 已用替补, (项) => {
           推一位(项, 团队.名称)
           if (项.ok) 前序 += `\n${项.名称}：${项.摘要}`
-        }, 预算截止, 可工具, 团队用量)
+        }, 预算截止, 可工具, 团队用量, 取单人用量)
         成员结果.push(...单项组)
       }
     } else if (成员.length) {
@@ -499,7 +610,8 @@ export async function 运行专家团(
         },
         预算截止,
         可工具,
-        团队用量
+        团队用量,
+        取单人用量
       )
     }
 
@@ -527,11 +639,13 @@ export async function 运行专家团(
         '团长',
         预算截止,
         可工具(团长.id),
-        团队用量
+        团队用量,
+        取单人用量(团长.id)
       )
       团长成功 = 汇总.ok
       团长意见 = 汇总.摘要
       if (!汇总.ok && 汇总.错误 === '团队 token 预算耗尽') 失败提示.push(`团长 ${团长.名称}：团队 token 预算耗尽，未启动`)
+      if (!汇总.ok && 汇总.错误 === '个人 token 预算耗尽') 失败提示.push(`团长 ${团长.名称}：个人 token 预算耗尽，未启动`)
       推一位(汇总, 团队.名称)
     }
 
@@ -598,6 +712,7 @@ export async function 运行专家团(
         请求: 任务,
         预算秒: 团队预算秒,
         ...(token预算 > 0 ? { 团队Token预算: token预算 } : {}),
+        ...(单人预算数 > 0 ? { 成员Token预算: 成员Token预算 } : {}),
         token用量: 团队用量.已用,
         token估算: 团队用量.估算,
         允许只读工具: 允许工具,

@@ -39,6 +39,17 @@ function 工具分配(值: unknown): Record<string, string[]> | undefined {
   return Object.keys(结果).length > 0 ? 结果 : undefined
 }
 
+function 成员Token预算(值: unknown): Record<string, number> | undefined {
+  if (!值 || typeof 值 !== 'object' || Array.isArray(值)) return undefined
+  const 结果: Record<string, number> = {}
+  for (const [原id, 原数] of Object.entries(值 as Record<string, unknown>).slice(0, 20)) {
+    const id = 文本(原id, 80)
+    const 数 = Math.max(0, Math.min(2_000_000, Math.round(Number(原数) || 0)))
+    if (id && 数 > 0) 结果[id] = 数
+  }
+  return Object.keys(结果).length > 0 ? 结果 : undefined
+}
+
 function 参与者(值: unknown): 专家团成员记录[] {
   if (!Array.isArray(值)) return []
   const 结果: 专家团成员记录[] = []
@@ -57,6 +68,9 @@ function 参与者(值: unknown): 专家团成员记录[] {
       工具数: Math.max(0, Math.round(Number(原.工具数) || 0)),
       工具列表: 工具名列表(原.工具列表) ?? [],
       tokens: Math.max(0, Math.round(Number(原.tokens) || 0)),
+      ...(Number(原.token预算) > 0
+        ? { token预算: Math.min(2_000_000, Math.round(Number(原.token预算))) }
+        : {}),
       错误: 文本(原.错误, 300) || undefined
     })
   }
@@ -83,6 +97,7 @@ function 规范化(值: unknown): 专家团运行记录 | null {
     : undefined
   const 允许工具ids = 工具名列表(原.允许工具ids)
   const 按成员分配 = 工具分配(原.工具分配)
+  const 按成员Token = 成员Token预算(原.成员Token预算)
   return {
     id,
     团队id,
@@ -97,6 +112,7 @@ function 规范化(值: unknown): 专家团运行记录 | null {
     请求: 文本(原.请求, 请求上限) || undefined,
     预算秒: Math.max(0, Math.min(600, Math.round(Number(原.预算秒) || 0))) || undefined,
     团队Token预算: Math.max(0, Math.min(2_000_000, Math.round(Number(原.团队Token预算) || 0))) || undefined,
+    ...(按成员Token ? { 成员Token预算: 按成员Token } : {}),
     token用量: Math.max(0, Math.round(Number(原.token用量) || 0)),
     token估算: Boolean(原.token估算),
     允许只读工具: Boolean(原.允许只读工具),
@@ -230,7 +246,10 @@ function 导出正文(团队名: string, 团队id: string, 记录: 专家团运�
     行.push(`- 耗时：${Math.max(0, 项.结束时间 - 项.开始时间)}ms`)
     行.push(`- 预算：${项.预算秒 ?? 180}s`)
     行.push(
-      `- Token：${项.token用量}${项.token估算 ? '（约）' : ''}${项.团队Token预算 ? ` / ${项.团队Token预算}` : ' / 不限'}`
+      `- Token：${项.token用量}${项.token估算 ? '（约）' : ''}${项.团队Token预算 ? ` / ${项.团队Token预算}` : ' / 不限'}` +
+        (项.成员Token预算 && Object.keys(项.成员Token预算).length > 0
+          ? ` · 逐成员上限 ${Object.keys(项.成员Token预算).length} 位`
+          : '')
     )
     行.push(`- 工具：${记录工具文本(项)}`)
     行.push(`- 说明：${单行(项.说明, 300) || '已结束'}`)
@@ -242,7 +261,7 @@ function 导出正文(团队名: string, 团队id: string, 记录: 专家团运�
       for (const 人 of 项.参与者) {
         const 工具 = 人.工具列表 ?? []
         行.push(
-          `- ${单行(人.名称, 40) || '未命名'}（${人.角色}）${人.成功 ? '成功' : '失败'} · ${Math.max(0, 人.耗时ms)}ms · Token ${人.tokens}` +
+          `- ${单行(人.名称, 40) || '未命名'}（${人.角色}）${人.成功 ? '成功' : '失败'} · ${Math.max(0, 人.耗时ms)}ms · Token ${人.tokens}${人.token预算 ? `/${人.token预算}` : ''}` +
             (工具.length ? ` · 工具 ${工具.join('、')}` : '')
         )
         行.push(`  - 摘要：${单行(人.摘要, 1200) || '无'}`)
@@ -269,6 +288,7 @@ function 导出CSV(团队名: string, 团队id: string, 记录: 专家团运行�
       '耗时ms',
       '预算秒',
       '团队Token预算',
+      '成员Token预算',
       'Token用量',
       'Token估算',
       '工具配置',
@@ -279,6 +299,7 @@ function 导出CSV(团队名: string, 团队id: string, 记录: 专家团运行�
       '参与者成功',
       '参与者耗时ms',
       '参与者Token',
+      '参与者Token预算',
       '参与者工具',
       '参与者摘要',
       '参与者错误'
@@ -299,6 +320,7 @@ function 导出CSV(团队名: string, 团队id: string, 记录: 专家团运行�
       Math.max(0, 项.结束时间 - 项.开始时间),
       项.预算秒 ?? 180,
       项.团队Token预算 || '不限',
+      项.成员Token预算 ? Object.entries(项.成员Token预算).map(([id, 数]) => `${id}:${数}`).join('；') : '无',
       项.token用量,
       项.token估算 ? '是' : '否',
       工具,
@@ -319,6 +341,7 @@ function 导出CSV(团队名: string, 团队id: string, 记录: 专家团运行�
           人.成功 ? '是' : '否',
           Math.max(0, 人.耗时ms),
           人.tokens,
+          人.token预算 || '不限',
           人工具.join('、'),
           单行(人.摘要, 1200),
           单行(人.错误, 300)

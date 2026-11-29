@@ -1511,6 +1511,8 @@ export interface 专家团信息 {
   团队预算秒: number
   /** 整轮专家团的总 token 预算；0 表示不限制，超出后不再启动新成员并中止正在运行的成员 */
   团队Token预算: number
+  /** 按专家 id 分配的单人 token 上限；未列出的专家跟随团队总预算，0 表示不单独限制 */
+  成员Token预算?: Record<string, number>
   /** 允许成员在只读影子会话里调用只读工具查证；默认关闭，不能写文件或执行命令 */
   允许只读工具: boolean
   /** 允许查证的专家 id；未填表示全部成员和团长都可用，空数组表示一个都不给 */
@@ -1535,6 +1537,7 @@ export interface 专家团写入 {
   成员超时秒?: number
   团队预算秒?: number
   团队Token预算?: number
+  成员Token预算?: Record<string, number>
   允许只读工具?: boolean
   工具成员ids?: string[]
   允许工具ids?: string[]
@@ -1557,6 +1560,8 @@ export interface 专家团成员记录 {
   工具列表?: string[]
   /** 本轮该专家消耗的 token；未拿到用量时为 0，记录级 token估算 表示是否估算 */
   tokens?: number
+  /** 本轮该专家的单人 token 上限；0 或省略表示没有单独限制 */
+  token预算?: number
   错误?: string
 }
 
@@ -1577,6 +1582,8 @@ export interface 专家团运行记录 {
   预算秒?: number
   /** 本轮使用的团队 token 预算；0 或省略表示不限制 */
   团队Token预算?: number
+  /** 本轮使用的逐成员 token 上限；未配置时省略 */
+  成员Token预算?: Record<string, number>
   /** 本轮实际消耗的 token 总量 */
   token用量?: number
   /** token用量 是否来自估算（服务商未返回精确 usage） */

@@ -71,6 +71,18 @@ function 工具名列表(值: unknown): string[] {
     : []
 }
 
+/** 逐成员 token 上限；只为当前团长/成员/替补保留正整数，0 表示跟随团队、不单独限制 */
+function 成员Token预算值(值: unknown, 专家ids: string[]): Record<string, number> | undefined {
+  if (!值 || typeof 值 !== 'object' || Array.isArray(值)) return undefined
+  const 结果: Record<string, number> = {}
+  for (const 专家id of 专家ids.slice(0, 成员上限 + 替补上限 + 1)) {
+    const 数 = Math.round(Number((值 as Record<string, unknown>)[专家id]))
+    if (!Number.isFinite(数) || 数 <= 0) continue
+    结果[专家id] = Math.min(Token预算上限, 数)
+  }
+  return Object.keys(结果).length > 0 ? 结果 : undefined
+}
+
 /** 逐成员工具分配；键必须是当前团长/成员/替补，空数组表示这位专家没有工具 */
 function 工具分配值(值: unknown, 专家ids: string[]): Record<string, string[]> | undefined {
   if (!值 || typeof 值 !== 'object' || Array.isArray(值)) return undefined
@@ -97,6 +109,7 @@ function 规范化(项: Partial<专家团信息>, 序: number): 专家团信息 
     : undefined
   const 允许工具ids = Array.isArray(项.允许工具ids) ? 工具名列表(项.允许工具ids) : undefined
   const 工具分配 = 工具分配值(项.工具分配, 专家ids)
+  const 成员Token预算 = 成员Token预算值(项.成员Token预算, 专家ids)
   return {
     id,
     名称,
@@ -107,6 +120,7 @@ function 规范化(项: Partial<专家团信息>, 序: number): 专家团信息 
     成员超时秒: 超时值(项.成员超时秒),
     团队预算秒: 预算值(项.团队预算秒),
     团队Token预算: Token预算值(项.团队Token预算),
+    ...(成员Token预算 ? { 成员Token预算 } : {}),
     允许只读工具: Boolean(项.允许只读工具),
     ...(工具分配 ? { 工具分配 } : {}),
     ...(工具分配 ? {} : 工具成员ids ? { 工具成员ids } : {}),

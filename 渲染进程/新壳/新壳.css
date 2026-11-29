@@ -3578,6 +3578,64 @@ a:focus-visible,
   background: color-mix(in srgb, var(--x-卡) 78%, transparent);
 }
 
+.x-团队Token矩阵 {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--x-卡) 78%, transparent);
+}
+
+.x-团队Token行 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 2px 8px;
+  border-bottom: 1px dashed var(--x-线);
+}
+
+.x-团队Token行:last-child {
+  border-bottom: 0;
+}
+
+.x-团队Token名 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--x-字);
+}
+
+.x-团队Token名 > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-团队Token名 small {
+  flex: none;
+  font-size: 10px;
+  color: var(--x-次);
+}
+
+.x-团队Token输入 {
+  flex: 0 0 116px;
+  width: 116px;
+  text-align: right;
+}
+
+.x-团队Token单位 {
+  flex: none;
+  font-size: 10px;
+  color: var(--x-次);
+}
+
 .x-团队工具头行,
 .x-团队工具行 {
   display: flex;
