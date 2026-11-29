@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { 桥 } from '../接口/桥接'
-import type { 专家个性信息, 专家团信息, 专家团导出格式, 专家团运行记录, 专家团写入 } from '../../共享/类型'
+import type { 专家个性信息, 专家团信息, 专家团导出格式, 专家团运行记录, 专家团写入, 专家工具项 } from '../../共享/类型'
 
 type 状态筛 = '全部' | '完成' | '部分失败' | '失败' | '中止'
 
@@ -29,10 +29,28 @@ function 逐成员数(团队: 专家团信息): number {
   return Object.values(团队.成员Token预算 ?? {}).filter((值) => Number(值) > 0).length
 }
 
+const 工具短名: Record<string, string> = {
+  read_file: '读文件',
+  list_directory: '列目录',
+  search_files: '搜文件',
+  coding_list: '编码列',
+  coding_read: '编码读',
+  coding_search: '编码搜',
+  coding_git: 'Git',
+  web_search: '联网',
+  fetch_url: '抓网页',
+  list_skills: '列技能',
+  use_skill: '用技能',
+  search_memory: '查记忆'
+}
+
 function 工具文本(团队: 专家团信息): string {
   if (!团队.允许只读工具) return '仅给意见'
-  const 分配数 = Object.keys(团队.工具分配 ?? {}).length
-  return 分配数 > 0 ? `只读工具 · 逐成员 ${分配数} 位` : '只读工具 · 团队名单'
+  if (团队.工具分配 !== undefined) {
+    const 有 = Object.values(团队.工具分配).filter((名单) => 名单.length > 0).length
+    return 有 > 0 ? `只读工具 · 逐成员 ${有} 位` : '只读工具 · 全员未授权'
+  }
+  return '只读工具 · 团队名单'
 }
 
 function 新建团队草稿(): 专家团写入 {
@@ -84,6 +102,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   const [团队们, 设团队们] = useState<专家团信息[]>([])
   const [专家们, 设专家们] = useState<专家个性信息[]>([])
   const [记录们, 设记录们] = useState<专家团运行记录[]>([])
+  const [工具们, 设工具们] = useState<专家工具项[]>([])
   const [选中id, 设选中id] = useState('')
   const [关键词, 设关键词] = useState('')
   const [状态筛, 设状态筛] = useState<状态筛>('全部')
@@ -104,14 +123,16 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
 
   const 刷新 = async () => {
     try {
-      const [团列表, 专家列表, 记录列表] = await Promise.all([
+      const [团列表, 专家列表, 记录列表, 工具列表] = await Promise.all([
         桥.专家团.列表(),
         桥.专家个性.列表(),
-        桥.专家团.运行记录()
+        桥.专家团.运行记录(),
+        桥.专家团.工具清单().catch(() => [] as 专家工具项[])
       ])
       设团队们(团列表)
       设专家们(专家列表)
       设记录们(记录列表)
+      设工具们(工具列表)
       设提示('')
     } catch (错误) {
       设提示(`读取专家团失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
@@ -187,6 +208,69 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
     if ((草稿.成员ids ?? []).includes(id)) return '成员'
     if ((草稿.替补ids ?? []).includes(id)) return '替补'
     return ''
+  }
+  const 工具总名 = 工具们.map((项) => 项.名称)
+  const 工具标签 = (名称: string): string => 工具们.find((项) => 项.名称 === 名称)?.标签 || 名称
+  const 工具短标签 = (名称: string): string => 工具短名[名称] || 工具标签(名称).slice(0, 4)
+  const 团队工具分配 = (草稿: 专家团写入): Record<string, string[]> | undefined => {
+    const 分配 = 草稿.工具分配
+    return 分配 && Object.keys(分配).length > 0 ? 分配 : undefined
+  }
+  const 团队工具白名单 = (草稿: 专家团写入, id: string): string[] => {
+    const 分配 = 团队工具分配(草稿)
+    if (分配) return (分配[id] ?? []).filter((名称) => 工具总名.includes(名称))
+    if (草稿.工具成员ids !== undefined && !草稿.工具成员ids.includes(id)) return []
+    if (草稿.允许工具ids === undefined) return [...工具总名]
+    return 草稿.允许工具ids.filter((名称) => 工具总名.includes(名称))
+  }
+  const 填充工具分配 = (草稿: 专家团写入, 覆盖: Record<string, string[]> = {}): Record<string, string[]> => {
+    const 现有 = 团队工具分配(草稿)
+    const 基础 =
+      现有 ??
+      Object.fromEntries(草稿候选(草稿).map((id) => [id, 团队工具白名单(草稿, id)]))
+    return { ...基础, ...覆盖 }
+  }
+  const 设成员工具 = (id: string, 名称: string) => {
+    设团队编辑((旧) => {
+      if (!旧) return 旧
+      const 分配 = 填充工具分配(旧)
+      const 已选 = 分配[id] ?? []
+      const 新名单 = 已选.includes(名称) ? 已选.filter((项) => 项 !== 名称) : [...已选, 名称]
+      return { ...旧, 工具分配: { ...分配, [id]: 新名单 }, 工具成员ids: [], 允许工具ids: [] }
+    })
+  }
+  const 设单人工具 = (id: string, 全选: boolean) => {
+    设团队编辑((旧) => {
+      if (!旧) return 旧
+      return {
+        ...旧,
+        工具分配: 填充工具分配(旧, { [id]: 全选 ? [...工具总名] : [] }),
+        工具成员ids: [],
+        允许工具ids: []
+      }
+    })
+  }
+  const 设全员工具 = (全选: boolean) => {
+    设团队编辑((旧) => {
+      if (!旧) return 旧
+      return {
+        ...旧,
+        工具分配: Object.fromEntries(草稿候选(旧).map((id) => [id, 全选 ? [...工具总名] : []])),
+        工具成员ids: [],
+        允许工具ids: []
+      }
+    })
+  }
+  const 团队工具统计 = (草稿: 专家团写入): { 人数: number; 项数: number; 候选: number } => {
+    const 候选 = 草稿候选(草稿)
+    let 人数 = 0
+    let 项数 = 0
+    for (const id of 候选) {
+      const 名单 = 团队工具白名单(草稿, id)
+      if (名单.length > 0) 人数 += 1
+      项数 += 名单.length
+    }
+    return { 人数, 项数, 候选: 候选.length }
   }
 
   const 过滤团队 = useMemo(() => {
@@ -357,9 +441,11 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
     const 单人预算 = Object.fromEntries(
       Object.entries(团队编辑.成员Token预算 ?? {}).filter(([id, 值]) => 参与.includes(id) && Number(值) > 0)
     )
-    const 工具分配 = 团队编辑.工具分配
-      ? Object.fromEntries(Object.entries(团队编辑.工具分配).filter(([id]) => 参与.includes(id)))
-      : undefined
+    const 工具分配 = 团队编辑.工具分配 === undefined
+      ? undefined
+      : 工具们.length === 0
+        ? Object.fromEntries(Object.entries(团队编辑.工具分配).filter(([id]) => 参与.includes(id)))
+        : Object.fromEntries(草稿候选(团队编辑).map((id) => [id, 团队工具白名单(团队编辑, id)]))
     const 工具成员ids = 团队编辑.工具成员ids
       ? 团队编辑.工具成员ids.filter((id) => 参与.includes(id))
       : undefined
@@ -423,7 +509,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
           placeholder="搜索团队、描述或成员"
           aria-label="搜索专家团"
         />
-        <span className="x-ExpertHubBarNote">团队在本页新建和编辑；Token 与只读工具白名单在设置 · 能力中心。</span>
+        <span className="x-ExpertHubBarNote">团队、Token 与只读工具都在本页编辑；保存后可直接发起一轮。</span>
         <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新()}>刷新</button>
         <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建团队</button>
       </div>
@@ -846,8 +932,87 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                 )}
               </div>
 
+              <div className="x-团队字段">
+                <span className="x-设置行标题">成员工具</span>
+                <label className="x-团队开关">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(团队编辑.允许只读工具)}
+                    onChange={(事件) => 设团队编辑((旧) => (旧 ? { ...旧, 允许只读工具: 事件.target.checked } : 旧))}
+                  />
+                  <span>允许只读工具查证</span>
+                </label>
+                <span className="x-设置行说明">只读查证，不能写文件或执行命令；打开后可在下方按团长、成员、替补逐格分配。</span>
+              </div>
+
+              {团队编辑.允许只读工具 ? (
+                <div className="x-团队字段">
+                  <div className="x-团队工具头">
+                    <span className="x-设置行标题">逐成员工具白名单</span>
+                    <button type="button" className="x-按钮 x-小钮" onClick={() => 设全员工具(true)}>全员全选</button>
+                    <button type="button" className="x-按钮 x-小钮" onClick={() => 设全员工具(false)}>全员清空</button>
+                  </div>
+                  {草稿候选(团队编辑).length === 0 ? (
+                    <div className="x-设置行说明">还没有可分配的专家；先选团长、成员或替补。</div>
+                  ) : 工具们.length === 0 ? (
+                    <div className="x-设置行说明">工具清单未取到；关闭弹层后点刷新再试。</div>
+                  ) : (
+                    <div className="x-团队工具矩阵">
+                      <div className="x-团队工具头行">
+                        <span className="x-团队工具姓名">专家</span>
+                        {工具们.map((工具) => (
+                          <span key={工具.名称} className="x-团队工具格" title={`${工具.标签}：${工具.说明}`}>
+                            {工具短标签(工具.名称)}
+                          </span>
+                        ))}
+                      </div>
+                      {草稿候选(团队编辑).map((id) => {
+                        const 专家 = 专家们.find((项) => 项.id === id)
+                        return (
+                          <div key={id} className="x-团队工具行">
+                            <div className="x-团队工具姓名">
+                              <span title={专家?.名称 || id}>{专家?.名称 || id}</span>
+                              <small>{草稿角色(团队编辑, id)}</small>
+                              <button type="button" className="x-团队工具微钮" onClick={() => 设单人工具(id, true)} title="这位专家全选">全</button>
+                              <button type="button" className="x-团队工具微钮" onClick={() => 设单人工具(id, false)} title="这位专家清空">空</button>
+                            </div>
+                            {工具们.map((工具) => {
+                              const 已选 = 团队工具白名单(团队编辑, id).includes(工具.名称)
+                              return (
+                                <label
+                                  key={`${id}_${工具.名称}`}
+                                  className="x-团队工具格 x-团队工具勾"
+                                  title={`${专家?.名称 || id} / ${工具.标签}：${工具.说明}`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={已选}
+                                    aria-label={`${专家?.名称 || id} 允许 ${工具.标签}`}
+                                    onChange={() => 设成员工具(id, 工具.名称)}
+                                  />
+                                </label>
+                              )
+                            })}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                  <span className="x-设置行说明">
+                    {(() => {
+                      const 统计 = 团队工具统计(团队编辑)
+                      return 统计.候选 === 0
+                        ? '当前没有可分配的专家：本轮不会给任何人下发只读工具。'
+                        : 统计.项数 === 0
+                          ? `${统计.候选} 位专家都没有工具：本轮只给意见，不调用工具。`
+                          : `${统计.人数}/${统计.候选} 位专家有工具，共 ${统计.项数} 项授权；未勾选的专家只给意见。`
+                    })()}
+                  </span>
+                </div>
+              ) : null}
+
               <p className="x-ExpertHubEditorNote">
-                只读工具白名单与逐工具分配仍在设置 · 能力中心；这里保存会保留已有工具授权，不会改动。
+                只读工具只能读取和查证，不能写文件、执行命令或改动系统；保存后下一轮生效。
               </p>
             </div>
 
