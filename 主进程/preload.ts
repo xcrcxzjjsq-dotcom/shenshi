@@ -262,7 +262,7 @@ const 接口: 小M接口 = {
       ipcRenderer.invoke('知识库:添加', 标题, 来源, 全文, 集合),
     删除: (标题: string) => ipcRenderer.invoke('知识库:删除', 标题),
     清空: () => ipcRenderer.invoke('知识库:清空'),
-    检索: (查询: string, 上限?: number) => ipcRenderer.invoke('知识库:检索', 查询, 上限),
+    检索: (查询: string, 上限?: number, 集合?: string) => ipcRenderer.invoke('知识库:检索', 查询, 上限, 集合),
     重建概念索引: () => ipcRenderer.invoke('知识库:重建概念索引'),
     索引文件夹: (路径?: string) => ipcRenderer.invoke('知识库:索引文件夹', 路径),
     进度: (回调: (状态: import('../共享/类型').索引进度) => void) => {

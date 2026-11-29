@@ -1678,6 +1678,27 @@ a:focus-visible,
   gap: 8px;
   margin-bottom: 10px;
 }
+.x-知识召回 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面2);
+}
+.x-知识召回说明 {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.x-知识召回选择 {
+  flex: 0 0 auto;
+  min-width: 180px;
+  max-width: 45%;
+}
 .x-知识集合条 {
   display: flex;
   flex-wrap: wrap;

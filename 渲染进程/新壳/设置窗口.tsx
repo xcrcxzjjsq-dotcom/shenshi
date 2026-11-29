@@ -2258,7 +2258,8 @@ function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 数据�
     }
     设召回中(true)
     try {
-      const 果 = await 桥.知识库.检索(词, 8)
+      const 集合 = String(设.知识库集合 || '').trim()
+      const 果 = await 桥.知识库.检索(词, 8, 集合 === '全部' ? undefined : 集合)
       设召回果(果)
     } catch (错误) {
       属性.提示('错误', 错误文本(错误))
@@ -2384,6 +2385,35 @@ function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 数据�
           <div className="x-设置空">正在读取知识库…</div>
         ) : (
           <div className="x-知识集合管理">
+            <div className="x-知识召回">
+              <div className="x-知识召回说明">
+                <span className="x-设置行标题">对话召回范围</span>
+                <span className="x-设置行说明">只限定对话自动召回的知识片段，不改变下方文档列表和索引。</span>
+              </div>
+              <select
+                className="x-输入小 x-知识召回选择"
+                value={设.知识库集合 || '全部'}
+                onChange={async (事件) => {
+                  const 值 = 事件.target.value
+                  try {
+                    await 属性.保存({ 知识库集合: 值 })
+                    属性.提示('成功', 值 === '全部' ? '对话将跨全部集合召回资料' : `对话只召回「${值}」集合的资料`)
+                  } catch (错误) {
+                    属性.提示('错误', 错误文本(错误))
+                  }
+                }}
+              >
+                <option value="全部">全部集合</option>
+                {集合们.map((项) => (
+                  <option key={项.name} value={项.name}>
+                    {项.name}（{项.文档数} 篇）
+                  </option>
+                ))}
+                {设.知识库集合 && 设.知识库集合 !== '全部' && !集合们.some((项) => 项.name === 设.知识库集合) ? (
+                  <option value={设.知识库集合}>{设.知识库集合}（已删除，暂不召回）</option>
+                ) : null}
+              </select>
+            </div>
             <div className="x-知识集合条">
               <button
                 type="button"
@@ -2427,6 +2457,7 @@ function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 数据�
                     if (!window.confirm(`删除集合「${集合筛选}」？其中的文档会移动到「默认」集合。`)) return
                     try {
                       const 移动 = await 桥.知识库.删除集合(集合筛选)
+                      if (设.知识库集合 === 集合筛选) await 属性.保存({ 知识库集合: '全部' })
                       设集合筛选('全部')
                       await 刷新知识库()
                       属性.提示('成功', `已删除集合；${移动} 个片段移回默认集合`)
@@ -2493,7 +2524,7 @@ function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 数据�
         )}
         <div className="x-知识召回">
           <div className="x-设置分节">召回测试</div>
-          <div className="x-设置行说明">输入一个问题，检查当前索引会召回哪些片段，以及排在最前的是否真的是你要的内容。</div>
+          <div className="x-设置行说明">按当前“对话召回范围”输入一个问题，检查该范围会召回哪些片段，以及排在最前的是否真的是你要的内容。</div>
           <div className="x-知识召回条">
             <input
               className="x-输入小 x-设置输入"

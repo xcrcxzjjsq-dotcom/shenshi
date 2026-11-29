@@ -590,7 +590,8 @@ export async function 运行对话(
       .join('\n\n')
     // 与系统提示同源地再取一次检索命中，记到最终助手回答上供气泡回溯
     const 知识召回数 = Math.max(1, Math.min(12, Math.floor(设置.知识召回条数 || 4)))
-    const 本轮知识来源 = 检索知识库(存库内容, 知识召回数).map((f) => ({ id: f.id, title: f.title, source: f.source }))
+    const 知识集合 = String(设置.知识库集合 || '').trim()
+    const 本轮知识来源 = 检索知识库(存库内容, 知识召回数, 知识集合 === '全部' ? undefined : 知识集合).map((f) => ({ id: f.id, title: f.title, source: f.source }))
     const 排除ids = new Set(选项.排除消息ids ?? [])
     const 历史 = 最近消息(conversationId, 设置.contextMessages).filter((项) => !排除ids.has(项.id))
     let 负载: 消息负载[] = [{ role: 'system', content: 系统提示 }, ...清洗历史(历史)]

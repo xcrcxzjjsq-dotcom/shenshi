@@ -1255,6 +1255,8 @@ export interface 应用设置 {
   memoryInjectLimit: number
   /** 每次回答自动召回的资料库片段数（1-12，0 或未设置按 4） */
   知识召回条数?: number
+  /** 对话自动召回限定的知识库集合；空或“全部”表示跨集合召回 */
+  知识库集合?: string
   /** 当前进化版本号，成功应用一次进化后递增 */
   evolutionVersion: number
   主题: 界面主题
@@ -2636,7 +2638,7 @@ export interface 小M接口 {
     添加(标题: string, 来源: string, 全文: string, 集合?: string): Promise<number>
     删除(标题: string): Promise<void>
     清空(): Promise<void>
-    检索(查询: string, 上限?: number): Promise<知识片段[]>
+    检索(查询: string, 上限?: number, 集合?: string): Promise<知识片段[]>
     /** 按现有文档全文重建概念索引，返回写入的片段数 */
     重建概念索引(): Promise<number>
     /** 选文件夹并自动扫描入库；传路径时直接索引该目录（自检用），不弹系统选择框 */
