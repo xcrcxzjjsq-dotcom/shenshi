@@ -1616,13 +1616,13 @@ function 能力页(属性: 页面属性) {
                 <span className="x-团队记录实时">自动刷新</span>
               </div>
               <div className="x-行组">
-                <label className="x-团队记录脱敏" title="导出时只保留请求长度，不写用户原文">
+                <label className="x-团队记录脱敏" title="导出时隐藏请求、说明、成员摘要与错误原文，只保留原文长度">
                   <input
                     type="checkbox"
                     checked={导出隐藏请求}
                     onChange={(事件) => 设导出隐藏请求(事件.target.checked)}
                   />
-                  <span>隐藏请求</span>
+                  <span>导出脱敏</span>
                 </label>
                 <select
                   className="x-输入小 x-团队记录格式"
