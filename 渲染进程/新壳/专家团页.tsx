@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { 桥 } from '../接口/桥接'
-import type { 专家个性信息, 专家团信息, 专家团运行记录 } from '../../共享/类型'
+import type { 专家个性信息, 专家团信息, 专家团导出格式, 专家团运行记录 } from '../../共享/类型'
 
 type 状态筛 = '全部' | '完成' | '部分失败' | '失败' | '中止'
 
@@ -48,6 +48,11 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   const [发起中, 设发起中] = useState(false)
   const [运行会话, 设运行会话] = useState('')
   const [实况, 设实况] = useState('')
+  const [导出格式, 设导出格式] = useState<专家团导出格式>('md')
+  const [导出脱敏, 设导出脱敏] = useState(false)
+  const [导出中, 设导出中] = useState(false)
+  const [清空中, 设清空中] = useState(false)
+  const [导出路径, 设导出路径] = useState('')
 
   const 刷新 = async () => {
     try {
@@ -70,6 +75,10 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   useEffect(() => {
     void 刷新()
   }, [])
+
+  useEffect(() => {
+    设导出路径('')
+  }, [选中id, 状态筛])
 
   useEffect(() => {
     if (!团队们.length) {
@@ -163,6 +172,44 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
     }
   }
 
+  const 导出记录 = async () => {
+    if (!选中团队 || 导出中 || 选中记录.length === 0) return
+    设导出中(true)
+    设导出路径('')
+    设提示('')
+    try {
+      const 结果 = await 桥.专家团.导出运行记录(选中团队.id, {
+        格式: 导出格式,
+        记录ids: 选中记录.map((项) => 项.id),
+        隐藏请求: 导出脱敏
+      })
+      if (!结果.ok) throw new Error(结果.message)
+      设导出路径(结果.路径 || '')
+      设提示(结果.message)
+    } catch (错误) {
+      设提示(`导出失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+    } finally {
+      设导出中(false)
+    }
+  }
+
+  const 清空记录 = async () => {
+    if (!选中团队 || 清空中 || 选中记录.length === 0) return
+    if (!window.confirm(`清空「${选中团队.名称}」的全部运行记录？此操作不可撤销。`)) return
+    设清空中(true)
+    设提示('')
+    设导出路径('')
+    try {
+      const 剩余 = await 桥.专家团.清空运行记录(选中团队.id)
+      设记录们(剩余)
+      设提示('该团运行记录已清空')
+    } catch (错误) {
+      设提示(`清空失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+    } finally {
+      设清空中(false)
+    }
+  }
+
   const 打开设置 = () => void 桥.设置窗口.打开({ 页: '能力中心' })
 
   return (
@@ -194,6 +241,12 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
       </div>
 
       {提示 ? <div className="x-ExpertHubNotice">{提示}</div> : null}
+      {导出路径 ? (
+        <div className="x-ExpertHubNotice x-ExpertHubExportPath">
+          <span>导出文件：{导出路径}</span>
+          <button type="button" className="x-按钮 x-小钮" onClick={() => void 桥.系统.打开路径(导出路径)}>打开文件</button>
+        </div>
+      ) : null}
 
       {载入 ? (
         <div className="x-ExpertHubEmpty">正在读取专家团…</div>
@@ -316,14 +369,46 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                   <div className="x-ExpertHubRecordsHead">
                     <div>
                       <span className="x-ExpertHubRecordsTitle">运行记录</span>
-                      <span className="x-ExpertHubRecordsNote">显示最近 {Math.min(选中记录.length, 20)} 条；记录成功落盘后自动刷新。</span>
+                      <span className="x-ExpertHubRecordsNote">{选中记录.length === 0 ? '当前筛选下没有记录。' : `显示最近 ${Math.min(选中记录.length, 20)} 条；记录成功落盘后自动刷新。`}</span>
                     </div>
-                    <div className="x-ExpertHubFilters">
-                      {(['全部', '完成', '部分失败', '失败', '中止'] as 状态筛[]).map((项) => (
-                        <button key={项} type="button" data-选={状态筛 === 项 ? '是' : '否'} onClick={() => 设状态筛(项)}>
-                          {项}
-                        </button>
-                      ))}
+                    <div className="x-ExpertHubRecordsTools">
+                      <div className="x-ExpertHubFilters">
+                        {(['全部', '完成', '部分失败', '失败', '中止'] as 状态筛[]).map((项) => (
+                          <button key={项} type="button" data-选={状态筛 === 项 ? '是' : '否'} onClick={() => 设状态筛(项)}>
+                            {项}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="x-ExpertHubExport">
+                        <select
+                          className="x-ExpertHubSelect"
+                          value={导出格式}
+                          onChange={(事件) => 设导出格式(事件.target.value as 专家团导出格式)}
+                          aria-label="导出格式"
+                          title="导出格式"
+                        >
+                          <option value="md">Markdown</option>
+                          <option value="csv">CSV</option>
+                          <option value="json">JSON</option>
+                        </select>
+                        <label className="x-ExpertHubCheck">
+                          <input type="checkbox" checked={导出脱敏} onChange={(事件) => 设导出脱敏(事件.target.checked)} />
+                          <span>导出脱敏</span>
+                        </label>
+                        <button
+                          type="button"
+                          className="x-按钮 x-小钮"
+                          disabled={导出中 || 选中记录.length === 0}
+                          onClick={() => void 导出记录()}
+                        >{导出中 ? '导出中…' : `导出当前 ${Math.min(选中记录.length, 20)} 条`}</button>
+                        <button
+                          type="button"
+                          className="x-按钮 x-小钮"
+                          data-危="是"
+                          disabled={清空中 || 选中记录.length === 0}
+                          onClick={() => void 清空记录()}
+                        >{清空中 ? '清空中…' : '清空本团'}</button>
+                      </div>
                     </div>
                   </div>
 

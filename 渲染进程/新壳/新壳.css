@@ -8743,3 +8743,52 @@ body {
   .x-ExpertHubStats { gap: 12px; }
   .x-ExpertHubChips span { font-size: 11px; }
 }
+
+/* 专家团独立页：记录导出与清理 */
+.x-ExpertHubRecordsTools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.x-ExpertHubExport {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.x-ExpertHubExport .x-按钮 { padding: 5px 9px; font-size: 11.5px; }
+.x-ExpertHubSelect {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面);
+  color: var(--x-字);
+  font: inherit;
+  font-size: 11.5px;
+}
+.x-ExpertHubCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--x-次);
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.x-ExpertHubCheck input { width: 13px; height: 13px; accent-color: var(--x-主); }
+.x-ExpertHubExportPath {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.x-ExpertHubExportPath span { min-width: 0; word-break: break-all; }
+@media (max-width: 900px) {
+  .x-ExpertHubRecordsTools { width: 100%; align-items: flex-start; }
+  .x-ExpertHubExport { justify-content: flex-start; }
+}
