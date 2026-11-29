@@ -1,0 +1,206 @@
+{
+  "name": "xiaom-desktop",
+  "version": "1.7.17",
+  "private": true,
+  "description": "神识 - 本地桌面 AI 助手（Electron + React + TypeScript + SQLite）",
+  "author": {
+    "name": "萧楚燃"
+  },
+  "license": "MIT",
+  "main": "dist-main/主进程/main.js",
+  "scripts": {
+    "dev": "node 脚本/开发启动.mjs",
+    "build:sandbox": "powershell -NoProfile -ExecutionPolicy Bypass -File 脚本/构建沙箱启动器.ps1",
+    "build:main": "tsc -p tsconfig.main.json",
+    "build:renderer": "vite build",
+    "build": "npm run build:sandbox && npm run build:main && npm run build:renderer",
+    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.json --noEmit",
+    "version:check": "node 脚本/版本检查.mjs",
+    "start": "npm run build && electron .",
+    "rebuild": "electron-rebuild -f -w better-sqlite3",
+    "dist": "npm run build && electron-builder",
+    "dist:dir": "npm run build && electron-builder --dir",
+    "dist:zip": "npm run build && electron-builder --win zip"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "1.14.7",
+    "@js-sdsl/ordered-map": "4.4.2",
+    "@node-llama-cpp/win-x64": "3.22.3",
+    "@node-llama-cpp/win-x64-vulkan": "3.22.3",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "better-sqlite3": "11.7.0",
+    "call-bind-apply-helpers": "1.0.2",
+    "docx": "9.16.0",
+    "exceljs": "4.4.0",
+    "jszip": "3.10.1",
+    "mammoth": "1.13.0",
+    "node-llama-cpp": "3.22.3",
+    "pdf-lib": "^1.17.1",
+    "pdf-parse": "1.1.1",
+    "pdfjs-dist": "^4.10.38",
+    "pptxgenjs": "^4.0.1",
+    "react-virtuoso": "4.18.24",
+    "web-tree-sitter": "0.25.10",
+    "ws": "8.18.0"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "3.7.1",
+    "@types/better-sqlite3": "7.6.12",
+    "@types/node": "22.10.2",
+    "@types/react": "18.3.17",
+    "@types/react-dom": "18.3.5",
+    "@vitejs/plugin-react": "4.3.4",
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8",
+    "highlight.js": "11.11.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-markdown": "9.0.1",
+    "rehype-highlight": "7.0.1",
+    "remark-gfm": "4.0.0",
+    "typescript": "5.7.2",
+    "vite": "6.0.5"
+  },
+  "build": {
+    "appId": "com.xiaom.desktop",
+    "productName": "神识",
+    "compression": "maximum",
+    "copyright": "Copyright © 2026 萧楚燃",
+    "directories": {
+      "output": "发布包",
+      "buildResources": "资源"
+    },
+    "files": [
+      "dist-main/**/*",
+      "dist-renderer/**/*",
+      "资源/**/*",
+      "!资源/图标-[0-9]*.png",
+      "!资源/图标-原始-神识.png",
+      "!资源/*.py",
+      "!资源/whisper/**/*",
+      "package.json",
+      {
+        "from": "node_modules/call-bind-apply-helpers",
+        "to": "node_modules/call-bind-apply-helpers",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "node_modules/es-abstract-get",
+        "to": "node_modules/es-abstract-get",
+        "filter": [
+          "**/*"
+        ]
+      },
+      "node_modules/**/*",
+      "!node_modules/@node-llama-cpp/win-arm64/**/*",
+      "!node_modules/@node-llama-cpp/win-x64-cuda/**/*",
+      "!node_modules/@node-llama-cpp/win-x64-cuda-ext/**/*",
+      "!node_modules/node-llama-cpp/llama/gitRelease.bundle",
+      "!node_modules/node-llama-cpp/llama/addon/**/*",
+      "!node_modules/node-llama-cpp/llama/CMakeLists.txt",
+      "!node_modules/node-llama-cpp/llama/cmake/**/*",
+      "!node_modules/node-llama-cpp/llama/grammars/**/*",
+      "!node_modules/node-llama-cpp/llama/patches/**/*",
+      "!node_modules/node-llama-cpp/llama/profiles/**/*",
+      "!node_modules/node-llama-cpp/llama/toolchains/**/*",
+      "!node_modules/node-llama-cpp/llama/xpack/**/*",
+      "!node_modules/node-llama-cpp/llama/.clang-format",
+      "!node_modules/node-llama-cpp/dist/**/*.map",
+      "!node_modules/better-sqlite3/build/Release/obj/**/*",
+      "!node_modules/better-sqlite3/build/Release/*.iobj",
+      "!node_modules/better-sqlite3/build/Release/*.ipdb",
+      "!node_modules/better-sqlite3/build/Release/*.pdb",
+      "!node_modules/better-sqlite3/build/Release/*.lib",
+      "!node_modules/better-sqlite3/build/Release/test_extension.*",
+      "!node_modules/better-sqlite3/build/deps/**/*",
+      "!node_modules/better-sqlite3/deps/**/*",
+      "!node_modules/better-sqlite3/src/**/*",
+      "!node_modules/**/*.map",
+      "!node_modules/**/*.d.ts",
+      "!node_modules/**/*.md",
+      "!node_modules/**/test/**/*",
+      "!node_modules/**/tests/**/*",
+      "!node_modules/**/__tests__/**/*",
+      "!node_modules/**/example/**/*",
+      "!node_modules/**/examples/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "技能模板",
+        "to": "技能模板"
+      },
+      {
+        "from": "资源/whisper",
+        "to": "whisper",
+        "filter": [
+          "**/*.exe",
+          "**/*.dll"
+        ]
+      },
+      {
+        "from": "资源/定时常驻.js",
+        "to": "定时常驻.js"
+      },
+      {
+        "from": "资源/沙箱",
+        "to": "沙箱",
+        "filter": [
+          "沙箱启动器.exe"
+        ]
+      },
+      {
+        "from": "网关/target/release/xiaom-gateway.exe",
+        "to": "网关/xiaom-gateway.exe"
+      },
+      {
+        "from": "网关/python",
+        "to": "网关/python"
+      },
+      {
+        "from": "资源/语法",
+        "to": "语法",
+        "filter": [
+          "*.wasm"
+        ]
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/@grpc/**/*",
+      "node_modules/@js-sdsl/**/*",
+      "node_modules/better-sqlite3/**/*",
+      "node_modules/node-llama-cpp/**/*",
+      "node_modules/@node-llama-cpp/**/*",
+      "node_modules/ws/**/*",
+      "node_modules/web-tree-sitter/**/*"
+    ],
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "资源/图标.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "神识",
+      "include": "资源/安装保留数据.nsh"
+    }
+  }
+}

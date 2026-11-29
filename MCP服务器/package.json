@@ -1,0 +1,9 @@
+{
+  "name": "xiaom-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "神识本机 MCP 文件服务器依赖",
+  "dependencies": {
+    "@modelcontextprotocol/server-filesystem": "^2026.8.31"
+  }
+}

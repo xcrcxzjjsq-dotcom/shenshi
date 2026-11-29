@@ -1,0 +1,466 @@
+import crypto from 'node:crypto'
+import { 获取数据库 } from './数据库'
+import { 读取智能体事件, 读取智能体权限, 读取智能体检查点 } from '../智能体/账本'
+import type { 智能体事件, 智能体权限决策记录, 智能体检查点 } from '../../共享/智能体'
+
+const 本进程任务者 = `pid-${process.pid}`
+export const 任务运行失效毫秒 = 2 * 60_000
+export const 任务心跳间隔 = 30_000
+
+export interface 任务计划项 {
+  步骤: string
+  状态: 'pending' | 'in_progress' | 'completed' | 'failed'
+  验收?: string
+}
+
+export interface 任务步骤记录 {
+  id: string
+  runId: string
+  seq: number
+  title: string
+  tool: string
+  status: string
+  input: string
+  result: string
+  error: string
+  attempt: number
+  startedAt: number
+  endedAt: number
+}
+
+export interface 任务产物记录 {
+  id: string
+  runId: string
+  stepId: string
+  kind: string
+  path: string
+  size: number
+  createdAt: number
+}
+
+export interface 任务运行记录 {
+  id: string
+  conversationId: string
+  conversationTitle: string
+  goal: string
+  status: string
+  plan: 任务计划项[]
+  summary: string
+  model: string
+  startedAt: number
+  endedAt: number
+  stepsCount: number
+  failedSteps: number
+  artifactsCount: number
+  steps?: 任务步骤记录[]
+  artifacts?: 任务产物记录[]
+  permissions?: 智能体权限决策记录[]
+  agentEvents?: 智能体事件[]
+  checkpoint?: 智能体检查点 | null
+}
+
+export interface 任务产物总览项 {
+  id: string
+  runId: string
+  conversationId: string
+  conversationTitle: string
+  goal: string
+  status: string
+  kind: string
+  path: string
+  size: number
+  createdAt: number
+}
+
+export interface 任务统计 {
+  total: number
+  success: number
+  failed: number
+  stopped: number
+  running: number
+  successRate: number
+  avgDurationMs: number
+}
+
+function 连接() {
+  return 获取数据库()
+}
+
+function 解析计划(文本: string): 任务计划项[] {
+  try {
+    const 原值 = JSON.parse(文本 || '[]') as unknown
+    if (!Array.isArray(原值)) return []
+    return 原值
+      .map((项) => {
+        const 记录 = 项 as Record<string, unknown>
+        const 状态 = String(记录.状态 || 记录.status || 'pending')
+        return {
+          步骤: String(记录.步骤 || 记录.step || '').slice(0, 300),
+          状态: (['pending', 'in_progress', 'completed', 'failed'].includes(状态) ? 状态 : 'pending') as 任务计划项['状态'],
+          验收: String(记录.验收 || 记录.done_when || '').slice(0, 300)
+        }
+      })
+      .filter((项) => 项.步骤)
+      .slice(0, 12)
+  } catch {
+    return []
+  }
+}
+
+export function 开始任务(输入: { id?: string; conversationId: string; goal: string; model?: string }): 任务运行记录 {
+  const id = 输入.id || crypto.randomUUID()
+  const 现在 = Date.now()
+  连接()
+    .prepare(
+      `INSERT INTO 任务运行表
+       (id, conversation_id, goal, status, plan_json, summary, model, started_at, ended_at,
+        steps_count, failed_steps, artifacts_count, run_owner, heartbeat_at)
+       VALUES (?, ?, ?, '运行中', '[]', '', ?, ?, 0, 0, 0, 0, ?, ?)`
+    )
+    .run(id, 输入.conversationId, 输入.goal.slice(0, 4000), 输入.model || '', 现在, 本进程任务者, 现在)
+  return 取任务(id)!
+}
+
+export function 更新任务计划(runId: string, 计划: 任务计划项[]): void {
+  连接()
+    .prepare('UPDATE 任务运行表 SET plan_json = ? WHERE id = ?')
+    .run(JSON.stringify(计划.slice(0, 12)), runId)
+}
+
+export function 开始步骤(输入: {
+  id?: string
+  runId: string
+  seq: number
+  title: string
+  tool?: string
+  input?: string
+  attempt?: number
+}): 任务步骤记录 {
+  const id = 输入.id || crypto.randomUUID()
+  const 现在 = Date.now()
+  const 连接值 = 连接()
+  连接值
+    .prepare(
+      `INSERT INTO 任务步骤表 (id, run_id, seq, title, tool, status, input_summary, result_summary, error, attempt, started_at, ended_at)
+       VALUES (?, ?, ?, ?, ?, '运行中', ?, '', '', ?, ?, 0)`
+    )
+    .run(
+      id,
+      输入.runId,
+      输入.seq,
+      输入.title.slice(0, 200),
+      (输入.tool || '').slice(0, 80),
+      (输入.input || '').slice(0, 1400),
+      Math.max(1, 输入.attempt || 1),
+      现在
+    )
+  连接值.prepare('UPDATE 任务运行表 SET steps_count = steps_count + 1 WHERE id = ?').run(输入.runId)
+  return 取步骤(id)!
+}
+
+export function 取步骤(id: string): 任务步骤记录 | null {
+  const 行 = 连接()
+    .prepare(
+      `SELECT id, run_id, seq, title, tool, status, input_summary, result_summary, error, attempt, started_at, ended_at
+       FROM 任务步骤表 WHERE id = ?`
+    )
+    .get(id) as Record<string, unknown> | undefined
+  if (!行) return null
+  return {
+    id: String(行.id),
+    runId: String(行.run_id),
+    seq: Number(行.seq) || 0,
+    title: String(行.title || ''),
+    tool: String(行.tool || ''),
+    status: String(行.status || ''),
+    input: String(行.input_summary || ''),
+    result: String(行.result_summary || ''),
+    error: String(行.error || ''),
+    attempt: Number(行.attempt) || 1,
+    startedAt: Number(行.started_at) || 0,
+    endedAt: Number(行.ended_at) || 0
+  }
+}
+
+export function 结束步骤(输入: {
+  id: string
+  ok: boolean
+  result?: string
+  error?: string
+}): void {
+  const 连接值 = 连接()
+  const 更新 = 连接值
+    .prepare(
+      'UPDATE 任务步骤表 SET status = ?, result_summary = ?, error = ?, ended_at = ? WHERE id = ? AND ended_at = 0'
+    )
+    .run(
+      输入.ok ? '成功' : '失败',
+      (输入.result || '').slice(0, 1600),
+      (输入.error || '').slice(0, 1200),
+      Date.now(),
+      输入.id
+    )
+  if (!输入.ok && Number(更新.changes) > 0) {
+    连接值
+      .prepare(
+        'UPDATE 任务运行表 SET failed_steps = failed_steps + 1 WHERE id = (SELECT run_id FROM 任务步骤表 WHERE id = ?)'
+      )
+      .run(输入.id)
+  }
+}
+
+export function 记录任务产物(input: {
+  runId: string
+  stepId?: string
+  kind?: string
+  path: string
+  size?: number
+}): 任务产物记录 | null {
+  const 路径 = String(input.path || '').trim()
+  if (!路径) return null
+  const id = crypto.randomUUID()
+  const 现在 = Date.now()
+  const 连接值 = 连接()
+  const 结果 = 连接值
+    .prepare('INSERT INTO 任务产物表 (id, run_id, step_id, kind, path, size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(id, input.runId, input.stepId || '', input.kind || '文件', 路径, Math.max(0, input.size || 0), 现在)
+  if (!结果.changes) return null
+  连接值.prepare('UPDATE 任务运行表 SET artifacts_count = artifacts_count + 1 WHERE id = ?').run(input.runId)
+  return { id, runId: input.runId, stepId: input.stepId || '', kind: input.kind || '文件', path: 路径, size: input.size || 0, createdAt: 现在 }
+}
+
+export function 删除任务(id: string): void {
+  const 连接值 = 连接()
+  连接值.prepare('DELETE FROM 任务产物表 WHERE run_id = ?').run(id)
+  连接值.prepare('DELETE FROM 任务步骤表 WHERE run_id = ?').run(id)
+  连接值.prepare('DELETE FROM 任务运行表 WHERE id = ?').run(id)
+}
+
+export function 结束任务(runId: string, status: string, summary = ''): void {  const 现在 = Date.now()
+  连接()
+    .prepare('UPDATE 任务运行表 SET status = ?, summary = ?, ended_at = ?, run_owner = \'\', heartbeat_at = 0 WHERE id = ?')
+    .run(status, summary.slice(0, 2000), 现在, runId)
+}
+
+/** 长任务运行期间续命；前台启动收尾时只回收心跳失效的 run */
+export function 刷新任务心跳(runId: string): boolean {
+  const 结果 = 连接()
+    .prepare(
+      "UPDATE 任务运行表 SET heartbeat_at = ? WHERE id = ? AND status = '运行中' AND ended_at = 0"
+    )
+    .run(Date.now(), String(runId || ''))
+  return 结果.changes > 0
+}
+
+export function 任务列表(limit = 40): 任务运行记录[] {  const 行 = 连接()
+    .prepare(
+      `SELECT r.*, COALESCE(c.title, '') AS conversation_title
+       FROM 任务运行表 r
+       LEFT JOIN duihua.会话表 c ON c.id = r.conversation_id
+       ORDER BY r.started_at DESC
+       LIMIT ?`
+    )
+    .all(Math.max(1, Math.min(100, limit))) as Array<Record<string, unknown>>
+  return 行.map((项) => 映射任务(项))
+}
+
+/** 按会话取最近任务：运行树只关心当前会话，不能拿全局最近 N 条去筛（会误判「没有执行记录」） */
+export function 会话任务列表(conversationId: string, limit = 20): 任务运行记录[] {
+  const 会话 = String(conversationId || '').trim()
+  if (!会话) return []
+  const 行 = 连接()
+    .prepare(
+      `SELECT r.*, COALESCE(c.title, '') AS conversation_title
+       FROM 任务运行表 r
+       LEFT JOIN duihua.会话表 c ON c.id = r.conversation_id
+       WHERE r.conversation_id = ?
+       ORDER BY r.started_at DESC
+       LIMIT ?`
+    )
+    .all(会话, Math.max(1, Math.min(100, limit))) as Array<Record<string, unknown>>
+  return 行.map((项) => 映射任务(项))
+}
+
+export function 取任务(id: string): 任务运行记录 | null {
+  const 行 = 连接()
+    .prepare(
+      `SELECT r.*, COALESCE(c.title, '') AS conversation_title
+       FROM 任务运行表 r
+       LEFT JOIN duihua.会话表 c ON c.id = r.conversation_id
+       WHERE r.id = ?`
+    )
+    .get(id) as Record<string, unknown> | undefined
+  if (!行) return null
+  const 任务 = 映射任务(行)
+  任务.steps = 任务步骤(id)
+  任务.artifacts = 任务产物(id)
+  try {
+    任务.permissions = 读取智能体权限(id, 200)
+    任务.agentEvents = 读取智能体事件(id, 400)
+    任务.checkpoint = 读取智能体检查点(id)
+  } catch {
+    // 账本表缺失或读取失败时，任务详情仍要返回任务步骤与产物
+    任务.permissions = []
+    任务.agentEvents = []
+    任务.checkpoint = null
+  }
+  return 任务
+}
+
+export function 任务步骤(runId: string): 任务步骤记录[] {
+  const 行 = 连接()
+    .prepare(
+      `SELECT id, run_id, seq, title, tool, status, input_summary, result_summary, error, attempt, started_at, ended_at
+       FROM 任务步骤表 WHERE run_id = ? ORDER BY seq ASC, started_at ASC`
+    )
+    .all(runId) as Array<Record<string, unknown>>
+  return 行.map((项) => ({
+    id: String(项.id),
+    runId: String(项.run_id),
+    seq: Number(项.seq) || 0,
+    title: String(项.title || ''),
+    tool: String(项.tool || ''),
+    status: String(项.status || ''),
+    input: String(项.input_summary || ''),
+    result: String(项.result_summary || ''),
+    error: String(项.error || ''),
+    attempt: Number(项.attempt) || 1,
+    startedAt: Number(项.started_at) || 0,
+    endedAt: Number(项.ended_at) || 0
+  }))
+}
+
+export function 任务产物(runId: string): 任务产物记录[] {
+  const 行 = 连接()
+    .prepare(
+      'SELECT id, run_id, step_id, kind, path, size, created_at FROM 任务产物表 WHERE run_id = ? ORDER BY created_at ASC'
+    )
+    .all(runId) as Array<Record<string, unknown>>
+  return 行.map((项) => ({
+    id: String(项.id),
+    runId: String(项.run_id),
+    stepId: String(项.step_id || ''),
+    kind: String(项.kind || '文件'),
+    path: String(项.path || ''),
+    size: Number(项.size) || 0,
+    createdAt: Number(项.created_at) || 0
+  }))
+}
+
+export function 任务产物总览(limit = 200): 任务产物总览项[] {
+  const 行 = 连接()
+    .prepare(
+      `SELECT a.id, a.run_id, a.kind, a.path, a.size, a.created_at,
+              r.conversation_id, r.goal, r.status,
+              COALESCE(c.title, '') AS conversation_title
+       FROM 任务产物表 a
+       INNER JOIN 任务运行表 r ON r.id = a.run_id
+       LEFT JOIN duihua.会话表 c ON c.id = r.conversation_id
+       ORDER BY a.created_at DESC
+       LIMIT ?`
+    )
+    .all(Math.max(1, Math.min(500, limit))) as Array<Record<string, unknown>>
+  return 行.map((项) => ({
+    id: String(项.id),
+    runId: String(项.run_id),
+    conversationId: String(项.conversation_id || ''),
+    conversationTitle: String(项.conversation_title || ''),
+    goal: String(项.goal || ''),
+    status: String(项.status || ''),
+    kind: String(项.kind || '文件'),
+    path: String(项.path || ''),
+    size: Number(项.size) || 0,
+    createdAt: Number(项.created_at) || 0
+  }))
+}
+
+export function 任务统计(): 任务统计 {
+  const 行 = 连接()
+    .prepare(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN status = '成功' THEN 1 ELSE 0 END) AS success,
+              SUM(CASE WHEN status = '失败' THEN 1 ELSE 0 END) AS failed,
+              SUM(CASE WHEN status = '已停止' THEN 1 ELSE 0 END) AS stopped,
+              SUM(CASE WHEN status = '运行中' THEN 1 ELSE 0 END) AS running,
+              AVG(CASE WHEN ended_at > 0 AND status = '成功' THEN ended_at - started_at END) AS avg_ms
+       FROM 任务运行表`
+    )
+    .get() as Record<string, unknown>
+  const total = Number(行?.total) || 0
+  const success = Number(行?.success) || 0
+  const failed = Number(行?.failed) || 0
+  const stopped = Number(行?.stopped) || 0
+  const running = Number(行?.running) || 0
+  return {
+    total,
+    success,
+    failed,
+    stopped,
+    running,
+    successRate: total > 0 ? Math.round((success / total) * 1000) / 10 : 0,
+    avgDurationMs: Math.round(Number(行?.avg_ms) || 0)
+  }
+}
+
+/** 标记上次异常退出后仍停在「运行中」且心跳已失效的任务，避免界面永远显示正在跑 */
+export function 收尾遗留任务(): number {
+  const 现在 = Date.now()
+  const 失效点 = 现在 - 任务运行失效毫秒
+  const 库 = 连接()
+  const 行 = 库
+    .prepare(
+      `SELECT id FROM 任务运行表
+       WHERE status = '运行中' AND ended_at = 0
+         AND (heartbeat_at = 0 OR heartbeat_at < ?)`
+    )
+    .all(失效点) as Array<{ id: string }>
+  if (行.length === 0) return 0
+  const 事务 = 库.transaction(() => {
+    let 数量 = 0
+    for (const 项 of 行) {
+      const 更新 = 库
+        .prepare(
+          `UPDATE 任务运行表 SET status = '已中断', ended_at = ?, run_owner = '', heartbeat_at = 0,
+            failed_steps = (SELECT COUNT(*) FROM 任务步骤表 WHERE run_id = ? AND status = '失败')
+           WHERE id = ? AND status = '运行中' AND ended_at = 0
+             AND (heartbeat_at = 0 OR heartbeat_at < ?)`
+        )
+        .run(现在, 项.id, 项.id, 失效点)
+      if (Number(更新.changes) > 0) {
+        库
+          .prepare(
+            `UPDATE 任务步骤表 SET status = '失败', error = ?, ended_at = ?
+             WHERE run_id = ? AND status = '运行中' AND ended_at = 0`
+          )
+          .run('任务异常中断，未正常结束步骤', 现在, 项.id)
+        库
+          .prepare(
+            `UPDATE 任务运行表 SET failed_steps = (SELECT COUNT(*) FROM 任务步骤表 WHERE run_id = ? AND status = '失败')
+             WHERE id = ?`
+          )
+          .run(项.id, 项.id)
+        数量 += 1
+      }
+    }
+    return 数量
+  })
+  return 事务()
+}
+
+function 映射任务(项: Record<string, unknown>): 任务运行记录 {
+  return {
+    id: String(项.id),
+    conversationId: String(项.conversation_id || ''),
+    conversationTitle: String(项.conversation_title || ''),
+    goal: String(项.goal || ''),
+    status: String(项.status || ''),
+    plan: 解析计划(String(项.plan_json || '[]')),
+    summary: String(项.summary || ''),
+    model: String(项.model || ''),
+    startedAt: Number(项.started_at) || 0,
+    endedAt: Number(项.ended_at) || 0,
+    stepsCount: Number(项.steps_count) || 0,
+    failedSteps: Number(项.failed_steps) || 0,
+    artifactsCount: Number(项.artifacts_count) || 0
+  }
+}

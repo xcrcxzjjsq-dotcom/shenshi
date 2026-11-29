@@ -1,0 +1,33 @@
+import { BrowserWindow, Notification } from 'electron'
+import { 读取设置 } from './数据层/设置仓库'
+
+export type 通知分类 = keyof ReturnType<typeof 读取设置>['开放爪']['常规']['通知分类']
+
+/** 按神识 的通知设置弹出真实系统通知；与任何网关实现无关。 */
+export function 发送分类通知(分类: 通知分类, 标题: string, 正文: string): { ok: boolean; message: string } {
+  const 设置 = 读取设置()
+  if (!设置.开放爪.常规.显示通知) return { ok: false, message: '系统通知总开关已关闭' }
+  if (!设置.开放爪.常规.通知分类[分类]) return { ok: false, message: `通知分类「${分类}」已关闭` }
+  const 声音 = 设置.开放爪.常规.通知声音
+  try {
+    const 通知 = new Notification({
+      title: 标题,
+      body: 正文,
+      // 默认音交给系统；自定义三种音由渲染层播放，避免和系统音叠在一起
+      silent: 声音 !== '默认'
+    })
+    通知.show()
+    if (声音 !== '默认' && 声音 !== '关闭') {
+      for (const 窗 of BrowserWindow.getAllWindows()) {
+        try {
+          窗.webContents.send('通知:声音', 声音)
+        } catch {
+          // 窗口正在销毁时跳过
+        }
+      }
+    }
+    return { ok: true, message: `已按「${分类}」分类弹出系统通知` }
+  } catch (错误) {
+    return { ok: false, message: 错误 instanceof Error ? 错误.message : String(错误) }
+  }
+}

@@ -1,0 +1,612 @@
+import { 广播, 广播全部, 频道 } from '../事件总线'
+import { 最近消息 } from '../数据层/消息仓库'
+import { 创建影子会话, 销毁影子会话 } from '../智能体/子智能体'
+import { 列出专家个性 } from './专家个性库'
+import { 追加专家团运行记录 } from './专家团运行库'
+import { 取专家只读工具名 } from '../工具/注册'
+import type { 专家个性信息, 专家团信息, 专家团成员记录, 专家团运行记录 } from '../../共享/类型'
+
+export interface 专家团预审结果 {
+  段: string
+  团队: 专家团信息
+  成员数: number
+  失败数: number
+}
+
+interface 单专家结果 {
+  id: string
+  名称: string
+  角色: '成员' | '替补' | '团长'
+  ok: boolean
+  摘要: string
+  耗时ms: number
+  工具数?: number
+  工具列表?: string[]
+  tokens?: number
+  错误?: string
+}
+
+interface 团队用量账 {
+  token上限: number
+  已用: number
+  估算: boolean
+  超限: boolean
+  停止者们: Set<() => void>
+}
+
+function 创建团队用量(token上限: number): 团队用量账 {
+  return { token上限, 已用: 0, 估算: false, 超限: false, 停止者们: new Set() }
+}
+
+/** 预算一旦到线就停掉所有正在跑的专家；同一时刻只触发一次 */
+function 触发Token超限(账: 团队用量账): void {
+  if (账.超限) return
+  账.超限 = true
+  const 停止们 = [...账.停止者们]
+  账.停止者们.clear()
+  for (const 停 of 停止们) {
+    try {
+      停()
+    } catch {
+      // 单个中止失败不能拖住其他专家
+    }
+  }
+}
+
+/** 返回注销函数；注册时若已经超限，立即中止当前专家 */
+function 挂Token停止(账: 团队用量账, 停: () => void): () => void {
+  if (账.超限) {
+    停()
+    return () => undefined
+  }
+  账.停止者们.add(停)
+  return () => {
+    账.停止者们.delete(停)
+  }
+}
+
+/** 只累加正向增量，重试回退造成的用量回撤不回冲团队已用量 */
+function 记团队用量(账: 团队用量账, 增量: number, 估算: boolean): void {
+  if (增量 > 0) 账.已用 += 增量
+  if (估算) 账.估算 = true
+  if (账.token上限 > 0 && 账.已用 >= 账.token上限) 触发Token超限(账)
+}
+
+function Token已耗尽(账: 团队用量账): boolean {
+  return 账.超限 || (账.token上限 > 0 && 账.已用 >= 账.token上限)
+}
+
+function 专家提示(专家: 专家个性信息): string {
+  const 正文 = String(专家.提示词 || '').trim() || String(专家.描述 || '').trim()
+  return 正文 || `你是「${专家.名称}」，请从你的专业角度给出可执行意见。`
+}
+
+function 转成记录(项: 单专家结果): 专家团成员记录 {
+  return {
+    专家id: 项.id,
+    名称: 项.名称,
+    角色: 项.角色,
+    成功: 项.ok,
+    摘要: 项.摘要,
+    耗时ms: 项.耗时ms,
+    工具数: 项.工具数 ?? 0,
+    工具列表: 项.工具列表 ?? [],
+    tokens: 项.tokens ?? 0,
+    错误: 项.错误
+  }
+}
+
+function 预算耗尽结果(
+  专家: 专家个性信息,
+  角色: '成员' | '替补' | '团长',
+  原因: '时长' | 'token' = '时长'
+): 单专家结果 {
+  const 说明 = 原因 === 'token' ? '团队 token 预算已耗尽' : '团队总时长预算已耗尽'
+  return {
+    id: 专家.id,
+    名称: 专家.名称,
+    角色,
+    ok: false,
+    摘要: 原因 === 'token' ? `${说明}，未启动` : `${说明}，未在截止前启动`,
+    耗时ms: 0,
+    工具数: 0,
+    tokens: 0,
+    错误: 说明
+  }
+}
+
+/** 团队总开关关闭时谁都没有工具；未配置名单视为全员，空名单视为全无 */
+function 可查证(团队: 专家团信息, 专家id: string): boolean {
+  if (!团队.允许只读工具) return false
+  const 名单 = 团队.工具成员ids
+  return !名单 || 名单.includes(专家id)
+}
+
+/** 该专家本轮实际能用的工具名；逐成员分配优先，未配置时兼容旧的团队级名单 */
+function 可工具名单(团队: 专家团信息, 专家id: string): string[] {
+  if (!团队.允许只读工具) return []
+  const 全部 = 取专家只读工具名()
+  const 分配 = 团队.工具分配
+  if (分配) {
+    const 名单 = 分配[专家id]
+    return Array.isArray(名单) ? 名单.filter((名称) => 全部.includes(名称)) : []
+  }
+  if (!可查证(团队, 专家id)) return []
+  const 名单 = 团队.允许工具ids
+  if (!名单) return 全部
+  return 名单.filter((名称) => 全部.includes(名称))
+}
+
+function 工具范围文本(团队: 专家团信息, 专家们: Map<string, 专家个性信息>): string {
+  if (!团队.允许只读工具) return '不调用'
+  if (团队.工具分配) {
+    const 团队ids = [团队.团长id, ...团队.成员ids, ...(团队.替补ids ?? [])].filter(Boolean)
+    const 有工具 = 团队ids.filter((id) => (团队.工具分配?.[id] ?? []).length > 0).length
+    return `逐成员 ${有工具}/${团队ids.length} 位`
+  }
+  const 数量 = 团队.允许工具ids ? 团队.允许工具ids.length : 取专家只读工具名().length
+  const 成员 = !团队.工具成员ids
+    ? '全部'
+    : 团队.工具成员ids.length === 0
+      ? '未指定成员'
+      : 团队.工具成员ids.map((id) => 专家们.get(id)?.名称 || id).join('、')
+  return `只读 ${数量} 项（${成员}）`
+}
+
+async function 问一位(
+  专家: 专家个性信息,
+  任务: string,
+  前序: string,
+  信号: AbortSignal | undefined,
+  超时秒: number,
+  角色: '成员' | '替补' | '团长',
+  预算截止: number,
+  工具白名单: string[],
+  团队用量: 团队用量账
+): Promise<单专家结果> {
+  const 开始 = Date.now()
+  const 剩余ms = 预算截止 - 开始
+  if (Token已耗尽(团队用量)) {
+    return 预算耗尽结果(专家, 角色, 'token')
+  }
+  if (剩余ms <= 0) {
+    return {
+      id: 专家.id,
+      名称: 专家.名称,
+      角色,
+      ok: false,
+      摘要: '团队预算已耗尽，未启动本轮',
+      耗时ms: 0,
+      工具数: 0,
+      tokens: 0,
+      错误: '团队预算已耗尽'
+    }
+  }
+  const 会话 = 创建影子会话(`专家团:${专家.名称}`.slice(0, 60), '只读')
+  const 允许工具 = 工具白名单.length > 0
+  const 工具说明 = 允许工具
+    ? `本轮只能调用这些只读工具：${工具白名单.join('、')}；不得写文件、改配置、执行命令，也不得声称做过未做的操作。`
+    : '本轮只给专业意见，不执行工具、不改文件、不编造事实。'
+  const 提示 = [
+    `你是专家团${角色 === '团长' ? '团长' : '成员'}「${专家.名称}」。${工具说明}`,
+    `你的专长设定：\n${专家提示(专家)}`,
+    `用户这件事：\n${任务}`,
+    前序 ? `前面成员已经给出的意见（可以参考、指出分歧，不要重复复述）：\n${前序}` : '',
+    '请用不超过 300 字给出：1）你的判断；2）依据或风险；3）建议下一步。'
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+
+  const 本地 = new AbortController()
+  let 超时 = false
+  let 预算耗尽 = false
+  let token耗尽 = false
+  let 有精确用量 = false
+  let 已报token = 0
+  const 注销Token停止 = 挂Token停止(团队用量, () => {
+    token耗尽 = true
+    本地.abort()
+  })
+  const 本地上限ms = Math.min(Math.max(10, 超时秒) * 1000, 剩余ms)
+  const 跟随停止 = () => 本地.abort()
+  if (信号?.aborted) 本地.abort()
+  else 信号?.addEventListener('abort', 跟随停止, { once: true })
+  const 计时 = setTimeout(() => {
+    超时 = true
+    预算耗尽 = 剩余ms < Math.max(10, 超时秒) * 1000
+    本地.abort()
+  }, 本地上限ms)
+
+  try {
+    const { 运行对话 } = await import('../模型/代理循环')
+    let 错误信息 = ''
+    await 运行对话(
+      { conversationId: 会话.id, text: 提示, attachments: [] },
+      {
+        执行模式: 允许工具 ? '自动' : '问答',
+        外部信号: 本地.signal,
+        工具白名单: 工具白名单,
+        用量回调: (用量) => {
+          const 总 = Math.max(0, Math.round(Number(用量.总tokens) || 0))
+          if (总 > 0) {
+            有精确用量 = true
+            已报token += 总
+            记团队用量(团队用量, 总, false)
+          }
+        },
+        最终用量回调: (用量) => {
+          if (有精确用量) return
+          const 总 = Math.max(0, Math.round(Number(用量.总tokens) || 0))
+          if (总 > 已报token) {
+            const 增量 = 总 - 已报token
+            已报token = 总
+            记团队用量(团队用量, 增量, true)
+          }
+        },
+        错误回调: (信息: string) => {
+          错误信息 = 信息
+        }
+      }
+    )
+    const 最近 = 最近消息(会话.id, 30)
+    const 工具消息 = 最近.filter((项) => 项.role === 'tool')
+    const 工具数 = 工具消息.length
+    const 工具被拒 = 工具消息.some((项) => String(项.content || '').trim().startsWith('⛔'))
+    const 工具列表 = [
+      ...new Set(
+        工具消息
+          .map((项) => 项.toolName)
+          .filter((名称): 名称 is string => Boolean(名称))
+      )
+    ]
+    const 答复 = 最近
+      .filter((项) => 项.role === 'assistant' && String(项.content || '').trim())
+      .pop()
+    const 摘要 = String(答复?.content || '').replace(/\s+/g, ' ').trim().slice(0, 600)
+    const 是错误正文 = 摘要.includes('本轮生成失败') || 摘要.includes('本轮不标记成功')
+    if (摘要 && !错误信息 && !是错误正文 && !超时 && !信号?.aborted && !工具被拒) {
+      return { id: 专家.id, 名称: 专家.名称, 角色, ok: true, 摘要, 耗时ms: Date.now() - 开始, 工具数, 工具列表, tokens: 已报token }
+    }
+    const 原因 = token耗尽
+      ? '团队 token 预算耗尽'
+      : 超时
+        ? 预算耗尽
+          ? '团队总时长预算耗尽'
+          : `超时（${超时秒}s）`
+        : 工具被拒
+          ? '工具调用未获授权或已失败'
+          : 错误信息 || (信号?.aborted ? '已停止' : 摘要 ? '模型返回失败正文' : '没有给出意见')
+    return {
+      id: 专家.id,
+      名称: 专家.名称,
+      角色,
+      ok: false,
+      摘要: 原因,
+      耗时ms: Date.now() - 开始,
+      工具数,
+      工具列表,
+      tokens: 已报token,
+      错误: 原因
+    }
+  } catch (错误) {
+    const 原因 = token耗尽
+      ? '团队 token 预算耗尽'
+      : 超时
+        ? 预算耗尽
+          ? '团队总时长预算耗尽'
+          : `超时（${超时秒}s）`
+        : 信号?.aborted
+          ? '已停止'
+          : `执行失败：${错误 instanceof Error ? 错误.message : String(错误)}`
+    return {
+      id: 专家.id,
+      名称: 专家.名称,
+      角色,
+      ok: false,
+      摘要: 原因,
+      耗时ms: Date.now() - 开始,
+      工具数: 0,
+      tokens: 已报token,
+      错误: 原因
+    }
+  } finally {
+    clearTimeout(计时)
+    注销Token停止()
+    信号?.removeEventListener('abort', 跟随停止)
+    销毁影子会话(会话.id)
+  }
+}
+
+/**
+ * 先问主成员；失败后按团队配置依次尝试未用过的替补。
+ * 返回主成员与实际用到的替补记录，主成员失败记录仍保留，避免把失败粉饰成成功。
+ */
+async function 问一位带替补(
+  专家: 专家个性信息,
+  任务: string,
+  前序: string,
+  信号: AbortSignal | undefined,
+  超时秒: number,
+  替补池: 专家个性信息[],
+  已用替补: Set<string>,
+  完成一位?: (项: 单专家结果) => void,
+  预算截止 = Date.now() + 180000,
+  可工具: (专家id: string) => string[] = () => [],
+  团队用量: 团队用量账 = 创建团队用量(0)
+): Promise<单专家结果[]> {
+  const 主 = await 问一位(专家, 任务, 前序, 信号, 超时秒, '成员', 预算截止, 可工具(专家.id), 团队用量)
+  完成一位?.(主)
+  const 结果 = [主]
+  if (主.ok) return 结果
+  for (const 替补 of 替补池) {
+    if (信号?.aborted) break
+    if (已用替补.has(替补.id)) continue
+    if (Token已耗尽(团队用量)) break
+    if (Date.now() >= 预算截止) break
+    已用替补.add(替补.id)
+    const 备用 = await 问一位(替补, 任务, 前序, 信号, 超时秒, '替补', 预算截止, 可工具(替补.id), 团队用量)
+    完成一位?.(备用)
+    结果.push(备用)
+    if (备用.ok) break
+  }
+  return 结果
+}
+
+/** 并行时最多同时问 3 位，避免一次打满模型并发 */
+async function 并行问(
+  专家们: 专家个性信息[],
+  任务: string,
+  信号: AbortSignal | undefined,
+  超时秒: number,
+  替补池: 专家个性信息[],
+  已用替补: Set<string>,
+  完成一位: (项: 单专家结果) => void,
+  预算截止: number,
+  可工具: (专家id: string) => string[],
+  团队用量: 团队用量账
+): Promise<单专家结果[]> {
+  const 席位 = new Map<string, 单专家结果[]>()
+  let 下一位 = 0
+  const 工人 = async () => {
+    while (下一位 < 专家们.length) {
+      if (信号?.aborted) return
+      if (Token已耗尽(团队用量)) {
+        const 当前 = 专家们[下一位]
+        下一位 += 1
+        const 跳过 = 预算耗尽结果(当前, '成员', 'token')
+        完成一位(跳过)
+        席位.set(当前.id, [跳过])
+        continue
+      }
+      if (Date.now() >= 预算截止) {
+        const 当前 = 专家们[下一位]
+        下一位 += 1
+        const 跳过 = 预算耗尽结果(当前, '成员')
+        完成一位(跳过)
+        席位.set(当前.id, [跳过])
+        continue
+      }
+      const 当前 = 专家们[下一位]
+      下一位 += 1
+      const 单项 = await 问一位带替补(当前, 任务, '', 信号, 超时秒, 替补池, 已用替补, 完成一位, 预算截止, 可工具, 团队用量)
+      席位.set(当前.id, 单项)
+    }
+  }
+  await Promise.all([工人(), 工人(), 工人()])
+  return 专家们.flatMap((专家) => 席位.get(专家.id) ?? [])
+}
+
+/**
+ * 在正文生成前先跑一轮专家团：
+ * 成员按串行/并行给意见；成员失败按配置用替补顶上；团长最后汇总。
+ * 本轮结果同时落一条运行记录，供设置页回看。
+ */
+export async function 运行专家团(
+  conversationId: string,
+  团队: 专家团信息,
+  任务: string,
+  信号?: AbortSignal
+): Promise<专家团预审结果> {
+  const 全部专家 = 列出专家个性().filter((项) => 项.类型 === '专家')
+  const 按id = new Map(全部专家.map((项) => [项.id, 项]))
+  const 团长 = 团队.团长id ? 按id.get(团队.团长id) : undefined
+  const 成员 = 团队.成员ids
+    .filter((id) => id !== 团队.团长id)
+    .map((id) => 按id.get(id))
+    .filter((项): 项 is 专家个性信息 => Boolean(项))
+  const 替补池 = (团队.替补ids ?? [])
+    .filter((id) => id !== 团队.团长id && !团队.成员ids.includes(id))
+    .map((id) => 按id.get(id))
+    .filter((项): 项 is 专家个性信息 => Boolean(项))
+  const 超时秒 = Math.max(10, Math.min(120, Number(团队.成员超时秒) || 45))
+  const 团队预算秒 = Math.max(30, Math.min(600, Number(团队.团队预算秒) || 180))
+  const token预算 = Math.max(0, Math.min(2_000_000, Math.round(Number(团队.团队Token预算) || 0)))
+  const 团队用量 = 创建团队用量(token预算)
+  const 允许工具 = Boolean(团队.允许只读工具)
+  const 可工具 = (专家id: string) => 可工具名单(团队, 专家id)
+  const 工具范围 = 工具范围文本(团队, 按id)
+  const 失败提示: string[] = []
+  if (团队.团长id && !团长) 失败提示.push(`团长 ${团队.团长id} 已不存在，本轮由主 Agent 汇总`)
+  if (成员.length === 0 && !团长) throw new Error('专家团没有可用成员；请先在设置 → 能力中心重新配置')
+
+  const 开始时间 = Date.now()
+  const 预算截止 = 开始时间 + 团队预算秒 * 1000
+  const 参与者: 专家团成员记录[] = []
+  let 记录状态: 专家团运行记录['状态'] = '完成'
+  let 结束说明 = ''
+  const 已用替补 = new Set<string>()
+
+  const 推一位 = (项: 单专家结果, 团队名: string) => {
+    参与者.push(转成记录(项))
+    广播(频道.聊天, {
+      type: '专家团',
+      conversationId,
+      阶段: 项.角色 === '团长' ? '团长' : '成员',
+      团队: 团队名,
+      成员: 项.名称,
+      角色: 项.角色,
+      成功: 项.ok,
+      摘要: 项.摘要,
+      耗时ms: 项.耗时ms
+    })
+  }
+
+  try {
+    广播(频道.聊天, {
+      type: '专家团',
+      conversationId,
+      阶段: '开始',
+      团队: 团队.名称,
+      编排: 团队.编排,
+      说明: `${团队.编排}${团长 ? `，团长 ${团长.名称}` : '，无团长'}，共 ${成员.length} 位成员；单人超时 ${超时秒}s，团队总预算 ${团队预算秒}s，Token 预算 ${token预算 > 0 ? token预算.toLocaleString('zh-CN') : '不限制'}，工具：${工具范围}${替补池.length ? `，替补 ${替补池.length} 位` : ''}`
+    })
+
+    let 成员结果: 单专家结果[] = []
+    if (团队.编排 === '串行' && 成员.length > 1) {
+      let 前序 = ''
+      for (const 专家 of 成员) {
+        if (信号?.aborted) throw new Error('已停止')
+        if (Token已耗尽(团队用量)) {
+          const 跳过 = 预算耗尽结果(专家, '成员', 'token')
+          推一位(跳过, 团队.名称)
+          成员结果.push(跳过)
+          失败提示.push(`${专家.名称}：团队 token 预算耗尽，未启动`)
+          continue
+        }
+        if (Date.now() >= 预算截止) {
+          const 跳过 = 预算耗尽结果(专家, '成员')
+          推一位(跳过, 团队.名称)
+          成员结果.push(跳过)
+          失败提示.push(`${专家.名称}：团队总时长预算耗尽，未启动`)
+          continue
+        }
+        const 单项组 = await 问一位带替补(专家, 任务, 前序, 信号, 超时秒, 替补池, 已用替补, (项) => {
+          推一位(项, 团队.名称)
+          if (项.ok) 前序 += `\n${项.名称}：${项.摘要}`
+        }, 预算截止, 可工具, 团队用量)
+        成员结果.push(...单项组)
+      }
+    } else if (成员.length) {
+      成员结果 = await 并行问(
+        成员,
+        任务,
+        信号,
+        超时秒,
+        替补池,
+        已用替补,
+        (单项) => {
+          推一位(单项, 团队.名称)
+        },
+        预算截止,
+        可工具,
+        团队用量
+      )
+    }
+
+    let 团长意见 = ''
+    let 团长成功 = true
+    if (团长) {
+      if (信号?.aborted) throw new Error('已停止')
+      const 前序 = 成员结果
+        .filter((项) => 项.ok)
+        .map((项) => `${项.名称}：${项.摘要}`)
+        .join('\n')
+      const 汇总 = await 问一位(
+        团长,
+        [
+          任务,
+          '',
+          '以下是成员意见，请作为团长做最后汇总：',
+          前序 || '（成员尚未给出意见）',
+          '',
+          '要求：先给统一结论，再列成员之间的分歧或遗漏，最后给按优先级排序的下一步。不要逐条复述。'
+        ].join('\n'),
+        '',
+        信号,
+        超时秒,
+        '团长',
+        预算截止,
+        可工具(团长.id),
+        团队用量
+      )
+      团长成功 = 汇总.ok
+      团长意见 = 汇总.摘要
+      if (!汇总.ok && 汇总.错误 === '团队 token 预算耗尽') 失败提示.push(`团长 ${团长.名称}：团队 token 预算耗尽，未启动`)
+      推一位(汇总, 团队.名称)
+    }
+
+    const 成功成员 = 成员结果.filter((项) => 项.ok)
+    const 成员段 = 成员结果
+      .map((项) => `### ${项.名称}${项.角色 === '替补' ? '（替补）' : ''}${项.ok ? '' : '（失败）'}\n${项.摘要}`)
+      .join('\n\n')
+    const 段 = [
+      '## 本轮专家团预审结果',
+      `团队：${团队.名称}（${团队.编排}）`,
+      成员段,
+      团长意见 ? `### 团长汇总${团长 ? `（${团长.名称}）` : ''}${团长成功 ? '' : '（失败）'}\n${团长意见}` : '',
+      成员结果.some((项) => 项.角色 === '替补') ? '说明：有正式成员失败，已按配置启用替补；失败记录保留在意见卡里。' : '',
+      失败提示.join('\n'),
+      '主 Agent 要求：把上面的意见综合成一份回答；先给最终结论，再列关键分歧和风险，不要逐位复述，也不要声称你亲自执行了专家没做的事。'
+    ]
+      .filter(Boolean)
+      .join('\n\n')
+
+    const 失败参与者 = 参与者.filter((项) => !项.成功).length
+    const 状态: 专家团运行记录['状态'] =
+      参与者.length === 0 ? '失败' : 失败参与者 === 参与者.length ? '失败' : 失败参与者 ? '部分失败' : '完成'
+    记录状态 = 状态
+    结束说明 = `已收齐 ${成功成员.length} 位成员意见${团长 ? (团长成功 ? '和团长汇总' : '，团长汇总失败') : ''}${失败参与者 ? `；${失败参与者} 条失败记录` : ''}`
+    广播(频道.聊天, {
+      type: '专家团',
+      conversationId,
+      阶段: '完成',
+      团队: 团队.名称,
+      说明: 结束说明
+    })
+
+    return {
+      段,
+      团队,
+      成员数: 成功成员.length,
+      失败数: 失败参与者
+    }
+  } catch (错误) {
+    记录状态 = 信号?.aborted ? '中止' : '失败'
+    const 原因 = 错误 instanceof Error ? 错误.message : String(错误)
+    结束说明 = 信号?.aborted ? `已中止：${原因}` : `失败：${原因}`
+    广播(频道.聊天, {
+      type: '专家团',
+      conversationId,
+      阶段: '失败',
+      团队: 团队.名称,
+      说明: 结束说明
+    })
+    throw 错误
+  } finally {
+    try {
+      const 记录 = 追加专家团运行记录({
+        id: `run-${开始时间.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        团队id: 团队.id,
+        团队名称: 团队.名称,
+        编排: 团队.编排,
+        会话id: conversationId,
+        开始时间,
+        结束时间: Date.now(),
+        状态: 记录状态,
+        参与者: [...参与者],
+        说明: 结束说明 || '已结束',
+        预算秒: 团队预算秒,
+        ...(token预算 > 0 ? { 团队Token预算: token预算 } : {}),
+        token用量: 团队用量.已用,
+        token估算: 团队用量.估算,
+        允许只读工具: 允许工具,
+        ...(团队.工具分配
+          ? { 工具分配: 团队.工具分配 }
+          : { 工具成员ids: 团队.工具成员ids, 允许工具ids: 团队.允许工具ids })
+      })
+      广播全部(频道.专家团记录, { 团队id: 记录.团队id, 记录id: 记录.id })
+    } catch {
+      // 记录失败不能反过来阻断本轮回答
+    }
+  }
+}

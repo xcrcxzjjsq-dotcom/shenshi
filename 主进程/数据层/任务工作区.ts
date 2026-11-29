@@ -1,0 +1,124 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { 读取元数据, 写入元数据 } from './设置仓库'
+
+import type { 任务执行模式, 任务模式结果 } from '../../共享/类型'
+
+/**
+ * 任务级工作目录：只在用户显式给某个会话选过目录时生效。
+ * 存元数据而不是改会话表，避免为一个小功能做跨库迁移；上限 200 条，防止无限增长。
+ */
+const 元数据键 = '任务工作区映射'
+const 模式键 = '任务执行模式映射'
+const 上限 = 200
+
+type 映射 = Record<string, string>
+
+function 读映射(): 映射 {
+  try {
+    const 原文 = 读取元数据(元数据键) || '{}'
+    const 值 = JSON.parse(原文) as unknown
+    if (!值 || typeof 值 !== 'object' || Array.isArray(值)) return {}
+    const 结果: 映射 = {}
+    for (const [键, 目录] of Object.entries(值 as Record<string, unknown>)) {
+      if (typeof 键 !== 'string' || !键.trim()) continue
+      if (typeof 目录 !== 'string' || !目录.trim()) continue
+      结果[键] = path.resolve(目录.trim())
+    }
+    return 结果
+  } catch {
+    return {}
+  }
+}
+
+function 写映射(值: 映射): void {
+  const 键们 = Object.keys(值)
+  if (键们.length > 上限) {
+    // 保留最近写入的 200 条：JSON 顺序近似写入顺序
+    const 保留 = 键们.slice(键们.length - 上限)
+    const 截断: 映射 = {}
+    for (const 键 of 保留) 截断[键] = 值[键]
+    写入元数据(元数据键, JSON.stringify(截断))
+    return
+  }
+  写入元数据(元数据键, JSON.stringify(值))
+}
+
+/** 读取某会话的任务工作目录；空串表示继续跟随全局工作目录 */
+export function 取任务工作区(会话id: string): string {
+  const 键 = String(会话id || '').trim()
+  if (!键) return ''
+  return 读映射()[键] || ''
+}
+
+/** 设置/清除任务工作目录；目录必须是已存在的文件夹，空串表示恢复跟随全局 */
+export function 设任务工作区(会话id: string, 目录: string): { ok: boolean; 目录: string; message: string } {  const 键 = String(会话id || '').trim()
+  if (!键) return { ok: false, 目录: '', message: '缺少会话 id' }
+  const 原文 = String(目录 || '').trim()
+  if (!原文) {
+    const 值 = 读映射()
+    delete 值[键]
+    写映射(值)
+    return { ok: true, 目录: '', message: '已恢复跟随全局工作目录' }
+  }
+  const 完整 = path.resolve(原文)
+  try {
+    if (!fs.existsSync(完整) || !fs.statSync(完整).isDirectory()) {
+      return { ok: false, 目录: '', message: '这个路径不是已存在的文件夹' }
+    }
+  } catch (错误) {
+    return { ok: false, 目录: '', message: `读取目录失败：${错误 instanceof Error ? 错误.message : String(错误)}` }
+  }
+  const 值 = 读映射()
+  // 重新插入以更新顺序
+  delete 值[键]
+  值[键] = 完整
+  写映射(值)
+  return { ok: true, 目录: 完整, message: '已设置本会话工作目录' }
+}
+
+function 模式值(值: unknown): 任务执行模式 {
+  return 值 === '规划' || 值 === '问答' ? 值 : '自动'
+}
+
+function 读模式映射(): Record<string, 任务执行模式> {
+  try {
+    const 原文 = 读取元数据(模式键) || '{}'
+    const 值 = JSON.parse(原文) as unknown
+    if (!值 || typeof 值 !== 'object' || Array.isArray(值)) return {}
+    const 结果: Record<string, 任务执行模式> = {}
+    for (const [键, 模式] of Object.entries(值 as Record<string, unknown>)) {
+      if (typeof 键 === 'string' && 键.trim()) 结果[键] = 模式值(模式)
+    }
+    return 结果
+  } catch {
+    return {}
+  }
+}
+
+/** 读取本会话执行模式；未设置时为自动 */
+export function 取任务执行模式(会话id: string): 任务执行模式 {
+  const 键 = String(会话id || '').trim()
+  if (!键) return '自动'
+  return 读模式映射()[键] || '自动'
+}
+
+/** 设置本会话执行模式；自动等价于默认，直接删记录 */
+export function 设任务执行模式(会话id: string, 模式: 任务执行模式): 任务模式结果 {
+  const 键 = String(会话id || '').trim()
+  if (!键) return { ok: false, 模式: '自动', message: '缺少会话 id' }
+  const 值 = 读模式映射()
+  if (模式 === '自动') {
+    delete 值[键]
+  } else {
+    delete 值[键]
+    值[键] = 模式
+  }
+  const 键们 = Object.keys(值)
+  const 保留 = 键们.length > 上限 ? 键们.slice(键们.length - 上限) : 键们
+  const 截断: Record<string, 任务执行模式> = {}
+  for (const 序 of 保留) 截断[序] = 值[序]
+  写入元数据(模式键, JSON.stringify(截断))
+  return { ok: true, 模式, message: 模式 === '自动' ? '已恢复自动执行' : `已切换到${模式}模式` }
+}
+

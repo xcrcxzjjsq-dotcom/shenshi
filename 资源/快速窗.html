@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'" />
+  <style>
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: "Segoe UI Variable", -apple-system, "Microsoft YaHei", system-ui, sans-serif;
+      background: #f7f7f8;
+      display: flex;
+      align-items: center;
+      padding: 0 18px;
+      box-sizing: border-box;
+      -webkit-app-region: drag;
+    }
+    #box {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #ffffff;
+      border: 1px solid #e7e7ea;
+      border-radius: 16px;
+      padding: 10px 14px;
+      box-shadow: none;
+      -webkit-app-region: no-drag;
+    }
+    #input {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 15px;
+      background: transparent;
+      color: #17181a;
+    }
+    #input::placeholder { color: #8f9096; }
+    #send {
+      border: none;
+      background: #17181a;
+      color: #fff;
+      font-size: 14px;
+      padding: 7px 16px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    #send:hover { background: #000000; }
+  </style>
+</head>
+<body>
+  <div id="box">
+    <input id="input" type="text" placeholder="快速提问，回车发送，Esc 关闭" autofocus />
+    <button id="send">发送</button>
+  </div>
+  <script>
+    const input = document.getElementById('input')
+    const send = document.getElementById('send')
+    function 提交() {
+      const 文本 = input.value.trim()
+      if (!文本) return
+      window.小M.快速窗.提交(文本)
+      input.value = ''
+    }
+    send.addEventListener('click', 提交)
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); 提交() }
+      if (e.key === 'Escape') window.小M.快速窗.关闭()
+    })
+  </script>
+</body>
+</html>

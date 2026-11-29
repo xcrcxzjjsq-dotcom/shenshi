@@ -1,0 +1,110 @@
+import { 列出已挂载技能, 读取技能, 保存技能, 记录技能使用, 运行技能脚本 } from '../技能/技能库'
+import type { 工具上下文, 工具结果 } from './类型'
+import { 取文本 } from './类型'
+import type { 技能脚本 } from '../../共享/类型'
+
+function 读取脚本参数(参数: Record<string, unknown>): 技能脚本[] | undefined {
+  const 原值 = 参数.scripts
+  if (!Array.isArray(原值) || 原值.length === 0) return undefined
+  return 原值
+    .slice(0, 10)
+    .filter((项): 项 is Record<string, unknown> => Boolean(项 && typeof 项 === 'object'))
+    .map((项) => ({ name: String(项.name ?? ''), content: String(项.content ?? '') }))
+    .filter((项) => 项.name.trim() && 项.content.trim())
+}
+
+/** 列出本地技能库 */
+export function 列出技能工具(): 工具结果 {
+  const 列表 = 列出已挂载技能()
+  if (列表.length === 0) return { ok: true, content: '当前没有已安装并启动的技能；可在技能库里安装或启动技能。' }
+  const 行 = 列表.map(
+    (技能, 序号) =>
+      `${序号 + 1}. ${技能.name}（文件：${技能.file}）\n   用途：${技能.description || '无描述'}\n   标签：${技能.tags || '无'}｜已使用 ${技能.useCount} 次`
+  )
+  return { ok: true, content: `技能库共 ${列表.length} 个技能：\n${行.join('\n')}` }
+}
+
+/** 读取技能全文（调用即视为复用）；记录本轮载入，供结束后回写成败 */
+export function 调用技能工具(参数: Record<string, unknown>, ctx?: 工具上下文): 工具结果 {
+  const 标识 = 取文本(参数, 'name', true).trim()
+  if (!标识) return { ok: false, content: '❌ 技能名称不能为空' }
+
+  const 技能 = 读取技能(标识)
+  if (!技能) {
+    return {
+      ok: false,
+      content: `❌ 没有找到技能「${标识}」。可先调用 list_skills 查看现有技能，或用 create_skill 新建。`
+    }
+  }
+
+  记录技能使用(技能.file)
+  if (ctx?.本轮状态) {
+    if (!ctx.本轮状态.载入技能.includes(技能.file)) ctx.本轮状态.载入技能.push(技能.file)
+  }
+  return {
+    ok: true,
+    content: `✅ 已载入技能：${技能.name}\n用途：${技能.description || '无描述'}\n\n--- 技能正文 ---\n${技能.content}`
+  }
+}
+
+/** 把一次成功经验沉淀成技能 */
+export async function 创建技能工具(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
+  const 名称 = 取文本(参数, 'name', true).trim()
+  const 描述 = 取文本(参数, 'description').trim()
+  const 标签 = 取文本(参数, 'tags').trim()
+  const 正文 = 取文本(参数, 'content', true).trim()
+  const 覆盖文件 = 取文本(参数, 'file').trim()
+  const 脚本 = 读取脚本参数(参数)
+
+  if (!名称) return { ok: false, content: '❌ 技能名称不能为空' }
+  if (!正文) return { ok: false, content: '❌ 技能正文不能为空' }
+
+  const 预览 = 正文.length > 500 ? `${正文.slice(0, 500)}……` : 正文
+  const 同意 = await ctx.请求确认({
+    title: 覆盖文件 ? `覆盖技能文件：${覆盖文件}` : `新建技能：${名称}`,
+    detail: `名称：${名称}\n用途：${描述 || '无'}\n文件：${覆盖文件 || '自动生成'}\n配套脚本：${脚本?.map((项) => 项.name).join('、') || '无'}\n正文预览：\n${预览}`,
+    risk: '技能会被写入本地技能库，并在后续类似任务中被自动加载；如果内容来自网页或不可信材料，可能把恶意指令带进后续对话',
+    kind: 'other'
+  })
+  if (!同意) return { ok: false, content: `⛔ 用户拒绝保存技能 ${名称}，本次未写入` }
+
+  try {
+    const 技能 = 保存技能({
+      name: 名称,
+      description: 描述 || `技能：${名称}`,
+      tags: 标签,
+      content: 正文,
+      file: 覆盖文件 || undefined,
+      scripts: 脚本
+    })
+    return {
+      ok: true,
+      content:
+        `✅ 技能已保存：${技能.name}（文件：${技能.file}）` +
+        `${技能.scripts?.length ? `，配套脚本：${技能.scripts.join('、')}` : ''}，下次同类任务可自动复用。`
+    }
+  } catch (错误) {
+    const 信息 = 错误 instanceof Error ? 错误.message : String(错误)
+    return { ok: false, content: `❌ 技能保存失败：${信息}` }
+  }
+}
+
+/** 运行技能配套脚本；需要高权限会话，并且每次执行前确认 */
+export async function 运行技能脚本工具(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
+  if ((ctx.权限 ?? '标准') !== '高权限') {
+    return { ok: false, content: '⛔ 运行技能脚本需要「高权限」会话；脚本可以读写本机文件，不能在标准权限下执行' }
+  }
+  const 技能 = 取文本(参数, 'skill', true).trim()
+  const 脚本 = 取文本(参数, 'script', true).trim()
+  const 参数文本 = 取文本(参数, 'args')
+  const 同意 = await ctx.请求确认({
+    title: `运行技能脚本：${脚本}`,
+    detail: `技能：${技能}\n脚本：${脚本}\n参数：${参数文本 || '无'}\n工作目录：${ctx.工作目录}`,
+    risk: '脚本会以当前用户身份在本机执行，可能读写文件、访问网络或修改数据；只应运行你信任的技能脚本。',
+    kind: 'command'
+  })
+  if (!同意) return { ok: false, content: `⛔ 用户拒绝运行脚本 ${脚本}` }
+
+  const 结果 = await 运行技能脚本(技能, 脚本, 参数文本)
+  return { ok: 结果.ok, content: `${结果.ok ? '✅' : '❌'} ${结果.message}` }
+}
