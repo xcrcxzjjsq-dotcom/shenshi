@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { 桥 } from '../接口/桥接'
-import type { 专家个性信息, 专家团信息, 专家团导出格式, 专家团运行记录 } from '../../共享/类型'
+import type { 专家个性信息, 专家团信息, 专家团导出格式, 专家团运行记录, 专家团写入 } from '../../共享/类型'
 
 type 状态筛 = '全部' | '完成' | '部分失败' | '失败' | '中止'
 
@@ -35,6 +35,51 @@ function 工具文本(团队: 专家团信息): string {
   return 分配数 > 0 ? `只读工具 · 逐成员 ${分配数} 位` : '只读工具 · 团队名单'
 }
 
+function 新建团队草稿(): 专家团写入 {
+  return {
+    名称: '',
+    描述: '',
+    团长id: '',
+    成员ids: [],
+    替补ids: [],
+    成员超时秒: 45,
+    团队预算秒: 180,
+    团队Token预算: 0,
+    成员Token预算: undefined,
+    允许只读工具: false,
+    工具成员ids: undefined,
+    允许工具ids: undefined,
+    工具分配: undefined,
+    编排: '并行',
+    启用: true
+  }
+}
+
+function 团队转草稿(团队: 专家团信息): 专家团写入 {
+  return {
+    id: 团队.id,
+    名称: 团队.名称,
+    描述: 团队.描述,
+    团长id: 团队.团长id,
+    成员ids: [...团队.成员ids],
+    替补ids: [...(团队.替补ids ?? [])],
+    成员超时秒: 团队.成员超时秒 ?? 45,
+    团队预算秒: 团队.团队预算秒 ?? 180,
+    团队Token预算: 团队.团队Token预算 ?? 0,
+    成员Token预算: 团队.成员Token预算
+      ? Object.fromEntries(Object.entries(团队.成员Token预算).map(([id, 值]) => [id, Number(值) || 0]))
+      : undefined,
+    允许只读工具: Boolean(团队.允许只读工具),
+    工具成员ids: 团队.工具成员ids === undefined ? undefined : [...团队.工具成员ids],
+    允许工具ids: 团队.允许工具ids === undefined ? undefined : [...团队.允许工具ids],
+    工具分配: 团队.工具分配
+      ? Object.fromEntries(Object.entries(团队.工具分配).map(([id, 名单]) => [id, [...名单]]))
+      : undefined,
+    编排: 团队.编排,
+    启用: 团队.启用
+  }
+}
+
 export function 专家团面(属性: { on打开会话: (会话id: string) => void }) {
   const [团队们, 设团队们] = useState<专家团信息[]>([])
   const [专家们, 设专家们] = useState<专家个性信息[]>([])
@@ -53,6 +98,9 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   const [导出中, 设导出中] = useState(false)
   const [清空中, 设清空中] = useState(false)
   const [导出路径, 设导出路径] = useState('')
+  const [团队编辑, 设团队编辑] = useState<专家团写入 | null>(null)
+  const [编辑保存中, 设编辑保存中] = useState(false)
+  const [编辑错误, 设编辑错误] = useState('')
 
   const 刷新 = async () => {
     try {
@@ -93,6 +141,18 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   useEffect(() => 桥.事件.专家团记录(() => void 刷新()), [])
 
   useEffect(() => {
+    if (!团队编辑) return
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key === 'Escape' && !编辑保存中) {
+        设团队编辑(null)
+        设编辑错误('')
+      }
+    }
+    window.addEventListener('keydown', 按键)
+    return () => window.removeEventListener('keydown', 按键)
+  }, [团队编辑, 编辑保存中])
+
+  useEffect(() => {
     return 桥.事件.聊天((事件) => {
       if (!运行会话 || 事件.conversationId !== 运行会话) return
       if (事件.type === '专家团') {
@@ -117,6 +177,17 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   }, [运行会话])
 
   const 专家名 = (id: string): string => 专家们.find((项) => 项.id === id)?.名称 || id || '未指定'
+  const 专家候选 = useMemo(() => 专家们.filter((项) => 项.类型 === '专家'), [专家们])
+  const 草稿候选 = (草稿: 专家团写入): string[] =>
+    [草稿.团长id || '', ...(草稿.成员ids ?? []), ...(草稿.替补ids ?? [])].filter(
+      (id, 位置, 全部) => Boolean(id) && 全部.indexOf(id) === 位置
+    )
+  const 草稿角色 = (草稿: 专家团写入, id: string): string => {
+    if (草稿.团长id === id) return '团长'
+    if ((草稿.成员ids ?? []).includes(id)) return '成员'
+    if ((草稿.替补ids ?? []).includes(id)) return '替补'
+    return ''
+  }
 
   const 过滤团队 = useMemo(() => {
     const 词 = 关键词.trim().toLowerCase()
@@ -147,7 +218,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
     if (!选中团队 || 发起中) return
     const 文本 = 发起文.trim()
     if (!文本) return 设提示('先写一句要专家团审的问题')
-    if (!选中团队.启用) return 设提示('这个团已停用；先到设置 · 能力中心启用')
+    if (!选中团队.启用) return 设提示('这个团已停用；点「编辑配置」启用后再发起')
     if (选中团队.成员ids.length === 0 && !选中团队.团长id) return 设提示('这个团还没有团长或成员')
     设发起中(true)
     设提示('')
@@ -210,14 +281,131 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
     }
   }
 
-  const 打开设置 = () => void 桥.设置窗口.打开({ 页: '能力中心' })
+  const 打开新建团队 = () => {
+    设编辑错误('')
+    设提示('')
+    设团队编辑(新建团队草稿())
+  }
+
+  const 打开编辑团队 = () => {
+    if (!选中团队) return
+    设编辑错误('')
+    设提示('')
+    设团队编辑(团队转草稿(选中团队))
+  }
+
+  const 关闭团队编辑 = () => {
+    if (编辑保存中) return
+    设团队编辑(null)
+    设编辑错误('')
+  }
+
+  const 换团长 = (id: string) => {
+    设团队编辑((旧) =>
+      旧
+        ? {
+            ...旧,
+            团长id: id,
+            成员ids: (旧.成员ids ?? []).filter((成员) => 成员 !== id),
+            替补ids: (旧.替补ids ?? []).filter((成员) => 成员 !== id)
+          }
+        : 旧
+    )
+  }
+
+  const 切换成员 = (id: string) => {
+    设团队编辑((旧) => {
+      if (!旧) return 旧
+      const 现有 = 旧.成员ids ?? []
+      const 下一个 = 现有.includes(id) ? 现有.filter((值) => 值 !== id) : [...现有, id].slice(0, 8)
+      return { ...旧, 成员ids: 下一个, 替补ids: (旧.替补ids ?? []).filter((值) => 值 !== id) }
+    })
+  }
+
+  const 切换替补 = (id: string) => {
+    设团队编辑((旧) => {
+      if (!旧) return 旧
+      const 现有 = 旧.替补ids ?? []
+      const 下一个 = 现有.includes(id) ? 现有.filter((值) => 值 !== id) : [...现有, id].slice(0, 6)
+      return { ...旧, 替补ids: 下一个 }
+    })
+  }
+
+  const 设单人Token = (id: string, 值: string) => {
+    设团队编辑((旧) => {
+      if (!旧) return 旧
+      const 预算 = { ...(旧.成员Token预算 ?? {}) }
+      const 数字 = Math.max(0, Math.round(Number(值) || 0))
+      if (数字 > 0) 预算[id] = 数字
+      else delete 预算[id]
+      return { ...旧, 成员Token预算: 预算 }
+    })
+  }
+
+  const 保存团队 = async () => {
+    if (!团队编辑 || 编辑保存中) return
+    const 名称 = String(团队编辑.名称 || '').trim()
+    const 描述 = String(团队编辑.描述 || '').trim()
+    if (!名称) return 设编辑错误('团队名称不能为空。')
+    if (名称.length > 40) return 设编辑错误('团队名称最多 40 字。')
+    if (描述.length > 240) return 设编辑错误('团队说明最多 240 字。')
+    const 成员ids = (团队编辑.成员ids ?? []).filter((id) => id !== 团队编辑.团长id)
+    if (成员ids.length === 0) return 设编辑错误('至少选 1 位成员；团长不计入成员。')
+    const 参与 = [团队编辑.团长id || '', ...成员ids, ...(团队编辑.替补ids ?? [])].filter(
+      (id, 位置, 全部) => Boolean(id) && 全部.indexOf(id) === 位置
+    )
+    const 单人预算 = Object.fromEntries(
+      Object.entries(团队编辑.成员Token预算 ?? {}).filter(([id, 值]) => 参与.includes(id) && Number(值) > 0)
+    )
+    const 工具分配 = 团队编辑.工具分配
+      ? Object.fromEntries(Object.entries(团队编辑.工具分配).filter(([id]) => 参与.includes(id)))
+      : undefined
+    const 工具成员ids = 团队编辑.工具成员ids
+      ? 团队编辑.工具成员ids.filter((id) => 参与.includes(id))
+      : undefined
+    设编辑保存中(true)
+    设编辑错误('')
+    try {
+      const 结果 = await 桥.专家团.保存({
+        ...团队编辑,
+        名称,
+        描述,
+        成员ids,
+        替补ids: (团队编辑.替补ids ?? []).filter((id) => id !== 团队编辑.团长id && !成员ids.includes(id)),
+        成员Token预算: Object.keys(单人预算).length > 0 ? 单人预算 : undefined,
+        工具分配,
+        工具成员ids
+      })
+      await 刷新()
+      设选中id(结果.id)
+      设团队编辑(null)
+      设提示(`已保存「${结果.名称}」`)
+    } catch (错误) {
+      设编辑错误(`保存失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+    } finally {
+      设编辑保存中(false)
+    }
+  }
+
+  const 删除选中的团队 = async () => {
+    if (!选中团队) return
+    if (!window.confirm(`删除专家团「${选中团队.名称}」？成员和团长配置会一起删除，运行记录保留。`)) return
+    try {
+      const 剩余 = await 桥.专家团.删除(选中团队.id)
+      设团队们(剩余)
+      设团队编辑(null)
+      设提示(`已删除「${选中团队.名称}」`)
+    } catch (错误) {
+      设提示(`删除失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+    }
+  }
 
   return (
     <section className="x-ExpertHub">
       <header className="x-ExpertHubHead">
         <div>
           <h1>专家团</h1>
-          <p>把团长、成员、替补、预算和运行记录放在一个独立页里；在这里直接发起一轮，也能回看每位专家的成败与 Token。</p>
+          <p>把团长、成员、替补、预算和运行记录放在一个独立页里；新建和编辑团队、直接发起一轮，或回看每位专家的成败与 Token。</p>
         </div>
         <div className="x-ExpertHubStats">
           <span><b>{统计.团队数}</b> 专家团</span>
@@ -235,9 +423,9 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
           placeholder="搜索团队、描述或成员"
           aria-label="搜索专家团"
         />
-        <span className="x-ExpertHubBarNote">个人本机单用户；团队配置仍在设置 · 能力中心。</span>
+        <span className="x-ExpertHubBarNote">团队在本页新建和编辑；Token 与只读工具白名单在设置 · 能力中心。</span>
         <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新()}>刷新</button>
-        <button type="button" className="x-按钮 x-小钮" onClick={打开设置}>管理团队</button>
+        <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建团队</button>
       </div>
 
       {提示 ? <div className="x-ExpertHubNotice">{提示}</div> : null}
@@ -252,8 +440,8 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
         <div className="x-ExpertHubEmpty">正在读取专家团…</div>
       ) : 团队们.length === 0 ? (
         <div className="x-ExpertHubEmpty">
-          <span>还没有专家团。到设置 · 能力中心新建一个团，选好团长和成员后回到这里发起。</span>
-          <button type="button" className="x-按钮 x-小钮" onClick={打开设置}>去新建</button>
+          <span>还没有专家团。点「新建团队」，选团长和成员；保存后就能直接发起一轮。</span>
+          <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建团队</button>
         </div>
       ) : 过滤团队.length === 0 ? (
         <div className="x-ExpertHubEmpty">没有匹配的团队。换一个关键词试试。</div>
@@ -302,7 +490,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                     <span className="x-ExpertHubTag" data-类型={选中团队.启用 ? '启用' : '停用'}>{选中团队.启用 ? '启用' : '停用'}</span>
                   </div>
                   <div className="x-ExpertHubActions">
-                    <button type="button" className="x-按钮 x-小钮" onClick={打开设置}>编辑配置</button>
+                    <button type="button" className="x-按钮 x-小钮" onClick={打开编辑团队}>编辑配置</button>
                     {记录们.some((项) => 项.团队id === 选中团队.id) ? (
                       <button
                         type="button"
@@ -317,6 +505,9 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                         打开最近会话
                       </button>
                     ) : null}
+                    <button type="button" className="x-按钮 x-小钮" data-危="是" onClick={() => void 删除选中的团队()}>
+                      删除
+                    </button>
                   </div>
                 </div>
                 <p className="x-ExpertHubDesc">{选中团队.描述 || '没有写团队说明。'}</p>
@@ -454,6 +645,224 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
           </main>
         </div>
       )}
+
+      {团队编辑 ? (
+        <div
+          className="x-ExpertHubMask"
+          onMouseDown={(事件) => {
+            if (事件.target === 事件.currentTarget) 关闭团队编辑()
+          }}
+        >
+          <div className="x-ExpertHubEditor" role="dialog" aria-modal="true" aria-labelledby="专家团编辑标题">
+            <header className="x-ExpertHubEditorHead">
+              <div>
+                <h2 id="专家团编辑标题">{团队编辑.id ? '编辑专家团' : '新建专家团'}</h2>
+                <p>团长汇总，成员给独立意见；保存后可直接在本页发起一轮。</p>
+              </div>
+              <button type="button" className="x-ExpertHubEditorClose" aria-label="关闭团队编辑" onClick={关闭团队编辑}>
+                ✕
+              </button>
+            </header>
+
+            <div className="x-ExpertHubEditorBody">
+              <div className="x-团队网格">
+                <label className="x-团队字段">
+                  <span className="x-设置行标题">名称</span>
+                  <input
+                    className="x-输入小"
+                    value={团队编辑.名称}
+                    placeholder="例如 上线前评审组"
+                    maxLength={40}
+                    autoFocus
+                    onChange={(事件) => 设团队编辑({ ...团队编辑, 名称: 事件.target.value })}
+                  />
+                  <span className="x-设置行说明">{团队编辑.名称.length}/40 字</span>
+                </label>
+                <label className="x-团队字段">
+                  <span className="x-设置行标题">编排</span>
+                  <select
+                    className="x-输入小"
+                    value={团队编辑.编排 || '并行'}
+                    onChange={(事件) => 设团队编辑({ ...团队编辑, 编排: 事件.target.value === '串行' ? '串行' : '并行' })}
+                  >
+                    <option value="并行">并行：成员同时看，适合独立视角</option>
+                    <option value="串行">串行：逐位接力，后一位能看到前一位意见</option>
+                  </select>
+                </label>
+                <label className="x-团队字段">
+                  <span className="x-设置行标题">团长</span>
+                  <select className="x-输入小" value={团队编辑.团长id || ''} onChange={(事件) => 换团长(事件.target.value)}>
+                    <option value="">不设团长，由主 Agent 汇总</option>
+                    {专家候选.map((项) => (
+                      <option key={项.id} value={项.id}>{项.名称}</option>
+                    ))}
+                    {团队编辑.团长id && !专家候选.some((项) => 项.id === 团队编辑.团长id) ? (
+                      <option value={团队编辑.团长id}>{团队编辑.团长id}（已不在专家库）</option>
+                    ) : null}
+                  </select>
+                </label>
+                <label className="x-团队字段">
+                  <span className="x-设置行标题">状态</span>
+                  <label className="x-团队开关">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(团队编辑.启用)}
+                      onChange={(事件) => 设团队编辑({ ...团队编辑, 启用: 事件.target.checked })}
+                    />
+                    <span>启用（启用后才能出现在对话输入区）</span>
+                  </label>
+                </label>
+                <label className="x-团队字段">
+                  <span className="x-设置行标题">单人超时（秒）</span>
+                  <input
+                    className="x-输入小"
+                    type="number"
+                    min={10}
+                    max={120}
+                    value={团队编辑.成员超时秒 ?? 45}
+                    onChange={(事件) =>
+                      设团队编辑((旧) => (旧 ? { ...旧, 成员超时秒: Number(事件.target.value) || 45 } : 旧))
+                    }
+                  />
+                  <span className="x-设置行说明">10–120 秒；到点中止该专家并记失败。</span>
+                </label>
+                <label className="x-团队字段">
+                  <span className="x-设置行标题">团队总预算（秒）</span>
+                  <input
+                    className="x-输入小"
+                    type="number"
+                    min={30}
+                    max={600}
+                    value={团队编辑.团队预算秒 ?? 180}
+                    onChange={(事件) =>
+                      设团队编辑((旧) => (旧 ? { ...旧, 团队预算秒: Number(事件.target.value) || 180 } : 旧))
+                    }
+                  />
+                  <span className="x-设置行说明">30–600 秒；到点不再启动新成员。</span>
+                </label>
+                <label className="x-团队字段">
+                  <span className="x-设置行标题">团队总 Token 预算</span>
+                  <input
+                    className="x-输入小"
+                    type="number"
+                    min={0}
+                    max={2000000}
+                    step={1000}
+                    value={团队编辑.团队Token预算 ?? 0}
+                    onChange={(事件) =>
+                      设团队编辑((旧) =>
+                        旧 ? { ...旧, 团队Token预算: Math.max(0, Number(事件.target.value) || 0) } : 旧
+                      )
+                    }
+                  />
+                  <span className="x-设置行说明">0 表示不限制；到线后不再启动新成员。</span>
+                </label>
+              </div>
+
+              <div className="x-团队字段">
+                <span className="x-设置行标题">逐成员 Token 上限</span>
+                <span className="x-设置行说明">0 表示跟随团队总预算；填写后只限制这一位专家。</span>
+                {草稿候选(团队编辑).length === 0 ? (
+                  <div className="x-设置行说明">先选团长、成员或替补，再给单个专家设上限。</div>
+                ) : (
+                  <div className="x-团队Token矩阵">
+                    {草稿候选(团队编辑).map((id) => {
+                      const 专家 = 专家们.find((项) => 项.id === id)
+                      return (
+                        <label key={`token_${id}`} className="x-团队Token行">
+                          <span className="x-团队Token名" title={专家?.名称 || id}>
+                            <span>{专家?.名称 || id}</span>
+                            <small>{草稿角色(团队编辑, id)}</small>
+                          </span>
+                          <input
+                            className="x-输入小 x-团队Token输入"
+                            type="number"
+                            min={0}
+                            max={2000000}
+                            step={1000}
+                            value={团队编辑.成员Token预算?.[id] ?? 0}
+                            aria-label={`${专家?.名称 || id} 的 Token 上限`}
+                            onChange={(事件) => 设单人Token(id, 事件.target.value)}
+                          />
+                          <span className="x-团队Token单位">tokens</span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <label className="x-团队字段">
+                <span className="x-设置行标题">说明</span>
+                <input
+                  className="x-输入小"
+                  value={团队编辑.描述 || ''}
+                  placeholder="这个团负责什么，给用户看的说明"
+                  maxLength={240}
+                  onChange={(事件) => 设团队编辑({ ...团队编辑, 描述: 事件.target.value })}
+                />
+              </label>
+
+              <div className="x-团队字段">
+                <span className="x-设置行标题">成员（最多 8 位，团长不重复计入）</span>
+                {专家候选.length === 0 ? (
+                  <div className="x-设置空">还没有「专家」类型条目；先到设置 · 能力中心导入专家，再组队。</div>
+                ) : (
+                  <div className="x-团队成员">
+                    {专家候选.map((项) => (
+                      <label key={项.id} className="x-团队成员项">
+                        <input
+                          type="checkbox"
+                          checked={(团队编辑.成员ids ?? []).includes(项.id)}
+                          disabled={团队编辑.团长id === 项.id}
+                          onChange={() => 切换成员(项.id)}
+                        />
+                        <span>{项.名称}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="x-团队字段">
+                <span className="x-设置行标题">替补专家（可选，成员失败时按顺序顶上，最多 6 位）</span>
+                {专家候选.filter((项) => 项.id !== 团队编辑.团长id && !(团队编辑.成员ids ?? []).includes(项.id)).length === 0 ? (
+                  <div className="x-设置行说明">没有可选替补；先把替补从成员或团长位置空出来。</div>
+                ) : (
+                  <div className="x-团队成员">
+                    {专家候选
+                      .filter((项) => 项.id !== 团队编辑.团长id && !(团队编辑.成员ids ?? []).includes(项.id))
+                      .map((项) => (
+                        <label key={项.id} className="x-团队成员项">
+                          <input
+                            type="checkbox"
+                            checked={(团队编辑.替补ids ?? []).includes(项.id)}
+                            onChange={() => 切换替补(项.id)}
+                          />
+                          <span>{项.名称}</span>
+                        </label>
+                      ))}
+                  </div>
+                )}
+              </div>
+
+              <p className="x-ExpertHubEditorNote">
+                只读工具白名单与逐工具分配仍在设置 · 能力中心；这里保存会保留已有工具授权，不会改动。
+              </p>
+            </div>
+
+            <footer className="x-ExpertHubEditorFoot">
+              {编辑错误 ? <span className="x-ExpertHubEditorError">{编辑错误}</span> : <span />}
+              <div className="x-ExpertHubEditorButtons">
+                <button type="button" className="x-按钮 x-小钮" disabled={编辑保存中} onClick={关闭团队编辑}>取消</button>
+                <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={编辑保存中} onClick={() => void 保存团队()}>
+                  {编辑保存中 ? '保存中…' : '保存团队'}
+                </button>
+              </div>
+            </footer>
+          </div>
+        </div>
+      ) : null}
     </section>
   )
 }
