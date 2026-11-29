@@ -1646,7 +1646,7 @@ export function 注册IPC(): void {
   })
 
   注册通道('设置窗口:去主页面', async (_事件, 页: string) => {
-    const 目标页 = ['对话', '成长', '编码', '悬赏'].includes(String(页)) ? String(页) : '对话'
+    const 目标页 = ['对话', '成长', '编码', '悬赏', '浏览器'].includes(String(页)) ? String(页) : '对话'
     const 主 = 获取主窗口()
     if (!主 || 主.isDestroyed()) return
     if (主.isMinimized()) 主.restore()

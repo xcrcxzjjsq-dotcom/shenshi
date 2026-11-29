@@ -2,7 +2,7 @@
  * 神识 · 新壳（批 A）
  *
  * 一级面：对话、成长、编码、悬赏；技能与插件在对话工具里调用，
- * 知识、任务与定时收在设置面板，记忆与进化在成长页，内置浏览器从设置「能力入口」打开。
+ * 设置统一在独立设置窗口，浏览器从左侧栏直接打开；旧「能力」抽屉不再对外提供入口。
  */
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
@@ -3298,7 +3298,6 @@ export function 新壳应用() {
   const [模型刷新键, 设模型刷新键] = useState(0)
   const [初会话, 设初会话] = useState('')
   const [浏览开, 设浏览开] = useState(false)
-  const [能力开, 设能力开] = useState(false)
   const [全局队列, 设全局队列] = useState<对话队列状态>({ 运行中: [], 排队: [], 并发上限: 3, 排队上限: 20 })
   const [队列开, 设队列开] = useState(false)
   const [队列会话名, 设队列会话名] = useState<Record<string, string>>({})
@@ -3454,7 +3453,7 @@ export function 新壳应用() {
               key={项}
               type="button"
               className="x-导航按钮"
-              data-选={面 === 项 ? '是' : '否'}
+              data-选={!浏览开 && 面 === 项 ? '是' : '否'}
               onClick={() => {
                 if (项 === '对话') 设初会话('')
                 切面(项)
@@ -3464,6 +3463,15 @@ export function 新壳应用() {
               {项}
             </button>
           ))}
+          <button
+            type="button"
+            className="x-导航按钮"
+            data-选={浏览开 ? '是' : '否'}
+            onClick={() => 设浏览开(true)}
+          >
+            <span className="x-导航点" />
+            浏览器
+          </button>
         </nav>
         <div className="x-轨脚">
           {全局队列.运行中.length + 全局队列.排队.length > 0 ? (
@@ -3476,10 +3484,6 @@ export function 新壳应用() {
               </span>
             </button>
           ) : null}
-          <button type="button" className="x-导航按钮" onClick={() => { if (浏览开) 设浏览开(false); 设能力开(true) }}>
-            <span className="x-导航点" />
-            能力
-          </button>
           <button type="button" className="x-导航按钮" onClick={() => 打开设置()}>
             <span className="x-导航点" />
             设置
@@ -3558,21 +3562,6 @@ export function 新壳应用() {
             ) : null}
           </div>
         </div>
-      ) : null}
-
-      {能力开 ? (
-        <设置抽屉
-          on关闭={() => 设能力开(false)}
-          on去页面={(项) => {
-            设能力开(false)
-            切面(项)
-          }}
-          on开浏览器={() => {
-            设能力开(false)
-            设浏览开(true)
-          }}
-          on模型变更={() => 设模型刷新键((旧) => 旧 + 1)}
-        />
       ) : null}
 
       {浏览开 ? (

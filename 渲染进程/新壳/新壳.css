@@ -5030,6 +5030,39 @@ a:focus-visible,
   gap: 8px;
 }
 
+.x-环境页 .x-设置行控件 {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.x-环境态 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--x-次);
+  font-size: 11.5px;
+  line-height: 1.4;
+  text-align: right;
+}
+
+.x-环境态 i {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--x-弱);
+}
+
+.x-环境态[data-态='在线'] i {
+  background: var(--x-主);
+}
+
+.x-环境态[data-态='警告'] i {
+  background: var(--x-危);
+}
+
 .x-设置开关 {
   width: 40px;
   height: 22px;
