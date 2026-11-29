@@ -5,7 +5,8 @@ import { 取专家团 } from './专家团库'
 import type { 专家团运行记录, 专家团成员记录, 专家团导出格式 } from '../../共享/类型'
 
 const 库文件名 = '运行记录.json'
-const 记录上限 = 60
+const 记录上限 = 200
+const 请求上限 = 4000
 
 interface 库文件 {
   版本: 1
@@ -93,6 +94,7 @@ function 规范化(值: unknown): 专家团运行记录 | null {
     状态,
     参与者: 参与者(原.参与者),
     说明: 文本(原.说明, 300),
+    请求: 文本(原.请求, 请求上限) || undefined,
     预算秒: Math.max(0, Math.min(600, Math.round(Number(原.预算秒) || 0))) || undefined,
     团队Token预算: Math.max(0, Math.min(2_000_000, Math.round(Number(原.团队Token预算) || 0))) || undefined,
     token用量: Math.max(0, Math.round(Number(原.token用量) || 0)),
@@ -224,6 +226,7 @@ function 导出正文(团队名: string, 团队id: string, 记录: 专家团运�
     )
     行.push(`- 工具：${记录工具文本(项)}`)
     行.push(`- 说明：${单行(项.说明, 300) || '已结束'}`)
+    if (项.请求) 行.push(`- 请求：${单行(项.请求, 4000)}`)
     行.push('', '### 参与者', '')
     if (项.参与者.length === 0) {
       行.push('- 没有参与者记录')
@@ -262,6 +265,7 @@ function 导出CSV(团队名: string, 团队id: string, 记录: 专家团运行�
       'Token估算',
       '工具配置',
       '说明',
+      '请求',
       '参与者名称',
       '参与者角色',
       '参与者成功',
@@ -290,10 +294,11 @@ function 导出CSV(团队名: string, 团队id: string, 记录: 专家团运行�
       项.token用量,
       项.token估算 ? '是' : '否',
       工具,
-      单行(项.说明, 300)
+      单行(项.说明, 300),
+      单行(项.请求, 4000)
     ]
     if (项.参与者.length === 0) {
-      行.push([...公共, '', '', '', '', '', '', '', ''].map(字段).join(','))
+      行.push([...公共, '', '', '', '', '', '', '', '', ''].map(字段).join(','))
       continue
     }
     for (const 人 of 项.参与者) {

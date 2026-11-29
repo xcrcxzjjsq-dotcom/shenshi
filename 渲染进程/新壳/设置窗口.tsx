@@ -1208,6 +1208,7 @@ function 能力页(属性: 页面属性) {
         项.编排,
         项.会话id,
         项.说明,
+        项.请求 || '',
         ...项.参与者.flatMap((人) => [人.名称, 人.角色, 人.摘要, 人.错误 || ''])
       ]
         .join('\n')
@@ -1643,7 +1644,7 @@ function 能力页(属性: 页面属性) {
               <input
                 className="x-输入小 x-团队记录搜索"
                 value={记录搜索}
-                placeholder="搜索会话、成员、说明、错误…"
+                placeholder="搜索会话、请求、成员、说明、错误…"
                 onChange={(事件) => 设记录搜索(事件.target.value)}
               />
               <span className="x-团队记录筛选数">
@@ -1698,6 +1699,12 @@ function 能力页(属性: 页面属性) {
                         ) : null}
                         {' · '}
                         工具 {工具摘要(项, true)}
+                      </div>
+                    ) : null}
+                    {项.请求 ? (
+                      <div className="x-团队记录请求" title={项.请求}>
+                        <b>请求</b>
+                        {项.请求}
                       </div>
                     ) : null}
                     <div className="x-团队记录说明">{项.说明 || '已结束'}</div>

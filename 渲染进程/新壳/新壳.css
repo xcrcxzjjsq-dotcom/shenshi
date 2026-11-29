@@ -3860,6 +3860,23 @@ a:focus-visible,
   overflow-wrap: anywhere;
 }
 
+.x-团队记录请求 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.x-团队记录请求 b {
+  margin-right: 6px;
+  color: var(--x-字);
+  font-weight: 600;
+}
+
 .x-团队记录成员 {
   display: flex;
   flex-wrap: wrap;
