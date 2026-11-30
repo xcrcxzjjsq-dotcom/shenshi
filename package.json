@@ -1,6 +1,6 @@
 {
   "name": "xiaom-desktop",
-  "version": "1.7.32",
+  "version": "1.7.33",
   "private": true,
   "description": "神识 - 本地桌面 AI 助手（Electron + React + TypeScript + SQLite）",
   "author": {
@@ -127,7 +127,26 @@
       "!node_modules/pdfjs-dist/**/*",
       "!node_modules/pdf-parse/lib/pdf.js/v1.10.88/**/*",
       "!node_modules/pdf-parse/lib/pdf.js/v1.9.426/**/*",
-      "!node_modules/pdf-parse/lib/pdf.js/v2.0.550/**/*"
+      "!node_modules/pdf-parse/lib/pdf.js/v2.0.550/**/*",
+      "!node_modules/**/*.d.cts",
+      "!node_modules/**/*.d.mts",
+      "!node_modules/docx/dist/*.iife.js",
+      "!node_modules/docx/dist/*.umd.cjs",
+      "!node_modules/docx/dist/*.mjs",
+      "!node_modules/docx/dist/shapes.cjs",
+      "!node_modules/docx/dist/watermarks.cjs",
+      "!node_modules/docx/dist/charts.cjs",
+      "!node_modules/docx/dist/math.cjs",
+      "!node_modules/docx/dist/layout.cjs",
+      "!node_modules/docx/dist/html.cjs",
+      "!node_modules/docx/dist/macros.cjs",
+      "!node_modules/docx/dist/embedded-files.cjs",
+      "!node_modules/docx/dist/bibliography.cjs",
+      "!node_modules/exceljs/dist/**/*",
+      "!node_modules/pdf-lib/dist/**/*",
+      "!node_modules/pdf-lib/es/**/*",
+      "!node_modules/pdf-lib/src/**/*",
+      "!node_modules/pdf-lib/ts3.4/**/*"
     ],
     "extraResources": [
       {
