@@ -140,7 +140,7 @@ export function 模型配置完整(模型: 模型库条目): boolean {
 
 const 未配置提示 = '当前自定义模型未配置接口地址或 API Key，请前往配置后使用'
 
-function 供应商标记(名称: string): { 字: string; 色: string } {
+export function 供应商标记(名称: string): { 字: string; 色: string } {
   const 原文 = String(名称 || '').toLowerCase()
   if (原文.includes('豆包') || 原文.includes('方舟')) return { 字: '豆', 色: '#2f7cf6' }
   if (原文.includes('openai')) return { 字: 'O', 色: '#111827' }

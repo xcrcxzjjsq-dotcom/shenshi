@@ -1940,11 +1940,36 @@ export interface 对比回答条目 {
   耗时ms: number
 }
 
+/** 供应商接口返回的单个模型；未返回的参数保持空/未知，不做猜测 */
+export interface 供应商模型 {
+  model: string
+  名称: string
+  上下文输入: number
+  上下文输出: number
+  工具调用: boolean | null
+  图片输入: boolean | null
+  推理模式: boolean | null
+  参数来源: '接口' | '未知'
+  归属: string
+  创建时间: number
+}
+
 /** /models 拉取结果 */
 export interface 模型列表结果 {
   ok: boolean
   message: string
   models: string[]
+  /** 带供应商返回的可用参数；旧调用方可只读 models */
+  条目?: 供应商模型[]
+}
+
+/** 从指定供应商读取 /models；baseUrl 已有模型时，apiKey 留空会复用该供应商已保存的 Key */
+export interface 供应商拉取输入 {
+  服务商?: string
+  baseUrl: string
+  apiKey?: string
+  modelHeaders?: string
+  modelsPath?: string
 }
 
 /** 一组模型用量的汇总 */
@@ -2346,6 +2371,12 @@ export interface 供应商模型选择 {
   model: string
   名称?: string
   启用: boolean
+  /** 新建模型时可由供应商接口返回参数或用户选择的预设补齐；已有模型不传则保留原值 */
+  工具调用?: boolean
+  图片输入?: boolean
+  推理模式?: boolean
+  上下文输入?: number
+  上下文输出?: number
 }
 
 /** 添加/更新一个供应商：同一 baseUrl 下的模型按 model 去重写入模型库 */
@@ -2353,6 +2384,11 @@ export interface 供应商保存输入 {
   服务商: string
   baseUrl: string
   apiKey?: string
+  /** 供应商级共用配置；留空保留已有值 */
+  modelPath?: string
+  modelsPath?: string
+  modelHeaders?: string
+  供应商预设?: string
   模型: 供应商模型选择[]
 }
 
@@ -2601,6 +2637,10 @@ export interface 小M接口 {
     保存(输入: 模型库保存输入): Promise<模型库概览>
     /** 按供应商批量保存它拉取到的模型；同一 baseUrl + model 更新而不是重复插入 */
     保存供应商(输入: 供应商保存输入): Promise<模型库概览>
+    /** 从供应商的 /models 读取模型与接口实际返回的参数 */
+    拉取供应商(输入: 供应商拉取输入): Promise<模型列表结果>
+    /** 删除同一 baseUrl 下的全部云端模型及其 Key */
+    删除供应商(baseUrl: string): Promise<模型库概览>
     删除(id: string): Promise<模型库概览>
     /** 从模型仓库移除条目，但保留本地权重文件与投影文件 */
     移除(id: string): Promise<模型库概览>

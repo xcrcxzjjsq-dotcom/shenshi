@@ -1,4 +1,4 @@
-import type { 应用设置, 工具调用请求, 连接测试结果, 模型列表结果 } from '../../共享/类型'
+import type { 应用设置, 供应商模型, 工具调用请求, 连接测试结果, 模型列表结果 } from '../../共享/类型'
 import { 记录模型用量, 接口名 } from '../数据层/用量仓库'
 import { 估算输入token, 估算文本token } from './token估算'
 import { 本地流式生成, 本地一次生成 } from '../本地模型/运行时'
@@ -290,7 +290,7 @@ async function 读取错误(响应: Response): Promise<string> {
   return `模型接口返回 ${响应.status} ${响应.statusText}${截断 ? `：${截断}` : ''}`
 }
 
-/** 拉取服务商 /models 列表，只保留支持 chat/completions 的文本模型 */
+/** 拉取服务商 /models 列表，只保留支持 chat/completions 的文本模型，并保留接口实际返回的参数 */
 export async function 拉取模型列表(设置: 应用设置): Promise<模型列表结果> {
   try {
     const 响应 = await fetch(补全模型列表地址(设置.baseUrl, 设置.modelsPath), {
@@ -300,38 +300,138 @@ export async function 拉取模型列表(设置: 应用设置): Promise<模型�
     if (!响应.ok) {
       return { ok: false, message: await 读取错误(响应), models: [] }
     }
-    const 数据 = (await 响应.json()) as {
-      data?: Array<{
-        id?: string
-        api_supported?: Record<string, boolean>
-        capabilities?: string[]
-        domain?: string
-      }>
-    }
-    const 列表 = (数据.data ?? [])
-      .filter((项) => Boolean(项.id))
+    const 数据 = (await 响应.json()) as Record<string, unknown>
+    const 原始列表 = (Array.isArray(数据.data) ? 数据.data : Array.isArray(数据.models) ? 数据.models : [])
+      .map((项) => 对象字段(项))
+      .filter((项): 项 is Record<string, unknown> => Boolean(项))
+      .slice(0, 2000)
+    const 条目 = 原始列表
       .filter((项) => {
-        const 支持 = 项.api_supported
+        const 支持 = 对象字段(项.api_supported)
         if (支持 && 支持['chat/completions'] === false) return false
-        const 领域 = String(项.domain ?? '').toLowerCase()
+        const 领域 = 文本字段(项, 'domain').toLowerCase()
         if (领域 === 'image' || 领域 === 'video' || 领域 === 'audio') return false
-        if (/seedream|seedance|seededit|tts|asr|embedding|rerank/i.test(String(项.id))) return false
+        if (/seedream|seedance|seededit|tts|asr|embedding|rerank/i.test(文本字段(项, 'id', 'model', 'name'))) return false
         return true
       })
-      .map((项) => String(项.id))
-      .sort((甲, 乙) => 甲.localeCompare(乙))
+      .map(解析供应商模型)
+      .filter((项): 项 is 供应商模型 => Boolean(项))
+      .sort((甲, 乙) => 甲.model.localeCompare(乙.model))
+    const 列表 = 条目.map((项) => 项.model)
     if (列表.length === 0) {
       return { ok: false, message: '服务商返回的模型列表里没有支持对话的文本模型', models: [] }
     }
-    const 当前存在 = 列表.includes(设置.model)
+    const 带参数 = 条目.filter((项) => 项.参数来源 === '接口').length
     return {
       ok: true,
-      message: `已拉取 ${列表.length} 个可用对话模型${当前存在 ? `，当前模型「${设置.model}」可用` : `；当前模型「${设置.model}」不在列表里，请改选一个`}`,
-      models: 列表
+      message: 带参数 > 0
+        ? `已拉取 ${列表.length} 个可用对话模型；其中 ${带参数} 个由供应商接口返回了上下文或能力参数，其余可保存后在模型详情里补充。`
+        : `已拉取 ${列表.length} 个可用对话模型；供应商只返回了模型 ID，没有上下文或能力参数，可在保存后逐项补充。`,
+      models: 列表,
+      条目
     }
   } catch (错误) {
     const 信息 = 错误 instanceof Error ? 错误.message : String(错误)
     return { ok: false, message: `拉取模型列表失败：${信息}（部分服务商不提供 /models，可直接手填模型名）`, models: [] }
+  }
+}
+
+function 对象字段(值: unknown): Record<string, unknown> | null {
+  return 值 && typeof 值 === 'object' && !Array.isArray(值) ? 值 as Record<string, unknown> : null
+}
+
+function 文本字段(对象: Record<string, unknown>, ...键名: string[]): string {
+  for (const 键 of 键名) {
+    const 值 = 对象[键]
+    if (typeof 值 === 'string' && 值.trim()) return 值.trim()
+    if (typeof 值 === 'number' && Number.isFinite(值)) return String(值)
+  }
+  return ''
+}
+
+function 数字字段(对象: Record<string, unknown>, ...键名: string[]): number {
+  for (const 键 of 键名) {
+    const 值 = 对象[键]
+    const 数 = typeof 值 === 'number' ? 值 : typeof 值 === 'string' ? Number(值) : NaN
+    if (Number.isFinite(数) && 数 > 0) return Math.round(数)
+  }
+  return 0
+}
+
+function 层级对象(对象: Record<string, unknown>): Record<string, unknown>[] {
+  const 层 = [对象]
+  for (const 键 of ['meta', 'model_info', 'details', 'limits', 'architecture', 'config']) {
+    const 子 = 对象字段(对象[键])
+    if (子) 层.push(子)
+  }
+  for (const 键 of ['input', 'output']) {
+    const 子 = 对象字段(对象.limits && 对象字段(对象.limits)?.[键])
+    if (子) 层.push(子)
+  }
+  return 层
+}
+
+function 深度数字(对象: Record<string, unknown>, 模式: RegExp): number {
+  for (const 层 of 层级对象(对象)) {
+    for (const [键, 值] of Object.entries(层)) {
+      if (!模式.test(键)) continue
+      const 数 = typeof 值 === 'number' ? 值 : typeof 值 === 'string' ? Number(值) : NaN
+      if (Number.isFinite(数) && 数 > 0) return Math.round(数)
+    }
+  }
+  return 0
+}
+
+function 能力词(对象: Record<string, unknown>): string[] {
+  const 词: string[] = []
+  for (const 键 of ['capabilities', 'capability', 'features', 'supported_features']) {
+    const 值 = 对象[键]
+    if (Array.isArray(值)) {
+      for (const 项 of 值) if (typeof 项 === 'string') 词.push(项.toLowerCase())
+    } else if (typeof 值 === 'string') {
+      词.push(...值.toLowerCase().split(/[,\s|]+/))
+    } else {
+      const 子 = 对象字段(值)
+      if (子) {
+        for (const [名, 开] of Object.entries(子)) if (开 === true) 词.push(名.toLowerCase())
+      }
+    }
+  }
+  return 词
+}
+
+function 能力开关(对象: Record<string, unknown>, 显式键: string[], 词: string[]): boolean | null {
+  for (const 键 of 显式键) {
+    const 值 = 对象[键]
+    if (typeof 值 === 'boolean') return 值
+  }
+  return 词.some((项) => 词.some((词项) => 项.includes(词项))) ? true : null
+}
+
+function 解析供应商模型(原始: Record<string, unknown>): 供应商模型 | null {
+  const model = 文本字段(原始, 'id', 'model', 'name')
+  if (!model) return null
+  const 名称 = 文本字段(原始, 'display_name', 'displayName', 'title') || (model !== 文本字段(原始, 'name') ? 文本字段(原始, 'name') : '') || model
+  const 词 = 能力词(原始)
+  const 上下文输入 = 数字字段(原始, 'context_length', 'context_window', 'max_context_length', 'max_model_len', 'max_input_tokens', 'input_token_limit', 'max_context_tokens')
+    || 深度数字(原始, /context_length|context_window|max_model_len|max_input_tokens|input_token_limit|max_context_tokens/i)
+  const 上下文输出 = 数字字段(原始, 'max_output_tokens', 'max_completion_tokens', 'output_token_limit', 'max_new_tokens')
+    || 深度数字(原始, /max_output_tokens|max_completion_tokens|output_token_limit|max_new_tokens/i)
+  const 工具调用 = 能力开关(原始, ['supports_tools', 'tool_calling', 'supports_tool_calling', 'function_calling', 'supports_function_calling'], 词.filter((项) => /tool|function/i.test(项)))
+  const 图片输入 = 能力开关(原始, ['supports_vision', 'vision', 'image_input', 'supports_images', 'multimodal'], 词.filter((项) => /vision|image|multimodal/i.test(项)))
+  const 推理模式 = 能力开关(原始, ['supports_reasoning', 'reasoning', 'supports_thinking', 'thinking'], 词.filter((项) => /reason|think/i.test(项)))
+  const 有参数 = 上下文输入 > 0 || 上下文输出 > 0 || 工具调用 !== null || 图片输入 !== null || 推理模式 !== null
+  return {
+    model,
+    名称,
+    上下文输入,
+    上下文输出,
+    工具调用,
+    图片输入,
+    推理模式,
+    参数来源: 有参数 ? '接口' : '未知',
+    归属: 文本字段(原始, 'owned_by', 'owner', 'organization', 'publisher', 'created_by'),
+    创建时间: 数字字段(原始, 'created', 'created_at', 'createdAt')
   }
 }
 

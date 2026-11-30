@@ -21,7 +21,8 @@ import type {
   定时概览,
   沙箱可观测
 } from '../../共享/类型'
-import { 模型配置弹窗, 是本机模型地址, 模型配置完整 } from './模型配置'
+import { 模型配置弹窗 } from './模型配置'
+import { 供应商模型库 } from './供应商配置'
 import type { MCP连接日志项 } from '../../共享/推理'
 import { 定时任务面板 } from './定时任务面板'
 import { 液态光景 } from './液态玻璃'
@@ -1098,9 +1099,6 @@ function 模型页(属性: 页面属性 & { 概览: 模型库概览 | null; 本�
   const 设 = 属性.设
   const [弹窗开, 设弹窗开] = useState(false)
   const [编辑项, 设编辑项] = useState<模型库条目 | null>(null)
-  const [关键词, 设关键词] = useState('')
-  const [筛选, 设筛选] = useState<'全部' | '云端' | '本地' | '未配置' | '已停用'>('全部')
-  const [测试中id, 设测试中id] = useState('')
   const [导入中, 设导入中] = useState(false)
   const [登记中, 设登记中] = useState(false)
   const 概览 = 属性.概览
@@ -1116,54 +1114,6 @@ function 模型页(属性: 页面属性 & { 概览: 模型库概览 | null; 本�
   const 刷新全部 = async () => {
     await 属性.刷新模型()
     await 桥.设置窗口.广播变更()
-  }
-
-  const 测试项 = async (项: 模型库条目) => {
-    if (测试中id) return
-    设测试中id(项.id)
-    try {
-      const 结果 = await 桥.模型库.测试({
-        id: 项.id,
-        名称: 项.名称,
-        服务商: 项.服务商,
-        baseUrl: 项.baseUrl,
-        model: 项.model,
-        模型来源: 项.模型来源,
-        本地文件: 项.本地文件
-      })
-      属性.提示(结果.ok ? '成功' : '错误', `${项.名称}：${结果.message}`)
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    } finally {
-      设测试中id('')
-    }
-  }
-
-  const 切换启用 = async (项: 模型库条目, 当前: boolean) => {
-    if (项.启用 && 当前 && !window.confirm(`「${项.名称}」是当前模型。停用后会自动切换到下一个已启用模型，继续吗？`)) return
-    try {
-      await 桥.模型库.设置启用(项.id, !项.启用)
-      await 刷新全部()
-      属性.提示('成功', 项.启用 ? `已停用「${项.名称}」` : `已启用「${项.名称}」`)
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    }
-  }
-
-  const 删除项 = async (项: 模型库条目, 当前: boolean) => {
-    const 补充 = 项.模型来源 === '本地'
-      ? '本地权重文件与投影文件也会一并清除。'
-      : 当前 ? '删除后会自动切换到下一个已启用模型。' : '删除后不会再出现在对话选择器中。'
-    if (!window.confirm(`确定删除「${项.名称}」吗？${补充}`)) return
-    try {
-      await 桥.模型库.删除(项.id)
-      await 属性.刷新模型()
-      await 属性.刷新本地()
-      await 桥.设置窗口.广播变更()
-      属性.提示('成功', `已删除「${项.名称}」`)
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    }
   }
 
   const 导入本地 = async () => {
@@ -1218,181 +1168,24 @@ function 模型页(属性: 页面属性 & { 概览: 模型库概览 | null; 本�
     属性.提示(失败.length ? '错误' : '成功', 失败.length ? `已登记 ${成功} 个，失败 ${失败.length} 个：${失败.slice(0, 2).join('；')}` : `已登记 ${成功} 个本地模型`)
   }
 
-  const 模型列表 = (概览?.模型列表 || []).map((项) => {
-    const 完整 = 模型配置完整(项)
-    const 当前 = 项.id === (概览?.当前模型id || '')
-    return { 项, 完整, 当前 }
-  })
-  const 计数 = {
-    全部: 模型列表.length,
-    云端: 模型列表.filter((条) => 条.项.模型来源 !== '本地').length,
-    本地: 模型列表.filter((条) => 条.项.模型来源 === '本地').length,
-    未配置: 模型列表.filter((条) => !条.完整).length,
-    已停用: 模型列表.filter((条) => !条.项.启用).length
-  }
-  const 查询 = 关键词.trim().toLowerCase()
-  const 展示列表 = 模型列表
-    .filter((条) => {
-      if (筛选 === '云端' && 条.项.模型来源 === '本地') return false
-      if (筛选 === '本地' && 条.项.模型来源 !== '本地') return false
-      if (筛选 === '未配置' && 条.完整) return false
-      if (筛选 === '已停用' && 条.项.启用) return false
-      if (!查询) return true
-      return [条.项.名称, 条.项.服务商, 条.项.model, 条.项.baseUrl, 条.项.用途, 条.项.本地文件, 条.项.modelPath]
-        .join(' ')
-        .toLowerCase()
-        .includes(查询)
-    })
-    .sort((甲, 乙) => Number(乙.当前) - Number(甲.当前) || Number(乙.项.启用) - Number(甲.项.启用) || 甲.项.名称.localeCompare(乙.项.名称, 'zh-Hans-CN'))
-
-  const 筛选签: Array<{ 键: typeof 筛选; 名: string }> = [
-    { 键: '全部', 名: '全部' },
-    { 键: '云端', 名: '云端' },
-    { 键: '本地', 名: '本地' },
-    { 键: '未配置', 名: '未配置' },
-    { 键: '已停用', 名: '已停用' }
-  ]
-
   return (
     <>
       <卡
         标题="模型库"
-        说明="云端接口与本地 GGUF 统一管理；点一行即可编辑。"
-        右={<div className="x-行组">
-          <button type="button" className="x-按钮 x-小钮" onClick={() => void 导入本地()} disabled={导入中}>
-            {导入中 ? '导入中…' : '导入本地 GGUF'}
-          </button>
-          <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={() => { 设编辑项(null); 设弹窗开(true) }}>＋ 添加模型</button>
-        </div>}
+        说明="以供应商为单位接入；先配置接口地址与 Key，再从供应商获取模型列表及参数。"
       >
         {!概览 ? (
           <div className="x-设置空">正在读取模型库…</div>
-        ) : 概览.模型列表.length === 0 ? (
-          <div className="x-设置空">
-            <span>还没有模型。添加一个后，对话页就能切换使用。</span>
-            <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={() => 设弹窗开(true)}>添加第一个模型</button>
-          </div>
         ) : (
-          <>
-            <div className="x-模型库工具条">
-              <div className="x-模型筛签" role="tablist" aria-label="模型筛选">
-                {筛选签.map((签) => (
-                  <button
-                    type="button"
-                    key={签.键}
-                    role="tab"
-                    aria-selected={筛选 === 签.键}
-                    className="x-模型筛钮"
-                    data-选={筛选 === 签.键 ? '是' : '否'}
-                    onClick={() => 设筛选(签.键)}
-                  >
-                    {签.名}
-                    <span>{计数[签.键]}</span>
-                  </button>
-                ))}
-              </div>
-              <input
-                className="x-模型搜"
-                type="search"
-                value={关键词}
-                placeholder="搜名称、模型 ID 或文件"
-                aria-label="搜索模型"
-                onChange={(事件) => 设关键词(事件.target.value)}
-              />
-            </div>
-            <div className="x-模型库概况">
-              <span>共 {计数.全部} 个</span>
-              <span>已启用 {模型列表.filter((条) => 条.项.启用).length}</span>
-              <span>已配置 {计数.全部 - 计数.未配置}</span>
-              <span>本地 {计数.本地}</span>
-            </div>
-            {展示列表.length === 0 ? (
-              <div className="x-模型无果">
-                <span>没有符合筛选的模型。</span>
-                <button type="button" className="x-小钮" onClick={() => { 设关键词(''); 设筛选('全部') }}>清除筛选</button>
-              </div>
-            ) : (
-              <div className="x-模型库列表">
-                {展示列表.map(({ 项, 完整, 当前 }) => {
-                  const 本机 = 项.模型来源 !== '本地' && 是本机模型地址(项.baseUrl)
-                  const 缺陷 = 项.模型来源 === '本地'
-                    ? !String(项.model || '').trim() ? '缺少模型 ID' : '本地文件缺失'
-                    : !项.baseUrl.trim() ? '缺少接口地址' : !String(项.model || '').trim() ? '缺少模型 ID' : '缺少 API Key'
-                  const 主机 = 项.模型来源 === '本地'
-                    ? '本地 GGUF'
-                    : 项.baseUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
-                  const 能力摘要 = [
-                    项.工具调用 ? '工具' : '',
-                    项.图片输入 ? '图片' : '',
-                    项.推理模式 ? '推理' : ''
-                  ].filter(Boolean).join('/')
-                  return (
-                    <div
-                      key={项.id}
-                      className="x-模型库行"
-                      data-当前={当前 ? '是' : '否'}
-                      data-停用={!项.启用 ? '是' : '否'}
-                      title="点击编辑这个模型"
-                      onClick={() => { 设编辑项(项); 设弹窗开(true) }}
-                    >
-                      <span className="x-模型库图标" data-本地={项.模型来源 === '本地' ? '是' : '否'}>
-                        {项.模型来源 === '本地' ? '本' : 项.服务商.slice(0, 1) || '自'}
-                      </span>
-                      <div className="x-模型库文案">
-                        <div className="x-模型库名行">
-                          <span className="x-模型库名">{项.名称}</span>
-                          {当前 ? <span className="x-模型库当前">当前</span> : null}
-                          {!项.启用 ? <span className="x-模型库停用">已停用</span> : null}
-                          {!完整 ? <span className="x-模型库未配置">{缺陷}</span> : null}
-                          {本机 ? <span className="x-模型库本机">本机</span> : null}
-                        </div>
-                        <span className="x-模型库副题">{项.服务商} · {项.model || '未填写模型 ID'}</span>
-                        <div className="x-模型库元行">
-                          <span className="x-模型库元" data-主="是" title={项.baseUrl}>{主机}</span>
-                          {Number(项.上下文输入) > 0 ? <span className="x-模型库元">{Math.round(Number(项.上下文输入) / 1024)}K</span> : null}
-                          {能力摘要 ? <span className="x-模型库元" data-能="是">{能力摘要}</span> : null}
-                        </div>
-                      </div>
-                      <div className="x-模型库操作" onClick={(事件) => 事件.stopPropagation()}>
-                        {!当前 && 完整 && 项.启用 ? (
-                          <button type="button" className="x-小钮 x-模型用" onClick={async () => {
-                            try {
-                              await 桥.模型库.设为当前(项.id)
-                              await 刷新全部()
-                              属性.提示('成功', `已切换到「${项.名称}」`)
-                            } catch (错误) {
-                              属性.提示('错误', 错误文本(错误))
-                            }
-                          }}>
-                            使用
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="x-小钮"
-                          disabled={!完整 || Boolean(测试中id)}
-                          title={完整 ? '发一次最小请求验证接口与密钥' : 缺陷}
-                          onClick={() => void 测试项(项)}
-                        >
-                          {测试中id === 项.id ? '测试中' : '测试'}
-                        </button>
-                        <button
-                          type="button"
-                          className="x-小钮"
-                          onClick={() => void 切换启用(项, 当前)}
-                        >
-                          {项.启用 ? '停用' : '启用'}
-                        </button>
-                        <button type="button" className="x-小钮 x-危险" onClick={() => void 删除项(项, 当前)}>
-                          删除
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </>
+          <供应商模型库
+            概览={概览}
+            导入中={导入中}
+            on导入本地={() => void 导入本地()}
+            on添加模型={() => { 设编辑项(null); 设弹窗开(true) }}
+            on编辑模型={(项) => { 设编辑项(项); 设弹窗开(true) }}
+            刷新={刷新全部}
+            提示={属性.提示}
+          />
         )}
       </卡>
       <卡 标题="本地模型仓库" 说明="管理本机 GGUF 权重；这里只记录路径，不搬动你的文件。" 右={
@@ -2187,7 +1980,7 @@ export const 设置索引: { 名: string; 页: 设置页; 子?: 设置子页; �
   { 名: '定时与常驻执行器', 页: '运行环境', 关键词: '定时 任务 常驻 后台 执行器 调度' },
   { 名: '命令沙箱状态', 页: '运行环境', 关键词: '沙箱 启动器 最近命令 隔离' },
   { 名: '内置浏览器', 页: '运行环境', 关键词: '浏览器 网页 独立会话' },
-  { 名: '模型库与自定义模型', 页: '模型', 关键词: '模型 api key 供应商 接口' },
+  { 名: '模型库与供应商', 页: '模型', 关键词: '模型 api key 供应商 接口 模型列表 /models' },
   { 名: '文生图端点', 页: '模型', 关键词: '文生图 图像 绘图 seedream' },
   { 名: '上下文与折叠', 页: '模型', 关键词: '上下文 token 折叠 缓存' },
   { 名: '数据目录与备份', 页: '数据管理', 关键词: '数据 目录 备份 导出 诊断' },

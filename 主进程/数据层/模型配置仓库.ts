@@ -7,13 +7,15 @@ import { 读取设置, 保存设置, 合法运行器 } from './设置仓库'
 import { 解析生效运行器 } from '../模型/运行器选择'
 import { 本地日期 } from '../本地日期'
 import { 读取键用量 } from './网关用量仓库'
-import { 测试模型连接 } from '../模型/客户端'
+import { 测试模型连接, 拉取模型列表 } from '../模型/客户端'
 import { 清理本地模型文件 } from '../本地模型/文件清理'
 import { 测试本地模型 } from '../本地模型/运行时'
 import { 转中文错误 } from '../../共享/中文错误'
 import type {
   应用设置,
   供应商保存输入,
+  供应商拉取输入,
+  模型列表结果,
   模型库保存输入,
   模型库概览,
   模型库条目,
@@ -453,7 +455,12 @@ export function 保存供应商(输入: 供应商保存输入): 模型库概览 
         .map((项) => ({
           model: String(项?.model || '').trim(),
           名称: String(项?.名称 || '').trim(),
-          启用: 项?.启用 !== false
+          启用: 项?.启用 !== false,
+          工具调用: 项?.工具调用,
+          图片输入: 项?.图片输入,
+          推理模式: 项?.推理模式,
+          上下文输入: 项?.上下文输入,
+          上下文输出: 项?.上下文输出
         }))
         .filter((项) => Boolean(项.model))
         .map((项) => [项.model, 项] as const)
@@ -461,20 +468,52 @@ export function 保存供应商(输入: 供应商保存输入): 模型库概览 
   )
   if (待保存.length === 0) throw new Error('供应商没有可保存的模型')
 
+  const 请求头 = String(输入.modelHeaders ?? '').trim()
+  if (请求头) 检查请求头(请求头)
+  const 模型路径 = String(输入.modelPath ?? '').trim()
+  const 模型列表路径 = String(输入.modelsPath ?? '').trim()
+  const 供应商预设 = String(输入.供应商预设 || '').trim().slice(0, 64)
   const 旧行 = 全部行().filter((行) => 行.source_kind !== '本地' && 行.base_url === baseUrl)
   const 密钥 = String(输入.apiKey || '').trim()
   const 现在 = Date.now()
+  const 已有密钥 = 密钥 || (旧行[0] ? 解密密钥(旧行[0]) : '')
 
   for (const 项 of 待保存) {
     const 已有 = 旧行.find((行) => 行.model === 项.model)
     if (已有) {
+      const 工具调用 = typeof 项.工具调用 === 'boolean' ? 项.工具调用 : Boolean(已有.tool_calling)
+      const 图片输入 = typeof 项.图片输入 === 'boolean' ? 项.图片输入 : Boolean(已有.image_input)
+      const 推理模式 = typeof 项.推理模式 === 'boolean' ? 项.推理模式 : Boolean(已有.reasoning_mode)
+      const 上下文输入 = 项.上下文输入 === undefined
+        ? 已有.context_input
+        : 数字(项.上下文输入, 0, 0, 10_000_000)
+      const 上下文输出 = 项.上下文输出 === undefined
+        ? 已有.context_output
+        : 数字(项.上下文输出, 0, 0, 10_000_000)
       获取数据库()
         .prepare(
           `UPDATE 模型配置表 SET
-            name=?, provider=?, enabled=?, updated_at=?
+            name=?, provider=?, model_path=?, models_path=?, model_headers=?,
+            enabled=?, tool_calling=?, image_input=?, reasoning_mode=?,
+            context_input=?, context_output=?, provider_preset=?, updated_at=?
            WHERE id=?`
         )
-        .run(已有.name || 项.名称 || 项.model, 服务商, 项.启用 ? 1 : 0, 现在, 已有.id)
+        .run(
+          已有.name || 项.名称 || 项.model,
+          服务商,
+          模型路径 || 已有.model_path,
+          模型列表路径 || 已有.models_path,
+          请求头 || 已有.model_headers,
+          项.启用 ? 1 : 0,
+          工具调用 ? 1 : 0,
+          图片输入 ? 1 : 0,
+          推理模式 ? 1 : 0,
+          上下文输入,
+          上下文输出,
+          供应商预设 || 已有.provider_preset,
+          现在,
+          已有.id
+        )
       if (密钥) 保存密钥(模型密钥键(已有.id), 密钥)
       continue
     }
@@ -486,11 +525,32 @@ export function 保存供应商(输入: 供应商保存输入): 模型库概览 
          (id, name, provider, base_url, model, model_path, models_path, model_headers,
           source_kind, runner, local_dir, local_file,
           purpose, enabled,
-          daily_token_cap, daily_request_cap, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, '', '', '', '云端', '', '', '', '', ?, 2000000, 0, ?, ?)`
+          daily_token_cap, daily_request_cap,
+          tool_calling, image_input, reasoning_mode,
+          context_input, context_output, provider_preset, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, '云端', '', '', '', '', ?, 2000000, 0,
+                 ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(id, 项.名称 || 项.model, 服务商, baseUrl, 项.model, 项.启用 ? 1 : 0, 现在, 现在)
-    保存密钥(模型密钥键(id), 密钥)
+      .run(
+        id,
+        项.名称 || 项.model,
+        服务商,
+        baseUrl,
+        项.model,
+        模型路径,
+        模型列表路径,
+        请求头,
+        项.启用 ? 1 : 0,
+        typeof 项.工具调用 === 'boolean' ? (项.工具调用 ? 1 : 0) : 0,
+        typeof 项.图片输入 === 'boolean' ? (项.图片输入 ? 1 : 0) : 0,
+        typeof 项.推理模式 === 'boolean' ? (项.推理模式 ? 1 : 0) : 0,
+        数字(项.上下文输入, 0, 0, 10_000_000),
+        数字(项.上下文输出, 0, 0, 10_000_000),
+        供应商预设,
+        现在,
+        现在
+      )
+    保存密钥(模型密钥键(id), 已有密钥)
   }
 
   const 设置 = 读取设置()
@@ -498,6 +558,62 @@ export function 保存供应商(输入: 供应商保存输入): 模型库概览 
   if (!当前行 || !当前行.enabled) {
     const 下一条 = 下一条启用行(当前行?.id ?? '', 当前行)
     if (下一条) 同步到设置(下一条.id)
+  } else {
+    // 供应商批量更新了 Key、接口地址或参数时，当前模型也要立即拿到新配置
+    同步到设置(当前行.id)
+  }
+  return 读取模型库()
+}
+
+/** 拉取供应商 /models；未填 Key 时复用该 baseUrl 下已保存的供应商 Key */
+export async function 拉取供应商模型(输入: 供应商拉取输入): Promise<模型列表结果> {
+  const baseUrl = String(输入.baseUrl || '').trim()
+  if (!/^https?:\/\//i.test(baseUrl)) throw new Error('供应商接口地址必须以 http:// 或 https:// 开头')
+  const 已有 = 全部行().find((行) => 行.source_kind !== '本地' && 行.base_url === baseUrl)
+  const apiKey = String(输入.apiKey || '').trim() || (已有 ? 解密密钥(已有) : '')
+  const modelHeaders = String(输入.modelHeaders ?? '').trim() || (已有?.model_headers || '')
+  if (modelHeaders) 检查请求头(modelHeaders)
+  const modelsPath = String(输入.modelsPath ?? '').trim() || (已有?.models_path || '')
+  return 拉取模型列表({
+    ...读取设置(),
+    baseUrl,
+    apiKey,
+    modelHeaders,
+    modelsPath,
+    model: ''
+  })
+}
+
+/** 删除供应商：移除同一 baseUrl 下全部云端模型与密钥，本地 GGUF 不受影响 */
+export function 删除供应商(baseUrl: string): 模型库概览 {
+  const 地址 = String(baseUrl || '').trim()
+  if (!/^https?:\/\//i.test(地址)) throw new Error('供应商接口地址不合法')
+  const 行们 = 全部行().filter((行) => 行.source_kind !== '本地' && 行.base_url === 地址)
+  if (行们.length === 0) throw new Error('这个供应商下没有可删除的模型')
+  const ids = new Set(行们.map((行) => 行.id))
+  const 设置 = 读取设置()
+  const 当前被删 = Boolean(设置.当前模型配置id && ids.has(设置.当前模型配置id))
+  for (const 行 of 行们) {
+    获取数据库().prepare('DELETE FROM 模型配置表 WHERE id = ?').run(行.id)
+    删除密钥(模型密钥键(行.id))
+  }
+  if (当前被删) {
+    const 下一条 = 全部行().find((项) => 项.enabled)
+    if (下一条) {
+      同步到设置(下一条.id)
+    } else {
+      保存设置({
+        当前模型配置id: '',
+        当前模型运行器: 'openai',
+        当前本地模型路径: '',
+        baseUrl: '',
+        apiKey: '',
+        model: '',
+        modelPath: '',
+        modelsPath: '',
+        modelHeaders: ''
+      })
+    }
   }
   return 读取模型库()
 }

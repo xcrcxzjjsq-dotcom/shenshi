@@ -16,7 +16,7 @@ import { 列出会话, 新建会话, 重命名会话, 删除会话, 删除多个
 import { 列出消息, 最后用户消息, 取消息, 删除消息及之后 } from './数据层/消息仓库'
 import { 触碰会话 } from './数据层/会话仓库'
 import { 读取用量概览 } from './数据层/用量仓库'
-import { 读取模型库, 确保模型库, 保存模型配置, 保存供应商, 设置模型启用, 删除模型配置, 移除模型配置, 设为当前模型, 测试模型配置 } from './数据层/模型配置仓库'
+import { 读取模型库, 确保模型库, 保存模型配置, 保存供应商, 拉取供应商模型, 删除供应商, 设置模型启用, 删除模型配置, 移除模型配置, 设为当前模型, 测试模型配置 } from './数据层/模型配置仓库'
 import {
   读取本地模型概览,
   解析本地模型选择,
@@ -562,6 +562,15 @@ export function 注册IPC(): void {
     if (!输入 || typeof 输入 !== 'object') throw new Error('供应商参数不合法')
     确保模型库()
     return 保存供应商(输入)
+  })
+  注册通道('模型库:拉取供应商', async (_事件, 输入) => {
+    if (!输入 || typeof 输入 !== 'object') throw new Error('请填写供应商接口地址')
+    确保模型库()
+    return 拉取供应商模型(输入)
+  })
+  注册通道('模型库:删除供应商', (_事件, baseUrl: string) => {
+    if (!String(baseUrl || '').trim()) throw new Error('请选择要删除的供应商')
+    return 删除供应商(String(baseUrl))
   })
   注册通道('模型库:设置启用', (_事件, id: string, 启用: boolean) => {
     return 设置模型启用(String(id || ''), Boolean(启用))

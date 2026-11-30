@@ -4118,6 +4118,541 @@ a:focus-visible,
   color: var(--x-主);
 }
 
+/* 供应商优先的模型库 */
+.x-供应商库工具条 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 2px 0 8px;
+}
+
+.x-供应商库统计 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--x-弱);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.x-供应商库统计 b {
+  color: var(--x-字);
+  font-weight: 600;
+}
+
+.x-供应商库按钮 {
+  margin-left: auto;
+}
+
+.x-供应商搜索行 {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 9px;
+}
+
+.x-供应商列表 {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.x-供应商卡 {
+  overflow: hidden;
+  border: 1px solid var(--x-线);
+  border-radius: 13px;
+  background: var(--x-面2);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.x-供应商卡:hover {
+  border-color: var(--x-线强);
+}
+
+.x-供应商卡[data-当前='是'] {
+  border-color: var(--x-主线);
+  background: color-mix(in srgb, var(--x-主浅) 55%, var(--x-面2));
+}
+
+.x-供应商卡[data-展开='是'] {
+  background: var(--x-面);
+}
+
+.x-供应商头 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  cursor: pointer;
+}
+
+.x-供应商头:focus-visible {
+  outline: 2px solid var(--x-主线);
+  outline-offset: -3px;
+}
+
+.x-供应商图标 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.x-供应商主 {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.x-供应商名行 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.x-供应商名 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  font-weight: 620;
+}
+
+.x-供应商键 {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--x-面3, rgba(100, 116, 139, 0.12));
+  color: var(--x-次);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.x-供应商键[data-状态='已配置'] {
+  background: color-mix(in srgb, #0f766e 11%, transparent);
+  color: #0f766e;
+}
+
+.x-供应商键[data-状态='免鉴权'] {
+  background: color-mix(in srgb, #2563eb 10%, transparent);
+  color: #2563eb;
+}
+
+.x-供应商键[data-状态='未配置'],
+.x-供应商键[data-状态='部分缺失'] {
+  background: var(--x-危浅);
+  color: var(--x-危);
+}
+
+.x-供应商副行 {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  color: var(--x-弱);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.x-供应商地址 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--x-次);
+}
+
+.x-供应商副行 > span:not(:first-child)::before {
+  content: '·';
+  margin-right: 8px;
+  color: var(--x-线强);
+}
+
+.x-供应商副行 [data-警='是'] {
+  color: var(--x-危);
+}
+
+.x-供应商操作 {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.x-供应商操作 .x-小钮 {
+  height: 26px;
+  padding: 0 9px;
+  white-space: nowrap;
+}
+
+.x-供应商箭头 {
+  width: 16px;
+  color: var(--x-弱);
+  font-size: 15px;
+  text-align: center;
+}
+
+.x-供应商模型区 {
+  padding: 0 10px 10px 52px;
+}
+
+.x-供应商模型列表 {
+  display: flex;
+  max-height: 352px;
+  flex-direction: column;
+  gap: 7px;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.x-供应商无模型 {
+  padding: 12px;
+  border: 1px dashed var(--x-线);
+  border-radius: 9px;
+  color: var(--x-弱);
+  font-size: 11.5px;
+}
+
+.x-供应商空态 {
+  align-items: flex-start;
+  gap: 4px;
+  padding: 20px 14px;
+  border: 1px dashed var(--x-线);
+  border-radius: 12px;
+  background: var(--x-面2);
+}
+
+.x-供应商空态 b {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.x-供应商空态 .x-按钮 {
+  margin-top: 8px;
+}
+
+.x-供应商本地卡 {
+  margin-top: 10px;
+  border-style: dashed;
+  background: var(--x-面2);
+}
+
+/* 供应商配置弹窗 */
+.x-供应商弹窗 {
+  width: min(840px, 96vw);
+  height: min(760px, 92vh);
+  max-height: 92vh;
+}
+
+.x-供应商弹窗体 {
+  gap: 12px;
+  padding: 14px 20px 18px;
+  overflow-y: auto;
+}
+
+.x-供应商表单 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 10px;
+}
+
+.x-供应商地址字段 {
+  min-width: 0;
+}
+
+.x-供应商密钥字段 {
+  grid-column: 1 / -1;
+}
+
+.x-供应商字段 {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-供应商字段 > span {
+  font-weight: 550;
+}
+
+.x-供应商字段 input {
+  width: 100%;
+  height: 32px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面);
+  color: var(--x-字);
+  font-size: 12px;
+  outline: none;
+}
+
+.x-供应商字段 input:focus {
+  border-color: var(--x-主线);
+  box-shadow: 0 0 0 3px var(--x-主浅);
+}
+
+.x-供应商密钥行 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.x-供应商密钥行 input {
+  flex: 1;
+}
+
+.x-供应商高级开关 {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--x-主);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.x-供应商高级 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面2);
+}
+
+.x-供应商头字段 {
+  grid-column: 1 / -1;
+}
+
+.x-供应商探测 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+
+.x-供应商探测说明 {
+  min-width: 0;
+  flex: 1;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.x-供应商候选区 {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.x-供应商候选工具 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+
+.x-供应商候选工具 .x-小钮 {
+  height: 26px;
+  padding: 0 8px;
+}
+
+.x-供应商只看 {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--x-次);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.x-供应商候选搜 {
+  width: 170px;
+  height: 28px;
+  margin-left: 0;
+}
+
+.x-供应商候选列表 {
+  display: flex;
+  min-height: 0;
+  max-height: 340px;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.x-供应商候选 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面2);
+  cursor: pointer;
+}
+
+.x-供应商候选:hover {
+  border-color: var(--x-线强);
+}
+
+.x-供应商候选[data-接入='是'] {
+  border-color: color-mix(in srgb, var(--x-主线) 55%, var(--x-线));
+  background: color-mix(in srgb, var(--x-主浅) 46%, var(--x-面2));
+}
+
+.x-供应商候选 input {
+  flex: 0 0 auto;
+  accent-color: var(--x-主);
+}
+
+.x-供应商候选主 {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.x-供应商候选名行 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.x-供应商候选名 {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-供应商候选接入,
+.x-供应商候选新,
+.x-供应商候选来源 {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  line-height: 1.6;
+}
+
+.x-供应商候选接入 {
+  background: var(--x-面3, rgba(100, 116, 139, 0.12));
+  color: var(--x-次);
+}
+
+.x-供应商候选新 {
+  background: var(--x-主浅);
+  color: var(--x-主);
+}
+
+.x-供应商候选来源 {
+  background: color-mix(in srgb, #0f766e 10%, transparent);
+  color: #0f766e;
+}
+
+.x-供应商候选元 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  color: var(--x-弱);
+  font-size: 10px;
+}
+
+.x-供应商候选元 > span[data-来源] {
+  color: var(--x-次);
+}
+
+.x-供应商候选元 > span[data-能='是'] {
+  color: #0f766e;
+}
+
+.x-供应商候选元 > span[data-能='否'] {
+  color: var(--x-弱);
+  opacity: 0.72;
+}
+
+.x-供应商候选动作 {
+  flex: 0 0 auto;
+  color: var(--x-弱);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.x-供应商探测空 {
+  flex: 1;
+  min-height: 130px;
+  justify-content: center;
+}
+
+.x-供应商错误 {
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--x-危浅);
+  color: var(--x-危);
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.x-供应商脚注 {
+  min-width: 0;
+  flex: 1;
+  color: var(--x-弱);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .x-供应商表单,
+  .x-供应商高级 {
+    grid-template-columns: 1fr;
+  }
+
+  .x-供应商密钥字段,
+  .x-供应商头字段 {
+    grid-column: auto;
+  }
+
+  .x-供应商模型区 {
+    padding-left: 12px;
+  }
+
+  .x-供应商候选搜 {
+    width: 100%;
+  }
+}
+
 .x-本地待登记 {
   display: flex;
   align-items: center;
@@ -4351,11 +4886,13 @@ a:focus-visible,
 
 .x-模型预设条 {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .x-模型预设钮 {
+  flex: 0 0 auto;
+  white-space: nowrap;
   padding: 3px 8px;
   border: 1px solid var(--x-线);
   border-radius: 999px;

@@ -1,0 +1,896 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { 桥 } from '../接口/桥接'
+import type {
+  模型库概览,
+  模型库条目,
+  供应商模型,
+  供应商模型选择,
+  供应商保存输入
+} from '../../共享/类型'
+import { 模型配置完整, 模型预设, 是本机模型地址, 供应商标记 } from './模型配置'
+
+interface 供应商组 {
+  baseUrl: string
+  服务商: string
+  模型: 模型库条目[]
+  当前模型: 模型库条目 | null
+  启用数: number
+  完整数: number
+  Key状态: '已配置' | '部分缺失' | '未配置' | '免鉴权'
+}
+
+interface 候选参数 {
+  上下文输入: number
+  上下文输出: number
+  工具调用: boolean | null
+  图片输入: boolean | null
+  推理模式: boolean | null
+  来源: '已保存' | '接口' | '预设' | '接口+预设' | '未返回'
+}
+
+interface 候选模型 {
+  model: string
+  名称: string
+  已有?: 模型库条目
+  启用: boolean
+  参数: 候选参数
+  接口命中: boolean
+}
+
+function 错误文本(错误: unknown): string {
+  const 原文 = 错误 instanceof Error ? 错误.message : String(错误 ?? '')
+  if (!原文) return '操作失败，请稍后重试'
+  if (/ECONNREFUSED/i.test(原文)) return '连接被拒绝：请确认服务已启动、端口正确'
+  if (/fetch failed|ENOTFOUND|EAI_AGAIN|timeout/i.test(原文)) return '网络连接失败：请检查接口地址、代理或网络'
+  if (/HTTP\s*401|HTTP\s*403|unauthorized|forbidden/i.test(原文)) return '鉴权失败：请检查 API Key 或请求头'
+  if (/HTTP\s*404/i.test(原文)) return '接口路径不存在：请检查 Base URL 或模型列表路径'
+  if (/HTTP\s*429/i.test(原文)) return '请求过于频繁或额度不足：请稍后再试'
+  if (/HTTP\s*5\d\d/i.test(原文)) return '供应商服务异常：请稍后再试'
+  return 原文
+}
+
+function 格式上下文(值: number): string {
+  if (!值) return ''
+  if (值 >= 1_000_000) return `${(值 / 1_000_000).toFixed(值 % 1_000_000 === 0 ? 0 : 1)}M`
+  if (值 >= 1000) return `${Math.round(值 / 1000)}K`
+  return `${值}`
+}
+
+function 解析供应商组(模型: 模型库条目[]): 供应商组[] {
+  const 分组 = new Map<string, 模型库条目[]>()
+  for (const 项 of 模型) {
+    if (项.模型来源 === '本地') continue
+    const 地址 = String(项.baseUrl || '').trim()
+    if (!地址) continue
+    const 列表 = 分组.get(地址) || []
+    列表.push(项)
+    分组.set(地址, 列表)
+  }
+  return Array.from(分组.entries()).map(([baseUrl, 列表]) => {
+    const 名称统计 = new Map<string, number>()
+    for (const 项 of 列表) {
+      const 名 = String(项.服务商 || '').trim() || '自定义供应商'
+      名称统计.set(名, (名称统计.get(名) || 0) + 1)
+    }
+    const 服务商 = Array.from(名称统计.entries()).sort((甲, 乙) => 乙[1] - 甲[1])[0]?.[0] || '自定义供应商'
+    const 有Key数 = 列表.filter((项) => Boolean(项.apiKey掩码 && 项.apiKey掩码 !== '未设置')).length
+    const 本机 = 是本机模型地址(baseUrl)
+    const Key状态: 供应商组['Key状态'] = 本机
+      ? '免鉴权'
+      : 有Key数 === 0
+        ? '未配置'
+        : 有Key数 < 列表.length
+          ? '部分缺失'
+          : '已配置'
+    return {
+      baseUrl,
+      服务商,
+      模型: 列表,
+      当前模型: 列表.find((项) => 项.状态 === '使用中') || null,
+      启用数: 列表.filter((项) => 项.启用).length,
+      完整数: 列表.filter((项) => 模型配置完整(项)).length,
+      Key状态
+    }
+  }).sort((甲, 乙) => {
+    const 甲当前 = 甲.当前模型 ? 1 : 0
+    const 乙当前 = 乙.当前模型 ? 1 : 0
+    return 乙当前 - 甲当前 || 乙.启用数 - 甲.启用数 || 甲.服务商.localeCompare(乙.服务商, 'zh-Hans-CN')
+  })
+}
+
+function 模型缺陷(项: 模型库条目): string {
+  if (项.模型来源 === '本地') {
+    if (!String(项.本地文件 || '').trim()) return '缺少本地文件'
+    if (!String(项.model || '').trim()) return '缺少模型 ID'
+    return ''
+  }
+  if (!String(项.baseUrl || '').trim()) return '缺少接口地址'
+  if (!String(项.model || '').trim()) return '缺少模型 ID'
+  if (!是本机模型地址(项.baseUrl) && (!项.apiKey掩码 || 项.apiKey掩码 === '未设置')) return '缺少 API Key'
+  return ''
+}
+
+function 能力摘要(项: 模型库条目): string {
+  return [
+    项.工具调用 ? '工具' : '',
+    项.图片输入 ? '图片' : '',
+    项.推理模式 ? '推理' : ''
+  ].filter(Boolean).join('/')
+}
+
+function 默认候选(组: 供应商组 | null): 候选模型[] {
+  if (!组) return []
+  return 组.模型
+    .map((项) => ({
+      model: String(项.model || '').trim(),
+      名称: 项.名称 || 项.model,
+      已有: 项,
+      启用: Boolean(项.启用),
+      参数: {
+        上下文输入: Number(项.上下文输入) || 0,
+        上下文输出: Number(项.上下文输出) || 0,
+        工具调用: Boolean(项.工具调用),
+        图片输入: Boolean(项.图片输入),
+        推理模式: Boolean(项.推理模式),
+        来源: '已保存' as const
+      },
+      接口命中: false
+    }))
+    .filter((项) => Boolean(项.model))
+}
+
+function 新候选(项: 供应商模型, 预设: (typeof 模型预设)[number] | undefined, 启用 = false): 候选模型 {
+  const 有接口 = 项.参数来源 === '接口'
+  const 上下文输入 = 项.上下文输入 || 预设?.上下文输入 || 0
+  const 上下文输出 = 项.上下文输出 || 预设?.上下文输出 || 0
+  const 工具调用 = 项.工具调用 ?? 预设?.工具调用 ?? null
+  const 图片输入 = 项.图片输入 ?? 预设?.图片输入 ?? null
+  const 推理模式 = 项.推理模式 ?? 预设?.推理模式 ?? null
+  const 来源: 候选参数['来源'] = 有接口
+    ? (预设 && (项.上下文输入 === 0 || 项.上下文输出 === 0 || 项.工具调用 === null || 项.图片输入 === null || 项.推理模式 === null) ? '接口+预设' : '接口')
+    : 预设 ? '预设' : '未返回'
+  return {
+    model: 项.model,
+    名称: 项.名称 || 项.model,
+    启用,
+    参数: { 上下文输入, 上下文输出, 工具调用, 图片输入, 推理模式, 来源 },
+    接口命中: 有接口
+  }
+}
+
+/* ------------------------------ 供应商库 ------------------------------ */
+
+export function 供应商模型库(属性: {
+  概览: 模型库概览 | null
+  导入中: boolean
+  on导入本地: () => void
+  on添加模型: () => void
+  on编辑模型: (项: 模型库条目) => void
+  刷新: () => Promise<void>
+  提示: (类型: '成功' | '错误', 消息: string) => void
+}) {
+  const [关键词, 设关键词] = useState('')
+  const [展开, 设展开] = useState<Set<string>>(() => new Set())
+  const [本展开, 设本展开] = useState(true)
+  const [弹窗开, 设弹窗开] = useState(false)
+  const [编辑组, 设编辑组] = useState<供应商组 | null>(null)
+  const [测试中id, 设测试中id] = useState('')
+  const 已定位 = useRef(false)
+
+  const 全部 = 属性.概览?.模型列表 || []
+  const 云端 = 全部.filter((项) => 项.模型来源 !== '本地')
+  const 本地 = 全部.filter((项) => 项.模型来源 === '本地')
+  const 组们 = 解析供应商组(云端)
+  const 当前id = 属性.概览?.当前模型id || ''
+  const 当前组 = 组们.find((组) => 组.当前模型?.id === 当前id)
+
+  useEffect(() => {
+    if (已定位.current || !当前组) return
+    已定位.current = true
+    设展开(new Set([当前组.baseUrl]))
+  }, [当前组])
+
+  const 查询 = 关键词.trim().toLowerCase()
+  const 匹配组 = 组们.map((组) => {
+    const 组元命中 = [组.服务商, 组.baseUrl, 组.Key状态]
+      .join(' ')
+      .toLowerCase()
+      .includes(查询)
+    const 模型 = 查询 && !组元命中
+      ? 组.模型.filter((项) => [项.名称, 项.model, 项.apiKey掩码, 项.用途].join(' ').toLowerCase().includes(查询))
+      : 组.模型
+    return { 组, 模型, 命中: !查询 || 组元命中 || 模型.length > 0 }
+  }).filter((项) => 项.命中)
+
+  const 本地名命中 = Boolean(查询) && ['本地 GGUF', '内置运行器', '内置模型'].some((文本) => 文本.toLowerCase().includes(查询))
+  const 匹配本地 = !查询 || 本地名命中
+    ? 本地
+    : 本地.filter((项) => [项.名称, 项.model, 项.本地文件, 项.用途].join(' ').toLowerCase().includes(查询))
+  const 显示本地 = !查询 || 本地名命中 || 匹配本地.length > 0
+
+  const 当前 = 全部.find((项) => 项.id === 当前id) || null
+  const 启用数 = 全部.filter((项) => 项.启用).length
+  const 参数数 = 云端.filter((项) => Number(项.上下文输入) > 0).length
+
+  const 刷新 = async () => {
+    await 属性.刷新()
+  }
+
+  const 测试项 = async (项: 模型库条目) => {
+    if (测试中id) return
+    设测试中id(项.id)
+    try {
+      const 结果 = await 桥.模型库.测试({
+        id: 项.id,
+        名称: 项.名称,
+        服务商: 项.服务商,
+        baseUrl: 项.baseUrl,
+        model: 项.model,
+        模型来源: 项.模型来源,
+        本地文件: 项.本地文件
+      })
+      属性.提示(结果.ok ? '成功' : '错误', `${项.名称}：${结果.message}`)
+    } catch (错误) {
+      属性.提示('错误', 错误文本(错误))
+    } finally {
+      设测试中id('')
+    }
+  }
+
+  const 切换启用 = async (项: 模型库条目) => {
+    const 当前项 = 项.id === 当前id
+    if (项.启用 && 当前项 && !window.confirm(`「${项.名称}」是当前模型。停用后会自动切换到下一个已启用模型，继续吗？`)) return
+    try {
+      await 桥.模型库.设置启用(项.id, !项.启用)
+      await 刷新()
+      属性.提示('成功', 项.启用 ? `已停用「${项.名称}」` : `已启用「${项.名称}」`)
+    } catch (错误) {
+      属性.提示('错误', 错误文本(错误))
+    }
+  }
+
+  const 删除项 = async (项: 模型库条目) => {
+    const 补充 = 项.模型来源 === '本地'
+      ? '本地权重文件与投影文件也会一并清除。'
+      : 项.id === 当前id ? '删除后会自动切换到下一个已启用模型。' : '删除后不会再出现在对话选择器中。'
+    if (!window.confirm(`确定删除「${项.名称}」吗？${补充}`)) return
+    try {
+      await 桥.模型库.删除(项.id)
+      await 刷新()
+      属性.提示('成功', `已删除「${项.名称}」`)
+    } catch (错误) {
+      属性.提示('错误', 错误文本(错误))
+    }
+  }
+
+  const 使用项 = async (项: 模型库条目) => {
+    try {
+      await 桥.模型库.设为当前(项.id)
+      await 刷新()
+      属性.提示('成功', `已切换到「${项.名称}」`)
+    } catch (错误) {
+      属性.提示('错误', 错误文本(错误))
+    }
+  }
+
+  const 删除供应商 = async (组: 供应商组) => {
+    const 含当前 = 组.模型.some((项) => 项.id === 当前id)
+    const 补充 = 含当前 ? '\n当前模型也在这个供应商下，删除后会自动切换。' : ''
+    if (!window.confirm(`确定删除供应商「${组.服务商}」及其下 ${组.模型.length} 个模型和 Key 吗？${补充}\n本地 GGUF 不受影响。`)) return
+    try {
+      await 桥.模型库.删除供应商(组.baseUrl)
+      await 刷新()
+      属性.提示('成功', `已删除供应商「${组.服务商}」`)
+    } catch (错误) {
+      属性.提示('错误', 错误文本(错误))
+    }
+  }
+
+  const 模型行 = (项: 模型库条目, 当前项: boolean) => {
+    const 缺陷 = 模型缺陷(项)
+    const 能力 = 能力摘要(项)
+    const 上下文 = 格式上下文(Number(项.上下文输入) || 0)
+    const 本机 = 项.模型来源 === '本地' || 是本机模型地址(项.baseUrl)
+    return (
+      <div
+        key={项.id}
+        className="x-模型库行"
+        data-当前={当前项 ? '是' : '否'}
+        data-停用={!项.启用 ? '是' : '否'}
+        title="点击编辑这个模型"
+        onClick={() => 属性.on编辑模型(项)}
+      >
+        <span className="x-模型库图标" data-本地={项.模型来源 === '本地' ? '是' : '否'}>
+          {项.模型来源 === '本地' ? '本' : 项.服务商.slice(0, 1) || '自'}
+        </span>
+        <div className="x-模型库文案">
+          <div className="x-模型库名行">
+            <span className="x-模型库名">{项.名称}</span>
+            {当前项 ? <span className="x-模型库当前">当前</span> : null}
+            {!项.启用 ? <span className="x-模型库停用">已停用</span> : null}
+            {缺陷 ? <span className="x-模型库未配置">{缺陷}</span> : null}
+            {本机 && 项.模型来源 !== '本地' ? <span className="x-模型库本机">本机</span> : null}
+          </div>
+          <span className="x-模型库副题">{项.model || '未填写模型 ID'}</span>
+          <div className="x-模型库元行">
+            {上下文 ? <span className="x-模型库元" title="上下文输入预算">{上下文}</span> : null}
+            {能力 ? <span className="x-模型库元" data-能="是">{能力}</span> : null}
+            {!上下文 && !能力 ? <span className="x-模型库元">参数未填写</span> : null}
+          </div>
+        </div>
+        <div className="x-模型库操作" onClick={(事件) => 事件.stopPropagation()}>
+          {!当前项 && !缺陷 && 项.启用 ? (
+            <button type="button" className="x-小钮 x-模型用" onClick={() => void 使用项(项)}>使用</button>
+          ) : null}
+          <button
+            type="button"
+            className="x-小钮"
+            disabled={Boolean(缺陷) || Boolean(测试中id)}
+            title={缺陷 || '发一次最小请求验证接口与密钥'}
+            onClick={() => void 测试项(项)}
+          >
+            {测试中id === 项.id ? '测试中' : '测试'}
+          </button>
+          <button type="button" className="x-小钮" onClick={() => void 切换启用(项)}>{项.启用 ? '停用' : '启用'}</button>
+          <button type="button" className="x-小钮 x-危险" onClick={() => void 删除项(项)}>删除</button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <div className="x-供应商库工具条">
+        <div className="x-供应商库统计">
+          <span><b>{组们.length}</b> 个供应商</span>
+          <span><b>{云端.length}</b> 个云端模型</span>
+          <span><b>{启用数}</b> 个已启用</span>
+          <span><b>{参数数}</b> 个有上下文参数</span>
+          {当前 ? <span>当前：<b>{当前.名称}</b></span> : <span>当前：<b>未选择</b></span>}
+        </div>
+        <div className="x-行组 x-供应商库按钮">
+          <button type="button" className="x-按钮 x-小钮" onClick={属性.on添加模型}>手动添加模型</button>
+          <button type="button" className="x-按钮 x-小钮" onClick={属性.on导入本地} disabled={属性.导入中}>
+            {属性.导入中 ? '导入中…' : '导入本地 GGUF'}
+          </button>
+          <button
+            type="button"
+            className="x-按钮 x-小钮"
+            data-主="是"
+            onClick={() => { 设编辑组(null); 设弹窗开(true) }}
+          >
+            ＋ 添加供应商
+          </button>
+        </div>
+      </div>
+
+      <div className="x-供应商搜索行">
+        <input
+          className="x-模型搜"
+          type="search"
+          value={关键词}
+          placeholder="搜供应商、接口地址或模型 ID"
+          aria-label="搜索供应商"
+          onChange={(事件) => 设关键词(事件.target.value)}
+        />
+      </div>
+
+      {组们.length === 0 ? (
+        <div className="x-设置空 x-供应商空态">
+          <b>还没有云端供应商</b>
+          <span>先添加供应商并填写接口地址与 Key，再获取它提供的模型列表。</span>
+          <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={() => { 设编辑组(null); 设弹窗开(true) }}>添加第一个供应商</button>
+        </div>
+      ) : 匹配组.length === 0 ? (
+        <div className="x-模型无果">
+          <span>没有符合搜索的供应商或模型。</span>
+          <button type="button" className="x-小钮" onClick={() => 设关键词('')}>清除搜索</button>
+        </div>
+      ) : (
+        <div className="x-供应商列表">
+          {匹配组.map(({ 组, 模型 }) => {
+            const 展开本组 = Boolean(查询) || 展开.has(组.baseUrl)
+            const 标记 = 供应商标记(组.服务商)
+            return (
+              <div className="x-供应商卡" data-当前={组.当前模型 ? '是' : '否'} data-展开={展开本组 ? '是' : '否'} key={组.baseUrl}>
+                <div
+                  className="x-供应商头"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    设展开((旧) => {
+                      const 新 = new Set(旧)
+                      if (新.has(组.baseUrl)) 新.delete(组.baseUrl)
+                      else 新.add(组.baseUrl)
+                      return 新
+                    })
+                  }}
+                  onKeyDown={(事件) => {
+                    if (事件.key !== 'Enter' && 事件.key !== ' ') return
+                    事件.preventDefault()
+                    事件.currentTarget.click()
+                  }}
+                >
+                  <span className="x-供应商图标" style={{ background: 标记.色 }}>{标记.字}</span>
+                  <div className="x-供应商主">
+                    <div className="x-供应商名行">
+                      <span className="x-供应商名">{组.服务商}</span>
+                      {组.当前模型 ? <span className="x-模型库当前">当前供应商</span> : null}
+                      <span className="x-供应商键" data-状态={组.Key状态}>{组.Key状态 === '免鉴权' ? '免鉴权' : `Key ${组.Key状态}`}</span>
+                    </div>
+                    <div className="x-供应商副行" title={组.baseUrl}>
+                      <span className="x-供应商地址">{组.baseUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}</span>
+                      <span>模型 {组.模型.length}</span>
+                      <span>启用 {组.启用数}</span>
+                      {组.完整数 < 组.模型.length ? <span data-警="是">缺配置 {组.模型.length - 组.完整数}</span> : null}
+                    </div>
+                  </div>
+                  <div className="x-供应商操作" onClick={(事件) => 事件.stopPropagation()}>
+                    <button type="button" className="x-小钮" onClick={() => { 设编辑组(组); 设弹窗开(true) }}>管理</button>
+                    <button type="button" className="x-小钮 x-危险" onClick={() => void 删除供应商(组)}>删除</button>
+                    <span className="x-供应商箭头" aria-hidden="true">{展开本组 ? '⌃' : '⌄'}</span>
+                  </div>
+                </div>
+                {展开本组 ? (
+                  <div className="x-供应商模型区">
+                    {模型.length === 0 ? (
+                      <div className="x-供应商无模型">这个供应商下没有符合搜索的模型。</div>
+                    ) : (
+                      <div className="x-供应商模型列表">
+                        {模型
+                          .slice()
+                          .sort((甲, 乙) => Number(乙.状态 === '使用中') - Number(甲.状态 === '使用中') || Number(乙.启用) - Number(甲.启用) || 甲.名称.localeCompare(乙.名称, 'zh-Hans-CN'))
+                          .map((项) => 模型行(项, 项.id === 当前id))}
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {显示本地 ? (
+      <div className="x-供应商卡 x-供应商本地卡" data-展开={本展开 ? '是' : '否'}>
+        <div
+          className="x-供应商头"
+          role="button"
+          tabIndex={0}
+          onClick={() => 设本展开(!本展开)}
+          onKeyDown={(事件) => {
+            if (事件.key !== 'Enter' && 事件.key !== ' ') return
+            事件.preventDefault()
+            事件.currentTarget.click()
+          }}
+        >
+          <span className="x-供应商图标" style={{ background: '#0f766e' }}>本</span>
+          <div className="x-供应商主">
+            <div className="x-供应商名行">
+              <span className="x-供应商名">本地 GGUF</span>
+              <span className="x-供应商键" data-状态="免鉴权">内置运行器</span>
+            </div>
+            <div className="x-供应商副行">
+              <span>{匹配本地.length} 个本地模型</span>
+              <span>{匹配本地.filter((项) => 项.启用).length} 个已启用</span>
+            </div>
+          </div>
+          <div className="x-供应商操作" onClick={(事件) => 事件.stopPropagation()}>
+            <button type="button" className="x-小钮" onClick={属性.on导入本地} disabled={属性.导入中}>
+              {属性.导入中 ? '导入中…' : '导入 GGUF'}
+            </button>
+            <span className="x-供应商箭头" aria-hidden="true">{本展开 ? '⌃' : '⌄'}</span>
+          </div>
+        </div>
+        {本展开 ? (
+          <div className="x-供应商模型区">
+            {匹配本地.length === 0 ? (
+              <div className="x-供应商无模型">还没有导入本地 GGUF；导入后由内置运行器直接加载。</div>
+            ) : (
+              <div className="x-供应商模型列表">
+                {匹配本地.map((项) => 模型行(项, 项.id === 当前id))}
+              </div>
+            )}
+          </div>
+        ) : null}
+      </div>
+      ) : null}
+
+      <供应商配置弹窗
+        open={弹窗开}
+        初始={编辑组}
+        on关闭={() => { 设弹窗开(false); 设编辑组(null) }}
+        on保存={async () => {
+          设弹窗开(false)
+          设编辑组(null)
+          await 刷新()
+          属性.提示('成功', '供应商与模型已保存')
+        }}
+      />
+    </>
+  )
+}
+
+/* ------------------------------ 供应商弹窗 ------------------------------ */
+
+function 供应商配置弹窗(属性: {
+  open: boolean
+  初始: 供应商组 | null
+  on关闭: () => void
+  on保存: () => Promise<void> | void
+}) {
+  const [服务商, 设服务商] = useState('')
+  const [baseUrl, 设BaseUrl] = useState('')
+  const [apiKey, 设ApiKey] = useState('')
+  const [显示Key, 设显示Key] = useState(false)
+  const [预设id, 设预设id] = useState('custom')
+  const [modelPath, 设ModelPath] = useState('')
+  const [modelsPath, 设ModelsPath] = useState('')
+  const [modelHeaders, 设ModelHeaders] = useState('')
+  const [高级开, 设高级开] = useState(false)
+  const [候选, 设候选] = useState<候选模型[]>([])
+  const [搜索, 设搜索] = useState('')
+  const [只看未接入, 设只看未接入] = useState(false)
+  const [拉取中, 设拉取中] = useState(false)
+  const [保存中, 设保存中] = useState(false)
+  const [错误, 设错误] = useState('')
+  const [消息, 设消息] = useState('')
+  const [已拉取, 设已拉取] = useState(false)
+
+  useEffect(() => {
+    if (!属性.open) return
+    const 组 = 属性.初始
+    设服务商(组?.服务商 || '')
+    设BaseUrl(组?.baseUrl || '')
+    设ApiKey('')
+    设显示Key(false)
+    设预设id(组?.模型[0]?.供应商预设 || 'custom')
+    设ModelPath(组?.模型[0]?.modelPath || '')
+    设ModelsPath(组?.模型[0]?.modelsPath || '')
+    设ModelHeaders(组?.模型[0]?.modelHeaders || '')
+    设高级开(Boolean(组?.模型[0]?.modelPath || 组?.模型[0]?.modelsPath || 组?.模型[0]?.modelHeaders))
+    设候选(默认候选(组))
+    设搜索('')
+    设只看未接入(false)
+    设错误('')
+    设消息(组 ? `已载入 ${组.模型.length} 个已接入模型；可重新获取接口列表或直接调整启用状态。` : '')
+    设已拉取(false)
+    设拉取中(false)
+    设保存中(false)
+  }, [属性.open, 属性.初始?.baseUrl])
+
+  if (!属性.open) return null
+
+  const 预设 = 模型预设.find((项) => 项.id === 预设id)
+  const 已接入 = 候选.filter((项) => 项.已有).length
+  const 已启用 = 候选.filter((项) => 项.已有 ? 项.启用 : false).length
+  const 新选中 = 候选.filter((项) => !项.已有 && 项.启用).length
+  const 查询 = 搜索.trim().toLowerCase()
+  const 展示 = 候选
+    .filter((项) => !只看未接入 || (!项.已有 && !项.启用))
+    .filter((项) => !查询 || [项.model, 项.名称, 项.参数.来源].join(' ').toLowerCase().includes(查询))
+    .slice()
+    .sort((甲, 乙) => {
+      const 甲层 = 甲.已有 ? (甲.启用 ? 0 : 1) : (甲.启用 ? 2 : 3)
+      const 乙层 = 乙.已有 ? (乙.启用 ? 0 : 1) : (乙.启用 ? 2 : 3)
+      return 甲层 - 乙层 || 甲.model.localeCompare(乙.model)
+    })
+
+  const 选预设 = (id: string) => {
+    设预设id(id)
+    const 项 = 模型预设.find((预设项) => 预设项.id === id)
+    if (!项) return
+    if (!属性.初始) {
+      设服务商(项.服务商)
+      设BaseUrl(项.baseUrl)
+    }
+  }
+
+  const 拉取 = async () => {
+    if (拉取中) return
+    const 地址 = baseUrl.trim()
+    if (!/^https?:\/\//i.test(地址)) {
+      设错误('接口地址必须以 http:// 或 https:// 开头')
+      return
+    }
+    设拉取中(true)
+    设错误('')
+    设消息('')
+    try {
+      const 结果 = await 桥.模型库.拉取供应商({
+        服务商: 服务商.trim(),
+        baseUrl: 地址,
+        apiKey: apiKey.trim(),
+        modelHeaders: modelHeaders.trim(),
+        modelsPath: modelsPath.trim()
+      })
+      if (!结果.ok) {
+        设错误(错误文本(结果.message))
+        return
+      }
+      const 条目 = 结果.条目 && 结果.条目.length > 0
+        ? 结果.条目
+        : 结果.models.map((model) => ({
+          model,
+          名称: model,
+          上下文输入: 0,
+          上下文输出: 0,
+          工具调用: null,
+          图片输入: null,
+          推理模式: null,
+          参数来源: '未知' as const,
+          归属: '',
+          创建时间: 0
+        }))
+      const 当前预设 = 模型预设.find((项) => 项.id === 预设id)
+      设候选((旧) => {
+        const 旧映射 = new Map(旧.map((项) => [项.model, 项]))
+        const 已回 = new Set(条目.map((项) => 项.model))
+        const 新列表 = 条目.map((项) => {
+          const 已有项 = 旧映射.get(项.model)
+          if (已有项) {
+            const 接口有值 = 项.参数来源 === '接口'
+            if (!接口有值) return { ...已有项, 接口命中: false }
+            return {
+              ...已有项,
+              接口命中: true,
+              参数: {
+                ...已有项.参数,
+                上下文输入: 项.上下文输入 || 已有项.参数.上下文输入,
+                上下文输出: 项.上下文输出 || 已有项.参数.上下文输出,
+                工具调用: typeof 项.工具调用 === 'boolean' ? 项.工具调用 : 已有项.参数.工具调用,
+                图片输入: typeof 项.图片输入 === 'boolean' ? 项.图片输入 : 已有项.参数.图片输入,
+                推理模式: typeof 项.推理模式 === 'boolean' ? 项.推理模式 : 已有项.参数.推理模式,
+                来源: '接口' as const
+              }
+            }
+          }
+          return 新候选(项, 当前预设, false)
+        })
+        for (const 项 of 旧) {
+          if (已回.has(项.model)) continue
+          if (项.已有 || 项.启用) 新列表.push(项)
+        }
+        return 新列表
+      })
+      设消息(结果.message)
+      设已拉取(true)
+    } catch (错误项) {
+      设错误(错误文本(错误项))
+    } finally {
+      设拉取中(false)
+    }
+  }
+
+  const 改候选 = (model: string, 改: Partial<候选模型>) => {
+    设候选((旧) => 旧.map((项) => 项.model === model ? { ...项, ...改 } : 项))
+  }
+
+  const 全选新模型 = (开: boolean) => {
+    设候选((旧) => 旧.map((项) => 项.已有 ? 项 : { ...项, 启用: 开 }))
+  }
+
+  const 保存 = async () => {
+    if (保存中) return
+    const 地址 = baseUrl.trim()
+    if (!/^https?:\/\//i.test(地址)) {
+      设错误('接口地址必须以 http:// 或 https:// 开头')
+      return
+    }
+    const 选中 = 候选.filter((项) => 项.已有 || 项.启用)
+    if (选中.length === 0) {
+      设错误('至少接入一个模型后再保存')
+      return
+    }
+    const 名称 = 服务商.trim() || 预设?.服务商 || '自定义供应商'
+    const 模型: 供应商模型选择[] = 选中.map((项) => {
+      if (项.已有) {
+        return {
+          model: 项.model,
+          启用: 项.启用,
+          工具调用: 项.参数.工具调用 === null ? undefined : 项.参数.工具调用,
+          图片输入: 项.参数.图片输入 === null ? undefined : 项.参数.图片输入,
+          推理模式: 项.参数.推理模式 === null ? undefined : 项.参数.推理模式,
+          上下文输入: 项.参数.上下文输入 || undefined,
+          上下文输出: 项.参数.上下文输出 || undefined
+        }
+      }
+      return {
+        model: 项.model,
+        名称: 项.名称 || 项.model,
+        启用: true,
+        工具调用: 项.参数.工具调用 === null ? undefined : 项.参数.工具调用,
+        图片输入: 项.参数.图片输入 === null ? undefined : 项.参数.图片输入,
+        推理模式: 项.参数.推理模式 === null ? undefined : 项.参数.推理模式,
+        上下文输入: 项.参数.上下文输入 || undefined,
+        上下文输出: 项.参数.上下文输出 || undefined
+      }
+    })
+    const 输入: 供应商保存输入 = {
+      服务商: 名称,
+      baseUrl: 地址,
+      apiKey: apiKey.trim(),
+      模型,
+      modelPath: modelPath.trim(),
+      modelsPath: modelsPath.trim(),
+      modelHeaders: modelHeaders.trim(),
+      供应商预设: 预设?.id || 'custom'
+    }
+    设保存中(true)
+    设错误('')
+    try {
+      await 桥.模型库.保存供应商(输入)
+      await 属性.on保存()
+    } catch (错误项) {
+      设错误(错误文本(错误项))
+    } finally {
+      设保存中(false)
+    }
+  }
+
+  const 模型候选行 = (项: 候选模型) => {
+    const 上下文 = 格式上下文(项.参数.上下文输入)
+    const 接口有值 = 项.参数.来源 === '接口' || 项.参数.来源 === '接口+预设'
+    return (
+      <label className="x-供应商候选" data-接入={项.已有 || 项.启用 ? '是' : '否'} data-已有={项.已有 ? '是' : '否'}>
+        <input
+          type="checkbox"
+          checked={项.启用}
+          onChange={(事件) => 改候选(项.model, { 启用: 事件.target.checked })}
+        />
+        <div className="x-供应商候选主">
+          <div className="x-供应商候选名行">
+            <span className="x-供应商候选名">{项.model}</span>
+            {项.已有 ? <span className="x-供应商候选接入">已接入</span> : 项.启用 ? <span className="x-供应商候选新">待接入</span> : null}
+            {项.接口命中 ? <span className="x-供应商候选来源" data-来源="接口">接口返回</span> : null}
+          </div>
+          <div className="x-供应商候选元">
+            <span data-来源={项.参数.来源}>{项.参数.来源}</span>
+            {上下文 ? <span>{上下文} 上下文</span> : <span>上下文未返回</span>}
+            {项.参数.上下文输出 ? <span>输出 {格式上下文(项.参数.上下文输出)}</span> : null}
+            {项.参数.工具调用 === true ? <span data-能="是">工具</span> : 项.参数.工具调用 === false && 接口有值 ? <span data-能="否">无工具</span> : null}
+            {项.参数.图片输入 === true ? <span data-能="是">图片</span> : 项.参数.图片输入 === false && 接口有值 ? <span data-能="否">无图片</span> : null}
+            {项.参数.推理模式 === true ? <span data-能="是">推理</span> : 项.参数.推理模式 === false && 接口有值 ? <span data-能="否">无推理</span> : null}
+          </div>
+        </div>
+        {项.已有 ? <span className="x-供应商候选动作">{项.启用 ? '可停用' : '已停用'}</span> : <span className="x-供应商候选动作">{项.启用 ? '将新增' : '未选择'}</span>}
+      </label>
+    )
+  }
+
+  return createPortal(
+    <div className="x-模型弹窗遮罩" onMouseDown={(事件) => { if (事件.target === 事件.currentTarget) 属性.on关闭() }}>
+      <div className="x-模型弹窗 x-供应商弹窗" role="dialog" aria-modal="true" aria-label="供应商配置">
+        <div className="x-模型弹窗头">
+          <div>
+            <div className="x-模型弹窗标题">{属性.初始 ? '管理供应商' : '添加供应商'}</div>
+            <div className="x-模型弹窗副题">
+              先接入供应商，再从它的 /models 拉取模型与接口实际返回的参数。
+            </div>
+          </div>
+          <button type="button" className="x-小钮" onClick={属性.on关闭} disabled={保存中}>关闭</button>
+        </div>
+        <div className="x-模型弹窗体 x-供应商弹窗体">
+          {!属性.初始 ? (
+            <div className="x-模型预设条" role="tablist" aria-label="供应商预设">
+              {模型预设.map((项) => (
+                <button
+                  type="button"
+                  key={项.id}
+                  className="x-模型预设钮"
+                  data-选={预设id === 项.id ? '是' : '否'}
+                  onClick={() => 选预设(项.id)}
+                >
+                  {项.名称}
+                </button>
+              ))}
+              <button type="button" className="x-模型预设钮" data-选={预设id === 'custom' ? '是' : '否'} onClick={() => 选预设('custom')}>自定义</button>
+            </div>
+          ) : null}
+
+          <div className="x-供应商表单">
+            <label className="x-供应商字段">
+              <span>供应商名称</span>
+              <input value={服务商} placeholder="例如 豆包 · 方舟" onChange={(事件) => 设服务商(事件.target.value)} />
+            </label>
+            <label className="x-供应商字段 x-供应商地址字段">
+              <span>接口地址 Base URL</span>
+              <input value={baseUrl} placeholder="https://…/v1" spellCheck={false} onChange={(事件) => 设BaseUrl(事件.target.value)} />
+            </label>
+            <label className="x-供应商字段 x-供应商密钥字段">
+              <span>API Key</span>
+              <div className="x-供应商密钥行">
+                <input
+                  type={显示Key ? 'text' : 'password'}
+                  value={apiKey}
+                  placeholder={属性.初始?.模型.some((项) => Boolean(项.apiKey掩码 && 项.apiKey掩码 !== '未设置')) ? '已保存 Key，留空保持现有 Key' : '输入 Key；本机服务可留空'}
+                  spellCheck={false}
+                  onChange={(事件) => 设ApiKey(事件.target.value)}
+                />
+                <button type="button" className="x-小钮" onClick={() => 设显示Key(!显示Key)}>{显示Key ? '隐藏' : '显示'}</button>
+              </div>
+            </label>
+          </div>
+
+          <button type="button" className="x-供应商高级开关" onClick={() => 设高级开(!高级开)}>
+            {高级开 ? '收起高级设置' : '高级设置：接口路径与请求头'}
+          </button>
+          {高级开 ? (
+            <div className="x-供应商高级">
+              <label className="x-供应商字段">
+                <span>对话接口路径</span>
+                <input value={modelPath} placeholder="/chat/completions；留空自动补全" onChange={(事件) => 设ModelPath(事件.target.value)} />
+              </label>
+              <label className="x-供应商字段">
+                <span>模型列表路径</span>
+                <input value={modelsPath} placeholder="/models；留空自动补全" onChange={(事件) => 设ModelsPath(事件.target.value)} />
+              </label>
+              <label className="x-供应商字段 x-供应商头字段">
+                <span>自定义请求头 JSON</span>
+                <input value={modelHeaders} placeholder='例如 {"X-Api-Version":"2024-01-01"}' spellCheck={false} onChange={(事件) => 设ModelHeaders(事件.target.value)} />
+              </label>
+            </div>
+          ) : null}
+
+          <div className="x-供应商探测">
+            <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={拉取中 || 保存中} onClick={() => void 拉取()}>
+              {拉取中 ? '正在获取…' : '获取模型列表及参数'}
+            </button>
+            <span className="x-供应商探测说明">
+              {消息 || '供应商不提供 /models 时无法获取列表，可先在模型库里手动添加模型，再回来统一管理。'}
+            </span>
+          </div>
+
+          {候选.length > 0 ? (
+            <div className="x-供应商候选区">
+              <div className="x-供应商候选工具">
+                <span>已接入 {已接入} · 已启用 {已启用} · 新选中 {新选中} · 列表 {候选.length}</span>
+                <div className="x-行组">
+                  <button type="button" className="x-小钮" onClick={() => 全选新模型(true)}>全选新模型</button>
+                  <button type="button" className="x-小钮" onClick={() => 全选新模型(false)}>清空新选</button>
+                  <label className="x-供应商只看">
+                    <input type="checkbox" checked={只看未接入} onChange={(事件) => 设只看未接入(事件.target.checked)} />
+                    只看未接入
+                  </label>
+                  <input
+                    className="x-模型搜 x-供应商候选搜"
+                    type="search"
+                    value={搜索}
+                    placeholder="筛选模型 ID"
+                    aria-label="筛选供应商模型"
+                    onChange={(事件) => 设搜索(事件.target.value)}
+                  />
+                </div>
+              </div>
+              {展示.length === 0 ? (
+                <div className="x-供应商无模型">{只看未接入 ? '没有未接入的模型。' : '没有符合筛选的模型。'}</div>
+              ) : (
+                <div className="x-供应商候选列表">
+                  {展示.map(模型候选行)}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="x-供应商空态 x-供应商探测空">
+              <b>{已拉取 ? '接口没有返回可接入的模型' : '还没有获取模型列表'}</b>
+              <span>填写接口地址与 Key，点击“获取模型列表及参数”；接口返回多少模型就展示多少，不做猜测。</span>
+            </div>
+          )}
+
+          {错误 ? <div className="x-供应商错误">{错误}</div> : null}
+        </div>
+        <div className="x-模型弹窗脚">
+          <span className="x-供应商脚注">取消勾选已有模型会停用；取消勾选新模型则不会接入。</span>
+          <div className="x-模型脚右">
+            <button type="button" className="x-小钮" onClick={属性.on关闭} disabled={保存中}>取消</button>
+            <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={保存中 || 拉取中 || 候选.length === 0} onClick={() => void 保存()}>
+              {保存中 ? '保存中…' : '保存供应商'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}
