@@ -2,7 +2,7 @@
  * 神识 · 新壳（批 A）
  *
  * 一级面：对话、成长、编码、悬赏；技能与插件在对话工具里调用，
- * 设置统一在独立设置窗口，浏览器从左侧栏直接打开；旧「能力」抽屉不再对外提供入口。
+ * 设置统一在主窗口右侧抽屉打开，浏览器从左侧栏直接打开；旧「能力」抽屉不再对外提供入口。
  */
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
@@ -40,6 +40,7 @@ import { 专家团面 } from './专家团页'
 import { 能力面, 知识面, 自动化面 } from './资源页'
 import { 结果区 } from './结果区'
 import { 液态光景, 启用液态光景 } from './液态玻璃'
+import { 设置窗口 } from './设置窗口'
 
 type 面 = '对话' | '工作台' | '专家团' | '能力' | '知识' | '编码'
 
@@ -2756,6 +2757,10 @@ export function 新壳应用() {
   const [模型刷新键, 设模型刷新键] = useState(0)
   const [初会话, 设初会话] = useState('')
   const [浏览开, 设浏览开] = useState(false)
+  const [设置开, 设设置开] = useState(false)
+  const [设置页, 设设置页] = useState('通用')
+  const [设置模型id, 设设置模型id] = useState('')
+  const [设置键, 设设置键] = useState(0)
   const [全局队列, 设全局队列] = useState<对话队列状态>({ 运行中: [], 排队: [], 并发上限: 3, 排队上限: 20 })
   const [队列开, 设队列开] = useState(false)
   const [队列会话名, 设队列会话名] = useState<Record<string, string>>({})
@@ -2861,6 +2866,22 @@ export function 新壳应用() {
     }
   }, [系统深色])
 
+  useEffect(() => {
+    const 取消打开 = 桥.设置窗口.在打开((选项) => {
+      if (浏览开) 设浏览开(false)
+      const 目标页 = String(选项?.页 || (选项?.模型id ? '模型' : '通用'))
+      设设置页(目标页)
+      设设置模型id(String(选项?.模型id || ''))
+      设设置键((旧) => 旧 + 1)
+      设设置开(true)
+    })
+    const 取消关闭 = 桥.设置窗口.在关闭(() => 设设置开(false))
+    return () => {
+      取消打开()
+      取消关闭()
+    }
+  }, [浏览开])
+
   const 切面 = (项: 面) => {
     if (浏览开) 设浏览开(false)
     document.documentElement.style.setProperty('--x-滚动', '0')
@@ -2879,13 +2900,38 @@ export function 新壳应用() {
 
   const 打开设置 = (模型id?: string) => {
     if (浏览开) 设浏览开(false)
-    void 桥.设置窗口.打开(模型id ? { 页: '模型', 模型id } : undefined)
+    设设置页(模型id ? '模型' : '通用')
+    设设置模型id(模型id || '')
+    设设置键((旧) => 旧 + 1)
+    设设置开(true)
   }
 
   const 打开设置页 = (页: string) => {
     if (浏览开) 设浏览开(false)
-    void 桥.设置窗口.打开({ 页 })
+    设设置页(页)
+    设设置模型id('')
+    设设置键((旧) => 旧 + 1)
+    设设置开(true)
   }
+
+  const 关闭设置抽屉 = () => 设设置开(false)
+
+  const 设置去主页面 = (页: string) => {
+    设设置开(false)
+    window.setTimeout(() => void 桥.设置窗口.去主页面(页), 0)
+  }
+
+  // 兼容旧设置页深链：不再渲染独立页面，改为在主窗口直接打开对应抽屉页
+  useEffect(() => {
+    const 参数 = new URLSearchParams(window.location.search)
+    if (参数.get('设置') !== '1') return
+    const 模型id = 参数.get('模型id') || ''
+    if (模型id) {
+      打开设置(模型id)
+      return
+    }
+    打开设置页(参数.get('页') || '通用')
+  }, [])
 
   return (
     <div className="x-壳">
@@ -3071,6 +3117,16 @@ export function 新壳应用() {
       ) : (
         <编码面 />
       )}
+
+      {设置开 ? (
+        <设置窗口
+          key={设置键}
+          初始页={设置页}
+          初始模型id={设置模型id}
+          on关闭={关闭设置抽屉}
+          on去主页面={设置去主页面}
+        />
+      ) : null}
     </div>
   )
 }

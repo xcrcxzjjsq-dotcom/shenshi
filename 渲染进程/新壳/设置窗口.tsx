@@ -1,10 +1,10 @@
 /**
- * 独立设置窗口。
+ * 主窗口内的设置抽屉。
  *
- * 与主窗口共用同一个渲染进程入口，通过 ?设置=1 区分；主进程保证单实例，
- * 再次点「设置」只聚焦已开窗口。左侧三组导航 + 右侧内容区，所有修改即时保存并广播。
+ * 不再创建独立 BrowserWindow：设置从主窗口右侧滑入，覆盖主内容但保留底层页面；
+ * 左侧三组导航 + 右侧内容区，所有修改即时保存并广播。
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { 桥 } from '../接口/桥接'
 import type {
   应用设置,
@@ -35,7 +35,7 @@ import type {
 import { 模型配置弹窗, 是本机模型地址 } from './模型配置'
 import type { MCP连接日志项 } from '../../共享/推理'
 import { 定时任务面板 } from './定时任务面板'
-import { 液态光景, 启用液态光景 } from './液态玻璃'
+import { 液态光景 } from './液态玻璃'
 
 type 设置页 =
   | '通用'
@@ -324,6 +324,7 @@ interface 页面属性 {
   保存: (补丁: Partial<应用设置>) => Promise<void>
   提示: (类型: '成功' | '错误', 文本: string) => void
   去页: (页: string) => void
+  去主页面: (页: string) => void
 }
 
 /* ------------------------------ 通用 ------------------------------ */
@@ -481,7 +482,7 @@ function 外观页(属性: 页面属性 & { 系统深色: boolean }) {
   const 动效开 = 动效 !== '省电'
   return (
     <>
-      <页面头 标题="外观" 副题="切换软件主题，修改后立即应用到主窗口和设置窗口。" />
+      <页面头 标题="外观" 副题="切换软件主题，修改后立即应用到主窗口和设置抽屉。" />
       <div className="x-主题网格">
         {选项.map((项) => (
           <button
@@ -566,7 +567,7 @@ function 快捷键页(属性: 页面属性) {
   const 快捷键们 = [
     { 名称: '呼出 / 隐藏主窗口', 键: 'Ctrl + Alt + Space', 说明: '系统级热键，主窗口隐藏时也能唤出。' },
     { 名称: '语音输入', 键: 'Ctrl + Alt + Shift + V', 说明: '呼出主窗口并进入语音输入。' },
-    { 名称: '打开设置', 键: 'Ctrl + Alt + ;', 说明: '直接打开这个独立设置窗口。' },
+    { 名称: '打开设置', 键: 'Ctrl + Alt + ;', 说明: '从主窗口右侧打开设置抽屉。' },
     { 名称: '发送消息', 键: 'Enter', 说明: '对话输入框内发送当前消息。' },
     { 名称: '输入换行', 键: 'Shift + Enter', 说明: '在对话输入框内换行，不发送。' }
   ]
@@ -685,7 +686,7 @@ function 记忆页(属性: 页面属性) {
     <>
       <页面头 标题="记忆与进化" 副题="配置自动记忆、召回测试、心跳复盘与自动进化；记忆条目统一在知识页管理。" />
       <卡 标题="长期记忆" 说明="每次对话会自动召回相关记忆；新增、检索和删除都在知识页完成。" 右={
-        <button type="button" className="x-按钮 x-小钮" onClick={() => void 桥.设置窗口.去主页面('知识:记忆')}>
+        <button type="button" className="x-按钮 x-小钮" onClick={() => 属性.去主页面('知识:记忆')}>
           打开知识页
         </button>
       }>
@@ -2831,7 +2832,7 @@ function 运行环境页(属性: 页面属性) {
               type="button"
               className="x-按钮 x-小钮"
               data-主="是"
-              onClick={() => void 桥.设置窗口.去主页面('浏览器')}
+              onClick={() => 属性.去主页面('浏览器')}
             >
               在主窗口打开
             </button>
@@ -2892,10 +2893,15 @@ const 设置索引: { 名: string; 页: 设置页; 子?: 设置子页; 关键词
 
 /* ------------------------------ 窗口 ------------------------------ */
 
-export function 设置窗口(属性: { 初始页?: string; 初始模型id?: string }) {
-  启用液态光景()
-  const 参数 = useMemo(() => new URLSearchParams(location.search), [])
-  const 初始 = 解析设置页(属性.初始页) || 解析设置页(参数.get('页')) || { 页: '通用' as 设置页 }
+export function 设置窗口(属性: {
+  初始页?: string
+  初始模型id?: string
+  on关闭?: () => void
+  on去主页面?: (页: string) => void
+}) {
+  const 抽屉引用 = useRef<HTMLDivElement>(null)
+  const 前焦点 = useRef<HTMLElement | null>(null)
+  const 初始 = 解析设置页(属性.初始页) || { 页: '通用' as 设置页 }
   const [页, 设页] = useState<设置页>(初始.页)
   const [子页们, 设子页们] = useState<Partial<Record<设置页, 设置子页>>>(初始.子 ? { [初始.页]: 初始.子 } : {})
   const [搜索, 设搜索] = useState('')
@@ -2905,7 +2911,7 @@ export function 设置窗口(属性: { 初始页?: string; 初始模型id?: stri
   const [权限项, 设权限项] = useState<工具权限项[]>([])
   const [应用信息值, 设应用信息值] = useState<应用信息 | null>(null)
   const [数据根值, 设数据根值] = useState<数据根信息 | null>(null)
-  const [定位模型id, 设定位模型id] = useState(String(属性.初始模型id || 参数.get('模型id') || ''))
+  const [定位模型id, 设定位模型id] = useState(String(属性.初始模型id || ''))
   const [系统深色, 设系统深色] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
   const [提示, 设提示] = useState<{ 类型: '成功' | '错误'; 文本: string } | null>(null)
 
@@ -2978,6 +2984,46 @@ export function 设置窗口(属性: { 初始页?: string; 初始模型id?: stri
     document.documentElement.style.colorScheme = 实际 === '深色' ? 'dark' : 'light'
     void 桥.系统.设置标题栏主题(实际 === '深色').catch(() => {})
   }, [设置值?.主题, 系统深色])
+
+  useEffect(() => {
+    前焦点.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const 关闭 = () => 属性.on关闭?.()
+    const 键盘 = (事件: KeyboardEvent) => {
+      if (事件.key === 'Escape') {
+        事件.preventDefault()
+        事件.stopPropagation()
+        关闭()
+        return
+      }
+      if (事件.key !== 'Tab') return
+      const 可焦点 = 抽屉引用.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+      if (!可焦点?.length) return
+      const 首 = 可焦点[0]
+      const 末 = 可焦点[可焦点.length - 1]
+      if (事件.shiftKey && document.activeElement === 首) {
+        事件.preventDefault()
+        末.focus()
+      } else if (!事件.shiftKey && document.activeElement === 末) {
+        事件.preventDefault()
+        首.focus()
+      }
+    }
+    window.addEventListener('keydown', 键盘, true)
+    const 定时 = window.requestAnimationFrame(() => {
+      const 搜索框 = 抽屉引用.current?.querySelector<HTMLInputElement>('.x-设置搜索 input')
+      搜索框?.focus()
+    })
+    return () => {
+      window.removeEventListener('keydown', 键盘, true)
+      window.cancelAnimationFrame(定时)
+      // 点击遮罩时浏览器会在 click 之后把焦点落回 body，延后一帧再还给触发按钮
+      window.requestAnimationFrame(() => {
+        if (前焦点.current?.isConnected) 前焦点.current.focus()
+      })
+    }
+  }, [])
 
   // 透明窗口用 CSS 圆角裁切；最大化时铺满屏幕，需要把圆角收回
   useEffect(() => {
@@ -3100,7 +3146,13 @@ export function 设置窗口(属性: { 初始页?: string; 初始模型id?: stri
 
   const 渲染页 = () => {
     if (!设置值) return <div className="x-设置空">正在读取设置…</div>
-    const 公共 = { 设: 设置值, 保存, 提示: 提示信息, 去页: 跳页 }
+    const 公共 = {
+      设: 设置值,
+      保存,
+      提示: 提示信息,
+      去页: 跳页,
+      去主页面: 属性.on去主页面 || ((目标: string) => void 桥.设置窗口.去主页面(目标))
+    }
     switch (页) {
       case '通用':
         return 带子签(当前子() === '外观' ? <外观页 {...公共} 系统深色={系统深色} /> : <通用页 {...公共} />)
@@ -3128,18 +3180,25 @@ export function 设置窗口(属性: { 初始页?: string; 初始模型id?: stri
   }
 
   return (
-    <div className="x-设置窗">
-      <液态光景 />
-      <header className="x-设置窗头">
-        <div className="x-设置窗牌">
-          <span className="x-设置窗标">神识</span>
-          <span className="x-设置窗题">设置</span>
-        </div>
-        <div className="x-设置窗钮组">
-          <button type="button" className="x-窗口钮" aria-label="最小化" onClick={() => void 桥.系统.窗口控制.最小化()}>─</button>
-          <button type="button" className="x-窗口钮" aria-label="关闭设置" onClick={() => void 桥.设置窗口.关闭()}>✕</button>
-        </div>
-      </header>
+    <div
+      className="x-设置抽屉遮罩"
+      role="presentation"
+      onMouseDown={(事件) => {
+        if (事件.target === 事件.currentTarget) 属性.on关闭?.()
+      }}
+    >
+      <section className="x-设置抽屉" role="dialog" aria-modal="true" aria-label="设置" ref={抽屉引用}>
+        <div className="x-设置窗">
+          <液态光景 />
+          <header className="x-设置窗头">
+            <div className="x-设置窗牌">
+              <span className="x-设置窗标">神识</span>
+              <span className="x-设置窗题">设置</span>
+            </div>
+            <div className="x-设置窗钮组">
+              <button type="button" className="x-窗口钮" aria-label="关闭设置" onClick={() => 属性.on关闭?.()}>✕</button>
+            </div>
+          </header>
 
       <div className="x-设置窗体">
         <aside className="x-设置侧">
@@ -3215,6 +3274,8 @@ export function 设置窗口(属性: { 初始页?: string; 初始模型id?: stri
           {提示.文本}
         </div>
       ) : null}
+        </div>
+      </section>
     </div>
   )
 }

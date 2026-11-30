@@ -517,6 +517,9 @@ const 接口: 小M接口 = {
     打开: (选项?: { 页?: string; 模型id?: string }) => ipcRenderer.invoke('设置窗口:打开', 选项),
     关闭: () => ipcRenderer.invoke('设置窗口:关闭'),
     广播变更: () => ipcRenderer.invoke('设置窗口:广播'),
+    在打开: (回调: (选项: { 页?: string; 模型id?: string }) => void) =>
+      订阅<{ 页?: string; 模型id?: string }>('设置窗口:打开抽屉', 回调),
+    在关闭: (回调: () => void) => 订阅<null>('设置窗口:关闭抽屉', () => 回调()),
     在定位: (回调: (选项: { 页?: string; 模型id?: string }) => void) =>
       订阅<{ 页?: string; 模型id?: string }>('设置窗口:定位', 回调),
     在变更: (回调: () => void) => 订阅<null>('设置窗口:变更', () => 回调()),

@@ -54,7 +54,7 @@ import { 沙箱环境快照 } from './沙箱/进程沙箱'
 import { 取语音转写状态, 安装语音转写, 识别语音 } from './语音/转写'
 import { 读取工具卡片 } from './工具/清单'
 import { 运行工具评测, 最近评测 } from './工具/评测'
-import { 打开设置窗口, 广播设置变更 } from './设置窗口'
+import { 打开设置窗口, 关闭设置窗口, 广播设置变更 } from './设置窗口'
 import { 获取主窗口, 广播全部, 频道 } from './事件总线'
 import { 列文档, 添加文档, 删除文档, 清空知识库, 检索知识库, 重建概念索引, 列集合, 新建集合, 设文档集合, 删除集合 } from './数据层/知识库仓库'
 import { 索引文件夹 } from './知识/扫描'
@@ -1774,14 +1774,14 @@ export function 注册IPC(): void {
 
   注册通道('系统:窗口是否最大化', (事件) => Boolean(BrowserWindow.fromWebContents(事件.sender)?.isMaximized()))
 
-  // ---------- 独立设置窗口 ----------
+  // ---------- 主窗口设置抽屉 ----------
   注册通道('设置窗口:打开', (_事件, 选项?: { 页?: string; 模型id?: string }) => {
     打开设置窗口(选项)
     return { ok: true }
   })
 
-  注册通道('设置窗口:关闭', (事件) => {
-    BrowserWindow.fromWebContents(事件.sender)?.close()
+  注册通道('设置窗口:关闭', () => {
+    关闭设置窗口()
   })
 
   注册通道('设置窗口:广播', () => {

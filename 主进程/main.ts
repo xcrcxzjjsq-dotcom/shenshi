@@ -78,7 +78,7 @@ function 显示主窗口(): void {
   主窗口.focus()
 }
 
-/** 呼出主窗口并打开独立的设置窗口（OpenClaw 的 Ctrl+Alt+; 行为） */
+/** 呼出主窗口并打开设置抽屉（OpenClaw 的 Ctrl+Alt+; 行为） */
 function 打开设置界面(): void {
   显示主窗口()
   setTimeout(() => 打开设置窗口({ 页: '通用' }), 120)
@@ -243,7 +243,7 @@ function 创建窗口(): void {
     const 允许地址 = 是否开发 ? 进程地址() : pathToFileURL(path.join(app.getAppPath(), 'dist-renderer', 'index.html')).href
     const 允许停留 = 是否开发
       ? 同源地址(url, 允许地址)
-      : url === 允许地址 || url.startsWith(`${允许地址}#`)
+      : url === 允许地址 || url.startsWith(`${允许地址}?`) || url.startsWith(`${允许地址}#`)
     if (允许停留) return
     事件.preventDefault()
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
