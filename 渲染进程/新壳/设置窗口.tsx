@@ -1679,7 +1679,7 @@ const 连接器类型表: Array<{ 值: 连接器类型; 标签: string; 说明: 
   {
     值: 'SMTP',
     标签: 'SMTP 发信',
-    说明: '支持 465 隐式 TLS，或 587/25 STARTTLS；不发送邮件、不产生条目。',
+    说明: '支持 465 隐式 TLS，或 587/25 STARTTLS；按服务器声明用 AUTH PLAIN/LOGIN 登录，不发送邮件、不产生条目。',
     地址: 'smtp.example.com:587',
     账号: '邮箱地址'
   },
@@ -1997,7 +1997,7 @@ function 连接器页() {
           <p>RSS 与自定义 HTTP 适合公开信息；WebDAV、CalDAV、IMAP、SMTP 需要服务器地址和账号密码。</p>
           <p>密码经 Windows 凭据加密后写入数据根的「连接器」目录，设置页面和 IPC 都不会返回明文。</p>
           <p>同步后，对话里的「检索连接器」工具和专家团只读工具可以直接检索缓存条目。</p>
-          <p>IMAP 只读邮箱文件夹；SMTP 支持 465 隐式 TLS 与 587/25 STARTTLS，只验证登录、不发送测试邮件。飞书、Slack 等 OAuth 连接器仍未接入。</p>
+          <p>IMAP 只读邮箱文件夹；SMTP 支持 465 隐式 TLS 与 587/25 STARTTLS，按服务器声明用 AUTH PLAIN/LOGIN 登录，不发送测试邮件。飞书、Slack 等 OAuth 连接器仍未接入。</p>
         </div>
       </卡>
 

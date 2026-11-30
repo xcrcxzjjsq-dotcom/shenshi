@@ -675,7 +675,20 @@ function 解析SMTP主机(项: 存储记录): { 主机: string; 端口: number; 
   return { 主机, 端口, 直接TLS }
 }
 
-async function 测试SMTP(项: 存储记录): Promise<void> {
+function 解析SMTP认证(握手: string): string[] {
+  const 机制 = new Set<string>()
+  for (const 行 of 握手.split(/\r?\n/)) {
+    const 匹配 = 行.match(/^250[- ]AUTH[ =](.+)$/i)
+    if (!匹配) continue
+    for (const 项 of 匹配[1].trim().split(/\s+/)) {
+      const 名称 = 项.toUpperCase()
+      if (名称) 机制.add(名称)
+    }
+  }
+  return [...机制]
+}
+
+async function 测试SMTP(项: 存储记录): Promise<string> {
   const { 主机, 端口, 直接TLS } = 解析SMTP主机(项)
   const 明文 = 直接TLS ? null : await 连接明文(主机, 端口)
   const 套接字 = 直接TLS ? await 连接TLS(主机, 端口) : 明文!
@@ -691,22 +704,43 @@ async function 测试SMTP(项: 存储记录): Promise<void> {
       会话.换套接字(安全)
       握手 = await 会话.命令('EHLO shenshi.local', 250)
     }
+    let 使用认证 = ''
     if (项.用户名) {
-      let 认证: string
-      try {
-        认证 = await 会话.命令('AUTH LOGIN', 334)
-      } catch (错误) {
-        throw new Error(`SMTP 服务器不接受 AUTH LOGIN：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      const 可选 = 解析SMTP认证(握手)
+      if (可选.length === 0) {
+        throw new Error(`SMTP 服务器没有声明 AUTH 登录能力（${主机}:${端口}），该端口可能只允许收信`)
       }
-      if (!/^334/.test(认证)) throw new Error('SMTP 服务器不接受 AUTH LOGIN')
-      await 会话.命令(Buffer.from(项.用户名, 'utf-8').toString('base64'), 334)
-      try {
-        await 会话.命令(Buffer.from(解密密码(项.密码密文 ?? ''), 'utf-8').toString('base64'), 235)
-      } catch (错误) {
-        const 原因 = 错误 instanceof Error ? 错误.message.replace(/^SMTP 期望 235，实际：/, '') : String(错误)
-        throw new Error(`SMTP 登录失败：${原因}`)
+      if (可选.includes('PLAIN')) 使用认证 = 'PLAIN'
+      else if (可选.includes('LOGIN')) 使用认证 = 'LOGIN'
+      else throw new Error(`SMTP 服务器只声明 AUTH ${可选.join('/')}，本应用目前支持 PLAIN 与 LOGIN`)
+
+      const 密码 = 解密密码(项.密码密文 ?? '')
+      if (使用认证 === 'PLAIN') {
+        const 凭据 = Buffer.from(`\u0000${项.用户名}\u0000${密码}`, 'utf-8').toString('base64')
+        try {
+          await 会话.命令(`AUTH PLAIN ${凭据}`, 235)
+        } catch (错误) {
+          const 原因 = 错误 instanceof Error ? 错误.message.replace(/^SMTP 期望 235，实际：/, '') : String(错误)
+          throw new Error(`SMTP 登录失败：${原因}`)
+        }
+      } else {
+        let 认证: string
+        try {
+          认证 = await 会话.命令('AUTH LOGIN', 334)
+        } catch (错误) {
+          throw new Error(`SMTP 服务器不接受 AUTH LOGIN：${错误 instanceof Error ? 错误.message : String(错误)}`)
+        }
+        if (!/^334/.test(认证)) throw new Error('SMTP 服务器不接受 AUTH LOGIN')
+        await 会话.命令(Buffer.from(项.用户名, 'utf-8').toString('base64'), 334)
+        try {
+          await 会话.命令(Buffer.from(密码, 'utf-8').toString('base64'), 235)
+        } catch (错误) {
+          const 原因 = 错误 instanceof Error ? 错误.message.replace(/^SMTP 期望 235，实际：/, '') : String(错误)
+          throw new Error(`SMTP 登录失败：${原因}`)
+        }
       }
     }
+    return 使用认证
   } finally {
     await 会话.关闭().catch(() => undefined)
   }
@@ -840,8 +874,9 @@ export async function 测试连接器(输入: 连接器写入): Promise<连接�
   try {
     const 项 = 合并存储连接器(输入)
     if (项.类型 === 'SMTP') {
-      await 测试SMTP(项)
-      return { ok: true, message: 'SMTP 登录与 TLS 连通正常；未发送测试邮件', 耗时ms: Date.now() - 开始, 条目数: 0 }
+      const 认证 = await 测试SMTP(项)
+      const 结论 = 认证 ? `SMTP 登录与 TLS 连通正常（AUTH ${认证}）；未发送测试邮件` : 'SMTP TLS 连通正常；未提交账号；未发送测试邮件'
+      return { ok: true, message: 结论, 耗时ms: Date.now() - 开始, 条目数: 0 }
     }
     const 条目 = await 拉取一次(项, 3)
     const 说明 =
