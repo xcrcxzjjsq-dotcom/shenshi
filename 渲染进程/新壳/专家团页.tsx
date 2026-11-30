@@ -308,6 +308,12 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
 
   const 选中团队 = 团队们.find((项) => 项.id === 选中id) || null
   const 选中累计 = 累计们.find((项) => 项.团队id === 选中id)
+  const 成员累计 = 选中团队
+    ? [...new Set([选中团队.团长id, ...选中团队.成员ids, ...选中团队.替补ids])]
+        .filter(Boolean)
+        .map((id) => ({ id, 名称: 专家名(id), 用量: 选中累计?.成员[id] ?? 0 }))
+    : []
+  const 编辑累计 = 团队编辑?.id ? 累计们.find((项) => 项.团队id === 团队编辑.id) : undefined
   const 选中记录 = useMemo(() => {
     const 该团 = 记录们.filter((项) => 项.团队id === 选中id).sort((甲, 乙) => 乙.开始时间 - 甲.开始时间)
     return 状态筛 === '全部' ? 该团 : 该团.filter((项) => 项.状态 === 状态筛)
@@ -652,9 +658,21 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                       累计已用 {(选中累计?.token用量 ?? 0).toLocaleString('zh-CN')} / {Token文本(选中团队.团队Token预算)}
                     </span>
                   ) : null}
-                  {逐成员数(选中团队) > 0 ? <span>逐成员累计 {逐成员数(选中团队)} 位</span> : null}
+                  {逐成员数(选中团队) > 0 ? <span>逐成员预算 {逐成员数(选中团队)} 位</span> : null}
                   <span>{工具文本(选中团队)}</span>
                 </div>
+                {成员累计.some((项) => 项.用量 > 0) ? (
+                  <div className="x-ExpertHubUsage" aria-label="成员累计 Token">
+                    <span className="x-ExpertHubUsageTitle">成员累计</span>
+                    {成员累计.map((项) => (
+                      <span key={`usage_${项.id}`} className="x-ExpertHubUsageItem" title={`${项.名称} 的跨轮累计`}>
+                        <span>{项.名称}</span>
+                        <b>{项.用量.toLocaleString('zh-CN')}</b>
+                      </span>
+                    ))}
+                    <span className="x-ExpertHubUsageNote">重置累计会同时归零团队与成员</span>
+                  </div>
+                ) : null}
 
                 <div className="x-ExpertHubRun">
                   <div className="x-ExpertHubRunHead">
@@ -905,7 +923,9 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                         <label key={`token_${id}`} className="x-团队Token行">
                           <span className="x-团队Token名" title={专家?.名称 || id}>
                             <span>{专家?.名称 || id}</span>
-                            <small>{草稿角色(团队编辑, id)}</small>
+                            <small>
+                              {草稿角色(团队编辑, id)} · 已用 {(编辑累计?.成员[id] ?? 0).toLocaleString('zh-CN')}
+                            </small>
                           </span>
                           <input
                             className="x-输入小 x-团队Token输入"
