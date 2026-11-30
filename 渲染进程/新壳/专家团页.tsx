@@ -55,8 +55,15 @@ const 工具短名: Record<string, string> = {
 function 工具文本(团队: 专家团信息): string {
   if (!团队.允许只读工具) return '仅给意见'
   if (团队.工具分配 !== undefined) {
-    const 有 = Object.values(团队.工具分配).filter((名单) => 名单.length > 0).length
-    return 有 > 0 ? `只读工具 · 逐成员 ${有} 位` : '只读工具 · 全员未授权'
+    const 成员 = [...new Set([团队.团长id, ...团队.成员ids, ...团队.替补ids].filter(Boolean))]
+    const 人数 = 成员.filter((id) => {
+      const 名单 = 团队.工具分配?.[id]
+      if (Array.isArray(名单)) return 名单.length > 0
+      if (团队.工具成员ids && !团队.工具成员ids.includes(id)) return false
+      const 基线 = 团队.允许工具ids
+      return 基线 ? 基线.length > 0 : true
+    }).length
+    return 人数 > 0 ? `只读工具 · 逐成员 ${人数} 位` : '只读工具 · 全员未授权'
   }
   return '只读工具 · 团队名单'
 }

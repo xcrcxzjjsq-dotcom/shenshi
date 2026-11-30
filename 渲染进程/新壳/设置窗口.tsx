@@ -1744,6 +1744,8 @@ function 连接器页() {
   const [测试结果, 设测试结果] = useState<连接器测试结果 | null>(null)
   const [提示, 设提示] = useState('')
   const [载入, 设载入] = useState(true)
+  const 选中id参考 = useRef('')
+  const 同步中参考 = useRef('')
 
   const 刷新 = async (保留 = 选中id) => {
     try {
@@ -1768,6 +1770,26 @@ function 连接器页() {
 
   useEffect(() => {
     void 刷新('')
+  }, [])
+
+  useEffect(() => {
+    选中id参考.current = 选中id
+  }, [选中id])
+
+  useEffect(() => {
+    同步中参考.current = 同步中id
+  }, [同步中id])
+
+  useEffect(() => {
+    const 取消 = 桥.事件.连接器更新((数据) => {
+      const 保留 = 选中id参考.current
+      void 刷新(保留).then(() => {
+        if (!同步中参考.current) {
+          设提示(数据.ok ? `后台同步：${数据.message}` : `后台同步失败：${数据.message}`)
+        }
+      })
+    })
+    return 取消
   }, [])
 
   const 选中 = 列表.find((项) => 项.id === 选中id)

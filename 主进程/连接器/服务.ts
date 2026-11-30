@@ -5,6 +5,7 @@ import path from 'node:path'
 import tls from 'node:tls'
 import { safeStorage } from 'electron'
 import { 数据子目录 } from '../数据层/数据根'
+import { 广播全部, 频道 } from '../事件总线'
 import type {
   连接器信息,
   连接器写入,
@@ -784,7 +785,7 @@ export async function 测试连接器(输入: 连接器写入): Promise<连接�
   }
 }
 
-export async function 同步连接器(id: string): Promise<连接器同步结果> {
+export async function 同步连接器(id: string, 发布 = false): Promise<连接器同步结果> {
   if (同步中.has(id)) throw new Error('该连接器正在同步，请等本轮结束')
   同步中.add(id)
   try {
@@ -817,25 +818,29 @@ export async function 同步连接器(id: string): Promise<连接器同步结果
     项.最近错误 = undefined
     项.更新时间 = Date.now()
     写JSON(配置文件(), { 版本: 1, 列表: 库.列表 })
-    return {
+    const 结果: 连接器同步结果 = {
       ok: true,
       message: 项.最近结果,
       新增: Math.max(0, 保留.length - 旧.length),
       总数: 保留.length,
       条目: 保留.slice(0, 20)
     }
+    if (发布) 广播全部(频道.连接器更新, { id, ok: true, message: 结果.message })
+    return 结果
   } catch (错误) {
     项.最近错误 = 错误 instanceof Error ? 错误.message : String(错误)
     项.最近结果 = `同步失败（${Math.round((Date.now() - 开始) / 1000)} 秒）`
     项.更新时间 = Date.now()
     写JSON(配置文件(), { 版本: 1, 列表: 库.列表 })
-    return {
+    const 结果: 连接器同步结果 = {
       ok: false,
       message: `同步失败：${项.最近错误}`,
       新增: 0,
       总数: (读条目库().条目[id] ?? []).length,
       条目: []
     }
+    if (发布) 广播全部(频道.连接器更新, { id, ok: false, message: 结果.message })
+    return 结果
   }
   } finally {
     同步中.delete(id)
@@ -853,7 +858,7 @@ export function 启动连接器调度(检查间隔ms = 60000): void {
       const 上次尝试 = 项.更新时间 || 项.创建时间 || 0
       if (现在 - 上次尝试 < 项.同步间隔分钟 * 60000) continue
       try {
-        await 同步连接器(项.id)
+        await 同步连接器(项.id, true)
       } catch {
         // 单个连接器失败不打断其他连接器；错误已写进最近错误
       }

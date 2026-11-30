@@ -531,6 +531,8 @@ const 接口: 小M接口 = {
     炼神: (回调: (数据: { 新发布: number }) => void) => 订阅<{ 新发布: number }>('炼神:事件', 回调),
     专家团记录: (回调: (数据: { 团队id: string; 记录id: string }) => void) =>
       订阅<{ 团队id: string; 记录id: string }>('专家团:记录变更', 回调),
+    连接器更新: (回调: (数据: { id: string; ok: boolean; message: string }) => void) =>
+      订阅<{ id: string; ok: boolean; message: string }>('连接器:更新', 回调),
     MCP日志: (回调: (数据: { 时间: number; 服务器: string; 事件: string }) => void) =>
       订阅<{ 时间: number; 服务器: string; 事件: string }>('MCP:日志变更', 回调),
     打开会话: (回调: (数据: { 会话id: string }) => void) =>
