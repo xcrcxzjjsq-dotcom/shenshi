@@ -144,11 +144,15 @@ export function 结果区(属性: 结果区属性) {
   const [预览, 设预览] = useState<文件预览结果 | null>(null)
   const [预览路径, 设预览路径] = useState('')
   const [预览全屏, 设预览全屏] = useState(false)
+  const [打开文件, 设打开文件] = useState<Array<{ 路径: string; 名称: string }>>([])
+  const [文件加开, 设文件加开] = useState(false)
+  const [载入文件, 设载入文件] = useState(false)
   const [载入, 设载入] = useState(false)
   const [提示, 设提示] = useState('')
   const [回滚确认, 设回滚确认] = useState(false)
   const [回滚中, 设回滚中] = useState(false)
   const 请求号 = useRef(0)
+  const 预览号 = useRef(0)
 
   const 本会话产物 = useMemo(
     () => 属性.产物.filter((项) => 项.conversationId === 属性.会话id),
@@ -187,9 +191,13 @@ export function 结果区(属性: 结果区属性) {
 
   useEffect(() => {
     请求号.current += 1
+    预览号.current += 1
     设文件(null)
     设预览(null)
     设预览路径('')
+    设打开文件([])
+    设文件加开(false)
+    设载入文件(false)
     设变更(null)
     设回滚确认(false)
     void 刷新全部()
@@ -208,15 +216,78 @@ export function 结果区(属性: 结果区属性) {
 
   async function 打开预览(路径: string) {
     if (!路径) return
+    const 令牌 = ++预览号.current
+    const 名称 = 路径.split(/[\\/]/).pop() || 路径
     设预览路径(路径)
     设页签('预览')
+    设文件加开(false)
+    设载入文件(true)
+    设打开文件((旧) => {
+      if (旧.some((项) => 项.路径 === 路径)) return 旧
+      return [...旧, { 路径, 名称 }].slice(-8)
+    })
     try {
       const 值 = await 桥.系统.读取预览(路径)
-      设预览(值)
+      if (令牌 === 预览号.current) 设预览(值)
     } catch (错误) {
-      设预览({ 成功: false, 类型: '不支持', 说明: 错误 instanceof Error ? 错误.message : String(错误) })
+      if (令牌 === 预览号.current) {
+        设预览({ 成功: false, 类型: '不支持', 说明: 错误 instanceof Error ? 错误.message : String(错误) })
+      }
+    } finally {
+      if (令牌 === 预览号.current) 设载入文件(false)
     }
   }
+
+  function 关闭文件签(路径: string, 关钮?: HTMLElement | null) {
+    const 栏 = 关钮?.closest('.x-文件签栏') || null
+    const 序 = 打开文件.findIndex((项) => 项.路径 === 路径)
+    const 剩下 = 打开文件.filter((项) => 项.路径 !== 路径)
+    设打开文件(剩下)
+    if (预览路径 !== 路径) {
+      window.setTimeout(() => {
+        栏?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus()
+      }, 0)
+      return
+    }
+    const 下个 = 剩下[Math.min(Math.max(0, 序), 剩下.length - 1)]
+    if (下个) {
+      void 打开预览(下个.路径)
+      window.setTimeout(() => {
+        栏?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus()
+      }, 0)
+    } else {
+      预览号.current += 1
+      设预览(null)
+      设预览路径('')
+      设载入文件(false)
+      设页签('文件')
+      window.setTimeout(() => {
+        document.querySelector<HTMLButtonElement>('.x-结果签钮[data-选="是"]')?.focus()
+      }, 0)
+    }
+  }
+
+  useEffect(() => {
+    if (页签 !== '预览') 设文件加开(false)
+  }, [页签])
+
+  useEffect(() => {
+    if (!文件加开) return
+    const 点外 = (事件: MouseEvent) => {
+      const 目标 = 事件.target instanceof HTMLElement ? 事件.target : null
+      if (目标?.closest('.x-文件签栏')) return
+      设文件加开(false)
+    }
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key === 'Escape') 设文件加开(false)
+    }
+    window.addEventListener('pointerdown', 点外)
+    window.addEventListener('keydown', 按键)
+    return () => {
+      window.removeEventListener('pointerdown', 点外)
+      window.removeEventListener('keydown', 按键)
+    }
+  }, [文件加开])
 
   async function 预览文件项(相对路径: string) {
     const 根目录 = 属性.工作区 || 文件?.目录 || ''
@@ -315,6 +386,91 @@ export function 结果区(属性: 结果区属性) {
       </div>
 
       {提示 ? <div className="x-结果提示">{提示}</div> : null}
+
+      {页签 === '预览' ? (
+        <div className="x-文件签栏">
+          <div className="x-文件签滚动" role="tablist" aria-label="已打开的文件">
+          {打开文件.length ? (
+            打开文件.map((项, 序) => (
+              <div key={项.路径} className="x-文件签项" data-选={预览路径 === 项.路径 ? '是' : '否'}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={预览路径 === 项.路径}
+                  tabIndex={预览路径 === 项.路径 ? 0 : -1}
+                  title={项.路径}
+                  className="x-文件签名"
+                  onClick={() => {
+                    if (项.路径 === 预览路径) return
+                    void 打开预览(项.路径)
+                  }}
+                  onKeyDown={(事件) => {
+                    if (事件.key !== 'ArrowLeft' && 事件.key !== 'ArrowRight') return
+                    事件.preventDefault()
+                    const 下 = 事件.key === 'ArrowRight' ? (序 + 1) % 打开文件.length : (序 - 1 + 打开文件.length) % 打开文件.length
+                    const 根 = 事件.currentTarget.parentElement?.parentElement?.parentElement
+                    void 打开预览(打开文件[下].路径)
+                    window.setTimeout(() => 根?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[下]?.focus(), 0)
+                  }}
+                >
+                  <span aria-hidden="true">▤</span>
+                  <span className="x-文件签名文">{项.名称}</span>
+                </button>
+                <button
+                  type="button"
+                  className="x-文件签关"
+                  aria-label={`关闭 ${项.名称}`}
+                  title="关闭文件页签"
+                  onClick={(事件) => 关闭文件签(项.路径, 事件.currentTarget)}
+                >
+                  ×
+                </button>
+              </div>
+            ))
+          ) : (
+            <span className="x-文件签空">还没有打开文件</span>
+          )}
+          </div>
+          <button
+            type="button"
+            className="x-文件加"
+            title="添加工作区文件页签"
+            aria-label="添加工作区文件页签"
+            aria-expanded={文件加开}
+            onClick={() => 设文件加开((旧) => !旧)}
+          >
+            ＋
+          </button>
+          {文件加开 ? (
+            <div className="x-文件加层" role="menu" aria-label="工作区文件">
+              <div className="x-文件加头">
+                <span>工作区文件</span>
+                <button type="button" onClick={() => void 刷新全部()}>刷新</button>
+              </div>
+              {文件?.ok && 文件.文件.filter((项) => !项.目录).length ? (
+                <div className="x-文件加列">
+                  {文件.文件.filter((项) => !项.目录).map((项) => (
+                    <button
+                      key={项.相对路径}
+                      type="button"
+                      role="menuitem"
+                      title={项.相对路径}
+                      onClick={() => void 预览文件项(项.相对路径)}
+                    >
+                      <span>{项.相对路径.split(/[\\/]/).pop() || 项.相对路径}</span>
+                      <small>{大小(项.大小)}</small>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="x-文件加空">
+                  {载入 ? '正在读取工作区…' : 文件?.message || '工作区里还没有可打开的文件'}
+                </div>
+              )}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="x-结果体">
         {页签 === '概览' ? (
@@ -447,12 +603,16 @@ export function 结果区(属性: 结果区属性) {
 
         {页签 === '预览' ? (
           <div className="x-结果预览页">
-            <内联预览
-              数据={预览}
-              on全屏={() => 设预览全屏(true)}
-              on系统打开={() => { if (预览路径) void 桥.系统.打开路径(预览路径) }}
-              on复制={() => void 复制(预览纯文本(预览), '预览内容')}
-            />
+            {载入文件 ? (
+              <div className="x-结果空">正在读取文件…</div>
+            ) : (
+              <内联预览
+                数据={预览}
+                on全屏={() => 设预览全屏(true)}
+                on系统打开={() => { if (预览路径) void 桥.系统.打开路径(预览路径) }}
+                on复制={() => void 复制(预览纯文本(预览), '预览内容')}
+              />
+            )}
             {预览路径 ? (
               <div className="x-结果预览路径" title={预览路径}>
                 <span>{预览路径}</span>

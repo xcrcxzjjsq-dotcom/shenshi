@@ -4,7 +4,7 @@
  * 一级面：对话、成长、编码、悬赏；技能与插件在对话工具里调用，
  * 设置统一在独立设置窗口，浏览器从左侧栏直接打开；旧「能力」抽屉不再对外提供入口。
  */
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { 桥 } from '../接口/桥接'
@@ -179,6 +179,14 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   const [筛状态, 设筛状态] = useState<'全部状态' | '进行中' | '已完成' | '失败' | '待处理'>('全部状态')
   const [筛时间, 设筛时间] = useState<'全部时间' | '今天' | '最近 7 天' | '最近 30 天'>('全部时间')
   const [任务展开, 设任务展开] = useState(false)
+  const [归档会话, 设归档会话] = useState<会话[]>([])
+  const [归档开, 设归档开] = useState(false)
+  const [批量, 设批量] = useState(false)
+  const [选中任务, 设选中任务] = useState<Set<string>>(() => new Set())
+  const [任务菜单, 设任务菜单] = useState<{ id: string; x: number; y: number } | null>(null)
+  const [改名任务, 设改名任务] = useState<{ id: string; 值: string } | null>(null)
+  const [删除任务们, 设删除任务们] = useState<string[]>([])
+  const [保存中, 设保存中] = useState(false)
   const [窄窗, 设窄窗] = useState(() => window.innerWidth < 1160)
   const [任务模板们, 设任务模板们] = useState<任务模板[]>([])
   const [场景, 设场景] = useState('全部')
@@ -198,6 +206,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   const [团队说明, 设团队说明] = useState('')
   const 任务刷新中 = useRef(false)
   const 任务待刷新 = useRef(false)
+  const 批量前展开 = useRef(false)
   const 输入引用 = useRef<HTMLTextAreaElement | null>(null)
   const [模型库, 设模型库] = useState<模型库概览 | null>(null)
   const 确认队列 = useRef<确认请求[]>([])
@@ -301,8 +310,13 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
 
   const 拉会话 = async () => {
     const 列表 = await 桥.会话.列表()
-    设会话列表(列表.filter((项) => !项.archived))
-    if (!当前引用.current && 列表.length) 设当前(列表[0].id)
+    const 活跃 = 列表.filter((项) => !项.archived)
+    设会话列表(活跃)
+    设归档会话(列表.filter((项) => 项.archived))
+    if (!当前引用.current && 活跃.length) 设当前(活跃[0].id)
+    if (当前引用.current && !活跃.some((项) => 项.id === 当前引用.current)) {
+      设当前(活跃[0]?.id || '')
+    }
   }
 
   useEffect(() => {
@@ -394,15 +408,174 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     window.setTimeout(() => 设任务目录提示(''), 2400)
   }
 
+  const 提示任务 = (消息: string) => {
+    设任务目录提示(消息)
+    window.setTimeout(() => 设任务目录提示(''), 2600)
+  }
+
   const 切换置顶 = async (项: 会话) => {
     try {
       await 桥.会话.置顶(项.id, !项.pinned)
-      设会话列表(await 桥.会话.列表())
+      await 拉会话()
+      提示任务(项.pinned ? '已取消置顶' : '已置顶任务')
     } catch {
-      设任务目录提示('置顶失败，任务列表没有变化')
-      window.setTimeout(() => 设任务目录提示(''), 2200)
+      提示任务('置顶失败，任务列表没有变化')
     }
   }
+
+  const 归档任务 = async (项: 会话, 归档 = true) => {
+    设任务菜单(null)
+    try {
+      await 桥.会话.归档(项.id, 归档)
+      await 拉会话()
+      提示任务(归档 ? '任务已归档，可在归档箱恢复' : `已恢复「${项.title || '未命名'}」`)
+    } catch (错误) {
+      提示任务(`归档失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+    }
+  }
+
+  const 提交改名 = async () => {
+    if (!改名任务) return
+    const 名 = 改名任务.值.trim().slice(0, 40)
+    if (!名) {
+      提示任务('任务名不能为空')
+      return
+    }
+    try {
+      await 桥.会话.重命名(改名任务.id, 名)
+      await 拉会话()
+      设改名任务(null)
+      提示任务('任务已重命名')
+    } catch (错误) {
+      提示任务(`重命名失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+    }
+  }
+
+  const 打开任务文件夹 = async (id: string) => {
+    设任务菜单(null)
+    try {
+      let 目录 = await 桥.任务.取工作区(id)
+      if (!目录) 目录 = (await 桥.设置.读取()).workingDir || ''
+      if (!目录) {
+        提示任务('这个任务还没有工作目录；可先选择目录或保存到工作空间')
+        return
+      }
+      await 桥.系统.打开路径(目录)
+    } catch (错误) {
+      提示任务(`打开文件夹失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+    }
+  }
+
+  const 保存到工作空间 = async (id: string) => {
+    if (保存中) return
+    设任务菜单(null)
+    设保存中(true)
+    try {
+      const 设置 = await 桥.设置.读取()
+      const 目录 = await 桥.系统.选择目录('选择任务工作空间', 设置.workingDir || '')
+      if (!目录) return
+      设任务目录提示('正在保存任务产物…')
+      const 结果 = await 桥.任务.保存到工作空间(id, 目录)
+      提示任务(结果.message)
+      if (结果.ok && id === 当前引用.current) 设任务目录(结果.目录)
+    } catch (错误) {
+      提示任务(`保存失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+    } finally {
+      设保存中(false)
+      window.setTimeout(() => 设任务目录提示((旧) => (旧 === '正在保存任务产物…' ? '' : 旧)), 500)
+    }
+  }
+
+  const 打开任务菜单 = (事件: ReactMouseEvent<HTMLButtonElement>, 项: 会话) => {
+    const 范围 = 事件.currentTarget.getBoundingClientRect()
+    const 宽 = 188
+    const 高 = 292
+    const x = Math.max(8, Math.min(window.innerWidth - 宽 - 8, 范围.right - 宽))
+    const y = Math.max(48, Math.min(window.innerHeight - 高 - 8, 范围.bottom + 4))
+    设任务菜单({ id: 项.id, x, y })
+  }
+
+  const 切换选中 = (id: string) => {
+    设选中任务((旧) => {
+      const 新 = new Set(旧)
+      if (新.has(id)) 新.delete(id)
+      else 新.add(id)
+      return 新
+    })
+  }
+
+  const 进入批量 = () => {
+    批量前展开.current = 任务展开
+    设任务展开(true)
+    设批量(true)
+    设归档开(false)
+    设筛选开(false)
+    设任务菜单(null)
+    设选中任务(new Set())
+  }
+
+  const 退出批量 = () => {
+    设批量(false)
+    设选中任务(new Set())
+    设任务展开(批量前展开.current)
+  }
+
+  const 批量归档 = async () => {
+    const 名单 = Array.from(选中任务)
+    if (!名单.length) return
+    let 失败 = 0
+    for (const id of 名单) {
+      try {
+        await 桥.会话.归档(id, true)
+      } catch {
+        失败 += 1
+      }
+    }
+    await 拉会话()
+    退出批量()
+    提示任务(失败 ? `已归档 ${名单.length - 失败} 个任务，${失败} 个失败` : `已归档 ${名单.length} 个任务`)
+  }
+
+  const 执行删除任务 = async () => {
+    const 名单 = 删除任务们
+    if (!名单.length) return
+    try {
+      await 桥.会话.删除多个(名单)
+      设删除任务们([])
+      退出批量()
+      await 拉会话()
+      提示任务(`已删除 ${名单.length} 个任务`)
+    } catch (错误) {
+      提示任务(`删除失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      设删除任务们([])
+    }
+  }
+
+  useEffect(() => {
+    if (!任务菜单) return
+    const 点外 = (事件: MouseEvent) => {
+      const 目标 = 事件.target instanceof HTMLElement ? 事件.target : null
+      if (目标?.closest('.x-任务菜单')) return
+      设任务菜单(null)
+    }
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key !== 'Escape') return
+      const id = 任务菜单.id
+      设任务菜单(null)
+      window.setTimeout(() => {
+        document.querySelector<HTMLButtonElement>(`[data-任务更多="${id}"]`)?.focus()
+      }, 0)
+    }
+    const 滚动 = () => 设任务菜单(null)
+    window.addEventListener('pointerdown', 点外)
+    window.addEventListener('keydown', 按键)
+    window.addEventListener('scroll', 滚动, true)
+    return () => {
+      window.removeEventListener('pointerdown', 点外)
+      window.removeEventListener('keydown', 按键)
+      window.removeEventListener('scroll', 滚动, true)
+    }
+  }, [任务菜单])
 
   const 新建空间 = async () => {
     const 名 = 新空间名.trim()
@@ -973,6 +1146,13 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     window.setTimeout(() => 输入引用.current?.focus(), 0)
   }
 
+  const 全选任务 = 过滤会话.length > 0 && 过滤会话.every((项) => 选中任务.has(项.id))
+  const 菜单任务 = 任务菜单 ? 会话列表.find((项) => 项.id === 任务菜单.id) || null : null
+  const 归档显示 = 归档会话.filter((项) => {
+    if (!会话搜索.trim()) return true
+    return 项.title.toLowerCase().includes(会话搜索.trim().toLowerCase())
+  })
+
   return (
     <div className="x-对话">
       <div className="x-会话栏">
@@ -982,6 +1162,24 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
             <span>{会话列表.length}</span>
           </div>
           <div className="x-会话头钮">
+            {会话列表.length ? (
+              <button
+                type="button"
+                className="x-图标钮"
+                title={批量 ? '退出批量选择' : '批量选择任务'}
+                aria-label={批量 ? '退出批量选择' : '批量选择任务'}
+                aria-pressed={批量}
+                data-主={批量 ? '是' : undefined}
+                onClick={() => {
+                  if (批量) 退出批量()
+                  else 进入批量()
+                }}
+              >
+                <svg className="x-导航图形" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v7H4zM13.5 17.5l2 2 3.5-4" />
+                </svg>
+              </button>
+            ) : null}
             <button type="button" className="x-图标钮" title="新建任务" aria-label="新建任务" onClick={() => void 新建()}>
               <svg className="x-导航图形" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             </button>
@@ -1093,13 +1291,30 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
               {(任务展开 ? 组.项 : 组.项.slice(0, 8)).map((项) => {
                 const 状态 = 任务状态映射.get(项.id) || ''
                 return (
-                  <div key={项.id} className="x-任务项壳" data-选={项.id === 当前 ? '是' : '否'}>
+                  <div
+                    key={项.id}
+                    className="x-任务项壳"
+                    data-选={项.id === 当前 ? '是' : '否'}
+                    data-批量={批量 ? '是' : '否'}
+                  >
+                    {批量 ? (
+                      <button
+                        type="button"
+                        className="x-任务勾"
+                        data-选={选中任务.has(项.id) ? '是' : '否'}
+                        aria-label={选中任务.has(项.id) ? '取消选择任务' : '选择任务'}
+                        aria-pressed={选中任务.has(项.id)}
+                        onClick={() => 切换选中(项.id)}
+                      >
+                        {选中任务.has(项.id) ? '✓' : ''}
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="x-会话项"
                       data-选={项.id === 当前 ? '是' : '否'}
                       data-态={状态}
-                      onClick={() => 设当前(项.id)}
+                      onClick={() => (批量 ? 切换选中(项.id) : 设当前(项.id))}
                       title={`${项.title || '未命名'}\n${项.preview || '还没有消息'}`}
                     >
                       <span className="x-任务态点" data-态={状态} />
@@ -1108,15 +1323,20 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
                         <span className="x-任务项副">{状态 || '未开始'} · {多久前(项.updatedAt)}</span>
                       </span>
                     </button>
-                    <button
-                      type="button"
-                      className="x-任务钉"
-                      title={项.pinned ? '取消置顶' : '置顶任务'}
-                      aria-label={项.pinned ? '取消置顶' : '置顶任务'}
-                      onClick={() => void 切换置顶(项)}
-                    >
-                      {项.pinned ? '取消' : '置顶'}
-                    </button>
+                    {!批量 ? (
+                      <button
+                        type="button"
+                        className="x-任务钉"
+                        data-任务更多={项.id}
+                        title="更多操作"
+                        aria-label="更多操作"
+                        aria-haspopup="menu"
+                        aria-expanded={任务菜单?.id === 项.id}
+                        onClick={(事件) => 打开任务菜单(事件, 项)}
+                      >
+                        ⋯
+                      </button>
+                    ) : null}
                   </div>
                 )
               })}
@@ -1144,6 +1364,69 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
               {任务展开 ? '收起' : `查看更多（${隐藏任务数}）`}
             </button>
           ) : null}
+          {归档开 ? (
+            <div className="x-归档组">
+              <div className="x-归档头">
+                <span>已归档</span>
+                <span>{归档显示.length}</span>
+              </div>
+              {归档显示.length ? (
+                归档显示.map((项) => (
+                  <div key={项.id} className="x-归档项">
+                    <span className="x-归档文">
+                      <strong title={项.title}>{项.title || '未命名'}</strong>
+                      <small>归档于 {多久前(项.updatedAt)}</small>
+                    </span>
+                    <button type="button" className="x-归档恢复" onClick={() => void 归档任务(项, false)}>
+                      恢复
+                    </button>
+                  </div>
+                ))
+              ) : (
+                <div className="x-归档空">{会话搜索 ? '没有匹配的已归档任务' : '归档箱是空的'}</div>
+              )}
+            </div>
+          ) : null}
+        </div>
+        <div className="x-会话脚">
+          {批量 ? (
+            <div className="x-批量条" role="toolbar" aria-label="批量操作">
+              <div className="x-批量头">
+                <strong>已选 {选中任务.size}</strong>
+                <button
+                  type="button"
+                  onClick={() => 设选中任务(全选任务 ? new Set() : new Set(过滤会话.map((项) => 项.id)))}
+                >
+                  {全选任务 ? '取消全选' : '全选'}
+                </button>
+                <button type="button" className="x-批量关" aria-label="退出批量操作" onClick={退出批量}>×</button>
+              </div>
+              <div className="x-批量钮">
+                <button type="button" disabled={!选中任务.size} onClick={() => void 批量归档()}>归档</button>
+                <button
+                  type="button"
+                  data-危="是"
+                  disabled={!选中任务.size}
+                  onClick={() => 设删除任务们(Array.from(选中任务))}
+                >
+                  删除
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="x-归档入口"
+              data-开={归档开 ? '是' : '否'}
+              onClick={() => {
+                设归档开((旧) => !旧)
+                设任务菜单(null)
+              }}
+            >
+              <span>{归档开 ? '返回任务列表' : '归档箱'}</span>
+              {!归档开 ? <span>{归档会话.length}</span> : null}
+            </button>
+          )}
         </div>
       </div>
 
@@ -1712,6 +1995,128 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
           结果
         </button>
       )}
+
+      {任务菜单 && 菜单任务 ? (
+        <div
+          className="x-任务菜单"
+          role="menu"
+          aria-label={`${菜单任务.title || '未命名'} 的操作`}
+          style={{ left: 任务菜单.x, top: 任务菜单.y }}
+        >
+          <div className="x-任务菜单头" title={菜单任务.title}>{菜单任务.title || '未命名'}</div>
+          <button
+            type="button"
+            role="menuitem"
+            autoFocus
+            onClick={() => {
+              设任务菜单(null)
+              void 切换置顶(菜单任务)
+            }}
+          >
+            {菜单任务.pinned ? '取消置顶' : '置顶任务'}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              设任务菜单(null)
+              进入批量()
+            }}
+          >
+            批量操作
+          </button>
+          <button type="button" role="menuitem" onClick={() => void 打开任务文件夹(菜单任务.id)}>
+            打开文件夹
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              设任务菜单(null)
+              设改名任务({ id: 菜单任务.id, 值: 菜单任务.title || '' })
+            }}
+          >
+            重命名
+          </button>
+          <button type="button" role="menuitem" onClick={() => void 保存到工作空间(菜单任务.id)}>
+            保存到工作空间
+          </button>
+          <button type="button" role="menuitem" onClick={() => void 归档任务(菜单任务, true)}>
+            归档任务
+          </button>
+          <div className="x-任务菜单线" />
+          <button
+            type="button"
+            role="menuitem"
+            data-危="是"
+            onClick={() => {
+              设任务菜单(null)
+              设删除任务们([菜单任务.id])
+            }}
+          >
+            删除任务
+          </button>
+        </div>
+      ) : null}
+
+      {改名任务 ? (
+        <div
+          className="x-轻遮罩"
+          onMouseDown={(事件) => {
+            if (事件.target === 事件.currentTarget) 设改名任务(null)
+          }}
+          onKeyDown={(事件) => {
+            if (事件.key === 'Escape') 设改名任务(null)
+          }}
+        >
+          <form
+            className="x-轻模态"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="x-改名标题"
+            onSubmit={(事件) => {
+              事件.preventDefault()
+              void 提交改名()
+            }}
+          >
+            <h3 id="x-改名标题">重命名任务</h3>
+            <p>只改显示名称，任务消息和产物不受影响。</p>
+            <input
+              autoFocus
+              value={改名任务.值}
+              maxLength={40}
+              placeholder="输入任务名称"
+              onChange={(事件) => 设改名任务({ ...改名任务, 值: 事件.target.value })}
+            />
+            <div className="x-轻脚">
+              <span>{改名任务.值.trim().length}/40</span>
+              <button type="button" onClick={() => 设改名任务(null)}>取消</button>
+              <button type="submit" data-主="是" disabled={!改名任务.值.trim()}>保存</button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {删除任务们.length ? (
+        <div
+          className="x-轻遮罩"
+          onMouseDown={(事件) => {
+            if (事件.target === 事件.currentTarget) 设删除任务们([])
+          }}
+          onKeyDown={(事件) => {
+            if (事件.key === 'Escape') 设删除任务们([])
+          }}
+        >
+          <div className="x-轻模态" role="alertdialog" aria-modal="true" aria-labelledby="x-删除标题">
+            <h3 id="x-删除标题">{删除任务们.length > 1 ? `删除 ${删除任务们.length} 个任务？` : '删除这个任务？'}</h3>
+            <p>任务消息、运行记录与工作区索引会一并移除；工作目录里的原文件不会被删除。此操作不能撤销。</p>
+            <div className="x-轻脚">
+              <button type="button" onClick={() => 设删除任务们([])}>取消</button>
+              <button type="button" data-危="是" autoFocus onClick={() => void 执行删除任务()}>确认删除</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -2058,6 +2463,8 @@ function 悬赏面() {
           })}
         </div>
       </div>
+
+
     </div>
   )
 }

@@ -16,6 +16,7 @@ import type {
   连接器写入,
   应用信息,
   文件预览结果,
+  任务保存产物结果,
   用量概览,
   本地模型待登记文件,
   硬件预算建议,
@@ -179,6 +180,8 @@ const 接口: 小M接口 = {
     设执行模式: (会话id: string, 模式: string) => ipcRenderer.invoke('任务:设执行模式', 会话id, 模式),
     工作区文件: (会话id: string) => ipcRenderer.invoke('任务:工作区文件', 会话id),
     工作区变更: (会话id: string) => ipcRenderer.invoke('任务:工作区变更', 会话id),
+    保存到工作空间: (会话id: string, 目录: string) =>
+      ipcRenderer.invoke('任务:保存到工作空间', 会话id, 目录) as Promise<任务保存产物结果>,
     回滚工作区: (会话id: string) => ipcRenderer.invoke('任务:回滚工作区', 会话id),
     按会话: (会话id: string, 上限?: number) => ipcRenderer.invoke('任务:按会话', 会话id, 上限),
     详情: (id: string) => ipcRenderer.invoke('任务:详情', id) as Promise<任务运行记录 | null>,

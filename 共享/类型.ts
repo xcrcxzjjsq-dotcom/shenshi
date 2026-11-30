@@ -2528,6 +2528,14 @@ export interface 任务回滚结果 {
   message: string
 }
 
+export interface 任务保存产物结果 {
+  ok: boolean
+  复制数: number
+  跳过数: number
+  目录: string
+  message: string
+}
+
 export interface 小M接口 {
   设置: {
     读取(): Promise<应用设置>
@@ -2682,6 +2690,8 @@ export interface 小M接口 {
     工作区变更(会话id: string): Promise<任务工作区变更结果>
     /** 把当前工作区恢复到本轮发送前的基线；二进制文件会跳过并计数 */
     回滚工作区(会话id: string): Promise<任务回滚结果>
+    /** 把本会话已记录的产物复制到目标文件夹，并切换任务工作目录 */
+    保存到工作空间(会话id: string, 目录: string): Promise<任务保存产物结果>
     /** 阶段 4 遗留：按会话取最近任务（运行树用，避免全局最近 N 条漏掉本会话） */
     按会话(会话id: string, 上限?: number): Promise<任务运行记录[]>
     详情(id: string): Promise<任务运行记录 | null>
