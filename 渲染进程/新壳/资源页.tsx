@@ -41,12 +41,16 @@ export function 资料库面(属性: {
   视图?: '产物' | '知识库'
   嵌入?: boolean
   初始词?: string
+  搜索词?: string
+  on搜索词?: (值: string) => void
 }) {
   const [产物们, 设产物们] = useState<任务产物总览项[]>([])
   const [知识们, 设知识们] = useState<知识文档摘要[]>([])
   const [集合们, 设集合们] = useState<知识集合摘要[]>([])
   const [筛, 设筛] = useState<资料筛>(属性.视图 || '全部')
-  const [词, 设词] = useState(属性.初始词 || '')
+  const [内部词, 设内部词] = useState(属性.初始词 || '')
+  const 词 = 属性.搜索词 ?? 内部词
+  const 设词 = 属性.on搜索词 ?? 设内部词
   const [载入, 设载入] = useState(true)
   const [导入中, 设导入中] = useState(false)
   const [提示, 设提示] = useState('')
@@ -298,29 +302,13 @@ export function 资料库面(属性: {
         </header>
       )}
 
-      <div className="x-资源工具条">
-        {属性.视图 ? null : (
-          <nav className="x-资源签">
-            {(['全部', '产物', '知识库'] as 资料筛[]).map((项) => (
-              <button key={项} type="button" data-选={筛 === 项 ? '是' : '否'} onClick={() => 设筛(项)}>
-                {项}
-                <i>{项 === '全部' ? 产物们.length + 知识们.length : 项 === '产物' ? 产物们.length : 知识们.length}</i>
-              </button>
-            ))}
-          </nav>
-        )}
-        <input
-          className="x-资源搜"
-          value={词}
-          onChange={(事件) => 设词(事件.target.value)}
-          placeholder="搜文件名、任务目标或知识标题"
-        />
-        {显示筛 !== '产物' ? (
+      {显示筛 !== '产物' ? (
+        <div className="x-资源工具条 x-知识导入行">
           <button type="button" className="x-资源次钮" disabled={导入中} onClick={() => void 导入资料()}>
             {导入中 ? '导入中…' : '导入资料'}
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       {提示 ? <div className="x-资源提示">{提示}</div> : null}
       {载入 ? <div className="x-资源空">正在读取资料库…</div> : null}
@@ -511,12 +499,16 @@ export function 知识面(属性: {
     if (属性.定位) 设页(属性.定位.页签)
   }, [属性.定位?.键, 属性.定位?.页签])
 
-  const 定位词 = (页签: 知识页签) => (属性.定位?.页签 === 页签 ? 属性.定位.词 : '')
   const 定位键 = 属性.定位?.键 || 0
+  const [词, 设词] = useState('')
+  useEffect(() => {
+    if (属性.定位?.页签 === 页) 设词(属性.定位.词 || '')
+  }, [定位键])
+  const 可搜 = 页 === '产物' || 页 === '知识库'
 
   return (
     <section className="x-资源页 x-知识页">
-      <div className="x-资源工具条">
+      <div className="x-资源工具条 x-知识签行">
         <nav className="x-资源签">
           {(['产物', '知识库', '记忆', '进化', '待办'] as 知识页签[]).map((项) => (
             <button key={项} type="button" data-知识签={项} data-选={页 === 项 ? '是' : '否'} onClick={() => 设页(项)}>
@@ -524,9 +516,18 @@ export function 知识面(属性: {
             </button>
           ))}
         </nav>
+        {可搜 ? (
+          <input
+            className="x-资源搜 x-知识搜"
+            value={词}
+            onChange={(事件) => 设词(事件.target.value)}
+            placeholder={页 === '产物' ? '搜任务目标或文件名' : '搜知识标题、文件名或标签'}
+            aria-label="搜索任务产物与知识"
+          />
+        ) : null}
       </div>
-      {页 === '产物' ? <资料库面 key={`产物_${定位键}`} 嵌入 视图="产物" 初始词={定位词('产物')} on打开会话={属性.on打开会话} /> : null}
-      {页 === '知识库' ? <资料库面 key={`知识库_${定位键}`} 嵌入 视图="知识库" 初始词={定位词('知识库')} on打开会话={属性.on打开会话} /> : null}
+      {页 === '产物' ? <资料库面 key={`产物_${定位键}`} 嵌入 视图="产物" 搜索词={词} on搜索词={设词} on打开会话={属性.on打开会话} /> : null}
+      {页 === '知识库' ? <资料库面 key={`知识库_${定位键}`} 嵌入 视图="知识库" 搜索词={词} on搜索词={设词} on打开会话={属性.on打开会话} /> : null}
       {页 === '记忆' ? <成长面 嵌入 固定页="记忆" /> : null}
       {页 === '进化' ? <成长面 嵌入 固定页="进化" /> : null}
       {页 === '待办' ? <成长面 嵌入 固定页="待办" /> : null}

@@ -85,12 +85,6 @@ export function 工作台面(属性: {
 
   return (
     <section className="x-工作台">
-      <header className="x-工作台头">
-        <div className="x-工作台统计">
-          <span><b>{任务们.length}</b> 任务</span>
-          <span><b>{消息们.length}</b> 待处理</span>
-        </div>
-      </header>
       <nav className="x-工作台页签">
         {(['运行记录', '定时', '炼神', '消息'] as 任务页[]).map((项) => (
           <button key={项} type="button" data-选={页 === 项 ? '是' : '否'} onClick={() => 设页(项)}>

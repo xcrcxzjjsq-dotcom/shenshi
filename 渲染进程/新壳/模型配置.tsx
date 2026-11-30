@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { 桥 } from '../接口/桥接'
-import type { 模型库保存输入, 模型库条目, 模型库概览 } from '../../共享/类型'
+import type { 连接测试结果, 模型库保存输入, 模型库条目, 模型库概览 } from '../../共享/类型'
 
 interface 预设 {
   id: string
@@ -127,8 +127,10 @@ export function 是本机模型地址(baseUrl: string): boolean {
   }
 }
 
-/** 未填接口地址，或云端模型没有 Key（本机服务除外）时视为未配置 */
+/** 未填接口地址、模型 ID，或云端模型没有 Key（本机服务除外）时视为未配置 */
 export function 模型配置完整(模型: 模型库条目): boolean {
+  const 模型id = String(模型.model || '').trim()
+  if (!模型id) return false
   if (模型.模型来源 === '本地') return Boolean(模型.本地文件)
   const 地址 = String(模型.baseUrl || '').trim()
   if (!地址) return false
@@ -198,6 +200,8 @@ export function 模型配置弹窗(属性: {
   const [显示Key, 设显示Key] = useState(false)
   const [错误, 设错误] = useState('')
   const [保存中, 设保存中] = useState(false)
+  const [测试中, 设测试中] = useState(false)
+  const [测试结果, 设测试结果] = useState<连接测试结果 | null>(null)
 
   useEffect(() => {
     if (!属性.open) return
@@ -205,6 +209,7 @@ export function 模型配置弹窗(属性: {
     设设当前(false)
     设显示Key(false)
     设错误('')
+    设测试结果(null)
   }, [属性.open, 属性.初始?.id])
 
   if (!属性.open) return null
@@ -293,6 +298,29 @@ export function 模型配置弹窗(属性: {
     }
   }
 
+  const 测试连接 = async () => {
+    if (测试中) return
+    if (!表单.baseUrl.trim() && 表单.模型来源 !== '本地') {
+      设错误('先填写接口地址再测试')
+      return
+    }
+    if (!表单.model.trim()) {
+      设错误('先填写模型 ID 再测试')
+      return
+    }
+    设测试中(true)
+    设错误('')
+    设测试结果(null)
+    try {
+      const 结果 = await 桥.模型库.测试(表单)
+      设测试结果(结果)
+    } catch (原因) {
+      设测试结果({ ok: false, message: 原因 instanceof Error ? 原因.message : String(原因) })
+    } finally {
+      设测试中(false)
+    }
+  }
+
   const 可选模型 = 模型预设.find((项) => 项.id === 表单.供应商预设)?.模型 || []
 
   return createPortal(
@@ -309,21 +337,33 @@ export function 模型配置弹窗(属性: {
         </div>
 
         <div className="x-模型弹窗体">
-          <label className="x-模型字段">
-            <span>供应商</span>
-            <select
-              className="x-输入小"
-              value={表单.供应商预设 || 'custom'}
-              onChange={(事件) => 选预设(事件.target.value)}
-            >
+          <div className="x-模型预设块">
+            <div className="x-模型预设题">
+              <span>供应商预设</span>
+              <small>点一下自动填入接口地址和常用模型</small>
+            </div>
+            <div className="x-模型预设格">
               {模型预设.map((项) => (
-                <option key={项.id} value={项.id}>
+                <button
+                  type="button"
+                  key={项.id}
+                  className="x-模型预设卡"
+                  data-选={表单.供应商预设 === 项.id ? '是' : '否'}
+                  onClick={() => 选预设(项.id)}
+                >
                   {项.名称}
-                </option>
+                </button>
               ))}
-              <option value="custom">自定义 API</option>
-            </select>
-          </label>
+              <button
+                type="button"
+                className="x-模型预设卡"
+                data-选={表单.供应商预设 === 'custom' || !表单.供应商预设 ? '是' : '否'}
+                onClick={() => 选预设('custom')}
+              >
+                自定义 API
+              </button>
+            </div>
+          </div>
 
           <label className="x-模型字段">
             <span>显示名称</span>
@@ -469,27 +509,47 @@ export function 模型配置弹窗(属性: {
             </div>
           </div>
 
-          <label className="x-模型勾选">
-            <input type="checkbox" checked={设当前} onChange={(事件) => 设设当前(事件.target.checked)} />
-            保存后设为当前对话模型
-          </label>
+          <div className="x-模型勾选组">
+            <label className="x-模型勾选">
+              <input type="checkbox" checked={设当前} onChange={(事件) => 设设当前(事件.target.checked)} />
+              保存后设为当前对话模型
+            </label>
+            <label className="x-模型勾选">
+              <input
+                type="checkbox"
+                checked={表单.启用 !== false}
+                onChange={(事件) => 设表单((旧) => ({ ...旧, 启用: 事件.target.checked }))}
+              />
+              启用这个模型（停用后不出现在对话选择器）
+            </label>
+          </div>
+
+          {测试结果 ? (
+            <div className="x-模型测试果" data-ok={测试结果.ok ? '是' : '否'}>
+              <b>{测试结果.ok ? '连接正常' : '连接失败'}</b>
+              <span>{测试结果.message}</span>
+            </div>
+          ) : null}
 
           {错误 ? <div className="x-模型错误">{错误}</div> : null}
         </div>
 
         <div className="x-模型弹窗脚">
-          {表单.id ? (
-            <button type="button" className="x-小钮 x-危险" onClick={() => void 删除()} disabled={保存中}>
-              删除
+          <div className="x-模型脚左">
+            {表单.id ? (
+              <button type="button" className="x-小钮 x-危险" onClick={() => void 删除()} disabled={保存中 || 测试中}>
+                删除
+              </button>
+            ) : null}
+            <button type="button" className="x-小钮" onClick={() => void 测试连接()} disabled={保存中 || 测试中}>
+              {测试中 ? '测试中…' : '测试连接'}
             </button>
-          ) : (
-            <span />
-          )}
+          </div>
           <div className="x-模型脚右">
             <button type="button" className="x-小钮" onClick={属性.on关闭} disabled={保存中}>
               取消
             </button>
-            <button type="button" className="x-小钮 x-主钮" onClick={() => void 提交()} disabled={保存中}>
+            <button type="button" className="x-小钮 x-主钮" onClick={() => void 提交()} disabled={保存中 || 测试中}>
               {保存中 ? '保存中…' : '保存'}
             </button>
           </div>

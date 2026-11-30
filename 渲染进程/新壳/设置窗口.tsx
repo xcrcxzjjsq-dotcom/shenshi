@@ -21,7 +21,7 @@ import type {
   定时概览,
   沙箱可观测
 } from '../../共享/类型'
-import { 模型配置弹窗, 是本机模型地址 } from './模型配置'
+import { 模型配置弹窗, 是本机模型地址, 模型配置完整 } from './模型配置'
 import type { MCP连接日志项 } from '../../共享/推理'
 import { 定时任务面板 } from './定时任务面板'
 import { 液态光景 } from './液态玻璃'
@@ -465,11 +465,17 @@ function 外观页(属性: 页面属性 & { 系统深色: boolean }) {
             className="x-主题卡"
             data-选={主题 === 项.值 ? '是' : '否'}
             onClick={async () => {
+              const 需补动效 = 项.值 === '动态' && 动效 === '省电'
+              if (需补动效) {
+                设动效('跟随系统')
+                应用动效偏好('跟随系统')
+              }
               await 属性.保存({ 主题: 项.值 })
-              属性.提示('成功', `主题已切换为${项.名}`)
+              属性.提示('成功', 需补动效 ? '已切换为动态主题，并启用跟随系统的动效' : `主题已切换为${项.名}`)
             }}
           >
-            <span className={`x-主题预览 x-主题预览-${项.值 === '浅色' || 项.值 === '深色' ? 项.值 : 实际}`} data-动态={项.值 === '动态' ? '是' : '否'}>
+            <span className={`x-主题预览 x-主题预览-${项.值}`} data-动态={项.值 === '动态' ? '是' : '否'}>
+              <span className="x-预览光" aria-hidden="true" />
               <span className="x-预览侧">
                 <span />
                 <span />
@@ -1092,6 +1098,11 @@ function 模型页(属性: 页面属性 & { 概览: 模型库概览 | null; 本�
   const 设 = 属性.设
   const [弹窗开, 设弹窗开] = useState(false)
   const [编辑项, 设编辑项] = useState<模型库条目 | null>(null)
+  const [关键词, 设关键词] = useState('')
+  const [筛选, 设筛选] = useState<'全部' | '云端' | '本地' | '未配置' | '已停用'>('全部')
+  const [测试中id, 设测试中id] = useState('')
+  const [导入中, 设导入中] = useState(false)
+  const [登记中, 设登记中] = useState(false)
   const 概览 = 属性.概览
   useEffect(() => {
     if (!属性.初始模型id || !概览) return
@@ -1101,12 +1112,158 @@ function 模型页(属性: 页面属性 & { 概览: 模型库概览 | null; 本�
       设弹窗开(true)
     }
   }, [属性.初始模型id, 概览?.模型列表.length])
+
+  const 刷新全部 = async () => {
+    await 属性.刷新模型()
+    await 桥.设置窗口.广播变更()
+  }
+
+  const 测试项 = async (项: 模型库条目) => {
+    if (测试中id) return
+    设测试中id(项.id)
+    try {
+      const 结果 = await 桥.模型库.测试({
+        id: 项.id,
+        名称: 项.名称,
+        服务商: 项.服务商,
+        baseUrl: 项.baseUrl,
+        model: 项.model,
+        模型来源: 项.模型来源,
+        本地文件: 项.本地文件
+      })
+      属性.提示(结果.ok ? '成功' : '错误', `${项.名称}：${结果.message}`)
+    } catch (错误) {
+      属性.提示('错误', 错误文本(错误))
+    } finally {
+      设测试中id('')
+    }
+  }
+
+  const 切换启用 = async (项: 模型库条目, 当前: boolean) => {
+    if (项.启用 && 当前 && !window.confirm(`「${项.名称}」是当前模型。停用后会自动切换到下一个已启用模型，继续吗？`)) return
+    try {
+      await 桥.模型库.设置启用(项.id, !项.启用)
+      await 刷新全部()
+      属性.提示('成功', 项.启用 ? `已停用「${项.名称}」` : `已启用「${项.名称}」`)
+    } catch (错误) {
+      属性.提示('错误', 错误文本(错误))
+    }
+  }
+
+  const 删除项 = async (项: 模型库条目, 当前: boolean) => {
+    const 补充 = 项.模型来源 === '本地'
+      ? '本地权重文件与投影文件也会一并清除。'
+      : 当前 ? '删除后会自动切换到下一个已启用模型。' : '删除后不会再出现在对话选择器中。'
+    if (!window.confirm(`确定删除「${项.名称}」吗？${补充}`)) return
+    try {
+      await 桥.模型库.删除(项.id)
+      await 属性.刷新模型()
+      await 属性.刷新本地()
+      await 桥.设置窗口.广播变更()
+      属性.提示('成功', `已删除「${项.名称}」`)
+    } catch (错误) {
+      属性.提示('错误', 错误文本(错误))
+    }
+  }
+
+  const 导入本地 = async () => {
+    if (导入中) return
+    设导入中(true)
+    try {
+      const 选择 = await 桥.本地模型.选择文件()
+      if (!选择) return
+      const 结果 = await 桥.本地模型.添加路径({
+        文件路径: 选择.文件路径,
+        名称: 选择.名称,
+        设为当前: false,
+        移入仓库: false,
+        启用: true
+      })
+      if (!结果.ok) throw new Error(结果.message)
+      await 属性.刷新模型()
+      await 属性.刷新本地()
+      await 桥.设置窗口.广播变更()
+      属性.提示('成功', `${结果.message}；可在列表里设为当前`)
+    } catch (错误) {
+      属性.提示('错误', 错误文本(错误))
+    } finally {
+      设导入中(false)
+    }
+  }
+
+  const 登记全部 = async () => {
+    const 待登记 = 属性.本地?.待登记 || []
+    if (登记中 || 待登记.length === 0) return
+    设登记中(true)
+    let 成功 = 0
+    const 失败: string[] = []
+    for (const 文件 of 待登记) {
+      try {
+        const 结果 = await 桥.本地模型.添加路径({
+          文件路径: 文件.主文件路径,
+          名称: 文件.文件名.replace(/\.gguf$/i, ''),
+          移入仓库: false,
+          启用: true
+        })
+        if (结果.ok) 成功 += 1
+        else 失败.push(`${文件.文件名}：${结果.message}`)
+      } catch (错误) {
+        失败.push(`${文件.文件名}：${错误文本(错误)}`)
+      }
+    }
+    await 属性.刷新模型()
+    await 属性.刷新本地()
+    await 桥.设置窗口.广播变更()
+    设登记中(false)
+    属性.提示(失败.length ? '错误' : '成功', 失败.length ? `已登记 ${成功} 个，失败 ${失败.length} 个：${失败.slice(0, 2).join('；')}` : `已登记 ${成功} 个本地模型`)
+  }
+
+  const 模型列表 = (概览?.模型列表 || []).map((项) => {
+    const 完整 = 模型配置完整(项)
+    const 当前 = 项.id === (概览?.当前模型id || '')
+    return { 项, 完整, 当前 }
+  })
+  const 计数 = {
+    全部: 模型列表.length,
+    云端: 模型列表.filter((条) => 条.项.模型来源 !== '本地').length,
+    本地: 模型列表.filter((条) => 条.项.模型来源 === '本地').length,
+    未配置: 模型列表.filter((条) => !条.完整).length,
+    已停用: 模型列表.filter((条) => !条.项.启用).length
+  }
+  const 查询 = 关键词.trim().toLowerCase()
+  const 展示列表 = 模型列表
+    .filter((条) => {
+      if (筛选 === '云端' && 条.项.模型来源 === '本地') return false
+      if (筛选 === '本地' && 条.项.模型来源 !== '本地') return false
+      if (筛选 === '未配置' && 条.完整) return false
+      if (筛选 === '已停用' && 条.项.启用) return false
+      if (!查询) return true
+      return [条.项.名称, 条.项.服务商, 条.项.model, 条.项.baseUrl, 条.项.用途, 条.项.本地文件, 条.项.modelPath]
+        .join(' ')
+        .toLowerCase()
+        .includes(查询)
+    })
+    .sort((甲, 乙) => Number(乙.当前) - Number(甲.当前) || Number(乙.项.启用) - Number(甲.项.启用) || 甲.项.名称.localeCompare(乙.项.名称, 'zh-Hans-CN'))
+
+  const 筛选签: Array<{ 键: typeof 筛选; 名: string }> = [
+    { 键: '全部', 名: '全部' },
+    { 键: '云端', 名: '云端' },
+    { 键: '本地', 名: '本地' },
+    { 键: '未配置', 名: '未配置' },
+    { 键: '已停用', 名: '已停用' }
+  ]
+
   return (
     <>
       <卡
         标题="模型库"
-        说明="接入 OpenAI 兼容接口，或管理已导入的本地 GGUF。"
-        右={<button type="button" className="x-按钮 x-小钮" data-主="是" onClick={() => { 设编辑项(null); 设弹窗开(true) }}>＋ 添加模型</button>}
+        说明="云端接口与本地 GGUF 统一管理；点一行即可编辑。"
+        右={<div className="x-行组">
+          <button type="button" className="x-按钮 x-小钮" onClick={() => void 导入本地()} disabled={导入中}>
+            {导入中 ? '导入中…' : '导入本地 GGUF'}
+          </button>
+          <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={() => { 设编辑项(null); 设弹窗开(true) }}>＋ 添加模型</button>
+        </div>}
       >
         {!概览 ? (
           <div className="x-设置空">正在读取模型库…</div>
@@ -1116,48 +1273,129 @@ function 模型页(属性: 页面属性 & { 概览: 模型库概览 | null; 本�
             <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={() => 设弹窗开(true)}>添加第一个模型</button>
           </div>
         ) : (
-          <div className="x-模型库列表">
-            {概览.模型列表.map((项) => {
-              const 完整 = 项.模型来源 === '本地'
-                ? Boolean(项.本地文件)
-                : Boolean(项.baseUrl.trim()) && (项.apiKey掩码 !== '未设置' || 是本机模型地址(项.baseUrl))
-              const 当前 = 项.id === 概览.当前模型id
-              return (
-                <div key={项.id} className="x-模型库行" data-当前={当前 ? '是' : '否'}>
-                  <span className="x-模型库图标" data-本地={项.模型来源 === '本地' ? '是' : '否'}>
-                    {项.模型来源 === '本地' ? '本' : 项.服务商.slice(0, 1) || '自'}
-                  </span>
-                  <div className="x-模型库文案">
-                    <div className="x-模型库名行">
-                      <span className="x-模型库名">{项.名称}</span>
-                      {当前 ? <span className="x-模型库当前">当前</span> : null}
-                      {!完整 ? <span className="x-模型库未配置">未配置</span> : null}
+          <>
+            <div className="x-模型库工具条">
+              <div className="x-模型筛签" role="tablist" aria-label="模型筛选">
+                {筛选签.map((签) => (
+                  <button
+                    type="button"
+                    key={签.键}
+                    role="tab"
+                    aria-selected={筛选 === 签.键}
+                    className="x-模型筛钮"
+                    data-选={筛选 === 签.键 ? '是' : '否'}
+                    onClick={() => 设筛选(签.键)}
+                  >
+                    {签.名}
+                    <span>{计数[签.键]}</span>
+                  </button>
+                ))}
+              </div>
+              <input
+                className="x-模型搜"
+                type="search"
+                value={关键词}
+                placeholder="搜名称、模型 ID 或文件"
+                aria-label="搜索模型"
+                onChange={(事件) => 设关键词(事件.target.value)}
+              />
+            </div>
+            <div className="x-模型库概况">
+              <span>共 {计数.全部} 个</span>
+              <span>已启用 {模型列表.filter((条) => 条.项.启用).length}</span>
+              <span>已配置 {计数.全部 - 计数.未配置}</span>
+              <span>本地 {计数.本地}</span>
+            </div>
+            {展示列表.length === 0 ? (
+              <div className="x-模型无果">
+                <span>没有符合筛选的模型。</span>
+                <button type="button" className="x-小钮" onClick={() => { 设关键词(''); 设筛选('全部') }}>清除筛选</button>
+              </div>
+            ) : (
+              <div className="x-模型库列表">
+                {展示列表.map(({ 项, 完整, 当前 }) => {
+                  const 本机 = 项.模型来源 !== '本地' && 是本机模型地址(项.baseUrl)
+                  const 缺陷 = 项.模型来源 === '本地'
+                    ? !String(项.model || '').trim() ? '缺少模型 ID' : '本地文件缺失'
+                    : !项.baseUrl.trim() ? '缺少接口地址' : !String(项.model || '').trim() ? '缺少模型 ID' : '缺少 API Key'
+                  const 主机 = 项.模型来源 === '本地'
+                    ? '本地 GGUF'
+                    : 项.baseUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+                  const 能力摘要 = [
+                    项.工具调用 ? '工具' : '',
+                    项.图片输入 ? '图片' : '',
+                    项.推理模式 ? '推理' : ''
+                  ].filter(Boolean).join('/')
+                  return (
+                    <div
+                      key={项.id}
+                      className="x-模型库行"
+                      data-当前={当前 ? '是' : '否'}
+                      data-停用={!项.启用 ? '是' : '否'}
+                      title="点击编辑这个模型"
+                      onClick={() => { 设编辑项(项); 设弹窗开(true) }}
+                    >
+                      <span className="x-模型库图标" data-本地={项.模型来源 === '本地' ? '是' : '否'}>
+                        {项.模型来源 === '本地' ? '本' : 项.服务商.slice(0, 1) || '自'}
+                      </span>
+                      <div className="x-模型库文案">
+                        <div className="x-模型库名行">
+                          <span className="x-模型库名">{项.名称}</span>
+                          {当前 ? <span className="x-模型库当前">当前</span> : null}
+                          {!项.启用 ? <span className="x-模型库停用">已停用</span> : null}
+                          {!完整 ? <span className="x-模型库未配置">{缺陷}</span> : null}
+                          {本机 ? <span className="x-模型库本机">本机</span> : null}
+                        </div>
+                        <span className="x-模型库副题">{项.服务商} · {项.model || '未填写模型 ID'}</span>
+                        <div className="x-模型库元行">
+                          <span className="x-模型库元" data-主="是" title={项.baseUrl}>{主机}</span>
+                          {Number(项.上下文输入) > 0 ? <span className="x-模型库元">{Math.round(Number(项.上下文输入) / 1024)}K</span> : null}
+                          {能力摘要 ? <span className="x-模型库元" data-能="是">{能力摘要}</span> : null}
+                        </div>
+                      </div>
+                      <div className="x-模型库操作" onClick={(事件) => 事件.stopPropagation()}>
+                        {!当前 && 完整 && 项.启用 ? (
+                          <button type="button" className="x-小钮 x-模型用" onClick={async () => {
+                            try {
+                              await 桥.模型库.设为当前(项.id)
+                              await 刷新全部()
+                              属性.提示('成功', `已切换到「${项.名称}」`)
+                            } catch (错误) {
+                              属性.提示('错误', 错误文本(错误))
+                            }
+                          }}>
+                            使用
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="x-小钮"
+                          disabled={!完整 || Boolean(测试中id)}
+                          title={完整 ? '发一次最小请求验证接口与密钥' : 缺陷}
+                          onClick={() => void 测试项(项)}
+                        >
+                          {测试中id === 项.id ? '测试中' : '测试'}
+                        </button>
+                        <button
+                          type="button"
+                          className="x-小钮"
+                          onClick={() => void 切换启用(项, 当前)}
+                        >
+                          {项.启用 ? '停用' : '启用'}
+                        </button>
+                        <button type="button" className="x-小钮 x-危险" onClick={() => void 删除项(项, 当前)}>
+                          删除
+                        </button>
+                      </div>
                     </div>
-                    <span className="x-模型库副题">{项.服务商} · {项.model || '未填写模型 ID'}</span>
-                  </div>
-                  <div className="x-模型库操作">
-                    {!当前 ? (
-                      <button type="button" className="x-小钮" disabled={!完整} onClick={async () => {
-                        try {
-                          const 新概览 = await 桥.模型库.设为当前(项.id)
-                          属性.提示('成功', `已切换到 ${项.名称}`)
-                          await 桥.设置窗口.广播变更()
-                        } catch (错误) {
-                          属性.提示('错误', 错误文本(错误))
-                        }
-                      }}>
-                        设为当前
-                      </button>
-                    ) : null}
-                    <button type="button" className="x-小钮" onClick={() => { 设编辑项(项); 设弹窗开(true) }}>编辑</button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+                  )
+                })}
+              </div>
+            )}
+          </>
         )}
       </卡>
-      <卡 标题="本地模型" 说明={属性.本地 ? `模型目录：${属性.本地.根目录}` : '正在读取本地模型…'} 右={
+      <卡 标题="本地模型仓库" 说明="管理本机 GGUF 权重；这里只记录路径，不搬动你的文件。" 右={
         <div className="x-行组">
           <button
             type="button"
@@ -1168,6 +1406,7 @@ function 模型页(属性: 页面属性 & { 概览: 模型库概览 | null; 本�
                 if (!目录) return
                 await 属性.保存({ 本地模型目录: 目录 })
                 await 桥.本地模型.扫描目录(目录)
+                await 属性.刷新模型()
                 await 属性.刷新本地()
                 属性.提示('成功', '本地模型目录已切换并重新扫描')
               } catch (错误) {
@@ -1181,14 +1420,31 @@ function 模型页(属性: 页面属性 & { 概览: 模型库概览 | null; 本�
         </div>
       }>
         {属性.本地 ? (
-          <div className="x-本地模型摘要">
-            <div><span>已登记</span><b>{属性.本地.模型.length} 个</b></div>
-            <div><span>待登记文件</span><b>{属性.本地.待登记.length} 个</b></div>
-            <div><span>运行器</span><b>{属性.本地.运行时?.已加载名称 || 属性.本地.运行时?.后端 || '未启动'}</b></div>
-            <div><span>错误</span><b>{属性.本地.错误 || '无'}</b></div>
-          </div>
+          <>
+            <div className="x-本地目录行">
+              <span>模型目录</span>
+              <b title={属性.本地.根目录}>{属性.本地.根目录}</b>
+            </div>
+            <div className="x-本地模型摘要">
+              <div><span>已登记</span><b>{属性.本地.模型.length} 个</b></div>
+              <div><span>待登记文件</span><b>{属性.本地.待登记.length} 个</b></div>
+              <div><span>运行器</span><b>{属性.本地.运行时?.已加载名称 || 属性.本地.运行时?.后端 || '未启动'}</b></div>
+              <div><span>错误</span><b>{属性.本地.错误 || '无'}</b></div>
+            </div>
+            {属性.本地.待登记.length > 0 ? (
+              <div className="x-本地待登记">
+                <div>
+                  <b>发现 {属性.本地.待登记.length} 个未登记的 GGUF</b>
+                  <span>{属性.本地.待登记.slice(0, 3).map((文件) => 文件.文件名).join('、')}{属性.本地.待登记.length > 3 ? ' 等' : ''}</span>
+                </div>
+                <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={登记中} onClick={() => void 登记全部()}>
+                  {登记中 ? '登记中…' : '全部登记'}
+                </button>
+              </div>
+            ) : null}
+          </>
         ) : (
-          <div className="x-设置空">还没有导入本地 GGUF。到“模型”页添加本地模型后会显示在这里。</div>
+          <div className="x-设置空">还没有导入本地 GGUF。点击上方“导入本地 GGUF”或切换模型目录。</div>
         )}
       </卡>
       <卡 标题="上下文与路由" 说明="超出预算时把较早轮次压成要点，而不是整段丢掉。">
@@ -2239,10 +2495,6 @@ export function 设置窗口(属性: {
 
       <div className="x-设置窗体">
         <aside className="x-设置侧">
-          <div className="x-设置侧头">
-            <span className="x-设置侧标">设置</span>
-          </div>
-
           {组顺序.map((组) => (
             <div key={组} className="x-设置组">
               <span className="x-设置组名">{组}</span>

@@ -178,9 +178,6 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   const [任务总览, 设任务总览] = useState<任务运行记录[]>([])
   const [任务产物, 设任务产物] = useState<任务产物总览项[]>([])
   const [结果开, 设结果开] = useState(() => window.innerWidth >= 1160)
-  const [筛选开, 设筛选开] = useState(false)
-  const [筛状态, 设筛状态] = useState<'全部状态' | '进行中' | '已完成' | '失败' | '待处理'>('全部状态')
-  const [筛时间, 设筛时间] = useState<'全部时间' | '今天' | '最近 7 天' | '最近 30 天'>('全部时间')
   const [任务展开, 设任务展开] = useState(false)
   const [归档会话, 设归档会话] = useState<会话[]>([])
   const [归档开, 设归档开] = useState(false)
@@ -237,15 +234,6 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     window.addEventListener('keydown', 按键)
     return () => window.removeEventListener('keydown', 按键)
   }, [窄窗, 结果开])
-
-  useEffect(() => {
-    if (!筛选开) return
-    const 按键 = (事件: KeyboardEvent) => {
-      if (事件.key === 'Escape') 设筛选开(false)
-    }
-    window.addEventListener('keydown', 按键)
-    return () => window.removeEventListener('keydown', 按键)
-  }, [筛选开])
 
   useEffect(() => {
     const 处理宽度 = () => {
@@ -511,7 +499,6 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     设任务展开(true)
     设批量(true)
     设归档开(false)
-    设筛选开(false)
     设任务菜单(null)
     设选中任务(new Set())
   }
@@ -674,27 +661,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     return 映射
   }, [任务总览])
 
-  const 过滤会话 = useMemo(() => {
-    const 现在 = Date.now()
-    const 今天零点 = new Date()
-    今天零点.setHours(0, 0, 0, 0)
-    const 时间起点 =
-      筛时间 === '今天' ? 今天零点.getTime() :
-      筛时间 === '最近 7 天' ? 现在 - 7 * 24 * 60 * 60 * 1000 :
-      筛时间 === '最近 30 天' ? 现在 - 30 * 24 * 60 * 60 * 1000 :
-      0
-    return 会话列表.filter((项) => {
-      if (时间起点 && 项.updatedAt < 时间起点) return false
-      if (筛状态 === '全部状态') return true
-      const 任务态 = 任务状态映射.get(项.id) || ''
-      if (筛状态 === '进行中') return 任务态 === '运行中'
-      if (筛状态 === '已完成') return 任务态 === '成功' || 任务态 === '已完成'
-      if (筛状态 === '失败') return 任务态 === '失败' || 任务态 === '已停止'
-      return 任务态 === '等待输入' || 任务态 === '规划中'
-    })
-  }, [会话列表, 筛状态, 筛时间, 任务状态映射])
-
-  const 筛选启用 = 筛状态 !== '全部状态' || 筛时间 !== '全部时间'
+  const 过滤会话 = 会话列表
 
   const 会话分组 = useMemo(() => {
     const 组: Array<{ 名: string; id: string; 项: 会话[] }> = []
@@ -1181,73 +1148,6 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
             </button>
           </div>
         </div>
-        <div className="x-会话筛行">
-          <span className="x-小字">{会话列表.length} 项</span>
-          <button
-            type="button"
-            className="x-筛选钮"
-            data-主={筛选启用 ? '是' : undefined}
-            title="按状态和时间筛选"
-            aria-label="筛选任务"
-            aria-expanded={筛选开}
-            onClick={() => 设筛选开((旧) => !旧)}
-          >
-            筛选{筛选启用 ? ' ·' : ''}
-          </button>
-        </div>
-        {筛选开 ? (
-          <div className="x-筛选板">
-            <div className="x-筛选头">
-              <strong>筛选任务</strong>
-              <button
-                type="button"
-                onClick={() => {
-                  设筛状态('全部状态')
-                  设筛时间('全部时间')
-                  设任务展开(false)
-                }}
-              >
-                重置
-              </button>
-            </div>
-            <div className="x-筛选组">
-              <span>状态</span>
-              <div className="x-筛选签">
-                {(['全部状态', '进行中', '已完成', '失败', '待处理'] as const).map((项) => (
-                  <button
-                    key={项}
-                    type="button"
-                    data-选={筛状态 === 项 ? '是' : '否'}
-                    onClick={() => {
-                      设筛状态(项)
-                      设任务展开(false)
-                    }}
-                  >
-                    {项}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="x-筛选组">
-              <span>时间</span>
-              <div className="x-筛选签">
-                {(['全部时间', '今天', '最近 7 天', '最近 30 天'] as const).map((项) => (
-                  <button
-                    key={项}
-                    type="button"
-                    data-选={筛时间 === 项 ? '是' : '否'}
-                    onClick={() => {
-                      设筛时间(项)
-                      设任务展开(false)
-                    }}
-                  >
-                    {项}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        ) : null}
         <button type="button" className="x-新建任务主" onClick={() => void 新建()}>
           <span>＋</span> 新建任务
         </button>
@@ -1327,18 +1227,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
           ))}
           {会话分组.length === 0 ? (
             <div className="x-任务空搜">
-              <span>没有匹配的任务</span>
-              {筛选启用 ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    设筛状态('全部状态')
-                    设筛时间('全部时间')
-                  }}
-                >
-                  清空条件
-                </button>
-              ) : null}
+              <span>还没有任务</span>
             </div>
           ) : null}
           {会话分组.length > 0 && (隐藏任务数 > 0 || 任务展开) ? (
