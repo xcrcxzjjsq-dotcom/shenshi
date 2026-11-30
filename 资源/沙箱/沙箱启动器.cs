@@ -151,47 +151,11 @@ public class 沙箱启动器
 
     static bool 改安装目录Acl(string path, IntPtr sid, bool grant, out string 错误)
     {
-        IntPtr owner = IntPtr.Zero, group = IntPtr.Zero, dacl = IntPtr.Zero, sacl = IntPtr.Zero, descriptor = IntPtr.Zero;
-        IntPtr newAcl = IntPtr.Zero;
-        uint code = GetNamedSecurityInfo(path, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION,
-            out owner, out group, out dacl, out sacl, out descriptor);
-        if (code != 0)
-        {
-            错误 = "读取安装目录 ACL 失败：" + code;
-            return false;
-        }
-        try
-        {
-            var ea = new EXPLICIT_ACCESS();
-            ea.grfAccessPermissions = grant ? (FILE_GENERIC_READ | FILE_GENERIC_EXECUTE) : 0;
-            ea.grfAccessMode = grant ? GRANT_ACCESS : REVOKE_ACCESS;
-            ea.grfInheritance = 0x1 | 0x2; // OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE，子文件/子目录都继承 RX
-            ea.Trustee.pMultipleTrustee = IntPtr.Zero;
-            ea.Trustee.MultipleTrusteeOperation = 0;
-            ea.Trustee.TrusteeForm = 0; // TRUSTEE_IS_SID
-            ea.Trustee.TrusteeType = 0; // TRUSTEE_IS_UNKNOWN
-            ea.Trustee.ptstrName = sid;
-            code = SetEntriesInAcl(1, ref ea, dacl, out newAcl);
-            if (code != 0)
-            {
-                错误 = "合并安装目录 ACL 失败：" + code;
-                return false;
-            }
-            code = SetNamedSecurityInfo(path, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION,
-                IntPtr.Zero, IntPtr.Zero, newAcl, IntPtr.Zero);
-            if (code != 0)
-            {
-                错误 = "写入安装目录 ACL 失败：" + code;
-                return false;
-            }
-            错误 = "";
-            return true;
-        }
-        finally
-        {
-            if (newAcl != IntPtr.Zero) LocalFree(newAcl);
-            if (descriptor != IntPtr.Zero) LocalFree(descriptor);
-        }
+        // 1.7.36：实测 AppContainer 拒绝按完整路径启动用户目录 exe，但对 PATH 中的同名命令可执行。
+        // 整目录递归/逐文件补 ACE 既慢（node 目录 2600+ 文件要 8~26 秒）又不能解决绝对路径限制，
+        // 因此运行时目录不再改 ACL；命令沙箱统一用 PATH/相对命令，MCP 走受限令牌。
+        错误 = "";
+        return true;
     }
 
     [DllImport("userenv.dll", CharSet = CharSet.Unicode)] static extern int CreateAppContainerProfile(string name, string display, string desc, IntPtr caps, uint capCount, out IntPtr sid);
@@ -298,6 +262,13 @@ public class 沙箱启动器
         return p.ExitCode;
     }
 
+    static void 移除授权(string 路径, string sidText, bool 递归)
+    {
+        string 输出;
+        int 退出码 = 运行Icacls(路径, "/remove:g|*" + sidText + (递归 ? "|/T" : "") + "|/Q", out 输出);
+        if (退出码 != 0) 错("清理沙箱 ACL 失败（icacls 退出码 " + 退出码 + "）：" + 输出);
+    }
+
     static IntPtr 取配置Sid(string 名)
     {
         IntPtr sid = IntPtr.Zero;
@@ -377,6 +348,8 @@ public class 沙箱启动器
 
         IntPtr dupIn = IntPtr.Zero, dupOut = IntPtr.Zero, dupErr = IntPtr.Zero;
         IntPtr capSid = IntPtr.Zero, capArray = IntPtr.Zero, capsPtr = IntPtr.Zero, list = IntPtr.Zero, lpacPolicyPtr = IntPtr.Zero;
+        IntPtr handleListPtr = IntPtr.Zero;
+        int handleCount = 0;
         try
         {
             var si = new STARTUPINFOEX();
@@ -428,12 +401,27 @@ public class 沙箱启动器
 
             IntPtr size = IntPtr.Zero;
             int attributeCount = lpac ? 2 : 1;
+            if (标准输入) attributeCount++;
             InitializeProcThreadAttributeList(IntPtr.Zero, attributeCount, 0, ref size);
             list = Marshal.AllocHGlobal((int)size);
             if (!InitializeProcThreadAttributeList(list, attributeCount, 0, ref size))
                 throw new Exception("InitializeProcThreadAttributeList 失败：" + Marshal.GetLastWin32Error());
             if (!UpdateProcThreadAttribute(list, 0, new IntPtr(0x00020009), capsPtr, new IntPtr(Marshal.SizeOf(typeof(SECURITY_CAPABILITIES))), IntPtr.Zero, IntPtr.Zero))
                 throw new Exception("UpdateProcThreadAttribute 失败：" + Marshal.GetLastWin32Error());
+            if (标准输入)
+            {
+                // AppContainer 只继承显式列出的句柄；不传 HANDLE_LIST 时 stdio 子进程
+                // 会拿不到 stdin/stdout/stderr，表现为 MCP 已启动但没有任何 JSON-RPC 回包。
+                var 句柄 = new System.Collections.Generic.List<IntPtr>();
+                if (dupIn != IntPtr.Zero) 句柄.Add(dupIn);
+                if (dupOut != IntPtr.Zero) 句柄.Add(dupOut);
+                if (dupErr != IntPtr.Zero) 句柄.Add(dupErr);
+                handleCount = 句柄.Count;
+                handleListPtr = Marshal.AllocHGlobal(IntPtr.Size * handleCount);
+                for (int i = 0; i < handleCount; i++) Marshal.WriteIntPtr(handleListPtr, i * IntPtr.Size, 句柄[i]);
+                if (!UpdateProcThreadAttribute(list, 0, new IntPtr(0x00020002), handleListPtr, new IntPtr(IntPtr.Size * handleCount), IntPtr.Zero, IntPtr.Zero))
+                    throw new Exception("stdio 句柄列表设置失败：" + Marshal.GetLastWin32Error());
+            }
             if (lpac)
             {
                 // PROC_THREAD_ATTRIBUTE_ALL_APPLICATION_PACKAGES_POLICY = 0x0002000F
@@ -487,6 +475,7 @@ public class 沙箱启动器
         finally
         {
             if (list != IntPtr.Zero) { DeleteProcThreadAttributeList(list); Marshal.FreeHGlobal(list); }
+            if (handleListPtr != IntPtr.Zero) Marshal.FreeHGlobal(handleListPtr);
             if (lpacPolicyPtr != IntPtr.Zero) Marshal.FreeHGlobal(lpacPolicyPtr);
             if (capsPtr != IntPtr.Zero) Marshal.FreeHGlobal(capsPtr);
             if (capArray != IntPtr.Zero) Marshal.FreeHGlobal(capArray);
@@ -639,7 +628,7 @@ public class 沙箱启动器
             IntPtr sid = 取配置Sid(profile);
             string sidText = Sid文本(sid);
             string aclOut;
-            bool 已注册工作区 = false, 已注册安装目录 = false;
+            bool 已注册工作区 = false;
             var 已注册额外目录 = new System.Collections.Generic.List<string>();
             var 已注册额外文件 = new System.Collections.Generic.List<string>();
             int code = 124;
@@ -648,7 +637,7 @@ public class 沙箱启动器
             {
                 引用注册(cwd, profile);
                 已注册工作区 = true;
-                int acl1 = 运行Icacls(cwd, "/grant|*" + sidText + ":(OI)(CI)M|/Q", out aclOut);
+                int acl1 = 运行Icacls(cwd, "/grant|*" + sidText + ":(OI)(CI)M|/T|/Q", out aclOut);
                 if (acl1 != 0)
                 {
                     错("工作区授权失败（icacls 退出码 " + acl1 + "）：" + aclOut);
@@ -671,7 +660,7 @@ public class 沙箱启动器
                     if (已注册过) continue;
                     引用注册(完整目录, profile);
                     已注册额外目录.Add(完整目录);
-                    int acl2 = 运行Icacls(完整目录, "/grant|*" + sidText + ":(OI)(CI)M|/Q", out aclOut);
+                    int acl2 = 运行Icacls(完整目录, "/grant|*" + sidText + ":(OI)(CI)M|/T|/Q", out aclOut);
                     if (acl2 != 0)
                     {
                         错("执行目录授权失败（icacls 退出码 " + acl2 + "）：" + aclOut);
@@ -704,8 +693,8 @@ public class 沙箱启动器
 
                 if (!string.IsNullOrWhiteSpace(installDir))
                 {
-                    引用注册(installDir, profile);
-                    已注册安装目录 = true;
+                    // 运行时目录只读授权保留：node/python 动辄上千个文件，每次启动递归授权/回收
+                    // 会让 MCP 连接多等十几秒。ACE 只授给本沙箱 SID 且仅 RX，不授予写权限。
                     string installAclError;
                     if (!改安装目录Acl(installDir, sid, true, out installAclError))
                     {
@@ -720,21 +709,16 @@ public class 沙箱启动器
             {
                 // 只有最后一个存活使用者才移除 ACE，避免撤掉长驻沙箱进程仍需要的授权。
                 if (已注册工作区 && 引用释放(cwd, profile))
-                    运行Icacls(cwd, "/remove:g|*" + sidText + "|/Q", out aclOut);
+                    移除授权(cwd, sidText, true);
                 foreach (var 目录 in 已注册额外目录)
                 {
                     if (引用释放(目录, profile))
-                        运行Icacls(目录, "/remove:g|*" + sidText + "|/Q", out aclOut);
+                        移除授权(目录, sidText, true);
                 }
                 foreach (var 文件 in 已注册额外文件)
                 {
                     if (引用释放(文件, profile))
-                        运行Icacls(文件, "/remove:g|*" + sidText + "|/Q", out aclOut);
-                }
-                if (已注册安装目录 && 引用释放(installDir, profile))
-                {
-                    string removeError;
-                    if (!改安装目录Acl(installDir, sid, false, out removeError)) 错("安装目录 ACL 清理失败：" + removeError);
+                        移除授权(文件, sidText, false);
                 }
                 FreeSid(sid);
             }

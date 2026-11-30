@@ -5,19 +5,22 @@ import type { MCP连接状态, MCP连接日志项, MCP服务器条目, MCP日志
 import { 读取设置 } from '../数据层/设置仓库'
 import { 数据根目录 } from '../数据层/数据根'
 import { 广播全部, 频道 } from '../事件总线'
-import { 检查沙箱目录, 沙箱启动器路径, 沙箱运行时目录 } from '../沙箱/进程沙箱'
+import { 检查沙箱目录, 沙箱启动器路径 } from '../沙箱/进程沙箱'
 
 function 引用命令行参数(文本: string): string {
   if (/^[A-Za-z0-9_./:\\-]+$/.test(文本)) return 文本
   return '"' + 文本.replace(/"/g, '\\"') + '"'
 }
 
-/** MCP stdio 必须保留双向管道；启动器只负责 AppContainer/Job，不介入 JSON-RPC 解析。 */
+/**
+ * MCP stdio 走受限令牌而不是 AppContainer：AppContainer 拒绝按完整路径启动用户目录 exe，
+ * 而 MCP 配置里的 node/python 往往是绝对路径。受限令牌能正常执行，stdio 也不依赖句柄继承表。
+ */
+/** MCP stdio 必须保留双向管道；启动器负责受限令牌/Job，并把 stdio 句柄交给子进程。 */
 function 沙箱MCP参数(
   条目: MCP服务器条目,
   允许互联网: boolean,
-  工作目录: string,
-  运行时目录 = ''
+  工作目录: string
 ): string[] {
   const 命令行 = [条目.命令, ...(条目.参数 || [])].map(引用命令行参数).join(' ')
   const 参数 = [
@@ -30,28 +33,6 @@ function 沙箱MCP参数(
     '--allow-internet',
     允许互联网 ? '1' : '0'
   ]
-  if (运行时目录) 参数.push('--install-dir', 运行时目录)
-  // AppContainer 模式下列表/脚本路径不会自动继承用户目录权限，显式把命令、脚本和它们所在目录
-  // 交给启动器授权；restricted 模式会忽略这些参数，不影响现有受限令牌路径。
-  const 候选授权 = [条目.命令, ...(条目.参数 || [])]
-  for (const 原始 of 候选授权) {
-    const 值 = String(原始 || '').trim()
-    if (!值 || 值.startsWith('-')) continue
-    try {
-      const 完整 = path.resolve(工作目录, 值)
-      if (!fs.existsSync(完整)) continue
-      const 真实 = fs.realpathSync(完整)
-      if (fs.statSync(真实).isDirectory()) {
-        参数.push('--grant-dir', 真实)
-      } else {
-        参数.push('--grant-file', 真实)
-        const 所在 = path.dirname(真实)
-        if (所在 && 所在 !== 真实) 参数.push('--grant-dir', 所在)
-      }
-    } catch {
-      // 路径解析失败不阻断启动，交由启动器按原命令处理
-    }
-  }
   参数.push('--', 命令行)
   return 参数
 }
@@ -115,7 +96,7 @@ class 进程客户端 {
       this.子进程 = 沙盒.操作系统沙箱
         ? spawn(
             启动器,
-            沙箱MCP参数(条目, 沙盒.允许互联网, 沙箱工作目录, 沙箱运行时目录()),
+            沙箱MCP参数(条目, 沙盒.允许互联网, 沙箱工作目录),
             选项
           )
         : spawn(条目.命令, 条目.参数 || [], 选项)
@@ -211,12 +192,30 @@ class 进程客户端 {
   }
 
   async 关闭(): Promise<void> {
+    const 子 = this.子进程
+    this.子进程 = null
+    if (!子) return
+    // 先关 stdin，让 MCP 服务器自行退出；启动器只有在正常退出时才会执行 finally 里的 ACL 清理。
+    // 直接 kill 会跳过清理，把 AppContainer ACE 永久留在工作区和运行时目录。
     try {
-      this.子进程?.kill()
+      子.stdin?.end()
     } catch {
       /* 忽略 */
     }
-    this.子进程 = null
+    await new Promise<void>((解决) => {
+      const 定时 = setTimeout(() => {
+        try {
+          子.kill()
+        } catch {
+          /* 忽略 */
+        }
+        解决()
+      }, 10000)
+      子.once('exit', () => {
+        clearTimeout(定时)
+        解决()
+      })
+    })
   }
  }
 

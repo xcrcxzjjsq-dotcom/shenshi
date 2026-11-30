@@ -1018,7 +1018,7 @@ function 智能体页(属性: 页面属性) {
               </button>
             </div>
           </div>
-          <div className="x-设置行说明">每个服务器可单独启停；stdio 填启动命令与参数，http 填服务地址。stdio 以受限令牌运行（不进入 AppContainer），保存后会立即重载并显示连接结果。</div>
+          <div className="x-设置行说明">每个服务器可单独启停；stdio 填启动命令与参数，http 填服务地址。stdio 在受限令牌沙箱中运行，不再要求命令签名或完整安装授权；保存后会立即重载并显示连接结果。</div>
           {MCP解析错误 ? <div className="x-设置提示 x-设置错误">{MCP解析错误}</div> : null}
           {MCP项们.length === 0 ? (
             <div className="x-设置空">还没有 MCP 服务器。点“添加服务器”创建第一条，或直接在下方编辑 JSON。</div>
