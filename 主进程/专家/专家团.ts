@@ -3,6 +3,7 @@ import { 最近消息 } from '../数据层/消息仓库'
 import { 创建影子会话, 销毁影子会话 } from '../智能体/子智能体'
 import { 列出专家个性 } from './专家个性库'
 import { 追加专家团运行记录 } from './专家团运行库'
+import { 读取团队累计, 追加累计用量 } from './专家团用量库'
 import { 取专家只读工具名 } from '../工具/注册'
 import type { 专家个性信息, 专家团信息, 专家团成员记录, 专家团运行记录 } from '../../共享/类型'
 
@@ -29,6 +30,8 @@ interface 单专家结果 {
 
 interface 团队用量账 {
   token上限: number
+  /** 历史轮次已经消耗的 token；本轮预算按 上限 - 历史已用 继续扣 */
+  历史已用: number
   已用: number
   估算: boolean
   超限: boolean
@@ -37,18 +40,19 @@ interface 团队用量账 {
 
 interface 单人用量账 {
   token上限: number
+  历史已用: number
   已用: number
   估算: boolean
   超限: boolean
   停止者们: Set<() => void>
 }
 
-function 创建团队用量(token上限: number): 团队用量账 {
-  return { token上限, 已用: 0, 估算: false, 超限: false, 停止者们: new Set() }
+function 创建团队用量(token上限: number, 历史已用 = 0): 团队用量账 {
+  return { token上限, 历史已用: Math.max(0, 历史已用), 已用: 0, 估算: false, 超限: false, 停止者们: new Set() }
 }
 
-function 创建单人用量(token上限: number): 单人用量账 {
-  return { token上限, 已用: 0, 估算: false, 超限: false, 停止者们: new Set() }
+function 创建单人用量(token上限: number, 历史已用 = 0): 单人用量账 {
+  return { token上限, 历史已用: Math.max(0, 历史已用), 已用: 0, 估算: false, 超限: false, 停止者们: new Set() }
 }
 
 /** 预算一旦到线就停掉所有正在跑的专家；同一时刻只触发一次 */
@@ -82,11 +86,11 @@ function 挂Token停止(账: 团队用量账, 停: () => void): () => void {
 function 记团队用量(账: 团队用量账, 增量: number, 估算: boolean): void {
   if (增量 > 0) 账.已用 += 增量
   if (估算) 账.估算 = true
-  if (账.token上限 > 0 && 账.已用 >= 账.token上限) 触发Token超限(账)
+  if (账.token上限 > 0 && 账.历史已用 + 账.已用 >= 账.token上限) 触发Token超限(账)
 }
 
 function Token已耗尽(账: 团队用量账): boolean {
-  return 账.超限 || (账.token上限 > 0 && 账.已用 >= 账.token上限)
+  return 账.超限 || (账.token上限 > 0 && 账.历史已用 + 账.已用 >= 账.token上限)
 }
 
 /** 单人预算到线只中止这一位专家，不影响同团其他成员 */
@@ -118,11 +122,11 @@ function 挂单人Token停止(账: 单人用量账, 停: () => void): () => void
 function 记单人用量(账: 单人用量账, 增量: number, 估算: boolean): void {
   if (增量 > 0) 账.已用 += 增量
   if (估算) 账.估算 = true
-  if (账.token上限 > 0 && 账.已用 >= 账.token上限) 触发单人Token超限(账)
+  if (账.token上限 > 0 && 账.历史已用 + 账.已用 >= 账.token上限) 触发单人Token超限(账)
 }
 
 function 单人Token已耗尽(账: 单人用量账): boolean {
-  return 账.超限 || (账.token上限 > 0 && 账.已用 >= 账.token上限)
+  return 账.超限 || (账.token上限 > 0 && 账.历史已用 + 账.已用 >= 账.token上限)
 }
 
 function 专家提示(专家: 专家个性信息): string {
@@ -192,14 +196,21 @@ function 可查证(团队: 专家团信息, 专家id: string): boolean {
   return !名单 || 名单.includes(专家id)
 }
 
-/** 该专家本轮实际能用的工具名；逐成员分配优先，未配置时兼容旧的团队级名单 */
+/**
+ * 该专家本轮实际能用的工具名。
+ * 逐成员分配优先；显式空数组表示这位专家没有工具。
+ * 有分配表但这位专家没有条目时，回退到团队级白名单，避免新增成员默认失去全部工具。
+ */
 function 可工具名单(团队: 专家团信息, 专家id: string): string[] {
   if (!团队.允许只读工具) return []
   const 全部 = 取专家只读工具名()
   const 分配 = 团队.工具分配
   if (分配) {
     const 名单 = 分配[专家id]
-    return Array.isArray(名单) ? 名单.filter((名称) => 全部.includes(名称)) : []
+    if (Array.isArray(名单)) return 名单.filter((名称) => 全部.includes(名称))
+    if (!可查证(团队, 专家id)) return []
+    const 基线 = 团队.允许工具ids
+    return 基线 ? 基线.filter((名称) => 全部.includes(名称)) : 全部
   }
   if (!可查证(团队, 专家id)) return []
   const 名单 = 团队.允许工具ids
@@ -211,7 +222,7 @@ function 工具范围文本(团队: 专家团信息, 专家们: Map<string, 专�
   if (!团队.允许只读工具) return '不调用'
   if (团队.工具分配) {
     const 团队ids = [团队.团长id, ...团队.成员ids, ...(团队.替补ids ?? [])].filter(Boolean)
-    const 有工具 = 团队ids.filter((id) => (团队.工具分配?.[id] ?? []).length > 0).length
+    const 有工具 = 团队ids.filter((id) => 可工具名单(团队, id).length > 0).length
     return `逐成员 ${有工具}/${团队ids.length} 位`
   }
   const 数量 = 团队.允许工具ids ? 团队.允许工具ids.length : 取专家只读工具名().length
@@ -511,7 +522,8 @@ export async function 运行专家团(
   const 超时秒 = Math.max(10, Math.min(120, Number(团队.成员超时秒) || 45))
   const 团队预算秒 = Math.max(30, Math.min(600, Number(团队.团队预算秒) || 180))
   const token预算 = Math.max(0, Math.min(2_000_000, Math.round(Number(团队.团队Token预算) || 0)))
-  const 团队用量 = 创建团队用量(token预算)
+  const 累计用量 = 读取团队累计(团队.id)
+  const 团队用量 = 创建团队用量(token预算, 累计用量.token用量)
   const 成员Token预算: Record<string, number> = {}
   for (const [id, 值] of Object.entries(团队.成员Token预算 ?? {})) {
     const 数 = Math.round(Number(值) || 0)
@@ -521,7 +533,7 @@ export async function 运行专家团(
   const 取单人用量 = (专家id: string): 单人用量账 => {
     const 已有 = 单人账.get(专家id)
     if (已有) return 已有
-    const 新 = 创建单人用量(成员Token预算[专家id] ?? 0)
+    const 新 = 创建单人用量(成员Token预算[专家id] ?? 0, 累计用量.成员[专家id] ?? 0)
     单人账.set(专家id, 新)
     return 新
   }
@@ -721,6 +733,12 @@ export async function 运行专家团(
           : { 工具成员ids: 团队.工具成员ids, 允许工具ids: 团队.允许工具ids })
       })
       广播全部(频道.专家团记录, { 团队id: 记录.团队id, 记录id: 记录.id })
+      // 跨轮累计：本轮每位参与者实际消耗的 token 记到团队账上
+      const 成员增量: Record<string, number> = {}
+      for (const 项 of 参与者) {
+        if (项.tokens && 项.tokens > 0) 成员增量[项.专家id] = (成员增量[项.专家id] ?? 0) + 项.tokens
+      }
+      if (Object.keys(成员增量).length > 0) 追加累计用量(团队.id, 成员增量)
     } catch {
       // 记录失败不能反过来阻断本轮回答
     }

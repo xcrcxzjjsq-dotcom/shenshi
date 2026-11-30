@@ -8567,3 +8567,61 @@ body {
   .x-ExpertHubEditorFoot { align-items: flex-start; flex-direction: column; padding: 10px 16px 14px; }
   .x-ExpertHubEditorButtons { width: 100%; justify-content: flex-end; }
 }
+
+/* ------------------------------ 连接器 ------------------------------ */
+.x-连接器列表 { display: flex; flex-direction: column; gap: 10px; }
+.x-连接器行 {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--x-线);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--x-面) 88%, transparent);
+}
+.x-连接器行[data-选中='是'] { border-color: color-mix(in srgb, var(--x-主) 48%, var(--x-线)); background: color-mix(in srgb, var(--x-主) 7%, var(--x-面)); }
+.x-连接器行[data-停='是'] { opacity: .72; }
+.x-连接器主体 {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.x-连接器名称 { font-size: 14px; font-weight: 660; color: var(--x-字); }
+.x-连接器标签 { padding: 2px 7px; border: 1px solid var(--x-线); border-radius: 999px; font-size: 10.5px; color: var(--x-次); white-space: nowrap; }
+.x-连接器标签[data-态='启用'] { color: var(--x-主); border-color: color-mix(in srgb, var(--x-主) 35%, var(--x-线)); }
+.x-连接器地址 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--x-次); }
+.x-连接器元, .x-连接器错误 { grid-column: 1 / -1; font-size: 11px; color: var(--x-次); }
+.x-连接器错误 { color: var(--x-危, #c75454); }
+.x-连接器操作 { flex: none; display: flex; flex-wrap: wrap; align-content: center; justify-content: flex-end; gap: 6px; max-width: 230px; }
+.x-连接器提示 { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--x-主) 8%, transparent); font-size: 11.5px; color: var(--x-次); }
+.x-连接器条目列表 { display: flex; flex-direction: column; gap: 10px; }
+.x-连接器条目 { padding: 12px 14px; border: 1px solid var(--x-线); border-radius: 12px; background: color-mix(in srgb, var(--x-面) 90%, transparent); }
+.x-连接器条目头, .x-连接器条目脚 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.x-连接器条目标题 { font-size: 13px; font-weight: 650; color: var(--x-字); }
+.x-连接器条目时间, .x-连接器条目脚 { font-size: 10.5px; color: var(--x-次); }
+.x-连接器条目 p { margin: 6px 0 8px; font-size: 11.8px; line-height: 1.62; color: var(--x-次); }
+.x-连接器说明 { display: grid; gap: 8px; font-size: 11.8px; line-height: 1.7; color: var(--x-次); }
+.x-连接器说明 p { margin: 0; }
+.x-连接器表单 { align-content: start; }
+.x-连接器表单网格 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.x-连接器测试 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 10px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--x-主) 9%, transparent); font-size: 11.5px; color: var(--x-次); }
+.x-连接器测试[data-态='失败'] { background: color-mix(in srgb, var(--x-危, #c75454) 10%, transparent); }
+.x-连接器测试 b { color: var(--x-字); }
+.x-连接器测试 small { color: var(--x-次); }
+.x-连接器编辑 { width: min(760px, 100%); }
+@media (max-width: 900px) {
+  .x-连接器行 { flex-direction: column; }
+  .x-连接器主体 { grid-template-columns: auto auto auto; }
+  .x-连接器地址 { grid-column: 1 / -1; }
+  .x-连接器操作 { max-width: none; justify-content: flex-start; }
+  .x-连接器表单网格 { grid-template-columns: minmax(0, 1fr); }
+}

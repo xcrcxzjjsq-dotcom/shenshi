@@ -1487,6 +1487,75 @@ export interface 专家个性导入结果 {
 
 export type 专家团编排 = '串行' | '并行'
 
+/* ------------------------------ 连接器 ------------------------------ */
+
+/** 本机连接器类型；全部不依赖第三方应用审核，凭据只保存在本机 */
+export type 连接器类型 = 'RSS' | 'WebDAV' | 'CalDAV' | 'IMAP' | 'SMTP' | '自定义HTTP'
+
+export interface 连接器信息 {
+  id: string
+  名称: string
+  类型: 连接器类型
+  /** RSS/WebDAV/CalDAV/HTTP 填完整 URL；IMAP/SMTP 填 host:port */
+  地址: string
+  用户名?: string
+  /** 只告诉界面有没有凭据，绝不回传密码或密文 */
+  有密码: boolean
+  启用: boolean
+  /** 连接器专属参数：WebDAV 远程路径、IMAP 邮箱、HTTP 请求头等 */
+  参数?: Record<string, string>
+  /** 手动同步间隔；0 表示只在设置页手动同步 */
+  同步间隔分钟: number
+  创建时间: number
+  更新时间: number
+  最近同步?: number
+  最近结果?: string
+  最近错误?: string
+  /** 已缓存在本机的条目数 */
+  条目数: number
+}
+
+export interface 连接器写入 {
+  id?: string
+  名称: string
+  类型: 连接器类型
+  地址: string
+  用户名?: string
+  /** 传新密码才更新；留空并保留凭据时继续使用旧密码 */
+  密码?: string
+  /** 显式清除已保存的凭据 */
+  清空密码?: boolean
+  启用?: boolean
+  参数?: Record<string, string>
+  同步间隔分钟?: number
+}
+
+export interface 连接器条目 {
+  id: string
+  连接器id: string
+  标题: string
+  摘要: string
+  链接?: string
+  时间?: number
+  来源?: string
+  作者?: string
+}
+
+export interface 连接器测试结果 {
+  ok: boolean
+  message: string
+  耗时ms: number
+  条目数?: number
+}
+
+export interface 连接器同步结果 {
+  ok: boolean
+  message: string
+  新增: number
+  总数: number
+  条目: 连接器条目[]
+}
+
 /** 专家可查证的只读工具；由主进程注册表提供，名称用于真实授权，标签只用于界面 */
 export interface 专家工具项 {
   名称: string
@@ -1517,7 +1586,7 @@ export interface 专家团信息 {
   工具成员ids?: string[]
   /** 允许查证的只读工具名；未填表示全部只读工具，空数组表示一项都不给 */
   允许工具ids?: string[]
-  /** 按专家 id 分配的只读工具；存在该字段时按成员生效，未列出的专家默认没有工具 */
+  /** 按专家 id 分配的只读工具；显式空数组表示没有工具，未列出的专家继承团队级白名单 */
   工具分配?: Record<string, string[]>
   编排: 专家团编排
   启用: boolean
@@ -1593,6 +1662,14 @@ export interface 专家团运行记录 {
   允许工具ids?: string[]
   /** 本轮按专家分配的工具；有该字段时，未列出的专家没有工具 */
   工具分配?: Record<string, string[]>
+}
+
+/** 专家团跨轮累计用量；预算按这里的历史累计扣减，重置后重新起算 */
+export interface 专家团累计用量 {
+  团队id: string
+  token用量: number
+  成员: Record<string, number>
+  更新: number
 }
 
 /** 专家团运行记录导出结果；路径是数据根“导出”目录下的 Markdown 文件 */
@@ -2716,6 +2793,18 @@ export interface 小M接口 {
     清空运行记录(团队id?: string): Promise<专家团运行记录[]>
     /** 把该团最近记录导出为 Markdown/CSV/JSON，返回数据根“导出”目录下的文件路径 */
     导出运行记录(团队id: string, 选项?: 专家团导出选项): Promise<专家团导出结果>
+    /** 跨轮累计 token；未传团队 id 时返回全部团队 */
+    累计用量(团队id?: string): Promise<专家团累计用量[]>
+    重置累计用量(团队id: string): Promise<专家团累计用量[]>
+  }
+  连接器: {
+    列表(): Promise<连接器信息[]>
+    保存(输入: 连接器写入): Promise<连接器信息>
+    删除(id: string): Promise<连接器信息[]>
+    /** 用表单当前值测试；不传密码时复用已保存凭据 */
+    测试(输入: 连接器写入): Promise<连接器测试结果>
+    同步(id: string): Promise<连接器同步结果>
+    条目(id?: string): Promise<连接器条目[]>
   }
   自改造: {
     状态(会话id?: string): Promise<自改造状态>

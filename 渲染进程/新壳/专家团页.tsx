@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { 桥 } from '../接口/桥接'
-import type { 专家个性信息, 专家团信息, 专家团导出格式, 专家团运行记录, 专家团写入, 专家工具项 } from '../../共享/类型'
+import type {
+  专家个性信息,
+  专家团信息,
+  专家团导出格式,
+  专家团运行记录,
+  专家团写入,
+  专家工具项,
+  专家团累计用量
+} from '../../共享/类型'
 
 type 状态筛 = '全部' | '完成' | '部分失败' | '失败' | '中止'
 
@@ -103,6 +111,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   const [专家们, 设专家们] = useState<专家个性信息[]>([])
   const [记录们, 设记录们] = useState<专家团运行记录[]>([])
   const [工具们, 设工具们] = useState<专家工具项[]>([])
+  const [累计们, 设累计们] = useState<专家团累计用量[]>([])
   const [选中id, 设选中id] = useState('')
   const [关键词, 设关键词] = useState('')
   const [状态筛, 设状态筛] = useState<状态筛>('全部')
@@ -123,16 +132,18 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
 
   const 刷新 = async () => {
     try {
-      const [团列表, 专家列表, 记录列表, 工具列表] = await Promise.all([
+      const [团列表, 专家列表, 记录列表, 工具列表, 用量列表] = await Promise.all([
         桥.专家团.列表(),
         桥.专家个性.列表(),
         桥.专家团.运行记录(),
-        桥.专家团.工具清单().catch(() => [] as 专家工具项[])
+        桥.专家团.工具清单().catch(() => [] as 专家工具项[]),
+        桥.专家团.累计用量().catch(() => [] as 专家团累计用量[])
       ])
       设团队们(团列表)
       设专家们(专家列表)
       设记录们(记录列表)
       设工具们(工具列表)
+      设累计们(用量列表)
       设提示('')
     } catch (错误) {
       设提示(`读取专家团失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
@@ -218,7 +229,13 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   }
   const 团队工具白名单 = (草稿: 专家团写入, id: string): string[] => {
     const 分配 = 团队工具分配(草稿)
-    if (分配) return (分配[id] ?? []).filter((名称) => 工具总名.includes(名称))
+    if (分配) {
+      const 已分 = 分配[id]
+      if (Array.isArray(已分)) return 已分.filter((名称) => 工具总名.includes(名称))
+      if (草稿.工具成员ids !== undefined && !草稿.工具成员ids.includes(id)) return []
+      if (草稿.允许工具ids === undefined) return [...工具总名]
+      return 草稿.允许工具ids.filter((名称) => 工具总名.includes(名称))
+    }
     if (草稿.工具成员ids !== undefined && !草稿.工具成员ids.includes(id)) return []
     if (草稿.允许工具ids === undefined) return [...工具总名]
     return 草稿.允许工具ids.filter((名称) => 工具总名.includes(名称))
@@ -283,6 +300,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   }, [团队们, 专家们, 关键词])
 
   const 选中团队 = 团队们.find((项) => 项.id === 选中id) || null
+  const 选中累计 = 累计们.find((项) => 项.团队id === 选中id)
   const 选中记录 = useMemo(() => {
     const 该团 = 记录们.filter((项) => 项.团队id === 选中id).sort((甲, 乙) => 乙.开始时间 - 甲.开始时间)
     return 状态筛 === '全部' ? 该团 : 该团.filter((项) => 项.状态 === 状态筛)
@@ -362,6 +380,18 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
       设提示(`清空失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
     } finally {
       设清空中(false)
+    }
+  }
+
+  const 重置累计 = async () => {
+    if (!选中团队) return
+    if (!window.confirm(`把「${选中团队.名称}」的历史累计 Token 归零？预算会从下一轮重新起算。`)) return
+    try {
+      const 列表 = await 桥.专家团.重置累计用量(选中团队.id)
+      设累计们(列表)
+      设提示('累计 Token 已归零')
+    } catch (错误) {
+      设提示(`重置失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
     }
   }
 
@@ -577,6 +607,11 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                   </div>
                   <div className="x-ExpertHubActions">
                     <button type="button" className="x-按钮 x-小钮" onClick={打开编辑团队}>编辑配置</button>
+                    {选中团队.团队Token预算 > 0 || 逐成员数(选中团队) > 0 ? (
+                      <button type="button" className="x-按钮 x-小钮" onClick={() => void 重置累计()}>
+                        重置累计
+                      </button>
+                    ) : null}
                     {记录们.some((项) => 项.团队id === 选中团队.id) ? (
                       <button
                         type="button"
@@ -604,8 +639,13 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                   <span>替补：{选中团队.替补ids.length ? 选中团队.替补ids.map(专家名).join('、') : '无'}</span>
                   <span>单人超时 {选中团队.成员超时秒}s</span>
                   <span>总时长 {选中团队.团队预算秒}s</span>
-                  <span>Token {Token文本(选中团队.团队Token预算)}</span>
-                  {逐成员数(选中团队) > 0 ? <span>逐成员上限 {逐成员数(选中团队)} 位</span> : null}
+                  <span>Token 上限 {Token文本(选中团队.团队Token预算)}</span>
+                  {选中团队.团队Token预算 > 0 ? (
+                    <span>
+                      累计已用 {(选中累计?.token用量 ?? 0).toLocaleString('zh-CN')} / {Token文本(选中团队.团队Token预算)}
+                    </span>
+                  ) : null}
+                  {逐成员数(选中团队) > 0 ? <span>逐成员累计 {逐成员数(选中团队)} 位</span> : null}
                   <span>{工具文本(选中团队)}</span>
                 </div>
 
@@ -827,7 +867,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                   <span className="x-设置行说明">30–600 秒；到点不再启动新成员。</span>
                 </label>
                 <label className="x-团队字段">
-                  <span className="x-设置行标题">团队总 Token 预算</span>
+                  <span className="x-设置行标题">团队累计 Token 上限</span>
                   <input
                     className="x-输入小"
                     type="number"
@@ -841,13 +881,13 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                       )
                     }
                   />
-                  <span className="x-设置行说明">0 表示不限制；到线后不再启动新成员。</span>
+                  <span className="x-设置行说明">0 表示不限制；按历史累计扣减，到线后不再启动新成员。</span>
                 </label>
               </div>
 
               <div className="x-团队字段">
-                <span className="x-设置行标题">逐成员 Token 上限</span>
-                <span className="x-设置行说明">0 表示跟随团队总预算；填写后只限制这一位专家。</span>
+                <span className="x-设置行标题">逐成员累计 Token 上限</span>
+                <span className="x-设置行说明">0 表示跟随团队累计上限；填写后只限制这一位专家的历史累计。</span>
                 {草稿候选(团队编辑).length === 0 ? (
                   <div className="x-设置行说明">先选团长、成员或替补，再给单个专家设上限。</div>
                 ) : (
@@ -867,7 +907,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                             max={2000000}
                             step={1000}
                             value={团队编辑.成员Token预算?.[id] ?? 0}
-                            aria-label={`${专家?.名称 || id} 的 Token 上限`}
+                            aria-label={`${专家?.名称 || id} 的累计 Token 上限`}
                             onChange={(事件) => 设单人Token(id, 事件.target.value)}
                           />
                           <span className="x-团队Token单位">tokens</span>

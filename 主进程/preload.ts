@@ -13,6 +13,7 @@ import type {
   专家个性写入,
   专家团写入,
   专家个性类型,
+  连接器写入,
   应用信息,
   文件预览结果,
   用量概览,
@@ -333,7 +334,17 @@ const 接口: 小M接口 = {
     导出运行记录: (
       团队id: string,
       选项?: import('../共享/类型').专家团导出选项
-    ) => ipcRenderer.invoke('专家团:导出运行记录', 团队id, 选项)
+    ) => ipcRenderer.invoke('专家团:导出运行记录', 团队id, 选项),
+    累计用量: (团队id?: string) => ipcRenderer.invoke('专家团:累计用量', 团队id),
+    重置累计用量: (团队id: string) => ipcRenderer.invoke('专家团:重置累计用量', 团队id)
+  },
+  连接器: {
+    列表: () => ipcRenderer.invoke('连接器:列表'),
+    保存: (输入: 连接器写入) => ipcRenderer.invoke('连接器:保存', 输入),
+    删除: (id: string) => ipcRenderer.invoke('连接器:删除', id),
+    测试: (输入: 连接器写入) => ipcRenderer.invoke('连接器:测试', 输入),
+    同步: (id: string) => ipcRenderer.invoke('连接器:同步', id),
+    条目: (id?: string) => ipcRenderer.invoke('连接器:条目', id)
   },
   自改造: {
     状态: (会话id?: string) => ipcRenderer.invoke('自改造:状态', 会话id),

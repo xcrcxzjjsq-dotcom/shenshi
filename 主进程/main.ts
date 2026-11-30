@@ -7,6 +7,7 @@ import { 确保模型库 } from './数据层/模型配置仓库'
 import { 收尾遗留任务 } from './数据层/任务仓库'
 import { 初始化炼神任务 } from './数据层/炼神仓库'
 import { 启动炼神调度, 停止炼神调度 } from './任务/炼神调度'
+import { 启动连接器调度, 停止连接器调度 } from './连接器/服务'
 import { 自动备份数据 } from './数据层/导出'
 import { 注册IPC, 应用开放爪设置 } from './ipc'
 import { 本地模型根目录, 同步仓库模型 } from './本地模型/管理器'
@@ -476,6 +477,7 @@ if (!单实例锁) {
     启动提醒调度()
     启动炼神调度()
     启动进化调度()
+    启动连接器调度()
     停止定时调度 = 启动定时调度()
     停止情报调度 = 启动炼神情报调度()
     setTimeout(() => {
@@ -537,6 +539,7 @@ async function 执行退出清理(): Promise<void> {
 
 app.on('before-quit', (事件) => {
   停止模型保活()
+  停止连接器调度()
   正在退出 = true
   if (退出清理已完成) return
   事件.preventDefault()
