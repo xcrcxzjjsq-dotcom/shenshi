@@ -1,6 +1,6 @@
 {
   "name": "xiaom-desktop",
-  "version": "1.7.33",
+  "version": "1.7.34",
   "private": true,
   "description": "神识 - 本地桌面 AI 助手（Electron + React + TypeScript + SQLite）",
   "author": {
@@ -11,7 +11,8 @@
   "scripts": {
     "dev": "node 脚本/开发启动.mjs",
     "build:sandbox": "powershell -NoProfile -ExecutionPolicy Bypass -File 脚本/构建沙箱启动器.ps1",
-    "build:main": "tsc -p tsconfig.main.json",
+    "clean:main": "node -e \"require('node:fs').rmSync('dist-main', { recursive: true, force: true })\"",
+    "build:main": "npm run clean:main && tsc -p tsconfig.main.json",
     "build:renderer": "vite build",
     "build": "npm run build:sandbox && npm run build:main && npm run build:renderer",
     "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.json --noEmit",
