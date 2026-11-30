@@ -723,10 +723,12 @@ function 取任务标题(任务: 任务运行记录): string {
 
 /* ============================== 外壳 ============================== */
 
-export function 成长面() {
+export function 成长面(属性?: { 嵌入?: boolean; 固定页?: 页签 }) {
   const [页, 设页] = useState<页签>('记忆')
   const [记忆数, 设记忆数] = useState(0)
   const [待办数, 设待办数] = useState(0)
+  const 当前页 = 属性?.固定页 || 页
+  const 嵌入 = Boolean(属性?.嵌入 || 属性?.固定页)
 
   const 刷新概览 = async () => {
     try {
@@ -740,7 +742,7 @@ export function 成长面() {
 
   useEffect(() => {
     void 刷新概览()
-  }, [页])
+  }, [当前页])
 
   useEffect(() => {
     const 停提醒 = window.小M.事件.提醒(() => void 刷新概览())
@@ -748,33 +750,35 @@ export function 成长面() {
   }, [])
 
   return (
-    <div className="x-成长">
-      <div className="x-页头">
-        <div className="x-页头文">
-          <h2 className="x-页头标题">成长</h2>
-          <p className="x-页头副">
-            记忆、进化、待办在一个地方收口：记忆 {记忆数} 条 · 未完成待办 {待办数} 条。任务运行记录请到「任务」页。
-          </p>
+    <div className={嵌入 ? 'x-成长 x-嵌入' : 'x-成长'}>
+      {嵌入 ? null : (
+        <div className="x-页头">
+          <div className="x-页头文">
+            <h2 className="x-页头标题">成长</h2>
+            <p className="x-页头副">
+              记忆、进化、待办在一个地方收口：记忆 {记忆数} 条 · 未完成待办 {待办数} 条。任务运行记录请到「任务」页。
+            </p>
+          </div>
+          <div className="x-页头操作">
+            {(['记忆', '进化', '待办'] as 页签[]).map((项) => (
+              <button
+                key={项}
+                type="button"
+                className="x-成长页签"
+                data-选={页 === 项 ? '是' : '否'}
+                onClick={() => 设页(项)}
+              >
+                {项}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="x-页头操作">
-          {(['记忆', '进化', '待办'] as 页签[]).map((项) => (
-            <button
-              key={项}
-              type="button"
-              className="x-成长页签"
-              data-选={页 === 项 ? '是' : '否'}
-              onClick={() => 设页(项)}
-            >
-              {项}
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
 
       <div className="x-成长体 x-滚动">
-        {页 === '记忆' ? <记忆页 on变更={() => void 刷新概览()} /> : null}
-        {页 === '进化' ? <进化页 /> : null}
-        {页 === '待办' ? <待办页 on变更={() => void 刷新概览()} /> : null}
+        {当前页 === '记忆' ? <记忆页 on变更={() => void 刷新概览()} /> : null}
+        {当前页 === '进化' ? <进化页 /> : null}
+        {当前页 === '待办' ? <待办页 on变更={() => void 刷新概览()} /> : null}
       </div>
     </div>
   )

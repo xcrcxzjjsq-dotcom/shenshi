@@ -13,6 +13,7 @@ import type {
 import { 桥 } from '../接口/桥接'
 import { 定时任务面板 } from './定时任务面板'
 import { 预览面板 } from './预览面板'
+import { 成长面 } from './成长'
 
 function 错误文本(错误: unknown): string {
   return 错误 instanceof Error ? 错误.message : String(错误 || '未知错误')
@@ -223,17 +224,23 @@ export function 能力面(属性: {
 
 type 资料筛 = '全部' | '产物' | '知识库'
 
-export function 资料库面(属性: { on打开会话: (会话id: string) => void }) {
+export function 资料库面(属性: {
+  on打开会话: (会话id: string) => void
+  视图?: '产物' | '知识库'
+  嵌入?: boolean
+}) {
   const [产物们, 设产物们] = useState<任务产物总览项[]>([])
   const [知识们, 设知识们] = useState<知识文档摘要[]>([])
   const [集合们, 设集合们] = useState<知识集合摘要[]>([])
-  const [筛, 设筛] = useState<资料筛>('全部')
+  const [筛, 设筛] = useState<资料筛>(属性.视图 || '全部')
   const [词, 设词] = useState('')
   const [载入, 设载入] = useState(true)
+  const [导入中, 设导入中] = useState(false)
   const [提示, 设提示] = useState('')
   const [预览, 设预览] = useState<文件预览结果 | null>(null)
   const [预览开, 设预览开] = useState(false)
   const [预览路径, 设预览路径] = useState('')
+  const 显示筛 = 属性.视图 || 筛
 
   useEffect(() => {
     let 有效 = true
@@ -290,42 +297,81 @@ export function 资料库面(属性: { on打开会话: (会话id: string) => voi
     }
   }
 
+  const 导入资料 = async () => {
+    if (导入中) return
+    let 目录: string | null = ''
+    try {
+      目录 = await 桥.系统.选择目录('选择要导入知识库的文件夹', '')
+    } catch (错误) {
+      设提示(`选择目录失败：${错误文本(错误)}`)
+      return
+    }
+    if (!目录) return
+    设导入中(true)
+    设提示(`正在导入 ${文件名(目录)}…`)
+    try {
+      const 结果 = await 桥.知识库.索引文件夹(目录)
+      const [产物, 知识, 集合] = await Promise.all([
+        桥.任务.产物总览(200),
+        桥.知识库.列表(),
+        桥.知识库.集合列表()
+      ])
+      设产物们(产物)
+      设知识们(知识)
+      设集合们(集合)
+      设提示(`已导入 ${结果.入库} 篇，跳过 ${结果.跳过.length} 个文件`)
+    } catch (错误) {
+      设提示(`导入失败：${错误文本(错误)}`)
+    } finally {
+      设导入中(false)
+    }
+  }
+
   return (
-    <section className="x-资源页">
-      <header className="x-资源头">
-        <div>
-          <span className="x-资源眉">资料库</span>
-          <h1>任务产物与本机知识</h1>
-          <p>所有生成的文档、表格、图片，以及已入库的知识，都在这里按最近时间收口；可直接打开文件或回到原任务。</p>
-        </div>
-        <div className="x-资源统计">
-          <span><b>{产物们.length}</b> 产物</span>
-          <span><b>{知识们.length}</b> 知识</span>
-          <span><b>{集合们.length}</b> 集合</span>
-        </div>
-      </header>
+    <section className={属性.嵌入 ? 'x-资源页 x-嵌入' : 'x-资源页'}>
+      {属性.嵌入 ? null : (
+        <header className="x-资源头">
+          <div>
+            <span className="x-资源眉">资料库</span>
+            <h1>任务产物与本机知识</h1>
+            <p>所有生成的文档、表格、图片，以及已入库的知识，都在这里按最近时间收口；可直接打开文件或回到原任务。</p>
+          </div>
+          <div className="x-资源统计">
+            <span><b>{产物们.length}</b> 产物</span>
+            <span><b>{知识们.length}</b> 知识</span>
+            <span><b>{集合们.length}</b> 集合</span>
+          </div>
+        </header>
+      )}
 
       <div className="x-资源工具条">
-        <nav className="x-资源签">
-          {(['全部', '产物', '知识库'] as 资料筛[]).map((项) => (
-            <button key={项} type="button" data-选={筛 === 项 ? '是' : '否'} onClick={() => 设筛(项)}>
-              {项}
-              <i>{项 === '全部' ? 产物们.length + 知识们.length : 项 === '产物' ? 产物们.length : 知识们.length}</i>
-            </button>
-          ))}
-        </nav>
+        {属性.视图 ? null : (
+          <nav className="x-资源签">
+            {(['全部', '产物', '知识库'] as 资料筛[]).map((项) => (
+              <button key={项} type="button" data-选={筛 === 项 ? '是' : '否'} onClick={() => 设筛(项)}>
+                {项}
+                <i>{项 === '全部' ? 产物们.length + 知识们.length : 项 === '产物' ? 产物们.length : 知识们.length}</i>
+              </button>
+            ))}
+          </nav>
+        )}
         <input
           className="x-资源搜"
           value={词}
           onChange={(事件) => 设词(事件.target.value)}
           placeholder="搜文件名、任务目标或知识标题"
         />
+        {显示筛 !== '产物' ? (
+          <button type="button" className="x-资源次钮" disabled={导入中} onClick={() => void 导入资料()}>
+            {导入中 ? '导入中…' : '导入资料'}
+          </button>
+        ) : null}
       </div>
 
       {提示 ? <div className="x-资源提示">{提示}</div> : null}
       {载入 ? <div className="x-资源空">正在读取资料库…</div> : null}
 
-      {!载入 && 筛 !== '知识库' ? (
+      {!载入 && 显示筛 !== '知识库' ? (
         <>
           <div className="x-资源段题">最近产物</div>
           {产物过滤.length === 0 ? (
@@ -355,7 +401,7 @@ export function 资料库面(属性: { on打开会话: (会话id: string) => voi
         </>
       ) : null}
 
-      {!载入 && 筛 !== '产物' ? (
+      {!载入 && 显示筛 !== '产物' ? (
         <>
           <div className="x-资源段题">知识库 · {集合们.length} 个集合</div>
           {集合们.length ? (
@@ -368,7 +414,10 @@ export function 资料库面(属性: { on打开会话: (会话id: string) => voi
           {知识过滤.length === 0 ? (
             <div className="x-资源空">
               <strong>还没有知识文档</strong>
-              <span>在设置的数据管理里导入资料，或把常用网页加入知识库；检索时会按相关度取片段。</span>
+              <span>直接选择一个文件夹导入 Markdown、TXT、PDF 等资料；原文只保存在本机，检索时按相关度取片段。</span>
+              <button type="button" className="x-资源主钮" disabled={导入中} onClick={() => void 导入资料()}>
+                {导入中 ? '导入中…' : '导入资料'}
+              </button>
             </div>
           ) : (
             <div className="x-资料知识列">
@@ -394,9 +443,43 @@ export function 资料库面(属性: { on打开会话: (会话id: string) => voi
   )
 }
 
+/* ============================== 知识 ============================== */
+
+type 知识页签 = '产物' | '知识库' | '记忆' | '进化' | '待办'
+
+export function 知识面(属性: { on打开会话: (会话id: string) => void }) {
+  const [页, 设页] = useState<知识页签>('产物')
+
+  return (
+    <section className="x-资源页 x-知识页">
+      <header className="x-资源头">
+        <div>
+          <span className="x-资源眉">知识</span>
+          <h1>产物、知识与长期记忆</h1>
+          <p>任务产物、本机知识、长期记忆、进化记录和待办都在这里；任务运行记录统一在「任务」页。</p>
+        </div>
+      </header>
+      <div className="x-资源工具条">
+        <nav className="x-资源签">
+          {(['产物', '知识库', '记忆', '进化', '待办'] as 知识页签[]).map((项) => (
+            <button key={项} type="button" data-知识签={项} data-选={页 === 项 ? '是' : '否'} onClick={() => 设页(项)}>
+              {项}
+            </button>
+          ))}
+        </nav>
+      </div>
+      {页 === '产物' ? <资料库面 嵌入 视图="产物" on打开会话={属性.on打开会话} /> : null}
+      {页 === '知识库' ? <资料库面 嵌入 视图="知识库" on打开会话={属性.on打开会话} /> : null}
+      {页 === '记忆' ? <成长面 嵌入 固定页="记忆" /> : null}
+      {页 === '进化' ? <成长面 嵌入 固定页="进化" /> : null}
+      {页 === '待办' ? <成长面 嵌入 固定页="待办" /> : null}
+    </section>
+  )
+}
+
 /* ============================== 自动化 ============================== */
 
-export function 自动化面(属性: { on打开会话: (会话id: string) => void }) {
+export function 自动化面(属性: { on打开会话: (会话id: string) => void; 嵌入?: boolean }) {
   const [概览, 设概览] = useState<定时概览 | null>(null)
   const [面板开, 设面板开] = useState(false)
   const [提示, 设提示] = useState('')
@@ -432,19 +515,21 @@ export function 自动化面(属性: { on打开会话: (会话id: string) => voi
   }
 
   return (
-    <section className="x-资源页">
-      <header className="x-资源头">
-        <div>
-          <span className="x-资源眉">自动化</span>
-          <h1>定时与无人值守任务</h1>
-          <p>把重复的晨报、巡检、整理交给本机调度；到点后用当前模型和权限执行，结果仍会回到任务与结果区。</p>
-        </div>
-        <div className="x-资源统计">
-          <span><b>{观测?.总数 ?? 任务们.length}</b> 任务</span>
-          <span><b>{观测?.启用 ?? 任务们.filter((项) => 项.启用).length}</b> 启用</span>
-          <span><b>{观测?.到期 ?? 0}</b> 到期</span>
-        </div>
-      </header>
+    <section className={属性.嵌入 ? 'x-资源页 x-自动化页 x-嵌入' : 'x-资源页 x-自动化页'}>
+      {属性.嵌入 ? null : (
+        <header className="x-资源头">
+          <div>
+            <span className="x-资源眉">自动化</span>
+            <h1>定时与无人值守任务</h1>
+            <p>把重复的晨报、巡检、整理交给本机调度；到点后用当前模型和权限执行，结果仍会回到任务与结果区。</p>
+          </div>
+          <div className="x-资源统计">
+            <span><b>{观测?.总数 ?? 任务们.length}</b> 任务</span>
+            <span><b>{观测?.启用 ?? 任务们.filter((项) => 项.启用).length}</b> 启用</span>
+            <span><b>{观测?.到期 ?? 0}</b> 到期</span>
+          </div>
+        </header>
+      )}
 
       <div className="x-资源工具条">
         <div className="x-自动化态">

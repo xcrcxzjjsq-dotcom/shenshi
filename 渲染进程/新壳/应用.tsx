@@ -34,15 +34,14 @@ import type { 悬赏单, 编排运行, 修为档案 } from '../../共享/编排'
 import { 模型快速选择 } from './模型配置'
 import './新壳.css'
 import { 画布 } from './画布'
-import { 成长面 } from './成长'
 import { 编码面 } from './编码'
 import { 工作台面 } from './工作台'
 import { 专家团面 } from './专家团页'
-import { 能力面, 资料库面, 自动化面 } from './资源页'
+import { 能力面, 知识面, 自动化面 } from './资源页'
 import { 结果区 } from './结果区'
 import { 液态光景, 启用液态光景 } from './液态玻璃'
 
-type 面 = '对话' | '工作台' | '专家团' | '能力' | '资料库' | '自动化' | '成长' | '编码' | '悬赏'
+type 面 = '对话' | '工作台' | '专家团' | '能力' | '知识' | '编码'
 
 interface 工具项 {
   id: string
@@ -76,6 +75,7 @@ function 导航图形({ 名 }: { 名: string }) {
     名 === '工作台' ? <><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M7 8h10M7 12h6M7 16h8" /></> :
     名 === '能力' ? <><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></> :
     名 === '资料库' ? <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /> :
+    名 === '知识' ? <><path d="M4 5a2 2 0 0 1 2-2h4v18H6a2 2 0 0 1-2-2z" /><path d="M14 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4z" /><path d="M12 3v18" /></> :
     名 === '自动化' ? <><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></> :
     名 === '编码' ? <path d="M8 9l-4 3 4 3M16 9l4 3-4 3M14 5l-4 14" /> :
     名 === '成长' ? <path d="M4 18V10M10 18V6M16 18v-5M3 20h18M17 7l4-4M17 3h4v4" /> :
@@ -2123,7 +2123,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
 
 /* ============================== 悬赏 ============================== */
 
-function 悬赏面() {
+function 悬赏面(属性?: { 嵌入?: boolean }) {
   const [单们, 设单们] = useState<悬赏单[]>([])
   const [运行们, 设运行们] = useState<编排运行[]>([])
   const [档案, 设档案] = useState<修为档案 | null>(null)
@@ -2209,7 +2209,8 @@ function 悬赏面() {
   ]
 
   return (
-    <div className="x-悬赏">
+    <div className={属性?.嵌入 ? 'x-悬赏 x-嵌入' : 'x-悬赏'}>
+      {属性?.嵌入 ? null : (
       <div className="x-页头">
         <div className="x-页头文">
           <h2 className="x-页头标题">悬赏</h2>
@@ -2236,6 +2237,7 @@ function 悬赏面() {
           </button>
         </div>
       </div>
+      )}
 
       <div className="x-悬赏统计">
         {[
@@ -2909,11 +2911,12 @@ export function 新壳应用() {
       <aside className="x-轨">
         <div className="x-品牌">神识</div>
         <nav className="x-导航">
-          {(['对话', '工作台', '能力', '资料库', '自动化', '编码', '成长', '悬赏'] as 面[]).map((项) => (
+          {(['对话', '工作台', '能力', '知识', '编码'] as 面[]).map((项) => (
             <button
               key={项}
               type="button"
               className="x-导航按钮"
+              data-面={项}
               data-选={!浏览开 && 面 === 项 ? '是' : '否'}
               onClick={() => {
                 if (项 === '对话') 设初会话('')
@@ -2921,7 +2924,7 @@ export function 新壳应用() {
               }}
             >
               <导航图形 名={项} />
-              <span className="x-导航名">{项 === '工作台' ? '任务' : 项 === '悬赏' ? '炼神' : 项}</span>
+              <span className="x-导航名">{项 === '工作台' ? '任务' : 项}</span>
             </button>
           ))}
           <button
@@ -3035,6 +3038,16 @@ export function 新壳应用() {
             设初会话(id)
             切面('对话')
           }}
+          定时页={
+            <自动化面
+              嵌入
+              on打开会话={(id) => {
+                设初会话(id)
+                切面('对话')
+              }}
+            />
+          }
+          炼神页={<悬赏面 嵌入 />}
         />
       ) : 面 === '专家团' ? (
         <专家团面
@@ -3048,26 +3061,15 @@ export function 新壳应用() {
           on进入专家团={() => 切面('专家团')}
           on打开设置={打开设置页}
         />
-      ) : 面 === '资料库' ? (
-        <资料库面
+      ) : 面 === '知识' ? (
+        <知识面
           on打开会话={(id) => {
             设初会话(id)
             切面('对话')
           }}
         />
-      ) : 面 === '自动化' ? (
-        <自动化面
-          on打开会话={(id) => {
-            设初会话(id)
-            切面('对话')
-          }}
-        />
-      ) : 面 === '成长' ? (
-        <成长面 />
-      ) : 面 === '编码' ? (
-        <编码面 />
       ) : (
-        <悬赏面 />
+        <编码面 />
       )}
     </div>
   )

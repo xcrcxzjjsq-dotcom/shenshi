@@ -1789,18 +1789,45 @@ export function 注册IPC(): void {
   })
 
   注册通道('设置窗口:去主页面', async (_事件, 页: string) => {
-    const 目标页 = ['对话', '工作台', '专家团', '成长', '编码', '悬赏', '浏览器'].includes(String(页)) ? String(页) : '对话'
+    const 原始 = String(页 || '')
+    const [页名, 子页] = 原始.split(':')
+    const 面映射: Record<string, string> = {
+      对话: '对话',
+      任务: '工作台',
+      工作台: '工作台',
+      能力: '能力',
+      知识: '知识',
+      资料库: '知识',
+      成长: '知识',
+      编码: '编码',
+      专家团: '专家团',
+      浏览器: '浏览器'
+    }
+    const 目标面 = 面映射[页名] || '对话'
     const 主 = 获取主窗口()
-    if (!主 || 主.isDestroyed()) return
+    if (!主 || 主.isDestroyed()) return false
     if (主.isMinimized()) 主.restore()
     主.show()
     主.focus()
-    await 主.webContents
+    return await 主.webContents
       .executeJavaScript(
-        `(()=>{const 页=${JSON.stringify(目标页)};const 按钮=[...document.querySelectorAll('.x-导航按钮')].find((b)=>(b.textContent||'').trim()===页);按钮?.click();return !!按钮})()`,
+        `(async()=>{
+          const 面=${JSON.stringify(目标面)};
+          const 子=${JSON.stringify(子页 || '')};
+          let 按钮=document.querySelector('.x-导航按钮[data-面="'+面+'"]');
+          if(!按钮&&面==='浏览器') 按钮=[...document.querySelectorAll('.x-导航按钮')].find((b)=>(b.textContent||'').trim()==='浏览器');
+          if(!按钮) return false;
+          按钮.click();
+          if(面==='知识'&&子){
+            await new Promise((好)=>setTimeout(好,120));
+            const 签=document.querySelector('[data-知识签="'+子+'"]');
+            签?.click();
+          }
+          return true;
+        })()`,
         true
       )
-      .catch(() => {})
+      .catch(() => false)
   })
 
   注册通道('系统:健康检查', () => {

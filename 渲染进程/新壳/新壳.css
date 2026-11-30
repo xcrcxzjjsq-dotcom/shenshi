@@ -11469,3 +11469,93 @@ body {
   font-size: 11.5px;
   line-height: 1.65;
 }
+
+/* ================= 1.8.4 P1 信息架构收口 ================= */
+
+.x-资源页.x-嵌入 {
+  flex: 0 0 auto;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.x-知识页 > .x-资源页.x-嵌入 {
+  flex: 0 0 auto;
+  gap: 0;
+}
+
+.x-知识页 .x-资源页.x-嵌入 .x-资源工具条 {
+  padding-top: 0;
+}
+
+.x-知识页 > .x-成长.x-嵌入 {
+  flex: 0 0 auto;
+  background: transparent;
+}
+
+.x-知识页 > .x-成长.x-嵌入 .x-成长体 {
+  overflow: visible;
+  padding-bottom: 0;
+}
+
+.x-知识页 .x-成长页 {
+  width: 100%;
+}
+
+.x-工作台 > .x-资源页.x-嵌入 {
+  flex: 0 0 auto;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.x-工作台 > .x-悬赏.x-嵌入 {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+
+/* 设置页一级入口合并后的子页签 */
+.x-设置合并页 {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.x-设置子签 {
+  position: sticky;
+  top: -28px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  width: min(900px, 100%);
+  margin: -8px auto 12px;
+  padding: 10px 0 12px;
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-底);
+}
+
+.x-设置子签 button {
+  min-height: 30px;
+  padding: 0 13px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  background: var(--x-面);
+  color: var(--x-次);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.x-设置子签 button:hover {
+  border-color: var(--x-主线);
+  color: var(--x-字);
+}
+
+.x-设置子签 button[data-选='是'] {
+  border-color: var(--x-主线);
+  background: var(--x-主浅);
+  color: var(--x-主);
+  font-weight: 600;
+}

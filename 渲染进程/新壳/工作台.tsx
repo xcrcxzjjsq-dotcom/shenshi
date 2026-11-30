@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { 桥 } from '../接口/桥接'
 import type { 任务运行记录, 会话, 记忆条目, 知识片段, 提醒条目 } from '../../共享/类型'
 import { 任务运行页 } from './成长'
 
-type 页 = '任务' | '搜索' | '消息'
+type 页 = '运行记录' | '定时' | '炼神' | '搜索' | '消息'
 
 function 时间(值: number): string {
   if (!值) return '—'
@@ -12,8 +12,12 @@ function 时间(值: number): string {
   return `${两(日.getMonth() + 1)}-${两(日.getDate())} ${两(日.getHours())}:${两(日.getMinutes())}`
 }
 
-export function 工作台面(属性: { on打开会话: (会话id: string) => void }) {
-  const [页, 设页] = useState<页>('任务')
+export function 工作台面(属性: {
+  on打开会话: (会话id: string) => void
+  定时页?: ReactNode
+  炼神页?: ReactNode
+}) {
+  const [页, 设页] = useState<页>('运行记录')
   const [任务们, 设任务们] = useState<任务运行记录[]>([])
   const [会话们, 设会话们] = useState<会话[]>([])
   const [知识, 设知识] = useState<知识片段[]>([])
@@ -91,7 +95,7 @@ export function 工作台面(属性: { on打开会话: (会话id: string) => voi
       <header className="x-工作台头">
         <div>
           <h1>任务</h1>
-          <p>运行记录、全局搜索与待处理消息在这里收口；任务产物统一放在资料库。</p>
+          <p>运行记录、定时、炼神、全局搜索与待处理消息在这里收口；任务产物统一放在「知识」页。</p>
         </div>
         <div className="x-工作台统计">
           <span><b>{任务们.length}</b> 任务</span>
@@ -99,7 +103,7 @@ export function 工作台面(属性: { on打开会话: (会话id: string) => voi
         </div>
       </header>
       <nav className="x-工作台页签">
-        {(['任务', '搜索', '消息'] as 页[]).map((项) => (
+        {(['运行记录', '定时', '炼神', '搜索', '消息'] as 页[]).map((项) => (
           <button key={项} type="button" data-选={页 === 项 ? '是' : '否'} onClick={() => 设页(项)}>
             {项}
             {项 === '消息' ? ` · ${消息们.length}` : ''}
@@ -109,7 +113,9 @@ export function 工作台面(属性: { on打开会话: (会话id: string) => voi
       </nav>
       {提示 ? <div className="x-工作台提示">{提示}</div> : null}
 
-      {页 === '任务' ? <任务运行页 on变更={() => void 刷新()} /> : null}
+      {页 === '运行记录' ? <任务运行页 on变更={() => void 刷新()} /> : null}
+      {页 === '定时' ? 属性.定时页 : null}
+      {页 === '炼神' ? 属性.炼神页 : null}
 
       {页 === '搜索' ? (
         <>
