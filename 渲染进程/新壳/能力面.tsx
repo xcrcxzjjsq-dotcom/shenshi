@@ -136,9 +136,6 @@ export function 能力面(属性: {
     }
   }
 
-  const 已启用技能 = 技能们.filter((项) => 项.enabled).length
-  const 已启用个性 = 个性们.filter((项) => 项.启用).length
-  const 启用连接器 = 连接器们.filter((项) => 项.启用).length
   const 主操作 = 页签 === '专家团' ? '新建/管理团队' : 页签 === '技能' ? '安装技能' : ''
   const 执行主操作 = () => {
     if (页签 === '专家团') {
@@ -152,21 +149,7 @@ export function 能力面(属性: {
   }
 
   return (
-    <section className="x-资源页">
-      <header className="x-资源头">
-        <div>
-          <span className="x-资源眉">能力目录</span>
-          <h1>专家、技能与连接器</h1>
-          <p>把可复用的能力集中在这里：专家团负责分工，专家个性负责视角，技能负责方法，连接器负责外部数据。</p>
-        </div>
-        <div className="x-资源统计">
-          <span><b>{团队们.length}</b> 专家团</span>
-          <span><b>{已启用个性}</b> 专家个性</span>
-          <span><b>{已启用技能}</b> 启用技能</span>
-          <span><b>{启用连接器}</b> 启用连接器</span>
-        </div>
-      </header>
-
+    <section className="x-资源页 x-能力页">
       <div className="x-资源工具条">
         <nav className="x-资源签">
           {(['专家团', '专家个性', '技能', '连接器'] as 能力页签[]).map((项) => (
