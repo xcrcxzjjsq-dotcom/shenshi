@@ -397,13 +397,31 @@ class 行会话 {
     计时: NodeJS.Timeout
   }> = []
   protected 关闭错误: Error | null = null
+  private 数据监听 = (块: string) => this.喂(块)
+  private 错误监听 = (错误: Error) => this.断开(错误)
+  private 关闭监听 = () => this.断开(new Error('连接已关闭'))
 
   constructor(套接字: tls.TLSSocket | net.Socket) {
     this.套接字 = 套接字
+    this.绑定(套接字)
+  }
+
+  private 绑定(套接字: tls.TLSSocket | net.Socket): void {
     套接字.setEncoding('utf8')
-    套接字.on('data', (块: string) => this.喂(块))
-    套接字.on('error', (错误) => this.断开(错误))
-    套接字.on('close', () => this.断开(new Error('连接已关闭')))
+    套接字.on('data', this.数据监听)
+    套接字.on('error', this.错误监听)
+    套接字.on('close', this.关闭监听)
+  }
+
+  /** STARTTLS 升级后把后续数据接到新套接字；旧连接不再触发关闭错误 */
+  换套接字(新套接字: tls.TLSSocket): void {
+    const 旧 = this.套接字
+    旧.removeListener('data', this.数据监听)
+    旧.removeListener('error', this.错误监听)
+    旧.removeListener('close', this.关闭监听)
+    this.套接字 = 新套接字
+    this.缓冲 = ''
+    this.绑定(新套接字)
   }
 
   protected 喂(块: string): void {
@@ -556,6 +574,35 @@ function 连接TLS(主机: string, 端口: number): Promise<tls.TLSSocket> {
   })
 }
 
+/** STARTTLS 前的明文连接；只用于 587/25 等先明文再升级的 SMTP */
+function 连接明文(主机: string, 端口: number): Promise<net.Socket> {
+  return new Promise((完成, 失败) => {
+    const 套接字 = net.connect({ host: 主机, port: 端口 }, () => {
+      套接字.removeListener('error', 失败)
+      完成(套接字)
+    })
+    套接字.setTimeout(15000, () => {
+      套接字.destroy()
+      失败(new Error('连接超时'))
+    })
+    套接字.once('error', 失败)
+  })
+}
+
+function 升级TLS(套接字: net.Socket, 主机: string): Promise<tls.TLSSocket> {
+  return new Promise((完成, 失败) => {
+    const 安全 = tls.connect({ socket: 套接字, servername: 主机, rejectUnauthorized: true }, () => {
+      安全.removeListener('error', 失败)
+      完成(安全)
+    })
+    安全.setTimeout(15000, () => {
+      安全.destroy()
+      失败(new Error('TLS 握手超时'))
+    })
+    安全.once('error', 失败)
+  })
+}
+
 async function 拉取IMAP(项: 存储记录, 限制: number): Promise<连接器条目[]> {
   const { 主机, 端口 } = 解析邮件主机(项)
   const 套接字 = await 连接TLS(主机, 端口)
@@ -577,7 +624,7 @@ async function 拉取IMAP(项: 存储记录, 限制: number): Promise<连接器�
 }
 
 class SMTP会话 extends 行会话 {
-  constructor(套接字: tls.TLSSocket) {
+  constructor(套接字: tls.TLSSocket | net.Socket) {
     super(套接字)
   }
 
@@ -603,36 +650,62 @@ class SMTP会话 extends 行会话 {
   }
 }
 
-function 解析SMTP主机(项: 存储记录): { 主机: string; 端口: number } {
+function 解析SMTP主机(项: 存储记录): { 主机: string; 端口: number; 直接TLS: boolean } {
   const 原文 = 项.地址.trim()
   let 主机 = 原文
   let 端口 = 465
-  if (/^smtps:\/\//i.test(原文)) 主机 = 原文.replace(/^smtps:\/\//i, '')
-  else if (/^smtp:\/\//i.test(原文)) 主机 = 原文.replace(/^smtp:\/\//i, '')
+  let 直接TLS = true
+  if (/^smtps:\/\//i.test(原文)) {
+    主机 = 原文.replace(/^smtps:\/\//i, '')
+    端口 = 465
+    直接TLS = true
+  } else if (/^smtp:\/\//i.test(原文)) {
+    主机 = 原文.replace(/^smtp:\/\//i, '')
+    端口 = 587
+    直接TLS = false
+  }
   const 匹配 = 主机.match(/:(\d+)$/)
   if (匹配) {
     端口 = Number(匹配[1])
     主机 = 主机.slice(0, 匹配.index)
+    直接TLS = 端口 === 465
   }
-  if (!主机 || /\s/.test(主机)) throw new Error('SMTP 地址格式应为 host:465 或 smtps://host')
-  if (端口 !== 465) throw new Error('SMTP 连接器目前只支持 SSL/TLS 的 465 端口')
-  return { 主机, 端口 }
+  if (!主机 || /\s/.test(主机)) throw new Error('SMTP 地址格式应为 host:465、host:587 或 smtps://host')
+  if (![465, 587, 25].includes(端口)) throw new Error('SMTP 只支持 465 隐式 TLS，或 587/25 STARTTLS')
+  return { 主机, 端口, 直接TLS }
 }
 
 async function 测试SMTP(项: 存储记录): Promise<void> {
-  const { 主机, 端口 } = 解析SMTP主机(项)
-  const 套接字 = await 连接TLS(主机, 端口)
+  const { 主机, 端口, 直接TLS } = 解析SMTP主机(项)
+  const 明文 = 直接TLS ? null : await 连接明文(主机, 端口)
+  const 套接字 = 直接TLS ? await 连接TLS(主机, 端口) : 明文!
   const 会话 = new SMTP会话(套接字)
   try {
     const 欢迎 = await 会话.等((行) => /^\d{3}/.test(行), 15000)
     if (!/^220/.test(欢迎)) throw new Error(`SMTP 欢迎语异常：${欢迎.slice(0, 160)}`)
-    await 会话.命令('EHLO shenshi.local', 250)
+    let 握手 = await 会话.命令('EHLO shenshi.local', 250)
+    if (!直接TLS) {
+      if (!/STARTTLS/i.test(握手)) throw new Error('SMTP 服务器没有在 EHLO 中声明 STARTTLS，无法升级加密连接')
+      await 会话.命令('STARTTLS', 220)
+      const 安全 = await 升级TLS(明文!, 主机)
+      会话.换套接字(安全)
+      握手 = await 会话.命令('EHLO shenshi.local', 250)
+    }
     if (项.用户名) {
-      const 认证 = await 会话.命令('AUTH LOGIN', 334)
+      let 认证: string
+      try {
+        认证 = await 会话.命令('AUTH LOGIN', 334)
+      } catch (错误) {
+        throw new Error(`SMTP 服务器不接受 AUTH LOGIN：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      }
       if (!/^334/.test(认证)) throw new Error('SMTP 服务器不接受 AUTH LOGIN')
       await 会话.命令(Buffer.from(项.用户名, 'utf-8').toString('base64'), 334)
-      const 结果 = await 会话.命令(Buffer.from(解密密码(项.密码密文 ?? ''), 'utf-8').toString('base64'), 235)
-      if (!/^235/.test(结果)) throw new Error('SMTP 登录失败')
+      try {
+        await 会话.命令(Buffer.from(解密密码(项.密码密文 ?? ''), 'utf-8').toString('base64'), 235)
+      } catch (错误) {
+        const 原因 = 错误 instanceof Error ? 错误.message.replace(/^SMTP 期望 235，实际：/, '') : String(错误)
+        throw new Error(`SMTP 登录失败：${原因}`)
+      }
     }
   } finally {
     await 会话.关闭().catch(() => undefined)
