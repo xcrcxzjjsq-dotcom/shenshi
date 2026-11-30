@@ -2454,11 +2454,16 @@ export interface 任务产物总览项 {
 /** 文件内联预览结果：kind=图片/PDF 时带 dataUrl，kind=文本 时带 text */
 export interface 文件预览结果 {
   成功: boolean
-  类型: '图片' | 'PDF' | '文本' | '不支持'
+  类型: '图片' | 'PDF' | '文本' | 'Word' | '表格' | '幻灯片' | '不支持'
   名称?: string
   大小?: number
   数据?: string
   文本?: string
+  /** xlsx/xlsm 首个工作表的预览数据；行数/列数已截断 */
+  表格?: string[][]
+  工作表?: string
+  /** pptx 每页可提取的文本；页数与正文字数已截断 */
+  幻灯片?: Array<{ 页码: number; 文本: string }>
   说明?: string
 }
 
@@ -2475,6 +2480,51 @@ export type 任务执行模式 = '自动' | '规划' | '问答'
 export interface 任务模式结果 {
   ok: boolean
   模式: 任务执行模式
+  message: string
+}
+
+/** 任务工作区文件：只返回展示所需元信息，不返回文件内容 */
+export interface 任务工作区文件项 {
+  相对路径: string
+  名称: string
+  目录: boolean
+  大小: number
+  修改时间: number
+}
+
+export interface 任务工作区文件结果 {
+  ok: boolean
+  目录: string
+  文件: 任务工作区文件项[]
+  截断: boolean
+  message: string
+}
+
+/** 任务工作区的文件变更；前/后内容仅文本文件提供，二进制文件只记变化 */
+export interface 任务变更文件 {
+  相对路径: string
+  类型: '新增' | '修改' | '删除'
+  二进制: boolean
+  前内容: string | null
+  后内容: string | null
+  前大小: number | null
+  后大小: number | null
+}
+
+export interface 任务工作区变更结果 {
+  ok: boolean
+  目录: string
+  变更: 任务变更文件[]
+  统计: { 新增数: number; 修改数: number; 删除数: number }
+  截断: boolean
+  message: string
+}
+
+export interface 任务回滚结果 {
+  ok: boolean
+  已恢复: number
+  已删除: number
+  跳过: number
   message: string
 }
 
@@ -2626,6 +2676,12 @@ export interface 小M接口 {
     /** 读取本会话执行模式；未设置时为自动 */
     取执行模式(会话id: string): Promise<任务执行模式>
     设执行模式(会话id: string, 模式: 任务执行模式): Promise<任务模式结果>
+    /** 列出当前会话工作区中的文件（最多 300 条，供右侧文件页使用） */
+    工作区文件(会话id: string): Promise<任务工作区文件结果>
+    /** 与本轮发送前记录的工作区基线对比；没有基线时返回空变更 */
+    工作区变更(会话id: string): Promise<任务工作区变更结果>
+    /** 把当前工作区恢复到本轮发送前的基线；二进制文件会跳过并计数 */
+    回滚工作区(会话id: string): Promise<任务回滚结果>
     /** 阶段 4 遗留：按会话取最近任务（运行树用，避免全局最近 N 条漏掉本会话） */
     按会话(会话id: string, 上限?: number): Promise<任务运行记录[]>
     详情(id: string): Promise<任务运行记录 | null>

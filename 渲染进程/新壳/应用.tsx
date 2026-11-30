@@ -22,7 +22,13 @@ import type {
   内置网页状态,
   浏览器边界,
   模型库概览,
-  专家团信息
+  专家团信息,
+  任务产物总览项,
+  任务模板,
+  项目,
+  技能信息,
+  连接器信息,
+  AI权限
 } from '../../共享/类型'
 import type { 悬赏单, 编排运行, 修为档案 } from '../../共享/编排'
 import { 模型快速选择 } from './模型配置'
@@ -32,9 +38,11 @@ import { 成长面 } from './成长'
 import { 编码面 } from './编码'
 import { 工作台面 } from './工作台'
 import { 专家团面 } from './专家团页'
+import { 能力面, 资料库面, 自动化面 } from './资源页'
+import { 结果区 } from './结果区'
 import { 液态光景, 启用液态光景 } from './液态玻璃'
 
-type 面 = '对话' | '工作台' | '专家团' | '成长' | '编码' | '悬赏'
+type 面 = '对话' | '工作台' | '专家团' | '能力' | '资料库' | '自动化' | '成长' | '编码' | '悬赏'
 
 interface 工具项 {
   id: string
@@ -145,6 +153,21 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   const [任务目录提示, 设任务目录提示] = useState('')
   const [执行模式, 设执行模式] = useState<'自动' | '规划' | '问答'>('自动')
   const [任务步, 设任务步] = useState<任务运行记录 | null>(null)
+  const [任务总览, 设任务总览] = useState<任务运行记录[]>([])
+  const [任务产物, 设任务产物] = useState<任务产物总览项[]>([])
+  const [结果开, 设结果开] = useState(true)
+  const [任务模板们, 设任务模板们] = useState<任务模板[]>([])
+  const [场景, 设场景] = useState('全部')
+  const [项目们, 设项目们] = useState<项目[]>([])
+  const [会话搜索, 设会话搜索] = useState('')
+  const [新空间开, 设新空间开] = useState(false)
+  const [新空间名, 设新空间名] = useState('')
+  const [技能们, 设技能们] = useState<技能信息[]>([])
+  const [连接器们, 设连接器们] = useState<连接器信息[]>([])
+  const [能力开, 设能力开] = useState(false)
+  const [选技能, 设选技能] = useState('')
+  const [选连接器, 设选连接器] = useState('')
+  const [会话权限, 设会话权限] = useState<AI权限>('标准')
   const [专家团队, 设专家团队] = useState<专家团信息[]>([])
   const [召集团队, 设召集团队] = useState('')
   const [团队进度, 设团队进度] = useState<Array<{ 名称: string; 摘要: string; 阶段: '成员' | '团长'; 角色?: '成员' | '替补' | '团长'; 成功?: boolean; 耗时ms?: number }>>([])
@@ -232,6 +255,12 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   useEffect(() => {
     void 拉会话()
     void 桥.模型库.概览().then(设模型库)
+    void 桥.项目.列表().then(设项目们).catch(() => 设项目们([]))
+    void 桥.任务.模板().then(设任务模板们).catch(() => 设任务模板们([]))
+    void 桥.任务.列表(120).then(设任务总览).catch(() => 设任务总览([]))
+    void 桥.技能.列表().then((列表) => 设技能们(列表.filter((项) => 项.enabled))).catch(() => 设技能们([]))
+    void 桥.连接器.列表().then(设连接器们).catch(() => 设连接器们([]))
+    void 桥.任务.产物总览(200).then(设任务产物).catch(() => {})
   }, [属性.模型刷新键])
 
   // 队列面板/工作台在对话页内部切换会话时，父级只更新 初会话；这里跟随切换，
@@ -283,10 +312,12 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     }).catch(() => {
       if (!取消) 设任务步(null)
     })
+    const 当前项 = 会话列表.find((项) => 项.id === 当前)
+    设会话权限(当前项?.permission || '标准')
     return () => {
       取消 = true
     }
-  }, [当前])
+  }, [当前, 会话列表])
 
   const 切执行模式 = async (模式: '自动' | '规划' | '问答') => {
     if (!当前 || 模式 === 执行模式) return
@@ -294,6 +325,47 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     const 结果 = await 桥.任务.设执行模式(当前, 模式)
     设任务目录提示(结果.message)
     window.setTimeout(() => 设任务目录提示(''), 2200)
+  }
+
+  const 切权限 = async (权限: AI权限) => {
+    if (!当前 || 权限 === 会话权限) return
+    设会话权限(权限)
+    try {
+      await 桥.会话.设置权限(当前, 权限)
+      设会话列表((旧) => 旧.map((项) => (项.id === 当前 ? { ...项, permission: 权限 } : 项)))
+      设任务目录提示(`本会话已切换为${权限}权限`)
+    } catch (错误) {
+      设任务目录提示(`权限切换失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      设会话权限(会话列表.find((项) => 项.id === 当前)?.permission || '标准')
+    }
+    window.setTimeout(() => 设任务目录提示(''), 2400)
+  }
+
+  const 新建空间 = async () => {
+    const 名 = 新空间名.trim()
+    if (!名) return
+    try {
+      await 桥.项目.新建(名)
+      设项目们(await 桥.项目.列表())
+      设新空间名('')
+      设新空间开(false)
+      设任务目录提示(`已新建空间「${名}」`)
+    } catch (错误) {
+      设任务目录提示(`新建空间失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+    }
+    window.setTimeout(() => 设任务目录提示(''), 2400)
+  }
+
+  const 插入技能 = (名: string) => {
+    设草稿((旧) => `${旧}${旧 && !旧.endsWith(' ') ? ' ' : ''}@${名} `)
+    设能力开(false)
+    window.setTimeout(() => 输入引用.current?.focus(), 0)
+  }
+
+  const 插入连接器 = (名: string) => {
+    设草稿((旧) => `${旧}${旧 && !旧.endsWith(' ') ? ' ' : ''}请优先用 search_connectors 检索连接器「${名}」的条目。`)
+    设能力开(false)
+    window.setTimeout(() => 输入引用.current?.focus(), 0)
   }
 
   const 选任务目录 = async () => {
@@ -355,6 +427,39 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   const 当前排队位 = 全局队列.排队.findIndex((项) => 项.conversationId === 当前) + 1
   // 确认请求带会话 id：别的会话的审批不能盖在当前会话上，否则用户会误以为是在审批眼前的对话
   const 确认可见 = Boolean(待确认 && (!待确认.会话id || 待确认.会话id === 当前))
+
+  const 任务状态映射 = useMemo(() => {
+    const 映射 = new Map<string, string>()
+    for (const 项 of 任务总览) {
+      if (!映射.has(项.conversationId)) 映射.set(项.conversationId, 项.status)
+    }
+    return 映射
+  }, [任务总览])
+
+  const 过滤会话 = useMemo(() => {
+    const 词 = 会话搜索.trim().toLowerCase()
+    if (!词) return 会话列表
+    return 会话列表.filter((项) => `${项.title} ${项.preview || ''} ${项.tags || ''}`.toLowerCase().includes(词))
+  }, [会话列表, 会话搜索])
+
+  const 会话分组 = useMemo(() => {
+    const 组: Array<{ 名: string; id: string; 项: 会话[] }> = []
+    const 置顶 = 过滤会话.filter((项) => Boolean(项.pinned))
+    if (置顶.length) 组.push({ 名: '置顶', id: 'pinned', 项: 置顶 })
+    for (const 空间 of 项目们) {
+      const 项 = 过滤会话.filter((对话) => 对话.项目id === 空间.id)
+      if (项.length) 组.push({ 名: 空间.name, id: 空间.id, 项 })
+    }
+    const 未归 = 过滤会话.filter((项) => !项.pinned && !项.项目id)
+    if (未归.length) 组.push({ 名: '最近任务', id: 'recent', 项: 未归 })
+    return 组
+  }, [过滤会话, 项目们])
+
+  const 场景们 = useMemo(() => ['全部', '办公', '研究', '代码', '生活'], [])
+  const 模板过滤 = useMemo(() => {
+    if (场景 === '全部') return 任务模板们.slice(0, 8)
+    return 任务模板们.filter((项) => `${项.标签.join(' ')} ${项.标题} ${项.说明}`.includes(场景)).slice(0, 8)
+  }, [任务模板们, 场景])
 
   const 取消排队任务 = async (会话id: string) => {
     const 结果 = await 桥.队列.取消(会话id)
@@ -463,6 +568,8 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
           }
         })
         void 刷新任务步()
+        void 桥.任务.产物总览(200).then(设任务产物).catch(() => {})
+        void 桥.任务.列表(120).then(设任务总览).catch(() => {})
         if (会话id === 当前引用.current) {
           // 工具卡不能随完成一起消失：它是这一轮做过什么的唯一证据
           设流({ 文本: '', 思考: '', 工具: [], 推理: [] })
@@ -474,8 +581,13 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   }, [])
 
   useEffect(() => {
-    if (底.current) 底.current.scrollTop = 底.current.scrollHeight
-  }, [消息们, 流])
+    if (!底.current) return
+    if (消息们.length === 0 && !流.文本 && 流.推理.length === 0 && 工具记录.length === 0) {
+      底.current.scrollTop = 0
+      return
+    }
+    底.current.scrollTop = 底.current.scrollHeight
+  }, [消息们, 流, 工具记录.length])
 
   useEffect(
     () => () => {
@@ -779,24 +891,72 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     <div className="x-对话">
       <div className="x-会话栏">
         <div className="x-会话头">
-          <button type="button" className="x-按钮 x-新建" onClick={() => void 新建()}>
-            新建对话
-          </button>
+          <div className="x-会话头题">
+            <strong>任务</strong>
+            <span>{会话列表.length}</span>
+          </div>
+          <div className="x-会话头钮">
+            <button type="button" className="x-图标钮" title="新建任务" onClick={() => void 新建()}>＋</button>
+            <button type="button" className="x-图标钮" title="新建空间" onClick={() => 设新空间开((旧) => !旧)}>▱</button>
+          </div>
         </div>
+        <div className="x-会话搜">
+          <span aria-hidden="true">⌕</span>
+          <input
+            value={会话搜索}
+            onChange={(事件) => 设会话搜索(事件.target.value)}
+            placeholder="搜索任务、预览或标签"
+            aria-label="搜索任务"
+          />
+          {会话搜索 ? <button type="button" onClick={() => 设会话搜索('')} aria-label="清空搜索">×</button> : null}
+        </div>
+        <button type="button" className="x-新建任务主" onClick={() => void 新建()}>
+          <span>＋</span> 新建任务
+        </button>
+        {新空间开 ? (
+          <div className="x-新空间行">
+            <input
+              autoFocus
+              value={新空间名}
+              onChange={(事件) => 设新空间名(事件.target.value)}
+              onKeyDown={(事件) => { if (事件.key === 'Enter') void 新建空间() }}
+              placeholder="空间名称，例如 个人办公"
+              aria-label="新空间名称"
+            />
+            <button type="button" className="x-按钮 x-小钮" onClick={() => void 新建空间()}>建</button>
+          </div>
+        ) : null}
         <div className="x-会话列 x-滚动">
-          {会话列表.map((项) => (
-            <button
-              key={项.id}
-              type="button"
-              className="x-会话项"
-              data-选={项.id === 当前 ? '是' : '否'}
-              onClick={() => 设当前(项.id)}
-              title={项.title}
-            >
-              {项.title || '未命名'}
-            </button>
+          {会话分组.map((组) => (
+            <div key={组.id} className="x-任务组">
+              <div className="x-任务组头">
+                <span>{组.名}</span>
+                <span>{组.项.length}</span>
+              </div>
+              {组.项.map((项) => {
+                const 状态 = 任务状态映射.get(项.id) || ''
+                return (
+                  <button
+                    key={项.id}
+                    type="button"
+                    className="x-会话项"
+                    data-选={项.id === 当前 ? '是' : '否'}
+                    data-态={状态}
+                    onClick={() => 设当前(项.id)}
+                    title={`${项.title || '未命名'}\n${项.preview || ''}`}
+                  >
+                    <span className="x-任务态点" data-态={状态} />
+                    <span className="x-任务项文">
+                      <span className="x-任务项题">{项.title || '未命名'}</span>
+                      <span className="x-任务项副">{项.preview || (状态 ? `${状态} · 最近更新` : '还没有消息')}</span>
+                    </span>
+                    {状态 ? <span className="x-任务态文">{状态}</span> : null}
+                  </button>
+                )
+              })}
+            </div>
           ))}
-          {会话列表.length === 0 ? <div className="x-小字" style={{ padding: '8px 10px' }}>还没有对话</div> : null}
+          {会话分组.length === 0 ? <div className="x-任务空搜">没有匹配的任务</div> : null}
         </div>
       </div>
 
@@ -841,27 +1001,54 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
         >
           {消息们.length === 0 && !流.文本 && 流.推理.length === 0 && 工具记录.length === 0 ? (
             <div className="x-空态">
-              <h2 className="x-空态题">把一件事交给神识</h2>
-              <p className="x-空态文">可以拖入 PDF、Word、Excel、PPT 或图片，也可以直接描述目标；它会在本机拆步骤、调工具、留产物。</p>
-              <div className="x-空态片组">
-                {[
-                  ['整理附件', '把这份文件整理成结论、要点和待办。'],
-                  ['写一份文档', '根据下面的材料写一份结构完整的文档。'],
-                  ['排查一个问题', '先定位根因，再给最小修复和验证方法。']
-                ].map(([标题, 提示文本]) => (
+              <div className="x-空态徽">本地单机 · 数据不出本机</div>
+              <h2 className="x-空态题">今天想交付什么？</h2>
+              <p className="x-空态文">一句话交给神识。它会拆步骤、调工具、把文档/表格/代码/网页放进右侧结果区；你也可以先选一个场景模板。</p>
+              <div className="x-场景签" role="tablist" aria-label="场景模板">
+                {场景们.map((项) => (
                   <button
-                    key={标题}
+                    key={项}
                     type="button"
-                    className="x-空态片"
+                    role="tab"
+                    aria-selected={场景 === 项}
+                    className="x-场景签钮"
+                    data-选={场景 === 项 ? '是' : '否'}
+                    onClick={() => 设场景(项)}
+                  >
+                    {项}
+                  </button>
+                ))}
+              </div>
+              <div className="x-模板组">
+                {(模板过滤.length ? 模板过滤 : [
+                  { id: 't1', 标题: '整理附件', 说明: '把文件整理成结论、要点和待办。', 提示词: '把这份文件整理成结论、要点和待办。', 标签: ['办公'], 建议权限: '只读' as const, 工具: [] },
+                  { id: 't2', 标题: '写一份文档', 说明: '根据材料写一份结构完整的文档。', 提示词: '根据下面的材料写一份结构完整的文档。', 标签: ['办公'], 建议权限: '标准' as const, 工具: [] },
+                  { id: 't3', 标题: '排查一个问题', 说明: '先定位根因，再给最小修复和验证。', 提示词: '先定位根因，再给最小修复和验证方法。', 标签: ['代码'], 建议权限: '标准' as const, 工具: [] }
+                ]).map((项) => (
+                  <button
+                    key={项.id}
+                    type="button"
+                    className="x-模板卡"
                     onClick={() => {
-                      设草稿(提示文本)
+                      设草稿(项.提示词)
                       window.setTimeout(() => 输入引用.current?.focus(), 0)
                     }}
                   >
-                    <span className="x-空态片题">{标题}</span>
-                    <span className="x-空态片文">{提示文本}</span>
+                    <span className="x-模板卡标">{项.标签[0] || '任务'}</span>
+                    <span className="x-模板卡题">{项.标题}</span>
+                    <span className="x-模板卡文">{项.说明}</span>
+                    <span className="x-模板卡底">使用模板 →</span>
                   </button>
                 ))}
+              </div>
+              <div className="x-空态近">
+                <span>最近任务</span>
+                {任务总览.slice(0, 3).map((项) => (
+                  <button key={项.id} type="button" onClick={() => 设当前(项.conversationId)}>
+                    {项.goal || '未命名任务'}
+                  </button>
+                ))}
+                {任务总览.length === 0 ? <i>还没有历史任务，从上面的模板开始。</i> : null}
               </div>
             </div>
           ) : (
@@ -1143,12 +1330,28 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
               </select>
             </div>
             <div className="x-任务栏主">
+              <span className="x-任务栏标">权限</span>
+              <select
+                className="x-团队选 x-权限选"
+                value={会话权限}
+                title="只读不写入；标准允许常规写操作；高权限允许高风险工具"
+                onChange={(事件) => void 切权限(事件.target.value as AI权限)}
+              >
+                <option value="只读">只读</option>
+                <option value="标准">标准</option>
+                <option value="高权限">高权限</option>
+              </select>
+            </div>
+            <div className="x-任务栏主">
               <span className="x-任务栏标">工作目录</span>
               <span className={`x-任务栏路${任务目录 ? '' : ' x-任务栏路默认'}`} title={任务目录 || '跟随设置里的全局工作目录'}>
                 {任务目录 || '跟随全局设置'}
               </span>
             </div>
             <div className="x-任务栏钮">
+              <button type="button" className="x-按钮 x-小钮" data-主={能力开 ? '是' : undefined} onClick={() => 设能力开((旧) => !旧)}>
+                能力
+              </button>
               {任务目录 ? (
                 <button type="button" className="x-按钮 x-小钮" onClick={() => void 清任务目录()}>
                   恢复全局
@@ -1159,6 +1362,43 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
               </button>
             </div>
           </div>
+          {能力开 ? (
+            <div className="x-能力弹" role="dialog" aria-label="引用技能或连接器">
+              <div className="x-能力弹头">
+                <div>
+                  <strong>把能力带进这一轮</strong>
+                  <span>技能会写成 @技能名，连接器会要求优先检索它的本地条目。</span>
+                </div>
+                <button type="button" className="x-图标钮" onClick={() => 设能力开(false)}>×</button>
+              </div>
+              <div className="x-能力弹体">
+                <section>
+                  <div className="x-能力弹题">技能 <span>{技能们.length}</span></div>
+                  <div className="x-能力弹列">
+                    {技能们.length === 0 ? <span className="x-能力空">还没有启用的技能，去设置 → 技能中心安装或启用。</span> : null}
+                    {技能们.slice(0, 8).map((项) => (
+                      <button key={项.file} type="button" className="x-能力项" onClick={() => 插入技能(项.name)} title={项.description}>
+                        <span className="x-能力项名">{项.name}</span>
+                        <span className="x-能力项文">{项.description || 项.tags}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+                <section>
+                  <div className="x-能力弹题">连接器 <span>{连接器们.length}</span></div>
+                  <div className="x-能力弹列">
+                    {连接器们.length === 0 ? <span className="x-能力空">还没有连接器，去设置 → 连接器添加 RSS、WebDAV、IMAP 等。</span> : null}
+                    {连接器们.slice(0, 6).map((项) => (
+                      <button key={项.id} type="button" className="x-能力项" onClick={() => 插入连接器(项.名称)} title={项.地址}>
+                        <span className="x-能力项名">{项.名称}</span>
+                        <span className="x-能力项文">{项.类型} · {项.条目数} 条 · {项.启用 ? '已启用' : '停用'}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              </div>
+            </div>
+          ) : null}
           {任务目录提示 ? <div className="x-任务栏提示">{任务目录提示}</div> : null}
           <div
             className="x-输入卡"
@@ -1277,6 +1517,19 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
           </div>
         </div>
       </div>
+      {结果开 ? (
+        <结果区
+          会话id={当前}
+          任务={任务步}
+          产物={任务产物}
+          工作区={任务目录}
+          on收起={() => 设结果开(false)}
+        />
+      ) : (
+        <button type="button" className="x-结果抽屉" title="打开任务结果区" onClick={() => 设结果开(true)}>
+          结果
+        </button>
+      )}
     </div>
   )
 }
@@ -2038,6 +2291,11 @@ export function 新壳应用() {
     void 桥.设置窗口.打开(模型id ? { 页: '模型', 模型id } : undefined)
   }
 
+  const 打开设置页 = (页: string) => {
+    if (浏览开) 设浏览开(false)
+    void 桥.设置窗口.打开({ 页 })
+  }
+
   return (
     <div className="x-壳">
       <液态光景 />
@@ -2062,7 +2320,7 @@ export function 新壳应用() {
       <aside className="x-轨">
         <div className="x-品牌">神识</div>
         <nav className="x-导航">
-          {(['对话', '工作台', '专家团', '成长', '编码', '悬赏'] as 面[]).map((项) => (
+          {(['对话', '工作台', '能力', '资料库', '自动化', '编码', '成长', '悬赏'] as 面[]).map((项) => (
             <button
               key={项}
               type="button"
@@ -2074,7 +2332,7 @@ export function 新壳应用() {
               }}
             >
               <span className="x-导航点" />
-              {项}
+              {项 === '工作台' ? '任务' : 项 === '悬赏' ? '炼神' : 项}
             </button>
           ))}
           <button
@@ -2191,6 +2449,25 @@ export function 新壳应用() {
         />
       ) : 面 === '专家团' ? (
         <专家团面
+          on打开会话={(id) => {
+            设初会话(id)
+            切面('对话')
+          }}
+        />
+      ) : 面 === '能力' ? (
+        <能力面
+          on进入专家团={() => 切面('专家团')}
+          on打开设置={打开设置页}
+        />
+      ) : 面 === '资料库' ? (
+        <资料库面
+          on打开会话={(id) => {
+            设初会话(id)
+            切面('对话')
+          }}
+        />
+      ) : 面 === '自动化' ? (
+        <自动化面
           on打开会话={(id) => {
             设初会话(id)
             切面('对话')

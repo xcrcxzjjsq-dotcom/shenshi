@@ -337,7 +337,8 @@ export function 工作台面(属性: { on打开会话: (会话id: string) => voi
 function 预览文字(值: 文件预览结果 | null): string {
   if (!值) return ''
   if (值.说明) return 值.说明
-  if (值.类型 === '文本') return 值.文本 || ''
+  if (值.类型 === '文本' || 值.类型 === 'Word') return 值.文本 || ''
+  if (值.类型 === '幻灯片') return (值.幻灯片 || []).map((页) => `第 ${页.页码} 页\n${页.文本}`).join('\n\n')
   return ''
 }
 
@@ -404,7 +405,25 @@ export function 预览面板(属性: { 开: boolean; 数据: 文件预览结果 
               )) : 页错 ? <div className="x-工作台空">{页错}</div> : <div className="x-工作台空">正在渲染 PDF…</div>}
             </div>
           ) : null}
-          {值?.成功 && 值.类型 === '文本' ? <pre className="x-预览文本">{预览文字(值)}</pre> : null}
+          {值?.成功 && (值.类型 === '文本' || 值.类型 === 'Word' || 值.类型 === '幻灯片') ? <pre className="x-预览文本">{预览文字(值)}</pre> : null}
+          {值?.成功 && 值.类型 === '表格' && 值.表格 ? (
+            <div className="x-预览表格包">
+              <div className="x-小字">{值.说明 || `工作表「${值.工作表 || 'Sheet1'}」`}</div>
+              <div className="x-预览表格滚动">
+                <table className="x-预览表格">
+                  <tbody>
+                    {值.表格.map((行, 行号) => (
+                      <tr key={行号}>
+                        {行.map((单元, 列号) => (
+                          <td key={列号}>{单元}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
           {!值?.成功 && 值?.类型 !== '文本' ? <div className="x-工作台空">{值?.说明 || '无法预览'}</div> : null}
         </div>
       </div>

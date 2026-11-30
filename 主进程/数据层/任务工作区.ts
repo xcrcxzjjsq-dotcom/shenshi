@@ -51,6 +51,11 @@ export function 取任务工作区(会话id: string): string {
   return 读映射()[键] || ''
 }
 
+/** 供预览/打开路径做安全根校验：所有显式设置过的任务工作区都算允许范围 */
+export function 全部任务工作区目录(): string[] {
+  return Object.values(读映射())
+}
+
 /** 设置/清除任务工作目录；目录必须是已存在的文件夹，空串表示恢复跟随全局 */
 export function 设任务工作区(会话id: string, 目录: string): { ok: boolean; 目录: string; message: string } {  const 键 = String(会话id || '').trim()
   if (!键) return { ok: false, 目录: '', message: '缺少会话 id' }

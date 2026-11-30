@@ -4,6 +4,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, Notification, powerSaveBlocker, screen, session, shell, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron'
+import mammoth from 'mammoth'
+import ExcelJS from 'exceljs'
+import JSZip from 'jszip'
 import { 读取设置, 保存设置, 归一化设置 } from './数据层/设置仓库'
 import { 列出定义, 保存定义, 删除定义, 列出运行, 列出悬赏, 建编排表, 列出定义版本, 回滚版本 } from './编排/仓库'
 import { 执行编排, 停止编排 } from './编排/执行'
@@ -35,7 +38,8 @@ import { 读取硬件预算 } from './本地模型/硬件预算'
 import { 列出记忆, 检索记忆, 删除记忆, 记忆条数, 解释记忆召回 } from './数据层/记忆仓库'
 import { 列表提醒, 新增提醒, 完成提醒, 删除提醒 } from './数据层/提醒仓库'
 import { 任务列表, 会话任务列表, 取任务, 任务统计, 删除任务, 任务产物总览 } from './数据层/任务仓库'
-import { 取任务工作区, 设任务工作区, 取任务执行模式, 设任务执行模式 } from './数据层/任务工作区'
+import { 取任务工作区, 设任务工作区, 取任务执行模式, 设任务执行模式, 全部任务工作区目录 } from './数据层/任务工作区'
+import { 记录工作区基线, 列出工作区文件, 读取工作区变更, 回滚工作区 } from './任务/工作区基线'
 import { 任务模板清单 } from './任务/模板'
 import { 炼神列表, 领取炼神, 完成炼神 } from './数据层/炼神仓库'
 import { 情报概览, 忽略情报, 设置自动采集 } from './任务/情报表'
@@ -489,6 +493,13 @@ export function 注册IPC(): void {
     }
     const 任务目录 = 取任务工作区(请求.conversationId)
     const 执行模式 = 取任务执行模式(请求.conversationId)
+    if (任务目录) {
+      try {
+        记录工作区基线(请求.conversationId, 任务目录)
+      } catch {
+        // 基线只用于结果区对比，采集失败不能挡住本轮对话
+      }
+    }
     return 提交对话(请求, {
       ...(任务目录 ? { 工作目录: 任务目录, 编码根: 任务目录 } : {}),
       执行模式
@@ -687,6 +698,9 @@ export function 注册IPC(): void {
     return 设任务工作区(String(会话id || ''), 选择.filePaths[0])
   })
   注册通道('任务:按会话', (_事件, 会话id: string, 上限?: number) => 会话任务列表(String(会话id || ''), Number(上限) || 20))
+  注册通道('任务:工作区文件', (_事件, 会话id: string) => 列出工作区文件(String(会话id || '')))
+  注册通道('任务:工作区变更', (_事件, 会话id: string) => 读取工作区变更(String(会话id || '')))
+  注册通道('任务:回滚工作区', (_事件, 会话id: string) => 回滚工作区(String(会话id || '')))
   注册通道('任务:详情', (_事件, id: string) => 取任务(String(id || '')))
   注册通道('任务:统计', () => 任务统计())
   注册通道('任务:模板', () => 任务模板清单)
@@ -1229,7 +1243,7 @@ export function 注册IPC(): void {
       return
     }
     const 设置 = 读取设置()
-    const 允许根 = [数据目录(), 设置.workingDir, 自动备份目录()].filter((项) => Boolean(项))
+    const 允许根 = [数据目录(), 设置.workingDir, 自动备份目录(), ...全部任务工作区目录()].filter((项) => Boolean(项))
     const 候选 = typeof 路径 === 'string' && 路径 && fs.existsSync(路径) ? path.resolve(路径) : path.resolve(数据目录())
     if (!是否允许打开(候选, 允许根)) {
       throw new Error('为了安全，神识 只允许打开数据目录或工作目录内的路径')
@@ -1241,7 +1255,7 @@ export function 注册IPC(): void {
 
   注册通道('系统:读取预览', async (_事件, 路径: string) => {
     const 设置 = 读取设置()
-    const 允许根 = [数据目录(), 设置.workingDir, 自动备份目录()].filter((项) => Boolean(项))
+    const 允许根 = [数据目录(), 设置.workingDir, 自动备份目录(), ...全部任务工作区目录()].filter((项) => Boolean(项))
     const 候选 = typeof 路径 === 'string' && 路径 ? path.resolve(路径) : ''
     if (!候选 || !fs.existsSync(候选)) {
       return { 成功: false, 类型: '不支持', 说明: '文件不存在' }
@@ -1275,6 +1289,115 @@ export function 注册IPC(): void {
       }
       const 数据 = fs.readFileSync(候选).toString('base64')
       return { 成功: true, 类型: 'PDF', 名称, 大小: 信息.size, 数据: `data:application/pdf;base64,${数据}` }
+    }
+    if (后缀 === '.docx') {
+      if (信息.size > 32 * 1024 * 1024) {
+        return { 成功: false, 类型: 'Word', 名称, 大小: 信息.size, 说明: 'Word 文件超过 32MB，请用系统程序打开' }
+      }
+      try {
+        const 结果 = await mammoth.extractRawText({ path: 候选 })
+        const 文本 = 结果.value.trim()
+        return {
+          成功: true,
+          类型: 'Word',
+          名称,
+          大小: 信息.size,
+          文本: 文本.length > 300000 ? `${文本.slice(0, 300000)}\n\n…（内容过长，已截断）` : 文本 || '（Word 文档没有可提取的文本）'
+        }
+      } catch (错误) {
+        return { 成功: false, 类型: 'Word', 名称, 大小: 信息.size, 说明: `Word 文档读取失败：${错误 instanceof Error ? 错误.message : String(错误)}` }
+      }
+    }
+    if (['.xlsx', '.xlsm'].includes(后缀)) {
+      if (信息.size > 40 * 1024 * 1024) {
+        return { 成功: false, 类型: '表格', 名称, 大小: 信息.size, 说明: '表格文件超过 40MB，请用系统程序打开' }
+      }
+      try {
+        const 工作簿 = new ExcelJS.Workbook()
+        await 工作簿.xlsx.readFile(候选)
+        const 工作表 = 工作簿.worksheets[0]
+        if (!工作表) {
+          return { 成功: false, 类型: '表格', 名称, 大小: 信息.size, 说明: '这个表格没有工作表' }
+        }
+        const 表格: string[][] = []
+        const 最大行 = Math.min(工作表.rowCount || 0, 80)
+        const 最大列 = Math.min(工作表.columnCount || 0, 18)
+        for (let 行号 = 1; 行号 <= 最大行; 行号 += 1) {
+          const 行 = 工作表.getRow(行号)
+          const 值: string[] = []
+          for (let 列号 = 1; 列号 <= 最大列; 列号 += 1) {
+            const 单元 = 行.getCell(列号)
+            const 原文 = 单元.text ?? ''
+            值.push(String(原文).replace(/\s+/g, ' ').trim().slice(0, 300))
+          }
+          表格.push(值)
+        }
+        return {
+          成功: true,
+          类型: '表格',
+          名称,
+          大小: 信息.size,
+          表格,
+          工作表: 工作表.name,
+          说明: `工作表「${工作表.name}」；预览 ${最大行} 行 / ${最大列} 列${工作表.rowCount > 80 || 工作表.columnCount > 18 ? '（已截断）' : ''}`
+        }
+      } catch (错误) {
+        return { 成功: false, 类型: '表格', 名称, 大小: 信息.size, 说明: `表格读取失败：${错误 instanceof Error ? 错误.message : String(错误)}` }
+      }
+    }
+    if (['.pptx'].includes(后缀)) {
+      if (信息.size > 60 * 1024 * 1024) {
+        return { 成功: false, 类型: '幻灯片', 名称, 大小: 信息.size, 说明: '幻灯片超过 60MB，请用系统程序打开' }
+      }
+      try {
+        const 压缩包 = await JSZip.loadAsync(fs.readFileSync(候选))
+        const 页文件 = Object.keys(压缩包.files)
+          .filter((名) => /^ppt\/slides\/slide\d+\.xml$/.test(名))
+          .sort((甲, 乙) => Number(甲.match(/slide(\d+)/)?.[1] || 0) - Number(乙.match(/slide(\d+)/)?.[1] || 0))
+          .slice(0, 40)
+        if (页文件.length === 0) {
+          return { 成功: false, 类型: '幻灯片', 名称, 大小: 信息.size, 说明: '这个幻灯片没有可读取的页面' }
+        }
+        const 解Xml = (文: string) =>
+          文
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&quot;/g, '"')
+            .replace(/&apos;/g, "'")
+            .replace(/&amp;/g, '&')
+            .replace(/&#(\d+);/g, (_整: string, 码: string) => String.fromCharCode(Number(码)))
+        const 幻灯片: Array<{ 页码: number; 文本: string }> = []
+        for (const 名 of 页文件) {
+          const 文件 = 压缩包.files[名]
+          if (!文件) continue
+          const 原文 = await 文件.async('string')
+          const 段落 = 原文
+            .split(/<a:p(?:\s|>)/)
+            .slice(1)
+            .map((块) => {
+              const 文字块 = [...块.matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g)].map((项) => 解Xml(项[1]))
+              return 文字块.join('').replace(/\s+/g, ' ').trim()
+            })
+            .filter(Boolean)
+            .join('\n')
+          if (!段落) continue
+          const 页码 = Number(名.match(/slide(\d+)\.xml/)?.[1] || 幻灯片.length + 1)
+          幻灯片.push({ 页码, 文本: 段落.slice(0, 3000) })
+        }
+        if (幻灯片.length === 0) {
+          return { 成功: false, 类型: '幻灯片', 名称, 大小: 信息.size, 说明: '幻灯片页面里没有可提取的文字（可能是纯图片版式）' }
+        }
+        return {
+          成功: true,
+          类型: '幻灯片',
+          名称,
+          大小: 信息.size,
+          幻灯片,
+          说明: `共 ${幻灯片.length} 页；只提取页面文字，不还原版式与图片${幻灯片.length >= 40 ? '（已截断到 40 页）' : ''}`
+        }
+      } catch (错误) {
+        return { 成功: false, 类型: '幻灯片', 名称, 大小: 信息.size, 说明: `幻灯片读取失败：${错误 instanceof Error ? 错误.message : String(错误)}` }
+      }
     }
     const 文本类型 = ['.txt', '.md', '.markdown', '.json', '.csv', '.log', '.html', '.htm', '.css', '.js', '.ts', '.tsx', '.yml', '.yaml', '.xml']
     if (文本类型.includes(后缀)) {
