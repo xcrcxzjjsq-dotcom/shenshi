@@ -483,8 +483,20 @@ a:focus-visible,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: nowrap;
+  gap: 8px;
   margin-top: 6px;
+}
+
+.x-输入脚 .x-小字 {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.x-输入脚 .x-按钮,
+.x-输入脚 .x-发送 {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .x-聊天错 {
@@ -1348,15 +1360,25 @@ a:focus-visible,
 }
 
 .x-产物入口 {
-  padding: 0;
-  border: 0;
-  background: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid var(--x-玻璃线);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--x-面) 52%, transparent);
   color: var(--x-次);
   font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .x-产物入口:hover {
+  border-color: color-mix(in srgb, var(--x-主) 24%, transparent);
+  background: color-mix(in srgb, var(--x-主) 8%, transparent);
   color: var(--x-主);
 }
 
@@ -10136,6 +10158,12 @@ body {
   .x-会话栏 {
     width: 214px;
     flex-basis: 214px;
+  }
+}
+
+@media (max-width: 1320px) {
+  .x-快捷键 {
+    display: none;
   }
 }
 

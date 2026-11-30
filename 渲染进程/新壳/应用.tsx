@@ -1672,15 +1672,16 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
               <button type="button" className="x-产物入口" onClick={() => void 选择附件()}>
                 + 附件
               </button>
-              <span className="x-小字">Shift + 回车换行</span>
+              <span className="x-小字 x-快捷键">Shift + 回车换行</span>
               <button
                 type="button"
-                className="x-按钮 x-小钮"
+                className="x-按钮 x-小钮 x-语音钮"
+                title="语音输入"
                 disabled={忙}
                 data-录={录音中 ? '是' : '否'}
                 onClick={() => void (录音中 ? 停止录音() : 开始录音())}
               >
-                {录音中 ? '结束录音' : '语音输入'}
+                {录音中 ? '结束' : '语音'}
               </button>
               {忙 ? (
                 <button type="button" className="x-按钮" onClick={() => void 停止()}>
