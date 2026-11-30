@@ -959,7 +959,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
               <div className="x-团队字段">
                 <span className="x-设置行标题">成员（最多 8 位，团长不重复计入）</span>
                 {专家候选.length === 0 ? (
-                  <div className="x-设置空">还没有「专家」类型条目；先到设置 · 能力中心导入专家，再组队。</div>
+                  <div className="x-设置空">还没有「专家」类型条目；先到能力页「专家个性」启用专家，再组队。</div>
                 ) : (
                   <div className="x-团队成员">
                     {专家候选.map((项) => (

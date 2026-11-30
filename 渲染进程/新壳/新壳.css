@@ -11613,3 +11613,158 @@ body {
   color: var(--x-主);
   font-weight: 600;
 }
+
+/* ===== 1.8.6 能力与知识页内管理 ===== */
+.x-能力连接器 {
+  margin-top: 2px;
+}
+.x-能力连接器 .x-设置卡 {
+  margin: 0 0 10px;
+}
+.x-能力市场 {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--x-面2) 88%, transparent);
+}
+.x-能力市场头 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 9px;
+}
+.x-能力市场头 > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.x-能力市场头 strong {
+  color: var(--x-字);
+  font-size: 13px;
+}
+.x-能力市场头 span {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.x-能力市场搜 {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+.x-能力市场搜 input {
+  width: 230px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  outline: none;
+  background: var(--x-面);
+  color: var(--x-字);
+  font-size: 12px;
+}
+.x-能力市场空 {
+  padding: 10px 2px 2px;
+  color: var(--x-次);
+  font-size: 11.5px;
+}
+.x-能力市场列 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.x-能力市场项 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面);
+}
+.x-能力市场项 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.x-能力市场项 strong {
+  color: var(--x-字);
+  font-size: 12px;
+}
+.x-能力市场项 span {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.x-知识索引条 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面2);
+}
+.x-知识索引条 .x-设置行说明 {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.x-知识召回测试 {
+  flex-direction: column;
+  align-items: stretch;
+  margin-top: 12px;
+}
+.x-资料知识钮 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 5px;
+  border-top: 1px dashed var(--x-线);
+}
+.x-资料知识钮 select {
+  flex: 1;
+  min-width: 0;
+  max-width: 130px;
+  padding: 3px 6px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: var(--x-面);
+  color: var(--x-字);
+  font-size: 10px;
+}
+.x-资料知识钮 button {
+  padding: 3px 7px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 10px;
+  cursor: pointer;
+}
+.x-资料知识钮 button:hover {
+  border-color: color-mix(in srgb, #d65a5a 55%, var(--x-线));
+  color: #d65a5a;
+}
+@media (max-width: 760px) {
+  .x-能力市场头 {
+    flex-direction: column;
+  }
+  .x-能力市场搜,
+  .x-能力市场搜 input {
+    width: 100%;
+  }
+}

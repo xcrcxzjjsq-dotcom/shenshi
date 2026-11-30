@@ -1823,6 +1823,11 @@ export function 注册IPC(): void {
             const 签=document.querySelector('[data-知识签="'+子+'"]');
             签?.click();
           }
+          if(面==='能力'&&子){
+            await new Promise((好)=>setTimeout(好,120));
+            const 签=document.querySelector('[data-能力签="'+子+'"]');
+            签?.click();
+          }
           return true;
         })()`,
         true

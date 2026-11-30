@@ -1,0 +1,552 @@
+/**
+ * 连接器管理面。
+ *
+ * 能力页的连接器页签直接使用本组件；设置里不再保留重复入口。
+ */
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { 桥 } from '../接口/桥接'
+import type {
+  连接器信息,
+  连接器写入,
+  连接器类型,
+  连接器条目,
+  连接器测试结果
+} from '../../共享/类型'
+
+function 错误文本(错误: unknown): string {
+  return 错误 instanceof Error ? 错误.message : String(错误 || '未知错误')
+}
+
+function 页面头(属性: { 标题: string; 副题: string }) {
+  return (
+    <div className="x-设置页头">
+      <h1>{属性.标题}</h1>
+      <p>{属性.副题}</p>
+    </div>
+  )
+}
+
+function 卡(属性: { 标题: string; 说明?: string; 右?: ReactNode; children?: ReactNode }) {
+  return (
+    <section className="x-设置卡">
+      <div className="x-设置卡头">
+        <div>
+          <h3>{属性.标题}</h3>
+          {属性.说明 ? <p>{属性.说明}</p> : null}
+        </div>
+        {属性.右 ? <div className="x-设置卡右">{属性.右}</div> : null}
+      </div>
+      <div className="x-设置卡体">{属性.children}</div>
+    </section>
+  )
+}
+const 连接器类型表: Array<{ 值: 连接器类型; 标签: string; 说明: string; 地址: string; 账号: string }> = [
+  {
+    值: 'RSS',
+    标签: 'RSS / Atom',
+    说明: '读取公开订阅源；不需要账号。',
+    地址: 'https://example.com/feed.xml',
+    账号: ''
+  },
+  {
+    值: 'WebDAV',
+    标签: 'WebDAV 网盘',
+    说明: '列目录并缓存文件条目；需要账号密码。',
+    地址: 'https://dav.example.com/remote.php/dav/files/用户名/',
+    账号: '网盘用户名'
+  },
+  {
+    值: 'CalDAV',
+    标签: 'CalDAV 日历',
+    说明: '列出日历资源；需要账号密码。',
+    地址: 'https://cal.example.com/',
+    账号: '日历账号'
+  },
+  {
+    值: 'IMAP',
+    标签: 'IMAP 邮箱',
+    说明: '读取 INBOX 最近 5 封邮件头（主题/发件人/时间）；只支持 TLS 993。',
+    地址: 'imap.example.com:993',
+    账号: '邮箱地址'
+  },
+  {
+    值: 'SMTP',
+    标签: 'SMTP 发信',
+    说明: '支持 465 隐式 TLS，或 587/25 STARTTLS；按服务器声明用 AUTH PLAIN/LOGIN 登录，不发送邮件、不产生条目。',
+    地址: 'smtp.example.com:587',
+    账号: '邮箱地址'
+  },
+  {
+    值: '自定义HTTP',
+    标签: '自定义 HTTP',
+    说明: '读取返回 JSON 或 RSS 的接口；可在参数里加请求头。',
+    地址: 'https://api.example.com/items',
+    账号: '可选用户名'
+  }
+]
+
+function 连接器草稿(): 连接器写入 {
+  return {
+    名称: '',
+    类型: 'RSS',
+    地址: '',
+    用户名: '',
+    密码: '',
+    清空密码: false,
+    启用: true,
+    参数: {},
+    同步间隔分钟: 0
+  }
+}
+
+function 连接器转草稿(项: 连接器信息): 连接器写入 {
+  return {
+    id: 项.id,
+    名称: 项.名称,
+    类型: 项.类型,
+    地址: 项.地址,
+    用户名: 项.用户名 ?? '',
+    密码: '',
+    清空密码: false,
+    启用: 项.启用,
+    参数: { ...(项.参数 ?? {}) },
+    同步间隔分钟: 项.同步间隔分钟
+  }
+}
+
+function 连接器类型文案(类型: 连接器类型) {
+  return 连接器类型表.find((项) => 项.值 === 类型) ?? 连接器类型表[0]
+}
+
+function 连接器时间(值?: number): string {
+  if (!值) return '还没同步'
+  return new Date(值).toLocaleString('zh-CN', { hour12: false })
+}
+
+export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列表: 连接器信息[]) => void } = {}) {
+  const [列表, 设列表] = useState<连接器信息[]>([])
+  const [选中id, 设选中id] = useState('')
+  const [条目, 设条目] = useState<连接器条目[]>([])
+  const [编辑, 设编辑] = useState<连接器写入 | null>(null)
+  const [密码, 设密码] = useState('')
+  const [清空密码, 设清空密码] = useState(false)
+  const [请求头, 设请求头] = useState('')
+  const [保存中, 设保存中] = useState(false)
+  const [测试中, 设测试中] = useState(false)
+  const [同步中id, 设同步中id] = useState('')
+  const [测试结果, 设测试结果] = useState<连接器测试结果 | null>(null)
+  const [提示, 设提示] = useState('')
+  const [载入, 设载入] = useState(true)
+  const 选中id参考 = useRef('')
+  const 同步中参考 = useRef('')
+
+  const 刷新 = async (保留 = 选中id) => {
+    try {
+      const 数据 = await 桥.连接器.列表()
+      设列表(数据)
+      属性.on列表变化?.(数据)
+      if (保留 && 数据.some((项) => 项.id === 保留)) {
+        设选中id(保留)
+        设条目(await 桥.连接器.条目(保留))
+      } else if (!保留 && 数据[0]) {
+        设选中id(数据[0].id)
+        设条目(await 桥.连接器.条目(数据[0].id))
+      } else {
+        设选中id('')
+        设条目([])
+      }
+    } catch (错误) {
+      设提示(`读取连接器失败：${错误文本(错误)}`)
+    } finally {
+      设载入(false)
+    }
+  }
+
+  useEffect(() => {
+    void 刷新('')
+  }, [])
+
+  useEffect(() => {
+    选中id参考.current = 选中id
+  }, [选中id])
+
+  useEffect(() => {
+    同步中参考.current = 同步中id
+  }, [同步中id])
+
+  useEffect(() => {
+    const 取消 = 桥.事件.连接器更新((数据) => {
+      const 保留 = 选中id参考.current
+      void 刷新(保留).then(() => {
+        if (!同步中参考.current) {
+          设提示(数据.ok ? `后台同步：${数据.message}` : `后台同步失败：${数据.message.replace(/^同步失败[：:]?\s*/, '')}`)
+        }
+      })
+    })
+    return 取消
+  }, [])
+
+  const 选中 = 列表.find((项) => 项.id === 选中id)
+
+  const 打开新建 = () => {
+    设编辑(连接器草稿())
+    设密码('')
+    设清空密码(false)
+    设请求头('')
+    设测试结果(null)
+    设提示('')
+  }
+
+  const 打开编辑 = (项: 连接器信息) => {
+    设编辑(连接器转草稿(项))
+    设密码('')
+    设清空密码(false)
+    设请求头(项.参数?.请求头 || '')
+    设测试结果(null)
+    设提示('')
+  }
+
+  const 关闭编辑 = () => {
+    if (保存中 || 测试中) return
+    设编辑(null)
+    设测试结果(null)
+  }
+
+  const 拼草稿 = (): 连接器写入 | null => {
+    if (!编辑) return null
+    return {
+      ...编辑,
+      名称: String(编辑.名称 || '').trim(),
+      地址: String(编辑.地址 || '').trim(),
+      用户名: String(编辑.用户名 || '').trim(),
+      密码: 密码,
+      清空密码,
+      参数:
+        编辑.类型 === '自定义HTTP'
+          ? { ...(编辑.参数 ?? {}), 请求头 }
+          : { ...(编辑.参数 ?? {}) }
+    }
+  }
+
+  const 保存 = async () => {
+    const 草稿 = 拼草稿()
+    if (!草稿 || 保存中) return
+    if (!草稿.名称) return 设提示('连接器名称不能为空')
+    if (!草稿.地址) return 设提示('连接器地址不能为空')
+    设保存中(true)
+    设提示('')
+    try {
+      const 已存 = await 桥.连接器.保存(草稿)
+      设编辑(null)
+      设测试结果(null)
+      设提示(`已保存「${已存.名称}」`)
+      await 刷新(已存.id)
+    } catch (错误) {
+      设提示(`保存失败：${错误文本(错误)}`)
+    } finally {
+      设保存中(false)
+    }
+  }
+
+  const 测试 = async () => {
+    const 草稿 = 拼草稿()
+    if (!草稿 || 测试中) return
+    设测试中(true)
+    设测试结果(null)
+    try {
+      设测试结果(await 桥.连接器.测试(草稿))
+    } catch (错误) {
+      设测试结果({ ok: false, message: `测试失败：${错误文本(错误)}`, 耗时ms: 0 })
+    } finally {
+      设测试中(false)
+    }
+  }
+
+  const 同步 = async (项: 连接器信息) => {
+    if (同步中id) return
+    设同步中id(项.id)
+    设提示('')
+    try {
+      const 结果 = await 桥.连接器.同步(项.id)
+      设提示(结果.message)
+      await 刷新(项.id)
+      设选中id(项.id)
+      设条目(await 桥.连接器.条目(项.id))
+    } catch (错误) {
+      设提示(`同步失败：${错误文本(错误)}`)
+    } finally {
+      设同步中id('')
+    }
+  }
+
+  const 删除 = async (项: 连接器信息) => {
+    if (!window.confirm(`删除连接器「${项.名称}」？本机缓存条目和已保存凭据会一起删除。`)) return
+    try {
+      const 剩余 = await 桥.连接器.删除(项.id)
+      设列表(剩余)
+      属性.on列表变化?.(剩余)
+      设选中id('')
+      设条目([])
+      设提示('连接器已删除')
+    } catch (错误) {
+      设提示(`删除失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 选择 = async (id: string) => {
+    设选中id(id)
+    设提示('')
+    try {
+      设条目(await 桥.连接器.条目(id))
+    } catch (错误) {
+      设提示(`读取条目失败：${错误文本(错误)}`)
+    }
+  }
+
+  return (
+    <>
+      {属性.嵌入 ? null : <页面头 标题="连接器" 副题="把 RSS、网盘、日历、邮箱和自定义 HTTP 的数据同步到本机；账号密码只保存系统加密后的密文。" />}
+      <卡
+        标题="本机连接器"
+        说明="连接器只读拉取外部数据；同步后的条目可以用「检索连接器」工具查找，专家团也把它当作只读查证来源。"
+        右={
+          <div className="x-行组">
+            <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新()} disabled={载入}>刷新</button>
+            <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建}>新建连接器</button>
+          </div>
+        }
+      >
+        {载入 ? (
+          <div className="x-设置空">正在读取连接器…</div>
+        ) : 列表.length === 0 ? (
+          <div className="x-设置空">
+            <span>还没有连接器。先添加一个 RSS 订阅，或填写网盘、日历、邮箱的服务器地址。</span>
+            <button type="button" className="x-按钮 x-小钮" onClick={打开新建}>新建连接器</button>
+          </div>
+        ) : (
+          <div className="x-连接器列表">
+            {列表.map((项) => (
+              <div key={项.id} className="x-连接器行" data-选中={项.id === 选中id ? '是' : '否'} data-停={项.启用 ? '否' : '是'}>
+                <button type="button" className="x-连接器主体" onClick={() => void 选择(项.id)}>
+                  <span className="x-连接器名称">{项.名称}</span>
+                  <span className="x-连接器标签">{项.类型}</span>
+                  <span className="x-连接器标签" data-态={项.启用 ? '启用' : '停用'}>{项.启用 ? '启用' : '停用'}</span>
+                  <span className="x-连接器地址" title={项.地址}>{项.地址}</span>
+                  <span className="x-连接器元">
+                    {项.条目数} 条缓存 · {项.有密码 ? '已保存凭据' : '无凭据'} · 上次成功 {连接器时间(项.最近同步)}
+                  </span>
+                  {项.最近错误 ? <span className="x-连接器错误">上次失败：{项.最近错误}</span> : null}
+                </button>
+                <div className="x-连接器操作">
+                  <button
+                    type="button"
+                    className="x-按钮 x-小钮"
+                    disabled={同步中id === 项.id || !项.启用 || 项.类型 === 'SMTP'}
+                    onClick={() => void 同步(项)}
+                  >
+                    {同步中id === 项.id ? '同步中…' : 项.类型 === 'SMTP' ? '仅测试' : '同步'}
+                  </button>
+                  <button type="button" className="x-按钮 x-小钮" onClick={() => 打开编辑(项)}>编辑</button>
+                  <button type="button" className="x-按钮 x-小钮" onClick={() => void 删除(项)}>删除</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {提示 ? <div className="x-连接器提示">{提示}</div> : null}
+      </卡>
+
+      <卡
+        标题={选中 ? `${选中.名称} · 最近条目` : '最近条目'}
+        说明={选中 ? (选中.类型 === 'SMTP' ? 'SMTP 只验证登录，不产生缓存条目。' : `缓存 ${选中.条目数} 条；只显示最近 20 条。`) : '从上方选一个连接器查看缓存。'}
+      >
+        {!选中 ? (
+          <div className="x-设置空">还没有选中的连接器。</div>
+        ) : 条目.length === 0 ? (
+          <div className="x-设置空">
+            {选中.类型 === 'SMTP' ? 'SMTP 只验证登录；点「仅测试」重新验证。' : '还没有缓存条目；点「同步」拉取一次。'}
+          </div>
+        ) : (
+          <div className="x-连接器条目列表">
+            {条目.slice(0, 20).map((项) => (
+              <article key={项.id} className="x-连接器条目">
+                <div className="x-连接器条目头">
+                  <span className="x-连接器条目标题">{项.标题}</span>
+                  {项.时间 ? <span className="x-连接器条目时间">{连接器时间(项.时间)}</span> : null}
+                </div>
+                {项.摘要 ? <p>{项.摘要}</p> : null}
+                <div className="x-连接器条目脚">
+                  <span>{项.来源 || 选中.类型}{项.作者 ? ` · ${项.作者}` : ''}</span>
+                  {项.链接 ? (
+                    <button type="button" className="x-按钮 x-小钮" onClick={() => void 桥.系统.复制文本(项.链接 || '')}>复制链接</button>
+                  ) : null}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </卡>
+
+      <卡 标题="怎么用" 说明="连接器是账号中心的最小可用版本；不会代替你登录，也不会在后台改外部数据。">
+        <div className="x-连接器说明">
+          <p>RSS 与自定义 HTTP 适合公开信息；WebDAV、CalDAV、IMAP、SMTP 需要服务器地址和账号密码。</p>
+          <p>密码经 Windows 凭据加密后写入数据根的「连接器」目录，设置页面和 IPC 都不会返回明文。</p>
+          <p>同步后，对话里的「检索连接器」工具和专家团只读工具可以直接检索缓存条目。</p>
+          <p>IMAP 读取 INBOX 最近 5 封邮件头（主题、发件人、时间），不读正文；SMTP 支持 465 隐式 TLS 与 587/25 STARTTLS，按服务器声明用 AUTH PLAIN/LOGIN 登录，不发送测试邮件。飞书、Slack 等 OAuth 连接器仍未接入。</p>
+        </div>
+      </卡>
+
+      {编辑 ? (
+        <div className="x-ExpertHubMask" role="presentation" onMouseDown={(事件) => { if (事件.target === 事件.currentTarget) 关闭编辑() }}>
+          <div className="x-ExpertHubEditor x-连接器编辑" role="dialog" aria-modal="true" aria-labelledby="连接器编辑标题">
+            <header className="x-ExpertHubEditorHead">
+              <div>
+                <h2 id="连接器编辑标题">{编辑.id ? '编辑连接器' : '新建连接器'}</h2>
+                <p>{连接器类型文案(编辑.类型).说明}</p>
+              </div>
+              <button type="button" className="x-ExpertHubEditorClose" aria-label="关闭连接器编辑" onClick={关闭编辑}>✕</button>
+            </header>
+            <div className="x-ExpertHubEditorBody x-连接器表单">
+              <div className="x-连接器表单网格">
+                <label className="x-团队字段">
+                  <span className="x-设置行标题">名称</span>
+                  <input
+                    className="x-输入小"
+                    value={编辑.名称}
+                    maxLength={40}
+                    placeholder="例如 技术周刊"
+                    autoFocus
+                    onChange={(事件) => 设编辑({ ...编辑, 名称: 事件.target.value })}
+                  />
+                  <span className="x-设置行说明">{编辑.名称.length}/40 字</span>
+                </label>
+                <label className="x-团队字段">
+                  <span className="x-设置行标题">类型</span>
+                  <select
+                    className="x-输入小"
+                    value={编辑.类型}
+                    onChange={(事件) => {
+                      const 类型 = 事件.target.value as 连接器类型
+                      设编辑({ ...编辑, 类型 })
+                      设测试结果(null)
+                    }}
+                  >
+                    {连接器类型表.map((项) => (
+                      <option key={项.值} value={项.值}>{项.标签}</option>
+                    ))}
+                  </select>
+                  <span className="x-设置行说明">{连接器类型文案(编辑.类型).说明}</span>
+                </label>
+              </div>
+
+              <label className="x-团队字段">
+                <span className="x-设置行标题">服务器地址</span>
+                <input
+                  className="x-输入小"
+                  value={编辑.地址}
+                  placeholder={连接器类型文案(编辑.类型).地址}
+                  onChange={(事件) => 设编辑({ ...编辑, 地址: 事件.target.value })}
+                />
+                <span className="x-设置行说明">RSS / 网盘 / 日历 / HTTP 填完整 URL；IMAP / SMTP 填 host:端口。</span>
+              </label>
+
+              {编辑.类型 !== 'RSS' ? (
+                <div className="x-连接器表单网格">
+                  <label className="x-团队字段">
+                    <span className="x-设置行标题">用户名 / 账号</span>
+                    <input
+                      className="x-输入小"
+                      value={编辑.用户名 || ''}
+                      placeholder={连接器类型文案(编辑.类型).账号}
+                      onChange={(事件) => 设编辑({ ...编辑, 用户名: 事件.target.value })}
+                    />
+                    <span className="x-设置行说明">不需要账号时可留空。</span>
+                  </label>
+                  <label className="x-团队字段">
+                    <span className="x-设置行标题">密码 / 应用专用密码</span>
+                    <input
+                      className="x-输入小"
+                      type="password"
+                      value={密码}
+                      placeholder={编辑.id ? '留空表示不修改已保存密码' : '只保存在本机'}
+                      onChange={(事件) => {
+                        设密码(事件.target.value)
+                        if (事件.target.value) 设清空密码(false)
+                      }}
+                    />
+                    <span className="x-设置行说明">
+                      <label className="x-团队开关">
+                        <input type="checkbox" checked={清空密码} onChange={(事件) => 设清空密码(事件.target.checked)} />
+                        <span>清除已保存密码</span>
+                      </label>
+                    </span>
+                  </label>
+                </div>
+              ) : null}
+
+              {编辑.类型 === '自定义HTTP' ? (
+                <label className="x-团队字段">
+                  <span className="x-设置行标题">请求头</span>
+                  <textarea
+                    className="x-文本域 x-设置文本域"
+                    value={请求头}
+                    placeholder={'可选。支持 JSON：{"X-Api-Key":"…"}\n或逐行：X-Api-Key: …'}
+                    onChange={(事件) => 设请求头(事件.target.value)}
+                  />
+                  <span className="x-设置行说明">Authorization 与 Cookie 不允许在这里手写，避免把凭据散落到普通参数里。</span>
+                </label>
+              ) : null}
+
+              <div className="x-连接器表单网格">
+                <label className="x-团队字段">
+                  <span className="x-设置行标题">同步间隔（分钟）</span>
+                  <input
+                    className="x-输入小"
+                    type="number"
+                    min={0}
+                    max={1440}
+                    value={编辑.同步间隔分钟 ?? 0}
+                    onChange={(事件) => 设编辑({ ...编辑, 同步间隔分钟: Math.max(0, Number(事件.target.value) || 0) })}
+                  />
+                  <span className="x-设置行说明">0 表示只手动同步；大于 0 时应用运行期间按该间隔自动同步。</span>
+                </label>
+                <label className="x-团队字段">
+                  <span className="x-设置行标题">状态</span>
+                  <label className="x-团队开关">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(编辑.启用)}
+                      onChange={(事件) => 设编辑({ ...编辑, 启用: 事件.target.checked })}
+                    />
+                    <span>启用；停用后不能手动同步</span>
+                  </label>
+                </label>
+              </div>
+
+              {测试结果 ? (
+                <div className="x-连接器测试" data-态={测试结果.ok ? '成功' : '失败'}>
+                  <b>{测试结果.ok ? '连接成功' : '连接失败'}</b>
+                  <span>{测试结果.message}</span>
+                  <small>{测试结果.耗时ms} ms{测试结果.条目数 !== undefined ? ` · ${测试结果.条目数} 条样例` : ''}</small>
+                </div>
+              ) : null}
+            </div>
+            <footer className="x-ExpertHubEditorFoot">
+              {提示 ? <span className="x-ExpertHubEditorError">{提示}</span> : <span />}
+              <div className="x-ExpertHubEditorButtons">
+                <button type="button" className="x-按钮 x-小钮" disabled={测试中 || 保存中} onClick={() => void 测试()}>
+                  {测试中 ? '测试中…' : '测试连接'}
+                </button>
+                <button type="button" className="x-按钮 x-小钮" disabled={保存中} onClick={关闭编辑}>取消</button>
+                <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={保存中} onClick={() => void 保存()}>
+                  {保存中 ? '保存中…' : '保存'}
+                </button>
+              </div>
+            </footer>
+          </div>
+        </div>
+      ) : null}
+    </>
+  )
+}
+

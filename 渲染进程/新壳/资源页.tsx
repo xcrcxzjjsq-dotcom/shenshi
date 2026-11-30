@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import type {
-  专家团信息,
-  技能信息,
-  连接器信息,
   任务产物总览项,
   知识文档摘要,
   知识集合摘要,
+  知识片段,
   定时概览,
   定时任务,
   文件预览结果
@@ -14,6 +12,9 @@ import { 桥 } from '../接口/桥接'
 import { 定时任务面板 } from './定时任务面板'
 import { 预览面板 } from './预览面板'
 import { 成长面 } from './成长'
+import { 能力面 } from './能力面'
+
+export { 能力面 }
 
 function 错误文本(错误: unknown): string {
   return 错误 instanceof Error ? 错误.message : String(错误 || '未知错误')
@@ -29,195 +30,6 @@ function 短时间(时间: number): string {
 
 function 文件名(路径: string): string {
   return 路径.replace(/\\/g, '/').split('/').filter(Boolean).pop() || 路径
-}
-
-/* ============================== 能力目录 ============================== */
-
-type 能力页签 = '专家团' | '技能' | '连接器'
-
-export function 能力面(属性: {
-  on进入专家团: () => void
-  on打开设置: (页: '能力中心' | '连接器') => void
-}) {
-  const [页签, 设页签] = useState<能力页签>('专家团')
-  const [团队们, 设团队们] = useState<专家团信息[]>([])
-  const [技能们, 设技能们] = useState<技能信息[]>([])
-  const [连接器们, 设连接器们] = useState<连接器信息[]>([])
-  const [载入, 设载入] = useState(true)
-  const [提示, 设提示] = useState('')
-  const [切换中, 设切换中] = useState('')
-
-  const 刷新 = async () => {
-    设载入(true)
-    设提示('')
-    try {
-      const [团队, 技能, 连接器] = await Promise.all([
-        桥.专家团.列表(),
-        桥.技能.列表(),
-        桥.连接器.列表()
-      ])
-      设团队们(团队)
-      设技能们(技能)
-      设连接器们(连接器)
-    } catch (错误) {
-      设提示(`读取能力目录失败：${错误文本(错误)}`)
-    } finally {
-      设载入(false)
-    }
-  }
-
-  useEffect(() => {
-    void 刷新()
-  }, [])
-
-  const 切换技能 = async (技能: 技能信息) => {
-    if (切换中) return
-    设切换中(技能.file)
-    设提示('')
-    try {
-      await 桥.技能.启用(技能.file, !技能.enabled)
-      设技能们((旧) => 旧.map((项) => 项.file === 技能.file ? { ...项, enabled: !技能.enabled } : 项))
-      设提示(`已${技能.enabled ? '停用' : '启用'}「${技能.name}」`)
-    } catch (错误) {
-      设提示(`切换技能失败：${错误文本(错误)}`)
-    } finally {
-      设切换中('')
-    }
-  }
-
-  const 已启用技能 = 技能们.filter((项) => 项.enabled).length
-  const 启用连接器 = 连接器们.filter((项) => 项.启用).length
-  const 主操作 = 页签 === '专家团' ? '新建/管理团队' : 页签 === '技能' ? '安装技能' : '新增连接器'
-  const 执行主操作 = () => {
-    if (页签 === '专家团') {
-      属性.on进入专家团()
-      return
-    }
-    属性.on打开设置(页签 === '技能' ? '能力中心' : '连接器')
-  }
-
-  return (
-    <section className="x-资源页">
-      <header className="x-资源头">
-        <div>
-          <span className="x-资源眉">能力目录</span>
-          <h1>专家、技能与连接器</h1>
-          <p>把可复用的能力集中在这里：专家团负责分工，技能负责方法，连接器负责外部数据。</p>
-        </div>
-        <div className="x-资源统计">
-          <span><b>{团队们.length}</b> 专家团</span>
-          <span><b>{已启用技能}</b> 启用技能</span>
-          <span><b>{启用连接器}</b> 启用连接器</span>
-        </div>
-      </header>
-
-      <div className="x-资源工具条">
-        <nav className="x-资源签">
-          {(['专家团', '技能', '连接器'] as 能力页签[]).map((项) => (
-            <button key={项} type="button" data-选={页签 === 项 ? '是' : '否'} onClick={() => 设页签(项)}>
-              {项}
-              <i>{项 === '专家团' ? 团队们.length : 项 === '技能' ? 技能们.length : 连接器们.length}</i>
-            </button>
-          ))}
-        </nav>
-        <div className="x-资源动作">
-          <button type="button" className="x-资源次钮" onClick={() => void 刷新()}>刷新</button>
-          <button type="button" className="x-资源主钮" onClick={执行主操作}>
-            {主操作}
-          </button>
-        </div>
-      </div>
-
-      {提示 ? <div className="x-资源提示">{提示}</div> : null}
-      {载入 ? <div className="x-资源空">正在读取能力目录…</div> : null}
-
-      {!载入 && 页签 === '专家团' ? (
-        <div className="x-资源网格">
-          {团队们.length === 0 ? (
-            <div className="x-资源空">
-              <strong>还没有专家团</strong>
-              <span>在这里直接新建团队，给每个成员分配预算和只读工具白名单。</span>
-              <button type="button" className="x-资源主钮" onClick={() => 属性.on进入专家团()}>新建团队</button>
-            </div>
-          ) : (
-            团队们.map((团队) => (
-              <article key={团队.id} className="x-资源卡">
-                <div className="x-资源卡头">
-                  <span className="x-资源标">{团队.启用 ? '启用' : '停用'}</span>
-                  <strong>{团队.名称}</strong>
-                </div>
-                <p>{团队.描述 || '没有填写团队说明。'}</p>
-                <div className="x-资源卡脚">
-                  <span>{团队.成员ids.length} 成员 · {团队.替补ids.length} 替补</span>
-                  <span>{团队.团队Token预算 ? `${团队.团队Token预算} Token 预算` : '不限额'}</span>
-                  <button type="button" onClick={属性.on进入专家团}>打开专家团</button>
-                </div>
-              </article>
-            ))
-          )}
-        </div>
-      ) : null}
-
-      {!载入 && 页签 === '技能' ? (
-        <div className="x-资源网格">
-          {技能们.length === 0 ? (
-            <div className="x-资源空">
-              <strong>还没有技能</strong>
-              <span>技能是可以被模型按需载入的方法包；安装后会直接出现在这里，可随时开关。</span>
-              <button type="button" className="x-资源主钮" onClick={() => 属性.on打开设置('能力中心')}>去安装</button>
-            </div>
-          ) : (
-            技能们.map((技能) => (
-              <article key={技能.name} className="x-资源卡" data-态={技能.enabled ? '启用' : '停用'}>
-                <div className="x-资源卡头">
-                  <span className="x-资源标" data-态={技能.enabled ? '启用' : '停用'}>{技能.enabled ? '已启用' : 技能.installed ? '已停用' : '未安装'}</span>
-                  <strong>{技能.name}</strong>
-                </div>
-                <p>{技能.description || '没有技能说明。'}</p>
-                <div className="x-资源卡脚">
-                  <span>{技能.tags || '无标签'}</span>
-                  <span>使用 {技能.useCount} · 成 {技能.successCount} / 败 {技能.failCount}</span>
-                  <button
-                    type="button"
-                    disabled={Boolean(切换中)}
-                    onClick={() => void 切换技能(技能)}
-                  >
-                    {切换中 === 技能.file ? '切换中…' : 技能.enabled ? '停用' : '启用'}
-                  </button>
-                </div>
-              </article>
-            ))
-          )}
-        </div>
-      ) : null}
-
-      {!载入 && 页签 === '连接器' ? (
-        <div className="x-资源网格">
-          {连接器们.length === 0 ? (
-            <div className="x-资源空">
-              <strong>还没有连接器</strong>
-              <span>连接器把 RSS、网盘、日历、邮箱或 HTTP 数据缓存在本机，模型用 search_connectors 检索。</span>
-              <button type="button" className="x-资源主钮" onClick={() => 属性.on打开设置('连接器')}>去添加</button>
-            </div>
-          ) : (
-            连接器们.map((连接器) => (
-              <article key={连接器.id} className="x-资源卡" data-态={连接器.启用 ? '启用' : '停用'}>
-                <div className="x-资源卡头">
-                  <span className="x-资源标">{连接器.启用 ? '启用' : '停用'}</span>
-                  <strong>{连接器.名称}</strong>
-                </div>
-                <p>{连接器.类型} · {连接器.地址}</p>
-                <div className="x-资源卡脚">
-                  <span>{连接器.条目数} 条目</span>
-                  <span>{连接器.最近同步 ? `同步 ${短时间(连接器.最近同步)}` : '尚未同步'}</span>
-                </div>
-              </article>
-            ))
-          )}
-        </div>
-      ) : null}
-    </section>
-  )
 }
 
 /* ============================== 资料库 ============================== */
@@ -240,21 +52,32 @@ export function 资料库面(属性: {
   const [预览, 设预览] = useState<文件预览结果 | null>(null)
   const [预览开, 设预览开] = useState(false)
   const [预览路径, 设预览路径] = useState('')
+  const [集合筛选, 设集合筛选] = useState('全部')
+  const [新集合名, 设新集合名] = useState('')
+  const [召回范围, 设召回范围] = useState('全部')
+  const [知识目录, 设知识目录] = useState('')
+  const [召回词, 设召回词] = useState('')
+  const [召回果, 设召回果] = useState<知识片段[] | null>(null)
+  const [召回中, 设召回中] = useState(false)
+  const [重建中, 设重建中] = useState(false)
   const 显示筛 = 属性.视图 || 筛
 
   useEffect(() => {
     let 有效 = true
     void (async () => {
       try {
-        const [产物, 知识, 集合] = await Promise.all([
+        const [产物, 知识, 集合, 设置] = await Promise.all([
           桥.任务.产物总览(200),
           桥.知识库.列表(),
-          桥.知识库.集合列表()
+          桥.知识库.集合列表(),
+          桥.设置.读取()
         ])
         if (!有效) return
         设产物们(产物)
         设知识们(知识)
         设集合们(集合)
+        设召回范围(String(设置.知识库集合 || '全部'))
+        设知识目录(String(设置.知识库目录 || ''))
       } catch (错误) {
         if (有效) 设提示(`读取资料库失败：${错误文本(错误)}`)
       } finally {
@@ -274,9 +97,12 @@ export function 资料库面(属性: {
 
   const 知识过滤 = useMemo(() => {
     const 键 = 词.trim().toLowerCase()
-    if (!键) return 知识们
-    return 知识们.filter((项) => `${项.title}${项.source}${项.collection}`.toLowerCase().includes(键))
-  }, [知识们, 词])
+    return 知识们.filter((项) => {
+      if (集合筛选 !== '全部' && 项.collection !== 集合筛选) return false
+      if (!键) return true
+      return `${项.title}${项.source}${项.collection}`.toLowerCase().includes(键)
+    })
+  }, [知识们, 词, 集合筛选])
 
   const 打开文件 = async (路径: string) => {
     try {
@@ -324,6 +150,133 @@ export function 资料库面(属性: {
       设提示(`导入失败：${错误文本(错误)}`)
     } finally {
       设导入中(false)
+    }
+  }
+
+  const 刷新知识 = async () => {
+    const [知识, 集合] = await Promise.all([桥.知识库.列表(), 桥.知识库.集合列表()])
+    设知识们(知识)
+    设集合们(集合)
+  }
+
+  const 建集合 = async () => {
+    const 名 = 新集合名.trim()
+    if (!名) {
+      设提示('先输入集合名称。')
+      return
+    }
+    try {
+      await 桥.知识库.新建集合(名)
+      设新集合名('')
+      设集合筛选(名)
+      await 刷新知识()
+      设提示(`已创建集合「${名}」`)
+    } catch (错误) {
+      设提示(`创建集合失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 删除集合 = async () => {
+    if (集合筛选 === '全部' || 集合筛选 === '默认') return
+    if (!window.confirm(`删除集合「${集合筛选}」？其中的文档会移动到「默认」集合。`)) return
+    try {
+      const 移动 = await 桥.知识库.删除集合(集合筛选)
+      if (召回范围 === 集合筛选) {
+        await 桥.设置.保存({ 知识库集合: '全部' })
+        设召回范围('全部')
+      }
+      设集合筛选('全部')
+      await 刷新知识()
+      设提示(`已删除集合；${移动} 个片段移回默认集合`)
+    } catch (错误) {
+      设提示(`删除集合失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 保存召回范围 = async (值: string) => {
+    try {
+      await 桥.设置.保存({ 知识库集合: 值 })
+      设召回范围(值)
+      设提示(值 === '全部' ? '对话将跨全部集合召回资料。' : `对话只召回「${值}」集合的资料。`)
+    } catch (错误) {
+      设提示(`保存召回范围失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 改知识目录 = async () => {
+    try {
+      const 目录 = await 桥.系统.选择目录('选择本地知识库默认目录', 知识目录)
+      if (!目录) return
+      await 桥.设置.保存({ 知识库目录: 目录 })
+      设知识目录(目录)
+      设提示('默认知识库目录已更改；下次索引会直接使用该目录。')
+    } catch (错误) {
+      设提示(`更改知识库目录失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 重建索引 = async () => {
+    设重建中(true)
+    try {
+      const 片段数 = await 桥.知识库.重建概念索引()
+      设提示(`概念索引已重建，写入 ${片段数} 个片段。`)
+      await 刷新知识()
+    } catch (错误) {
+      设提示(`重建索引失败：${错误文本(错误)}`)
+    } finally {
+      设重建中(false)
+    }
+  }
+
+  const 索引默认目录 = async () => {
+    设导入中(true)
+    设提示(知识目录 ? `正在索引 ${文件名(知识目录)}…` : '请选择要索引的文件夹…')
+    try {
+      const 结果 = await 桥.知识库.索引文件夹(知识目录 || undefined)
+      await 刷新知识()
+      设提示(`已索引 ${结果.入库} 篇，跳过 ${结果.跳过.length} 个文件`)
+    } catch (错误) {
+      设提示(`索引失败：${错误文本(错误)}`)
+    } finally {
+      设导入中(false)
+    }
+  }
+
+  const 跑召回 = async () => {
+    const 词 = 召回词.trim()
+    if (!词) {
+      设提示('先输入一个要测试的问题或关键词。')
+      return
+    }
+    设召回中(true)
+    try {
+      const 集合 = 召回范围.trim()
+      设召回果(await 桥.知识库.检索(词, 8, 集合 === '全部' ? undefined : 集合))
+    } catch (错误) {
+      设提示(`召回测试失败：${错误文本(错误)}`)
+    } finally {
+      设召回中(false)
+    }
+  }
+
+  const 移动文档 = async (标题: string, 集合: string) => {
+    try {
+      await 桥.知识库.设文档集合(标题, 集合)
+      await 刷新知识()
+      设提示(`已移动到「${集合}」`)
+    } catch (错误) {
+      设提示(`移动文档失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 删除文档 = async (标题: string) => {
+    if (!window.confirm(`删除知识文档「${标题}」？`)) return
+    try {
+      await 桥.知识库.删除(标题)
+      await 刷新知识()
+      设提示('已删除该知识文档。')
+    } catch (错误) {
+      设提示(`删除文档失败：${错误文本(错误)}`)
     }
   }
 
@@ -403,18 +356,79 @@ export function 资料库面(属性: {
 
       {!载入 && 显示筛 !== '产物' ? (
         <>
-          <div className="x-资源段题">知识库 · {集合们.length} 个集合</div>
-          {集合们.length ? (
-            <div className="x-资料集合行">
+          <div className="x-资源段题">知识库 · {集合们.length} 个集合 · {知识们.length} 篇文档</div>
+          <div className="x-知识集合管理">
+            <div className="x-知识召回">
+              <div className="x-知识召回说明">
+                <span className="x-设置行标题">对话召回范围</span>
+                <span className="x-设置行说明">只限定对话自动召回的知识片段，不改变下方文档列表和索引。</span>
+              </div>
+              <select
+                className="x-输入小 x-知识召回选择"
+                value={召回范围 || '全部'}
+                onChange={(事件) => void 保存召回范围(事件.target.value)}
+              >
+                <option value="全部">全部集合</option>
+                {集合们.map((项) => (
+                  <option key={项.name} value={项.name}>{项.name}（{项.文档数} 篇）</option>
+                ))}
+                {召回范围 && 召回范围 !== '全部' && !集合们.some((项) => 项.name === 召回范围) ? (
+                  <option value={召回范围}>{召回范围}（已删除，暂不召回）</option>
+                ) : null}
+              </select>
+            </div>
+            <div className="x-知识集合条">
+              <button
+                type="button"
+                className="x-知识集合片"
+                data-选={集合筛选 === '全部' ? '是' : '否'}
+                onClick={() => 设集合筛选('全部')}
+              >
+                全部 <span>{知识们.length}</span>
+              </button>
               {集合们.map((项) => (
-                <span key={项.name}>{项.name} · {项.文档数} 文档</span>
+                <button
+                  key={项.name}
+                  type="button"
+                  className="x-知识集合片"
+                  data-选={集合筛选 === 项.name ? '是' : '否'}
+                  onClick={() => 设集合筛选(项.name)}
+                >
+                  {项.name} <span>{项.文档数}</span>
+                </button>
               ))}
             </div>
-          ) : null}
+            <div className="x-知识集合新建">
+              <input
+                className="x-输入小 x-设置输入"
+                value={新集合名}
+                placeholder="新建集合名称"
+                maxLength={80}
+                onChange={(事件) => 设新集合名(事件.target.value)}
+                onKeyDown={(事件) => { if (事件.key === 'Enter') void 建集合() }}
+              />
+              <button type="button" className="x-资源次钮" onClick={() => void 建集合()}>＋ 新建集合</button>
+              {集合筛选 !== '全部' && 集合筛选 !== '默认' ? (
+                <button type="button" className="x-资源次钮" onClick={() => void 删除集合()}>删除集合</button>
+              ) : null}
+            </div>
+            <div className="x-知识索引条">
+              <span className="x-设置行说明" title={知识目录}>
+                {知识目录 ? `默认目录：${知识目录}` : '默认目录：每次索引时选择'}
+              </span>
+              <button type="button" className="x-资源次钮" onClick={() => void 改知识目录()}>更改目录</button>
+              <button type="button" className="x-资源次钮" disabled={重建中} onClick={() => void 重建索引()}>
+                {重建中 ? '重建中…' : '重建索引'}
+              </button>
+              <button type="button" className="x-资源主钮" disabled={导入中} onClick={() => void 索引默认目录()}>
+                {导入中 ? '索引中…' : '索引文件夹'}
+              </button>
+            </div>
+          </div>
           {知识过滤.length === 0 ? (
             <div className="x-资源空">
-              <strong>还没有知识文档</strong>
-              <span>直接选择一个文件夹导入 Markdown、TXT、PDF 等资料；原文只保存在本机，检索时按相关度取片段。</span>
+              <strong>{知识们.length === 0 ? '还没有知识文档' : `集合「${集合筛选}」里还没有文档`}</strong>
+              <span>{知识们.length === 0 ? '直接选择一个文件夹导入 Markdown、TXT、PDF 等资料；原文只保存在本机，检索时按相关度取片段。' : '切换集合，或把文档移动到该集合。'}</span>
               <button type="button" className="x-资源主钮" disabled={导入中} onClick={() => void 导入资料()}>
                 {导入中 ? '导入中…' : '导入资料'}
               </button>
@@ -427,10 +441,49 @@ export function 资料库面(属性: {
                   <strong>{项.title}</strong>
                   <span>{项.source || '本机导入'}</span>
                   <span>{项.块数} 块 · {项.字数} 字</span>
+                  <div className="x-资料知识钮">
+                    <select value={项.collection} title="移动到其他集合" onChange={(事件) => void 移动文档(项.title, 事件.target.value)}>
+                      {集合们.map((集) => (
+                        <option key={集.name} value={集.name}>{集.name}</option>
+                      ))}
+                    </select>
+                    <button type="button" onClick={() => void 删除文档(项.title)}>删除</button>
+                  </div>
                 </article>
               ))}
             </div>
           )}
+          <div className="x-知识召回 x-知识召回测试">
+            <div className="x-设置分节">召回测试</div>
+            <div className="x-设置行说明">按当前“对话召回范围”输入一个问题，检查会召回哪些片段，以及排在最前的是否真的是你要的内容。</div>
+            <div className="x-知识召回条">
+              <input
+                className="x-输入小 x-设置输入"
+                value={召回词}
+                placeholder="例如：项目验收标准"
+                onChange={(事件) => 设召回词(事件.target.value)}
+                onKeyDown={(事件) => { if (事件.key === 'Enter') void 跑召回() }}
+              />
+              <button type="button" className="x-资源主钮" disabled={召回中} onClick={() => void 跑召回()}>
+                {召回中 ? '召回中…' : '测试召回'}
+              </button>
+            </div>
+            {召回果 === null ? null : 召回果.length === 0 ? (
+              <div className="x-设置空">没有召回片段。检查索引是否为空，或换一个更贴近原文的关键词。</div>
+            ) : (
+              <div className="x-知识召回果">
+                {召回果.map((项, 序) => (
+                  <div key={`${项.id}_${序}`} className="x-知识召回项">
+                    <div className="x-知识召回头">
+                      <span className="x-知识召回名">{项.title || '未命名文档'}</span>
+                      <span className="x-知识召回分">相关度 {Number(项.score || 0).toFixed(2)}</span>
+                    </div>
+                    <div className="x-知识召回文">{项.content.slice(0, 220)}{项.content.length > 220 ? '…' : ''}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </>
       ) : null}
       <预览面板

@@ -14,18 +14,7 @@ import type {
   本地模型概览,
   应用信息,
   数据根信息,
-  知识文档摘要,
-  知识集合摘要,
-  知识片段,
   记忆召回解释,
-  技能市场条目,
-  外部市场配置,
-  专家个性信息,
-  连接器信息,
-  连接器写入,
-  连接器类型,
-  连接器条目,
-  连接器测试结果,
   启动状态,
   自有网关状态,
   语音转写状态,
@@ -43,23 +32,20 @@ type 设置页 =
   | '个性化'
   | '记忆与进化'
   | '智能体'
-  | '能力中心'
   | '运行环境'
   | '模型'
   | '数据管理'
 
-type 设置子页 = '通用' | '外观' | '智能体' | '安全' | '能力' | '连接器' | '数据' | '应用'
+type 设置子页 = '通用' | '外观' | '智能体' | '安全' | '数据' | '应用'
 
 const 合并子页: Partial<Record<设置页, { 键: 设置子页; 名: string }[]>> = {
   通用: [{ 键: '通用', 名: '基础' }, { 键: '外观', 名: '外观' }],
   智能体: [{ 键: '智能体', 名: '智能体' }, { 键: '安全', 名: '安全中心' }],
-  能力中心: [{ 键: '能力', 名: '能力与市场' }, { 键: '连接器', 名: '连接器' }],
   数据管理: [{ 键: '数据', 名: '数据' }, { 键: '应用', 名: '应用' }]
 }
 
 const 旧页映射: Record<string, { 页: 设置页; 子?: 设置子页 }> = {
   外观: { 页: '通用', 子: '外观' },
-  连接器: { 页: '能力中心', 子: '连接器' },
   应用管理: { 页: '数据管理', 子: '应用' },
   安全中心: { 页: '智能体', 子: '安全' }
 }
@@ -88,10 +74,9 @@ const 导航项们: 导航项[] = [
   { id: '个性化', 组: '功能', 说明: 'AI 对话风格与交互偏好', 关键词: ['风格', '提示词', '思考', '工具调用', '温度'] },
   { id: '记忆与进化', 组: '功能', 说明: '记忆管理与自动进化', 关键词: ['记忆', '清除', '进化', '心跳', '成长'] },
   { id: '智能体', 组: '功能', 说明: 'Agent 运行、权限、MCP 与安全', 关键词: ['智能体', 'Agent', '步数', '预算', 'MCP', '权限', '安全', '沙盒', '自我改造'] },
-  { id: '能力中心', 组: '功能', 说明: '文生图、专家、技能与连接器', 关键词: ['文生图', '图像', '专家', '个性', '技能市场', 'ClawHub', 'MCP', '连接器', 'RSS', 'WebDAV', 'CalDAV', 'IMAP', 'SMTP', '邮箱', '日历', '网盘', 'HTTP', '同步'] },
   { id: '运行环境', 组: '功能', 说明: '启动、网关、语音、定时与沙箱', 关键词: ['运行环境', '启动', '网关', 'Whisper', '语音', '定时', '沙箱', '浏览器', '常驻', '后台'] },
-  { id: '模型', 组: '功能', 说明: '内置模型与自定义模型', 关键词: ['模型', '接口', 'API', '供应商', '上下文', '本地'] },
-  { id: '数据管理', 组: '数据与安全', 说明: '数据目录、备份、版本与桌宠', 关键词: ['数据', '备份', '导出', '知识库', '索引', '目录', '应用', '版本', '更新', '桌面伙伴', '桌宠'] }
+  { id: '模型', 组: '功能', 说明: '内置模型、自定义模型与文生图', 关键词: ['模型', '接口', 'API', '供应商', '上下文', '本地', '文生图', '图像', '生图'] },
+  { id: '数据管理', 组: '数据与安全', 说明: '数据目录、备份、版本与桌宠', 关键词: ['数据', '备份', '导出', '目录', '应用', '版本', '更新', '桌面伙伴', '桌宠'] }
 ]
 
 const 组顺序: 导航项['组'][] = ['设置', '功能', '数据与安全']
@@ -1116,666 +1101,6 @@ function 智能体页(属性: 页面属性) {
   )
 }
 
-/* ------------------------------ 能力中心 ------------------------------ */
-
-function 能力页(属性: 页面属性) {
-  const 设 = 属性.设
-  const [专家们, 设专家们] = useState<专家个性信息[]>([])
-  const [市场们, 设市场们] = useState<外部市场配置[]>([])
-  const [条目们, 设条目们] = useState<技能市场条目[]>([])
-  const [关键词, 设关键词] = useState('')
-  const [搜索中, 设搜索中] = useState(false)
-  const [载入中, 设载入中] = useState(true)
-
-  const 刷新专家 = async () => {
-    try {
-      设专家们(await 桥.专家个性.列表())
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    }
-  }
-
-  useEffect(() => {
-    void (async () => {
-      try {
-        const [专家列表, 市场列表] = await Promise.all([桥.专家个性.列表(), 桥.市场.列表()])
-        设专家们(专家列表)
-        设市场们(市场列表)
-      } catch (错误) {
-        属性.提示('错误', 错误文本(错误))
-      } finally {
-        设载入中(false)
-      }
-    })()
-  }, [])
-
-  const 技能市场 = 市场们.find((项) => 项.内容类型 === '技能')
-
-  const 搜索技能 = async () => {
-    if (!技能市场) {
-      属性.提示('错误', '没有可用的技能市场；本机技能可直接在能力页管理，市场安装暂不可用。')
-      return
-    }
-    设搜索中(true)
-    try {
-      const 结果 = await 桥.市场.技能搜索(技能市场.id, 关键词.trim())
-      设条目们(结果.条目)
-      if (结果.说明) 属性.提示('成功', 结果.说明)
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    } finally {
-      设搜索中(false)
-    }
-  }
-
-  return (
-    <>
-      <页面头 标题="能力中心" 副题="文生图端点、专家个性与外部技能市场；安装技能后回到能力页直接启用。" />
-      <卡 标题="文生图" 说明="OpenAI 兼容的 /images/generations 端点；配置后对话里的文生图工具才可用。">
-        <行
-          标题="图像端点"
-          说明="例如 https://ark.cn-beijing.volces.com/api/v3；留空则文生图不可用。"
-          控件={<文本设置 值={String(设.图像端点 || '')} 占位="https://…/api/v3" 宽={300} 保存={(值) => void 属性.保存({ 图像端点: 值.trim() })} />}
-        />
-        <行
-          标题="接口 Key"
-          说明="只保存在本机；留空则不发送鉴权头。"
-          控件={<文本设置 值={String(设.图像ApiKey || '')} 占位="Bearer Key" 宽={300} 保存={(值) => void 属性.保存({ 图像ApiKey: 值.trim() })} />}
-        />
-        <行
-          标题="图像模型"
-          说明="例如 doubao-seedream-4-0 或 dall-e-3。"
-          控件={<文本设置 值={String(设.图像模型 || '')} 占位="模型名" 宽={240} 保存={(值) => void 属性.保存({ 图像模型: 值.trim() })} />}
-        />
-        <行
-          标题="默认尺寸"
-          说明="例如 1024x1024；留空由服务端决定。"
-          控件={<文本设置 值={String(设.图像尺寸 || '')} 占位="1024x1024" 宽={180} 保存={(值) => void 属性.保存({ 图像尺寸: 值.trim() })} />}
-        />
-      </卡>
-      <卡 标题="专家与个性" 说明="启用后会写入系统提示，作为补充视角或表达风格。" 右={
-        <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新专家()}>刷新</button>
-      }>
-        {载入中 ? <div className="x-设置空">正在读取专家库…</div> : 专家们.length === 0 ? (
-          <div className="x-设置空">还没有专家或个性。专家个性当前只能启用已安装条目；没有条目时先导入或新增专家。</div>
-        ) : (
-          <div className="x-知识列表">
-            {专家们.map((项) => (
-              <div key={项.id} className="x-能力行">
-                <div className="x-能力文">
-                  <span className="x-设置行标题">{项.名称} <span className="x-小字">· {项.类型}</span></span>
-                  <span className="x-设置行说明">{项.描述 || 项.标签 || '未填写描述'}</span>
-                </div>
-                <开关钮
-                  开={Boolean(项.启用)}
-                  改={(值) => {
-                    void 桥.专家个性.启用(项.id, 值)
-                      .then(() => void 刷新专家())
-                      .catch((错误) => 属性.提示('错误', 错误文本(错误)))
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-        )}
-      </卡>
-            <卡 标题="技能市场" 说明={技能市场 ? `当前市场：${技能市场.名称}；安装后默认停用，在能力页技能页签直接启用。` : '还没有技能市场。'} 右={
-        <div className="x-行组">
-          <input
-            className="x-输入小"
-            placeholder="搜索技能，留空看热门"
-            value={关键词}
-            onChange={(事件) => 设关键词(事件.target.value)}
-            onKeyDown={(事件) => { if (事件.key === 'Enter') void 搜索技能() }}
-          />
-          <button type="button" className="x-按钮 x-小钮" disabled={搜索中} onClick={() => void 搜索技能()}>
-            {搜索中 ? '搜索中…' : '搜索'}
-          </button>
-        </div>
-      }>
-        {条目们.length === 0 ? (
-          <div className="x-设置空">输入关键词后搜索；安装的技能会出现在能力页技能页签，默认不启用，可直接在那里打开。</div>
-        ) : (
-          <div className="x-知识列表">
-            {条目们.map((项) => (
-              <div key={`${项.市场id}_${项.id}`} className="x-能力行">
-                <div className="x-能力文">
-                  <span className="x-设置行标题">{项.名称} <span className="x-小字">· {项.作者} · v{项.版本}</span></span>
-                  <span className="x-设置行说明">{项.简介 || '没有简介'}</span>
-                </div>
-                <button
-                  type="button"
-                  className="x-按钮 x-小钮"
-                  onClick={async () => {
-                    try {
-                      await 桥.市场.技能安装(项.市场id, 项.id)
-                      属性.提示('成功', `已安装「${项.名称}」，默认停用；到能力页技能页签直接启用`)
-                    } catch (错误) {
-                      属性.提示('错误', 错误文本(错误))
-                    }
-                  }}
-                >
-                  安装
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </卡>
-    </>
-  )
-}
-
-/* ------------------------------ 连接器 ------------------------------ */
-
-const 连接器类型表: Array<{ 值: 连接器类型; 标签: string; 说明: string; 地址: string; 账号: string }> = [
-  {
-    值: 'RSS',
-    标签: 'RSS / Atom',
-    说明: '读取公开订阅源；不需要账号。',
-    地址: 'https://example.com/feed.xml',
-    账号: ''
-  },
-  {
-    值: 'WebDAV',
-    标签: 'WebDAV 网盘',
-    说明: '列目录并缓存文件条目；需要账号密码。',
-    地址: 'https://dav.example.com/remote.php/dav/files/用户名/',
-    账号: '网盘用户名'
-  },
-  {
-    值: 'CalDAV',
-    标签: 'CalDAV 日历',
-    说明: '列出日历资源；需要账号密码。',
-    地址: 'https://cal.example.com/',
-    账号: '日历账号'
-  },
-  {
-    值: 'IMAP',
-    标签: 'IMAP 邮箱',
-    说明: '读取 INBOX 最近 5 封邮件头（主题/发件人/时间）；只支持 TLS 993。',
-    地址: 'imap.example.com:993',
-    账号: '邮箱地址'
-  },
-  {
-    值: 'SMTP',
-    标签: 'SMTP 发信',
-    说明: '支持 465 隐式 TLS，或 587/25 STARTTLS；按服务器声明用 AUTH PLAIN/LOGIN 登录，不发送邮件、不产生条目。',
-    地址: 'smtp.example.com:587',
-    账号: '邮箱地址'
-  },
-  {
-    值: '自定义HTTP',
-    标签: '自定义 HTTP',
-    说明: '读取返回 JSON 或 RSS 的接口；可在参数里加请求头。',
-    地址: 'https://api.example.com/items',
-    账号: '可选用户名'
-  }
-]
-
-function 连接器草稿(): 连接器写入 {
-  return {
-    名称: '',
-    类型: 'RSS',
-    地址: '',
-    用户名: '',
-    密码: '',
-    清空密码: false,
-    启用: true,
-    参数: {},
-    同步间隔分钟: 0
-  }
-}
-
-function 连接器转草稿(项: 连接器信息): 连接器写入 {
-  return {
-    id: 项.id,
-    名称: 项.名称,
-    类型: 项.类型,
-    地址: 项.地址,
-    用户名: 项.用户名 ?? '',
-    密码: '',
-    清空密码: false,
-    启用: 项.启用,
-    参数: { ...(项.参数 ?? {}) },
-    同步间隔分钟: 项.同步间隔分钟
-  }
-}
-
-function 连接器类型文案(类型: 连接器类型) {
-  return 连接器类型表.find((项) => 项.值 === 类型) ?? 连接器类型表[0]
-}
-
-function 连接器时间(值?: number): string {
-  if (!值) return '还没同步'
-  return new Date(值).toLocaleString('zh-CN', { hour12: false })
-}
-
-function 连接器页() {
-  const [列表, 设列表] = useState<连接器信息[]>([])
-  const [选中id, 设选中id] = useState('')
-  const [条目, 设条目] = useState<连接器条目[]>([])
-  const [编辑, 设编辑] = useState<连接器写入 | null>(null)
-  const [密码, 设密码] = useState('')
-  const [清空密码, 设清空密码] = useState(false)
-  const [请求头, 设请求头] = useState('')
-  const [保存中, 设保存中] = useState(false)
-  const [测试中, 设测试中] = useState(false)
-  const [同步中id, 设同步中id] = useState('')
-  const [测试结果, 设测试结果] = useState<连接器测试结果 | null>(null)
-  const [提示, 设提示] = useState('')
-  const [载入, 设载入] = useState(true)
-  const 选中id参考 = useRef('')
-  const 同步中参考 = useRef('')
-
-  const 刷新 = async (保留 = 选中id) => {
-    try {
-      const 数据 = await 桥.连接器.列表()
-      设列表(数据)
-      if (保留 && 数据.some((项) => 项.id === 保留)) {
-        设选中id(保留)
-        设条目(await 桥.连接器.条目(保留))
-      } else if (!保留 && 数据[0]) {
-        设选中id(数据[0].id)
-        设条目(await 桥.连接器.条目(数据[0].id))
-      } else {
-        设选中id('')
-        设条目([])
-      }
-    } catch (错误) {
-      设提示(`读取连接器失败：${错误文本(错误)}`)
-    } finally {
-      设载入(false)
-    }
-  }
-
-  useEffect(() => {
-    void 刷新('')
-  }, [])
-
-  useEffect(() => {
-    选中id参考.current = 选中id
-  }, [选中id])
-
-  useEffect(() => {
-    同步中参考.current = 同步中id
-  }, [同步中id])
-
-  useEffect(() => {
-    const 取消 = 桥.事件.连接器更新((数据) => {
-      const 保留 = 选中id参考.current
-      void 刷新(保留).then(() => {
-        if (!同步中参考.current) {
-          设提示(数据.ok ? `后台同步：${数据.message}` : `后台同步失败：${数据.message.replace(/^同步失败[：:]?\s*/, '')}`)
-        }
-      })
-    })
-    return 取消
-  }, [])
-
-  const 选中 = 列表.find((项) => 项.id === 选中id)
-
-  const 打开新建 = () => {
-    设编辑(连接器草稿())
-    设密码('')
-    设清空密码(false)
-    设请求头('')
-    设测试结果(null)
-    设提示('')
-  }
-
-  const 打开编辑 = (项: 连接器信息) => {
-    设编辑(连接器转草稿(项))
-    设密码('')
-    设清空密码(false)
-    设请求头(项.参数?.请求头 || '')
-    设测试结果(null)
-    设提示('')
-  }
-
-  const 关闭编辑 = () => {
-    if (保存中 || 测试中) return
-    设编辑(null)
-    设测试结果(null)
-  }
-
-  const 拼草稿 = (): 连接器写入 | null => {
-    if (!编辑) return null
-    return {
-      ...编辑,
-      名称: String(编辑.名称 || '').trim(),
-      地址: String(编辑.地址 || '').trim(),
-      用户名: String(编辑.用户名 || '').trim(),
-      密码: 密码,
-      清空密码,
-      参数:
-        编辑.类型 === '自定义HTTP'
-          ? { ...(编辑.参数 ?? {}), 请求头 }
-          : { ...(编辑.参数 ?? {}) }
-    }
-  }
-
-  const 保存 = async () => {
-    const 草稿 = 拼草稿()
-    if (!草稿 || 保存中) return
-    if (!草稿.名称) return 设提示('连接器名称不能为空')
-    if (!草稿.地址) return 设提示('连接器地址不能为空')
-    设保存中(true)
-    设提示('')
-    try {
-      const 已存 = await 桥.连接器.保存(草稿)
-      设编辑(null)
-      设测试结果(null)
-      设提示(`已保存「${已存.名称}」`)
-      await 刷新(已存.id)
-    } catch (错误) {
-      设提示(`保存失败：${错误文本(错误)}`)
-    } finally {
-      设保存中(false)
-    }
-  }
-
-  const 测试 = async () => {
-    const 草稿 = 拼草稿()
-    if (!草稿 || 测试中) return
-    设测试中(true)
-    设测试结果(null)
-    try {
-      设测试结果(await 桥.连接器.测试(草稿))
-    } catch (错误) {
-      设测试结果({ ok: false, message: `测试失败：${错误文本(错误)}`, 耗时ms: 0 })
-    } finally {
-      设测试中(false)
-    }
-  }
-
-  const 同步 = async (项: 连接器信息) => {
-    if (同步中id) return
-    设同步中id(项.id)
-    设提示('')
-    try {
-      const 结果 = await 桥.连接器.同步(项.id)
-      设提示(结果.message)
-      await 刷新(项.id)
-      设选中id(项.id)
-      设条目(await 桥.连接器.条目(项.id))
-    } catch (错误) {
-      设提示(`同步失败：${错误文本(错误)}`)
-    } finally {
-      设同步中id('')
-    }
-  }
-
-  const 删除 = async (项: 连接器信息) => {
-    if (!window.confirm(`删除连接器「${项.名称}」？本机缓存条目和已保存凭据会一起删除。`)) return
-    try {
-      const 剩余 = await 桥.连接器.删除(项.id)
-      设列表(剩余)
-      设选中id('')
-      设条目([])
-      设提示('连接器已删除')
-    } catch (错误) {
-      设提示(`删除失败：${错误文本(错误)}`)
-    }
-  }
-
-  const 选择 = async (id: string) => {
-    设选中id(id)
-    设提示('')
-    try {
-      设条目(await 桥.连接器.条目(id))
-    } catch (错误) {
-      设提示(`读取条目失败：${错误文本(错误)}`)
-    }
-  }
-
-  return (
-    <>
-      <页面头 标题="连接器" 副题="把 RSS、网盘、日历、邮箱和自定义 HTTP 的数据同步到本机；账号密码只保存系统加密后的密文。" />
-      <卡
-        标题="本机连接器"
-        说明="连接器只读拉取外部数据；同步后的条目可以用「检索连接器」工具查找，专家团也把它当作只读查证来源。"
-        右={
-          <div className="x-行组">
-            <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新()} disabled={载入}>刷新</button>
-            <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建}>新建连接器</button>
-          </div>
-        }
-      >
-        {载入 ? (
-          <div className="x-设置空">正在读取连接器…</div>
-        ) : 列表.length === 0 ? (
-          <div className="x-设置空">
-            <span>还没有连接器。先添加一个 RSS 订阅，或填写网盘、日历、邮箱的服务器地址。</span>
-            <button type="button" className="x-按钮 x-小钮" onClick={打开新建}>新建连接器</button>
-          </div>
-        ) : (
-          <div className="x-连接器列表">
-            {列表.map((项) => (
-              <div key={项.id} className="x-连接器行" data-选中={项.id === 选中id ? '是' : '否'} data-停={项.启用 ? '否' : '是'}>
-                <button type="button" className="x-连接器主体" onClick={() => void 选择(项.id)}>
-                  <span className="x-连接器名称">{项.名称}</span>
-                  <span className="x-连接器标签">{项.类型}</span>
-                  <span className="x-连接器标签" data-态={项.启用 ? '启用' : '停用'}>{项.启用 ? '启用' : '停用'}</span>
-                  <span className="x-连接器地址" title={项.地址}>{项.地址}</span>
-                  <span className="x-连接器元">
-                    {项.条目数} 条缓存 · {项.有密码 ? '已保存凭据' : '无凭据'} · 上次成功 {连接器时间(项.最近同步)}
-                  </span>
-                  {项.最近错误 ? <span className="x-连接器错误">上次失败：{项.最近错误}</span> : null}
-                </button>
-                <div className="x-连接器操作">
-                  <button
-                    type="button"
-                    className="x-按钮 x-小钮"
-                    disabled={同步中id === 项.id || !项.启用 || 项.类型 === 'SMTP'}
-                    onClick={() => void 同步(项)}
-                  >
-                    {同步中id === 项.id ? '同步中…' : 项.类型 === 'SMTP' ? '仅测试' : '同步'}
-                  </button>
-                  <button type="button" className="x-按钮 x-小钮" onClick={() => 打开编辑(项)}>编辑</button>
-                  <button type="button" className="x-按钮 x-小钮" onClick={() => void 删除(项)}>删除</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        {提示 ? <div className="x-连接器提示">{提示}</div> : null}
-      </卡>
-
-      <卡
-        标题={选中 ? `${选中.名称} · 最近条目` : '最近条目'}
-        说明={选中 ? (选中.类型 === 'SMTP' ? 'SMTP 只验证登录，不产生缓存条目。' : `缓存 ${选中.条目数} 条；只显示最近 20 条。`) : '从上方选一个连接器查看缓存。'}
-      >
-        {!选中 ? (
-          <div className="x-设置空">还没有选中的连接器。</div>
-        ) : 条目.length === 0 ? (
-          <div className="x-设置空">
-            {选中.类型 === 'SMTP' ? 'SMTP 只验证登录；点「仅测试」重新验证。' : '还没有缓存条目；点「同步」拉取一次。'}
-          </div>
-        ) : (
-          <div className="x-连接器条目列表">
-            {条目.slice(0, 20).map((项) => (
-              <article key={项.id} className="x-连接器条目">
-                <div className="x-连接器条目头">
-                  <span className="x-连接器条目标题">{项.标题}</span>
-                  {项.时间 ? <span className="x-连接器条目时间">{连接器时间(项.时间)}</span> : null}
-                </div>
-                {项.摘要 ? <p>{项.摘要}</p> : null}
-                <div className="x-连接器条目脚">
-                  <span>{项.来源 || 选中.类型}{项.作者 ? ` · ${项.作者}` : ''}</span>
-                  {项.链接 ? (
-                    <button type="button" className="x-按钮 x-小钮" onClick={() => void 桥.系统.复制文本(项.链接 || '')}>复制链接</button>
-                  ) : null}
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </卡>
-
-      <卡 标题="怎么用" 说明="连接器是账号中心的最小可用版本；不会代替你登录，也不会在后台改外部数据。">
-        <div className="x-连接器说明">
-          <p>RSS 与自定义 HTTP 适合公开信息；WebDAV、CalDAV、IMAP、SMTP 需要服务器地址和账号密码。</p>
-          <p>密码经 Windows 凭据加密后写入数据根的「连接器」目录，设置页面和 IPC 都不会返回明文。</p>
-          <p>同步后，对话里的「检索连接器」工具和专家团只读工具可以直接检索缓存条目。</p>
-          <p>IMAP 读取 INBOX 最近 5 封邮件头（主题、发件人、时间），不读正文；SMTP 支持 465 隐式 TLS 与 587/25 STARTTLS，按服务器声明用 AUTH PLAIN/LOGIN 登录，不发送测试邮件。飞书、Slack 等 OAuth 连接器仍未接入。</p>
-        </div>
-      </卡>
-
-      {编辑 ? (
-        <div className="x-ExpertHubMask" role="presentation" onMouseDown={(事件) => { if (事件.target === 事件.currentTarget) 关闭编辑() }}>
-          <div className="x-ExpertHubEditor x-连接器编辑" role="dialog" aria-modal="true" aria-labelledby="连接器编辑标题">
-            <header className="x-ExpertHubEditorHead">
-              <div>
-                <h2 id="连接器编辑标题">{编辑.id ? '编辑连接器' : '新建连接器'}</h2>
-                <p>{连接器类型文案(编辑.类型).说明}</p>
-              </div>
-              <button type="button" className="x-ExpertHubEditorClose" aria-label="关闭连接器编辑" onClick={关闭编辑}>✕</button>
-            </header>
-            <div className="x-ExpertHubEditorBody x-连接器表单">
-              <div className="x-连接器表单网格">
-                <label className="x-团队字段">
-                  <span className="x-设置行标题">名称</span>
-                  <input
-                    className="x-输入小"
-                    value={编辑.名称}
-                    maxLength={40}
-                    placeholder="例如 技术周刊"
-                    autoFocus
-                    onChange={(事件) => 设编辑({ ...编辑, 名称: 事件.target.value })}
-                  />
-                  <span className="x-设置行说明">{编辑.名称.length}/40 字</span>
-                </label>
-                <label className="x-团队字段">
-                  <span className="x-设置行标题">类型</span>
-                  <select
-                    className="x-输入小"
-                    value={编辑.类型}
-                    onChange={(事件) => {
-                      const 类型 = 事件.target.value as 连接器类型
-                      设编辑({ ...编辑, 类型 })
-                      设测试结果(null)
-                    }}
-                  >
-                    {连接器类型表.map((项) => (
-                      <option key={项.值} value={项.值}>{项.标签}</option>
-                    ))}
-                  </select>
-                  <span className="x-设置行说明">{连接器类型文案(编辑.类型).说明}</span>
-                </label>
-              </div>
-
-              <label className="x-团队字段">
-                <span className="x-设置行标题">服务器地址</span>
-                <input
-                  className="x-输入小"
-                  value={编辑.地址}
-                  placeholder={连接器类型文案(编辑.类型).地址}
-                  onChange={(事件) => 设编辑({ ...编辑, 地址: 事件.target.value })}
-                />
-                <span className="x-设置行说明">RSS / 网盘 / 日历 / HTTP 填完整 URL；IMAP / SMTP 填 host:端口。</span>
-              </label>
-
-              {编辑.类型 !== 'RSS' ? (
-                <div className="x-连接器表单网格">
-                  <label className="x-团队字段">
-                    <span className="x-设置行标题">用户名 / 账号</span>
-                    <input
-                      className="x-输入小"
-                      value={编辑.用户名 || ''}
-                      placeholder={连接器类型文案(编辑.类型).账号}
-                      onChange={(事件) => 设编辑({ ...编辑, 用户名: 事件.target.value })}
-                    />
-                    <span className="x-设置行说明">不需要账号时可留空。</span>
-                  </label>
-                  <label className="x-团队字段">
-                    <span className="x-设置行标题">密码 / 应用专用密码</span>
-                    <input
-                      className="x-输入小"
-                      type="password"
-                      value={密码}
-                      placeholder={编辑.id ? '留空表示不修改已保存密码' : '只保存在本机'}
-                      onChange={(事件) => {
-                        设密码(事件.target.value)
-                        if (事件.target.value) 设清空密码(false)
-                      }}
-                    />
-                    <span className="x-设置行说明">
-                      <label className="x-团队开关">
-                        <input type="checkbox" checked={清空密码} onChange={(事件) => 设清空密码(事件.target.checked)} />
-                        <span>清除已保存密码</span>
-                      </label>
-                    </span>
-                  </label>
-                </div>
-              ) : null}
-
-              {编辑.类型 === '自定义HTTP' ? (
-                <label className="x-团队字段">
-                  <span className="x-设置行标题">请求头</span>
-                  <textarea
-                    className="x-文本域 x-设置文本域"
-                    value={请求头}
-                    placeholder={'可选。支持 JSON：{"X-Api-Key":"…"}\n或逐行：X-Api-Key: …'}
-                    onChange={(事件) => 设请求头(事件.target.value)}
-                  />
-                  <span className="x-设置行说明">Authorization 与 Cookie 不允许在这里手写，避免把凭据散落到普通参数里。</span>
-                </label>
-              ) : null}
-
-              <div className="x-连接器表单网格">
-                <label className="x-团队字段">
-                  <span className="x-设置行标题">同步间隔（分钟）</span>
-                  <input
-                    className="x-输入小"
-                    type="number"
-                    min={0}
-                    max={1440}
-                    value={编辑.同步间隔分钟 ?? 0}
-                    onChange={(事件) => 设编辑({ ...编辑, 同步间隔分钟: Math.max(0, Number(事件.target.value) || 0) })}
-                  />
-                  <span className="x-设置行说明">0 表示只手动同步；大于 0 时应用运行期间按该间隔自动同步。</span>
-                </label>
-                <label className="x-团队字段">
-                  <span className="x-设置行标题">状态</span>
-                  <label className="x-团队开关">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(编辑.启用)}
-                      onChange={(事件) => 设编辑({ ...编辑, 启用: 事件.target.checked })}
-                    />
-                    <span>启用；停用后不能手动同步</span>
-                  </label>
-                </label>
-              </div>
-
-              {测试结果 ? (
-                <div className="x-连接器测试" data-态={测试结果.ok ? '成功' : '失败'}>
-                  <b>{测试结果.ok ? '连接成功' : '连接失败'}</b>
-                  <span>{测试结果.message}</span>
-                  <small>{测试结果.耗时ms} ms{测试结果.条目数 !== undefined ? ` · ${测试结果.条目数} 条样例` : ''}</small>
-                </div>
-              ) : null}
-            </div>
-            <footer className="x-ExpertHubEditorFoot">
-              {提示 ? <span className="x-ExpertHubEditorError">{提示}</span> : <span />}
-              <div className="x-ExpertHubEditorButtons">
-                <button type="button" className="x-按钮 x-小钮" disabled={测试中 || 保存中} onClick={() => void 测试()}>
-                  {测试中 ? '测试中…' : '测试连接'}
-                </button>
-                <button type="button" className="x-按钮 x-小钮" disabled={保存中} onClick={关闭编辑}>取消</button>
-                <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={保存中} onClick={() => void 保存()}>
-                  {保存中 ? '保存中…' : '保存'}
-                </button>
-              </div>
-            </footer>
-          </div>
-        </div>
-      ) : null}
-    </>
-  )
-}
-
 /* ------------------------------ 模型 ------------------------------ */
 
 function 模型页(属性: 页面属性 & { 概览: 模型库概览 | null; 本地: 本地模型概览 | null; 刷新模型: () => Promise<void>; 刷新本地: () => Promise<void>; 初始模型id: string }) {
@@ -1890,6 +1215,28 @@ function 模型页(属性: 页面属性 & { 概览: 模型库概览 | null; 本�
         <行 标题="复用推理缓存" 说明="复用折叠摘要与路由判定，减少重复本机计算。" 控件={<开关钮 开={Boolean(设.推理缓存)} 改={(值) => void 属性.保存({ 推理缓存: 值 })} />} />
         <行 标题="短问句交给轻量模型" 说明="无附件、无工具意图时优先走轻量模型。" 控件={<开关钮 开={Boolean(设.小模型先答)} 改={(值) => void 属性.保存({ 小模型先答: 值 })} />} />
       </卡>
+      <卡 标题="文生图" 说明="OpenAI 兼容的 /images/generations 端点；配置后对话里的文生图工具才可用。">
+        <行
+          标题="图像端点"
+          说明="例如 https://ark.cn-beijing.volces.com/api/v3；留空则文生图不可用。"
+          控件={<文本设置 值={String(设.图像端点 || '')} 占位="https://…/api/v3" 宽={300} 保存={(值) => void 属性.保存({ 图像端点: 值.trim() })} />}
+        />
+        <行
+          标题="接口 Key"
+          说明="只保存在本机；留空则不发送鉴权头。"
+          控件={<文本设置 值={String(设.图像ApiKey || '')} 占位="Bearer Key" 宽={300} 保存={(值) => void 属性.保存({ 图像ApiKey: 值.trim() })} />}
+        />
+        <行
+          标题="图像模型"
+          说明="例如 doubao-seedream-4-0 或 dall-e-3。"
+          控件={<文本设置 值={String(设.图像模型 || '')} 占位="模型名" 宽={240} 保存={(值) => void 属性.保存({ 图像模型: 值.trim() })} />}
+        />
+        <行
+          标题="默认尺寸"
+          说明="例如 1024x1024；留空由服务端决定。"
+          控件={<文本设置 值={String(设.图像尺寸 || '')} 占位="1024x1024" 宽={180} 保存={(值) => void 属性.保存({ 图像尺寸: 值.trim() })} />}
+        />
+      </卡>
       <模型配置弹窗
         open={弹窗开}
         初始={编辑项}
@@ -1909,75 +1256,12 @@ function 模型页(属性: 页面属性 & { 概览: 模型库概览 | null; 本�
 /* ------------------------------ 数据管理 ------------------------------ */
 
 function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 数据根: 数据根信息 | null; 刷新数据: () => Promise<void> }) {
-  const 设 = 属性.设
-  const [知识库, 设知识库] = useState<知识文档摘要[]>([])
-  const [集合们, 设集合们] = useState<知识集合摘要[]>([])
-  const [集合筛选, 设集合筛选] = useState('全部')
-  const [新集合名, 设新集合名] = useState('')
-  const [知识载入, 设知识载入] = useState(false)
-  const [召回词, 设召回词] = useState('')
-  const [召回果, 设召回果] = useState<知识片段[] | null>(null)
-  const [召回中, 设召回中] = useState(false)
-  const [重建中, 设重建中] = useState(false)
   const [选中目录, 设选中目录] = useState('')
-  const 显示知识 = 集合筛选 === '全部' ? 知识库 : 知识库.filter((项) => 项.collection === 集合筛选)
   const 目录项 = 属性.数据根?.分类.find((类) => 类.名称 === (选中目录 || 属性.数据根?.分类[0]?.名称))
-
-  const 建集合 = async () => {
-    const 名 = 新集合名.trim()
-    if (!名) {
-      属性.提示('错误', '先输入集合名称')
-      return
-    }
-    try {
-      await 桥.知识库.新建集合(名)
-      设新集合名('')
-      设集合筛选(名)
-      await 刷新知识库()
-      属性.提示('成功', `已创建集合「${名}」`)
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    }
-  }
-
-  const 跑召回 = async () => {
-    const 词 = 召回词.trim()
-    if (!词) {
-      属性.提示('错误', '先输入一个要测试的问题或关键词')
-      return
-    }
-    设召回中(true)
-    try {
-      const 集合 = String(设.知识库集合 || '').trim()
-      const 果 = await 桥.知识库.检索(词, 8, 集合 === '全部' ? undefined : 集合)
-      设召回果(果)
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    } finally {
-      设召回中(false)
-    }
-  }
-
-  const 刷新知识库 = async () => {
-    设知识载入(true)
-    try {
-      const [文档们, 集们] = await Promise.all([桥.知识库.列表(), 桥.知识库.集合列表()])
-      设知识库(文档们)
-      设集合们(集们)
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    } finally {
-      设知识载入(false)
-    }
-  }
-
-  useEffect(() => {
-    void 刷新知识库()
-  }, [])
 
   return (
     <>
-      <页面头 标题="数据管理" 副题="数据目录、备份、导入导出与本地知识库。" />
+      <页面头 标题="数据管理" 副题="数据目录、备份与导入导出；本地知识库统一在知识页管理。" />
       <卡 标题="数据目录" 说明={属性.数据根 ? `当前数据根：${属性.数据根.根目录}` : '读取中…'} 右={
         <button type="button" className="x-按钮 x-小钮" onClick={() => void 属性.刷新数据()}>刷新</button>
       }>
@@ -2050,217 +1334,7 @@ function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 数据�
           <div className="x-设置空">正在读取数据目录…</div>
         )}
       </卡>
-      <卡 标题="本地知识库" 说明={`索引文件夹后，对话会按问题召回片段；原文只保存在本机。默认目录：${设.知识库目录 || '每次索引时选择'}`} 右={
-        <div className="x-设置卡按钮组">
-          <button type="button" className="x-按钮 x-小钮" onClick={async () => {
-            try {
-              const 目录 = await 桥.系统.选择目录('选择本地知识库目录', String(设.知识库目录 || ''))
-              if (!目录) return
-              await 属性.保存({ 知识库目录: 目录 })
-              属性.提示('成功', '知识库目录已更改；下次索引会直接使用该目录')
-            } catch (错误) {
-              属性.提示('错误', 错误文本(错误))
-            }
-          }}>更改目录</button>
-          <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新知识库()}>刷新</button>
-          <button type="button" className="x-按钮 x-小钮" disabled={重建中} onClick={async () => {
-            设重建中(true)
-            try {
-              const 片段数 = await 桥.知识库.重建概念索引()
-              属性.提示('成功', `概念索引已重建，写入 ${片段数} 个片段`)
-              void 刷新知识库()
-            } catch (错误) {
-              属性.提示('错误', 错误文本(错误))
-            } finally {
-              设重建中(false)
-            }
-          }}>{重建中 ? '重建中…' : '重建索引'}</button>
-          <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={async () => {
-            try {
-              const 结果 = await 桥.知识库.索引文件夹(设.知识库目录 || undefined)
-              属性.提示('成功', `已索引 ${结果.入库} 篇，跳过 ${结果.跳过.length} 个文件`)
-              void 刷新知识库()
-            } catch (错误) {
-              属性.提示('错误', 错误文本(错误))
-            }
-          }}>索引文件夹</button>
-        </div>
-      }>
-        {知识载入 ? (
-          <div className="x-设置空">正在读取知识库…</div>
-        ) : (
-          <div className="x-知识集合管理">
-            <div className="x-知识召回">
-              <div className="x-知识召回说明">
-                <span className="x-设置行标题">对话召回范围</span>
-                <span className="x-设置行说明">只限定对话自动召回的知识片段，不改变下方文档列表和索引。</span>
-              </div>
-              <select
-                className="x-输入小 x-知识召回选择"
-                value={设.知识库集合 || '全部'}
-                onChange={async (事件) => {
-                  const 值 = 事件.target.value
-                  try {
-                    await 属性.保存({ 知识库集合: 值 })
-                    属性.提示('成功', 值 === '全部' ? '对话将跨全部集合召回资料' : `对话只召回「${值}」集合的资料`)
-                  } catch (错误) {
-                    属性.提示('错误', 错误文本(错误))
-                  }
-                }}
-              >
-                <option value="全部">全部集合</option>
-                {集合们.map((项) => (
-                  <option key={项.name} value={项.name}>
-                    {项.name}（{项.文档数} 篇）
-                  </option>
-                ))}
-                {设.知识库集合 && 设.知识库集合 !== '全部' && !集合们.some((项) => 项.name === 设.知识库集合) ? (
-                  <option value={设.知识库集合}>{设.知识库集合}（已删除，暂不召回）</option>
-                ) : null}
-              </select>
-            </div>
-            <div className="x-知识集合条">
-              <button
-                type="button"
-                className="x-知识集合片"
-                data-选={集合筛选 === '全部' ? '是' : '否'}
-                onClick={() => 设集合筛选('全部')}
-              >
-                全部 <span>{知识库.length}</span>
-              </button>
-              {集合们.map((项) => (
-                <button
-                  key={项.name}
-                  type="button"
-                  className="x-知识集合片"
-                  data-选={集合筛选 === 项.name ? '是' : '否'}
-                  onClick={() => 设集合筛选(项.name)}
-                >
-                  {项.name} <span>{项.文档数}</span>
-                </button>
-              ))}
-            </div>
-            <div className="x-知识集合新建">
-              <input
-                className="x-输入小 x-设置输入"
-                value={新集合名}
-                placeholder="新建集合名称"
-                maxLength={80}
-                onChange={(事件) => 设新集合名(事件.target.value)}
-                onKeyDown={(事件) => {
-                  if (事件.key === 'Enter') void 建集合()
-                }}
-              />
-              <button type="button" className="x-按钮 x-小钮" onClick={() => void 建集合()}>
-                ＋ 新建集合
-              </button>
-              {集合筛选 !== '全部' && 集合筛选 !== '默认' ? (
-                <button
-                  type="button"
-                  className="x-小钮"
-                  onClick={async () => {
-                    if (!window.confirm(`删除集合「${集合筛选}」？其中的文档会移动到「默认」集合。`)) return
-                    try {
-                      const 移动 = await 桥.知识库.删除集合(集合筛选)
-                      if (设.知识库集合 === 集合筛选) await 属性.保存({ 知识库集合: '全部' })
-                      设集合筛选('全部')
-                      await 刷新知识库()
-                      属性.提示('成功', `已删除集合；${移动} 个片段移回默认集合`)
-                    } catch (错误) {
-                      属性.提示('错误', 错误文本(错误))
-                    }
-                  }}
-                >
-                  删除集合
-                </button>
-              ) : null}
-            </div>
-          </div>
-        )}
-        {知识载入 ? null : 显示知识.length === 0 ? (
-          <div className="x-设置空">
-            {知识库.length === 0
-              ? '还没有索引文档。支持 Markdown、TXT、PDF 等文本文件。'
-              : `集合「${集合筛选}」里还没有文档。切换集合，或把文档移动到该集合。`}
-          </div>
-        ) : (
-          <div className="x-知识列表">
-            {显示知识.map((项) => (
-              <div key={项.title} className="x-知识行">
-                <div>
-                  <span className="x-设置行标题">{项.title}</span>
-                  <span className="x-设置行说明">
-                    {项.source || '本机文件'} · {项.块数 ?? 0} 个片段
-                    <span className="x-知识集合徽">{项.collection}</span>
-                  </span>
-                </div>
-                <div className="x-知识行操作">
-                  <select
-                    className="x-输入小"
-                    value={项.collection}
-                    title="移动到其他集合"
-                    onChange={async (事件) => {
-                      try {
-                        await 桥.知识库.设文档集合(项.title, 事件.target.value)
-                        await 刷新知识库()
-                        属性.提示('成功', `已移动到「${事件.target.value}」`)
-                      } catch (错误) {
-                        属性.提示('错误', 错误文本(错误))
-                      }
-                    }}
-                  >
-                    {集合们.map((集) => (
-                      <option key={集.name} value={集.name}>{集.name}</option>
-                    ))}
-                  </select>
-                  <button type="button" className="x-小钮" onClick={async () => {
-                    try {
-                      await 桥.知识库.删除(项.title)
-                      await 刷新知识库()
-                      属性.提示('成功', '已删除该知识文档')
-                    } catch (错误) {
-                      属性.提示('错误', 错误文本(错误))
-                    }
-                  }}>删除</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="x-知识召回">
-          <div className="x-设置分节">召回测试</div>
-          <div className="x-设置行说明">按当前“对话召回范围”输入一个问题，检查该范围会召回哪些片段，以及排在最前的是否真的是你要的内容。</div>
-          <div className="x-知识召回条">
-            <input
-              className="x-输入小 x-设置输入"
-              value={召回词}
-              placeholder="例如：项目验收标准"
-              onChange={(事件) => 设召回词(事件.target.value)}
-              onKeyDown={(事件) => {
-                if (事件.key === 'Enter') void 跑召回()
-              }}
-            />
-            <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={召回中} onClick={() => void 跑召回()}>
-              {召回中 ? '召回中…' : '测试召回'}
-            </button>
-          </div>
-          {召回果 === null ? null : 召回果.length === 0 ? (
-            <div className="x-设置空">没有召回片段。检查索引是否为空，或换一个更贴近原文的关键词。</div>
-          ) : (
-            <div className="x-知识召回果">
-              {召回果.map((项, 序) => (
-                <div key={`${项.id}_${序}`} className="x-知识召回项">
-                  <div className="x-知识召回头">
-                    <span className="x-知识召回名">{项.title || '未命名文档'}</span>
-                    <span className="x-知识召回分">相关度 {Number(项.score || 0).toFixed(2)}</span>
-                  </div>
-                  <div className="x-知识召回文">{项.content.slice(0, 220)}{项.content.length > 220 ? '…' : ''}</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </卡>
+
     </>
   )
 }
@@ -2872,19 +1946,15 @@ const 设置索引: { 名: string; 页: 设置页; 子?: 设置子页; 关键词
   { 名: '智能体步数与预算', 页: '智能体', 关键词: '智能体 agent 步数 token 分钟' },
   { 名: '工具权限与询问级别', 页: '智能体', 关键词: '权限 确认 询问 授权' },
   { 名: 'MCP 主机', 页: '智能体', 关键词: 'mcp 服务器 工具' },
-  { 名: '文生图', 页: '能力中心', 关键词: '文生图 图像 绘图 seedream' },
-  { 名: '专家与个性', 页: '能力中心', 关键词: '专家 个性 提示词 角色' },
-  { 名: '技能市场', 页: '能力中心', 关键词: '技能市场 clawhub 安装 下载' },
-  { 名: '连接器', 页: '能力中心', 子: '连接器', 关键词: '连接器 rss webdav caldav imap smtp 邮箱 日历 网盘 http 同步' },
   { 名: '启动阶段与自有网关', 页: '运行环境', 关键词: '启动 网关 gateway 自启 自动重启' },
   { 名: '语音转写与 Whisper', 页: '运行环境', 关键词: '语音 whisper 安装 模型 录音' },
   { 名: '定时与常驻执行器', 页: '运行环境', 关键词: '定时 任务 常驻 后台 执行器 调度' },
   { 名: '命令沙箱状态', 页: '运行环境', 关键词: '沙箱 启动器 最近命令 隔离' },
   { 名: '内置浏览器', 页: '运行环境', 关键词: '浏览器 网页 独立会话' },
   { 名: '模型库与自定义模型', 页: '模型', 关键词: '模型 api key 供应商 接口' },
+  { 名: '文生图端点', 页: '模型', 关键词: '文生图 图像 绘图 seedream' },
   { 名: '上下文与折叠', 页: '模型', 关键词: '上下文 token 折叠 缓存' },
   { 名: '数据目录与备份', 页: '数据管理', 关键词: '数据 目录 备份 导出 诊断' },
-  { 名: '本地知识库', 页: '数据管理', 关键词: '知识库 索引 文档' },
   { 名: '程序版本与更新', 页: '数据管理', 子: '应用', 关键词: '版本 更新 安装包' },
   { 名: '桌面伙伴', 页: '数据管理', 子: '应用', 关键词: '桌宠 桌面伙伴 悬浮窗' },
   { 名: '沙盒与安全策略', 页: '智能体', 子: '安全', 关键词: '沙盒 安全 剪贴板 网络 隔离' },
@@ -3164,8 +2234,6 @@ export function 设置窗口(属性: {
         return <记忆页 {...公共} />
       case '智能体':
         return 带子签(当前子() === '安全' ? <安全页 {...公共} 权限项={权限项} 刷新权限={刷新权限} /> : <智能体页 {...公共} />)
-      case '能力中心':
-        return 带子签(当前子() === '连接器' ? <连接器页 /> : <能力页 {...公共} />)
       case '运行环境':
         return <运行环境页 {...公共} />
       case '模型':
@@ -3279,5 +2347,3 @@ export function 设置窗口(属性: {
     </div>
   )
 }
-
-
