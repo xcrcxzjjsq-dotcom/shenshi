@@ -1930,7 +1930,7 @@ function 运行环境页(属性: 页面属性) {
 
 /* ------------------------------ 设置索引 ------------------------------ */
 
-const 设置索引: { 名: string; 页: 设置页; 子?: 设置子页; 关键词: string }[] = [
+export const 设置索引: { 名: string; 页: 设置页; 子?: 设置子页; 关键词: string }[] = [
   { 名: '字体大小', 页: '通用', 关键词: '字号 缩放 字体' },
   { 名: '锁屏运行', 页: '通用', 关键词: '锁屏 锁定 后台' },
   { 名: '防止系统休眠', 页: '通用', 关键词: '休眠 睡眠 显示器' },
@@ -1974,7 +1974,6 @@ export function 设置窗口(属性: {
   const 初始 = 解析设置页(属性.初始页) || { 页: '通用' as 设置页 }
   const [页, 设页] = useState<设置页>(初始.页)
   const [子页们, 设子页们] = useState<Partial<Record<设置页, 设置子页>>>(初始.子 ? { [初始.页]: 初始.子 } : {})
-  const [搜索, 设搜索] = useState('')
   const [设置值, 设设置值] = useState<应用设置 | null>(null)
   const [模型概览, 设模型概览] = useState<模型库概览 | null>(null)
   const [本地概览, 设本地概览] = useState<本地模型概览 | null>(null)
@@ -2081,13 +2080,8 @@ export function 设置窗口(属性: {
       }
     }
     window.addEventListener('keydown', 键盘, true)
-    const 定时 = window.requestAnimationFrame(() => {
-      const 搜索框 = 抽屉引用.current?.querySelector<HTMLInputElement>('.x-设置搜索 input')
-      搜索框?.focus()
-    })
     return () => {
       window.removeEventListener('keydown', 键盘, true)
-      window.cancelAnimationFrame(定时)
       // 点击遮罩时浏览器会在 click 之后把焦点落回 body，延后一帧再还给触发按钮
       window.requestAnimationFrame(() => {
         if (前焦点.current?.isConnected) 前焦点.current.focus()
@@ -2166,11 +2160,6 @@ export function 设置窗口(属性: {
       设提示({ 类型: '错误', 文本: 错误文本(错误) })
     }
   }
-
-  const 搜索词 = 搜索.trim().toLowerCase()
-  const 搜索结果 = 搜索词
-    ? 设置索引.filter((项) => `${项.名} ${项.页} ${项.关键词}`.toLowerCase().includes(搜索词))
-    : []
 
   const 跳页 = (名: string) => {
     const 目标 = 解析设置页(名)
@@ -2273,63 +2262,27 @@ export function 设置窗口(属性: {
           <div className="x-设置侧头">
             <span className="x-设置侧标">设置</span>
           </div>
-          <div className="x-设置搜索">
-            <span className="x-设置搜索图" aria-hidden="true">⌕</span>
-            <input
-              value={搜索}
-              placeholder="搜索设置项"
-              aria-label="搜索设置项"
-              onChange={(事件) => 设搜索(事件.target.value)}
-            />
-            {搜索 ? <button type="button" className="x-设置搜索清" onClick={() => 设搜索('')}>✕</button> : null}
-          </div>
 
-          {搜索词 ? (
-            <div className="x-设置搜索结果">
-              <span className="x-设置搜索标">找到 {搜索结果.length} 项</span>
-              {搜索结果.length === 0 ? (
-                <div className="x-设置空">没有匹配的设置项</div>
-              ) : (
-                搜索结果.map((项) => (
-                  <button
-                    key={`${项.页}-${项.名}`}
-                    type="button"
-                    className="x-设置搜索项"
-                    onClick={() => {
-                      跳页(项.子 ? `${项.页}:${项.子}` : 项.页)
-                      设搜索('')
-                    }}
-                  >
-                    <span>{项.名}</span>
-                    <span>{项.页}</span>
-                  </button>
-                ))
-              )}
-            </div>
-          ) : (
-            <>
-              {组顺序.map((组) => (
-                <div key={组} className="x-设置组">
-                  <span className="x-设置组名">{组}</span>
-                  {导航项们.filter((项) => 项.组 === 组).map((项) => (
-                    <button
-                      key={项.id}
-                      type="button"
-                      className="x-设置导航项"
-                      data-选={页 === 项.id ? '是' : '否'}
-                      onClick={() => 跳页(项.id)}
-                    >
-                      <span className="x-设置导航点" />
-                      <span className="x-设置导航文案">
-                        <b>{项.id}</b>
-                        <small>{项.说明}</small>
-                      </span>
-                    </button>
-                  ))}
-                </div>
+          {组顺序.map((组) => (
+            <div key={组} className="x-设置组">
+              <span className="x-设置组名">{组}</span>
+              {导航项们.filter((项) => 项.组 === 组).map((项) => (
+                <button
+                  key={项.id}
+                  type="button"
+                  className="x-设置导航项"
+                  data-选={页 === 项.id ? '是' : '否'}
+                  onClick={() => 跳页(项.id)}
+                >
+                  <span className="x-设置导航点" />
+                  <span className="x-设置导航文案">
+                    <b>{项.id}</b>
+                    <small>{项.说明}</small>
+                  </span>
+                </button>
               ))}
-            </>
-          )}
+            </div>
+          ))}
         </aside>
 
         <main className="x-设置主">

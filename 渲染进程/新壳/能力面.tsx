@@ -4,7 +4,7 @@
  * 专家团、专家个性、技能和连接器的全部管理都在这里完成；
  * 设置只保留全局偏好，不再作为能力管理的跳板。
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type {
   专家团信息,
   专家个性信息,
@@ -41,12 +41,10 @@ export function 能力面(属性: {
   const [连接器们, 设连接器们] = useState<连接器信息[]>([])
   const [市场们, 设市场们] = useState<外部市场配置[]>([])
   const [市场条目, 设市场条目] = useState<技能市场条目[]>([])
-  const [关键词, 设关键词] = useState('')
   const [载入, 设载入] = useState(true)
   const [提示, 设提示] = useState('')
   const [切换中, 设切换中] = useState('')
   const [搜索中, 设搜索中] = useState(false)
-  const 市场输入 = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     设页签(属性.初始页签 || '专家团')
@@ -106,7 +104,7 @@ export function 能力面(属性: {
   }
 
   const 技能市场 = 市场们.find((项) => 项.内容类型 === '技能')
-  const 搜索技能 = async () => {
+  const 搜索技能 = async (词 = '') => {
     if (!技能市场) {
       设提示('还没有技能市场，暂时只能使用本机已安装技能。')
       return
@@ -114,16 +112,20 @@ export function 能力面(属性: {
     设搜索中(true)
     设提示('')
     try {
-      const 结果 = await 桥.市场.技能搜索(技能市场.id, 关键词.trim())
+      const 结果 = await 桥.市场.技能搜索(技能市场.id, 词.trim())
       设市场条目(结果.条目)
       if (结果.说明) 设提示(结果.说明)
-      if (结果.条目.length === 0) 设提示('没有找到匹配的技能。')
+      else if (结果.条目.length === 0) 设提示('技能市场暂时没有返回条目。')
     } catch (错误) {
-      设提示(`搜索技能失败：${错误文本(错误)}`)
+      设提示(`读取技能市场失败：${错误文本(错误)}`)
     } finally {
       设搜索中(false)
     }
   }
+
+  useEffect(() => {
+    if (技能市场 && 页签 === '技能' && 市场条目.length === 0) void 搜索技能('')
+  }, [技能市场?.id, 页签])
 
   const 安装技能 = async (项: 技能市场条目) => {
     设提示('')
@@ -136,16 +138,9 @@ export function 能力面(属性: {
     }
   }
 
-  const 主操作 = 页签 === '专家团' ? '新建/管理团队' : 页签 === '技能' ? '安装技能' : ''
+  const 主操作 = 页签 === '专家团' ? '新建/管理团队' : ''
   const 执行主操作 = () => {
-    if (页签 === '专家团') {
-      属性.on进入专家团()
-      return
-    }
-    if (页签 === '技能') {
-      市场输入.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-      市场输入.current?.focus()
-    }
+    if (页签 === '专家团') 属性.on进入专家团()
   }
 
   return (
@@ -239,7 +234,7 @@ export function 能力面(属性: {
               <div className="x-资源空">
                 <strong>还没有技能</strong>
                 <span>技能是可以被模型按需载入的方法包；安装后会直接出现在这里，可随时开关。</span>
-                <button type="button" className="x-资源主钮" onClick={() => { 市场输入.current?.focus(); 市场输入.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }}>去安装</button>
+                <button type="button" className="x-资源主钮" onClick={() => document.querySelector('.x-能力市场')?.scrollIntoView({ block: 'center', behavior: 'smooth' })}>看热门技能</button>
               </div>
             ) : (
               技能们.map((技能) => (
@@ -271,20 +266,13 @@ export function 能力面(属性: {
                 <span>{技能市场 ? `${技能市场.名称} · 安装后默认停用，可在上方卡片启用` : '还没有配置技能市场，本机技能仍可直接使用'}</span>
               </div>
               <div className="x-能力市场搜">
-                <input
-                  ref={市场输入}
-                  value={关键词}
-                  placeholder="搜索技能，留空看热门"
-                  onChange={(事件) => 设关键词(事件.target.value)}
-                  onKeyDown={(事件) => { if (事件.key === 'Enter') void 搜索技能() }}
-                />
-                <button type="button" className="x-资源次钮" disabled={搜索中} onClick={() => void 搜索技能()}>
-                  {搜索中 ? '搜索中…' : '搜索'}
+                <button type="button" className="x-资源次钮" disabled={搜索中} onClick={() => void 搜索技能('')}>
+                  {搜索中 ? '读取中…' : '刷新热门'}
                 </button>
               </div>
             </div>
             {市场条目.length === 0 ? (
-              <div className="x-能力市场空">输入关键词后搜索，安装的技能会出现在上方技能卡片里。</div>
+              <div className="x-能力市场空">技能市场会在这里列出热门条目，安装后出现在上方技能卡片里。</div>
             ) : (
               <div className="x-能力市场列">
                 {市场条目.map((项) => (

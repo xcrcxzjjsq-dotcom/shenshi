@@ -120,7 +120,6 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   const [工具们, 设工具们] = useState<专家工具项[]>([])
   const [累计们, 设累计们] = useState<专家团累计用量[]>([])
   const [选中id, 设选中id] = useState('')
-  const [关键词, 设关键词] = useState('')
   const [状态筛, 设状态筛] = useState<状态筛>('全部')
   const [载入, 设载入] = useState(true)
   const [提示, 设提示] = useState('')
@@ -296,15 +295,6 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
     }
     return { 人数, 项数, 候选: 候选.length }
   }
-
-  const 过滤团队 = useMemo(() => {
-    const 词 = 关键词.trim().toLowerCase()
-    if (!词) return 团队们
-    return 团队们.filter((团队) => {
-      const 成员文 = [团队.团长id, ...团队.成员ids, ...团队.替补ids].map(专家名).join(' ')
-      return `${团队.名称}${团队.描述}${成员文}`.toLowerCase().includes(词)
-    })
-  }, [团队们, 专家们, 关键词])
 
   const 选中团队 = 团队们.find((项) => 项.id === 选中id) || null
   const 选中累计 = 累计们.find((项) => 项.团队id === 选中id)
@@ -545,13 +535,6 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
       </header>
 
       <div className="x-ExpertHubBar">
-        <input
-          className="x-ExpertHubSearch"
-          value={关键词}
-          onChange={(事件) => 设关键词(事件.target.value)}
-          placeholder="搜索团队、描述或成员"
-          aria-label="搜索专家团"
-        />
         <span className="x-ExpertHubBarNote">团队、Token 与只读工具都在本页编辑；保存后可直接发起一轮。</span>
         <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新()}>刷新</button>
         <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建团队</button>
@@ -572,12 +555,10 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
           <span>还没有专家团。点「新建团队」，选团长和成员；保存后就能直接发起一轮。</span>
           <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建团队</button>
         </div>
-      ) : 过滤团队.length === 0 ? (
-        <div className="x-ExpertHubEmpty">没有匹配的团队。换一个关键词试试。</div>
       ) : (
         <div className="x-ExpertHubBody">
           <aside className="x-ExpertHubList">
-            {过滤团队.map((团队) => {
+            {团队们.map((团队) => {
               const 最近 = 最近记录(团队.id)
               return (
                 <button

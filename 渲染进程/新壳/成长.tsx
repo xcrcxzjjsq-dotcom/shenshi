@@ -471,7 +471,6 @@ export function 任务运行页(属性: { on变更?: () => void }) {
   const [提示, 设提示] = useState('')
   const [忙, 设忙] = useState('')
   const [筛选, 设筛选] = useState<'全部' | '成功' | '失败' | '运行中'>('全部')
-  const [词, 设词] = useState('')
 
   const 刷新 = async () => {
     try {
@@ -518,12 +517,7 @@ export function 任务运行页(属性: { on变更?: () => void }) {
     }
   }
 
-  const 显示 = useMemo(() => {
-    const 按态 = 筛选 === '全部' ? 任务们 : 任务们.filter((项) => 状态文案(项.status) === 筛选)
-    const 键 = 词.trim().toLowerCase()
-    if (!键) return 按态
-    return 按态.filter((项) => `${项.conversationTitle}${项.goal}${项.summary}${项.model}${状态文案(项.status)}`.toLowerCase().includes(键))
-  }, [任务们, 筛选, 词])
+  const 显示 = 筛选 === '全部' ? 任务们 : 任务们.filter((项) => 状态文案(项.status) === 筛选)
 
   return (
     <div className="x-成长页">
@@ -540,12 +534,6 @@ export function 任务运行页(属性: { on变更?: () => void }) {
           </button>
         ))}
         <span className="x-小字">最近 {任务们.length} 条</span>
-        <input
-          className="x-输入小"
-          value={词}
-          onChange={(事件) => 设词(事件.target.value)}
-          placeholder="搜索任务标题、目标、模型"
-        />
       </div>
 
       {提示 ? <div className="x-成长提示">{提示}</div> : null}

@@ -5,7 +5,6 @@ import type {
   编码工作区概览,
   编码文件条目,
   编码文件内容,
-  编码搜索命中,
   编码Git状态,
   编码Git变更,
   编码Git差异,
@@ -121,7 +120,7 @@ function 状态类(状态: string): string {
   return '中'
 }
 
-export function 编码面() {
+export function 编码面(属性?: { 定位文件?: { 路径: string; 键: number } }) {
   const [概览, 设概览] = useState<编码工作区概览 | null>(null)
   const [概览加载, 设概览加载] = useState(true)
   const [当前文件, 设当前文件] = useState<编码文件内容 | null>(null)
@@ -129,9 +128,6 @@ export function 编码面() {
   const [已保存内容, 设已保存内容] = useState('')
   const [文件加载, 设文件加载] = useState(false)
   const [树版本, 设树版本] = useState(0)
-  const [搜索词, 设搜索词] = useState('')
-  const [搜索结果, 设搜索结果] = useState<编码搜索命中[]>([])
-  const [搜索中, 设搜索中] = useState(false)
   const [Git, 设Git] = useState<编码Git状态 | null>(null)
   const [Git错误, 设Git错误] = useState('')
   const [分支们, 设分支们] = useState<编码Git分支列表 | null>(null)
@@ -263,6 +259,11 @@ export function 编码面() {
   }, [])
 
   useEffect(() => {
+    const 目标 = 属性?.定位文件
+    if (目标?.键 && 目标.路径) void 载入文件(目标.路径)
+  }, [属性?.定位文件?.键])
+
+  useEffect(() => {
     if (概览?.已选择) void 刷新Git(概览)
   }, [概览?.根目录, 概览?.已选择])
 
@@ -375,23 +376,6 @@ export function 编码面() {
       报错(错误值)
     } finally {
       设忙('')
-    }
-  }
-
-  async function 搜索() {
-    const 词 = 搜索词.trim()
-    if (!词) {
-      设搜索结果([])
-      return
-    }
-    设搜索中(true)
-    try {
-      const 结果 = await 桥.编码.搜索(词, '', 100)
-      设搜索结果(结果)
-    } catch (错误值) {
-      报错(错误值)
-    } finally {
-      设搜索中(false)
     }
   }
 
@@ -571,7 +555,7 @@ export function 编码面() {
       {!概览?.已选择 ? (
         <div className="x-编码空">
           <div className="x-编码空题">选择一个本地文件夹开始</div>
-          <p className="x-小字">文件树、文本编辑、全文搜索和 Git 暂存/提交都会在这个工作区里完成。不会自动修改工作区外的文件。</p>
+          <p className="x-小字">文件树、文本编辑和 Git 暂存/提交都在这个工作区完成；全文查找用左上角全局搜索。不会自动修改工作区外的文件。</p>
           <button type="button" className="x-按钮" data-主="是" onClick={() => void 选择目录()}>
             选择编码工作区
           </button>
@@ -610,59 +594,16 @@ export function 编码面() {
               </div>
             ) : null}
 
-            <div className="x-编码树搜索">
-              <input
-                className="x-输入小"
-                value={搜索词}
-                onChange={(事件) => 设搜索词(事件.target.value)}
-                placeholder="搜索内容…"
-                aria-label="搜索工作区内容"
-                onKeyDown={(事件) => {
-                  if (事件.key === 'Enter') void 搜索()
-                  if (事件.key === 'Escape') {
-                    设搜索词('')
-                    设搜索结果([])
-                  }
-                }}
+            <div className="x-编码树列表 x-滚动" aria-label="文件树">
+              <文件树节点
+                key={树版本}
+                条目们={概览.条目}
+                层级={0}
+                on文件={选文件}
+                on错误={报错}
               />
-              <button type="button" className="x-小按钮" onClick={() => void 搜索()} disabled={搜索中}>
-                {搜索中 ? '…' : '搜'}
-              </button>
+              {!概览.条目.length ? <div className="x-编码树空">这个文件夹是空的</div> : null}
             </div>
-
-            {搜索词.trim() ? (
-              <div className="x-编码搜索结果 x-滚动" aria-label="搜索结果">
-                {搜索结果.length ? (
-                  搜索结果.map((项) => (
-                    <button
-                      key={`${项.相对路径}:${项.行号}:${项.内容}`}
-                      type="button"
-                      className="x-编码搜索行"
-                      onClick={() => void 载入文件(项.相对路径)}
-                      title={项.相对路径}
-                    >
-                      <span className="x-编码搜索路径">
-                        {项.相对路径}:{项.行号}
-                      </span>
-                      <span className="x-编码搜索内容">{项.内容}</span>
-                    </button>
-                  ))
-                ) : (
-                  <div className="x-编码树空">{搜索中 ? '搜索中…' : '没有命中'}</div>
-                )}
-              </div>
-            ) : (
-              <div className="x-编码树列表 x-滚动" aria-label="文件树">
-                <文件树节点
-                  key={树版本}
-                  条目们={概览.条目}
-                  层级={0}
-                  on文件={选文件}
-                  on错误={报错}
-                />
-                {!概览.条目.length ? <div className="x-编码树空">这个文件夹是空的</div> : null}
-              </div>
-            )}
           </aside>
 
           <main className="x-编码主">

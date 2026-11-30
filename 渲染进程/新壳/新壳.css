@@ -143,13 +143,6 @@ a:focus-visible,
   border-right: 1px solid var(--x-线);
 }
 
-.x-品牌 {
-  padding: 0 10px 16px;
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
 .x-导航 {
   display: flex;
   flex-direction: column;
@@ -5669,22 +5662,6 @@ body {
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06), 18px 0 50px rgba(0, 0, 0, 0.2);
 }
 
-.x-品牌 {
-  padding: 0 10px 20px;
-  font-size: 21px;
-  font-weight: 720;
-  letter-spacing: 0.05em;
-  background: linear-gradient(120deg, var(--x-字) 18%, var(--x-主) 82%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  transition: letter-spacing 320ms ease;
-}
-
-.x-品牌:hover {
-  letter-spacing: 0.11em;
-}
-
 .x-导航 {
   gap: 4px;
 }
@@ -5779,7 +5756,7 @@ body {
   flex-direction: column;
   border: 1px solid var(--x-线);
   border-radius: 16px;
-  background: color-mix(in srgb, var(--x-面) 94%, transparent);
+  background: var(--x-面);
   box-shadow: 0 18px 54px rgba(15, 28, 24, 0.2);
   backdrop-filter: blur(18px) saturate(1.2);
   overflow: hidden;
@@ -11772,4 +11749,362 @@ body {
 /* 1.8.6 能力页去掉顶部标题，直接从页签开始 */
 .x-能力页 .x-资源工具条 {
   padding-top: 0;
+}
+
+/* ================= 1.8.7 侧栏全局搜索 ================= */
+
+.x-会话筛行 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 8px;
+}
+
+.x-全局搜索壳 {
+  position: relative;
+  z-index: 60;
+  margin: 0 2px 12px;
+}
+
+.x-全局搜索 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--x-面) 76%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 1px 2px rgba(24, 42, 35, 0.05);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+:root[data-主题='深色'] .x-全局搜索 {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+.x-全局搜索:focus-within,
+.x-全局搜索[data-开='是'] {
+  border-color: color-mix(in srgb, var(--x-主) 56%, var(--x-线));
+  background: var(--x-面);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--x-主) 16%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+
+.x-全局搜索图 {
+  flex: 0 0 auto;
+  color: var(--x-次);
+  font-size: 15px;
+  line-height: 1;
+  transform: translateY(-1px);
+}
+
+.x-全局搜索 input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--x-字);
+  font-size: 12px;
+  line-height: 32px;
+}
+
+.x-全局搜索 input::placeholder {
+  color: var(--x-次);
+}
+
+.x-全局搜索键 {
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  border: 1px solid var(--x-线);
+  border-radius: 5px;
+  background: var(--x-块);
+  color: var(--x-次);
+  font-size: 9px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.x-全局搜索清 {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--x-块);
+  color: var(--x-次);
+  font-size: 10px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.x-全局搜索清:hover {
+  background: color-mix(in srgb, var(--x-主) 16%, var(--x-块));
+  color: var(--x-字);
+}
+
+.x-全局搜索面板 {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  width: 380px;
+  max-width: min(380px, calc(100vw - 240px));
+  max-height: min(520px, calc(100vh - 120px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--x-线);
+  border-radius: 14px;
+  background: #f5f9f6;
+  box-shadow: 0 18px 48px rgba(18, 32, 27, 0.16), 0 2px 8px rgba(18, 32, 27, 0.08);
+  backdrop-filter: blur(18px) saturate(1.2);
+  animation: x-全局搜索落 160ms ease both;
+}
+
+:root[data-主题='深色'] .x-全局搜索面板 {
+  background: #1a201d;
+}
+
+@keyframes x-全局搜索落 {
+  from { opacity: 0; transform: translateY(-4px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+
+.x-全局搜索头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--x-线);
+  color: var(--x-次);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.x-全局搜索错 {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--x-线);
+  color: #b6483f;
+  font-size: 11px;
+}
+
+.x-全局搜索初始 {
+  overflow: auto;
+  padding: 10px 10px 12px;
+}
+
+.x-全局搜索段题 {
+  padding: 2px 4px 6px;
+  color: var(--x-次);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.x-全局搜索快捷 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.x-全局搜索快捷项 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--x-块);
+  color: var(--x-字);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.x-全局搜索快捷项:hover {
+  border-color: color-mix(in srgb, var(--x-主) 36%, var(--x-线));
+  background: color-mix(in srgb, var(--x-主) 9%, var(--x-块));
+}
+
+.x-全局搜索快捷项 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-全局搜索最近 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.x-全局搜索最近 button {
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.x-全局搜索最近 button:hover {
+  border-color: color-mix(in srgb, var(--x-主) 40%, var(--x-线));
+  color: var(--x-字);
+}
+
+.x-全局搜索提示 {
+  padding: 8px 4px 0;
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-全局搜索空 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 14px;
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-全局搜索脉冲 {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--x-主);
+  animation: x-全局搜索呼 1s ease-in-out infinite;
+}
+
+@keyframes x-全局搜索呼 {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+.x-全局搜索组列 {
+  overflow: auto;
+  padding: 4px 6px 8px;
+}
+
+.x-全局搜索组 {
+  padding: 4px 0;
+}
+
+.x-全局搜索组头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 8px 3px;
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-全局搜索行 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--x-字);
+  text-align: left;
+  cursor: pointer;
+}
+
+.x-全局搜索行:hover,
+.x-全局搜索行[data-选='是'] {
+  background: color-mix(in srgb, var(--x-主) 12%, var(--x-面));
+}
+
+.x-全局搜索标 {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--x-主) 14%, var(--x-块));
+  color: color-mix(in srgb, var(--x-主) 72%, var(--x-字));
+  font-size: 10px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.x-全局搜索文 {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.x-全局搜索文 b {
+  overflow: hidden;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-全局搜索文 small {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-全局搜索文 mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--x-主) 28%, transparent);
+  color: inherit;
+}
+
+.x-全局搜索去 {
+  flex: 0 0 auto;
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+@media (max-width: 940px) {
+  .x-全局搜索键 { display: none; }
+  .x-全局搜索面板 { width: 330px; max-width: calc(100vw - 200px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .x-全局搜索面板, .x-全局搜索脉冲 { animation: none; }
+}
+
+@media (min-width: 941px) {
+  .x-轨 {
+    width: 208px;
+    flex-basis: 208px;
+  }
+}
+
+.x-轨 {
+  z-index: 20;
+}
+
+
+
+.x-定位高亮 {
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--x-主) 22%, transparent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--x-主) 38%, transparent);
+  animation: x-定位高亮 1.8s ease both;
+}
+
+@keyframes x-定位高亮 {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--x-主) 50%, transparent); }
+  35% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--x-主) 34%, transparent); }
+  100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--x-主) 0%, transparent); }
 }

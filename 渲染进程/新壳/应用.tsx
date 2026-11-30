@@ -35,13 +35,14 @@ import { 模型快速选择 } from './模型配置'
 import './新壳.css'
 import { 画布 } from './画布'
 import { 编码面 } from './编码'
-import { 工作台面 } from './工作台'
+import { 工作台面, type 任务页 } from './工作台'
 import { 专家团面 } from './专家团页'
-import { 能力面, 知识面, 自动化面 } from './资源页'
+import { 能力面, 知识面, 自动化面, type 知识页签 } from './资源页'
 import type { 能力页签 } from './能力面'
 import { 结果区 } from './结果区'
 import { 液态光景, 启用液态光景 } from './液态玻璃'
 import { 设置窗口 } from './设置窗口'
+import { 全局搜索, type 全局搜索目标 } from './全局搜索'
 
 type 面 = '对话' | '工作台' | '专家团' | '能力' | '知识' | '编码'
 
@@ -193,7 +194,6 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   const [任务模板们, 设任务模板们] = useState<任务模板[]>([])
   const [场景, 设场景] = useState('全部')
   const [项目们, 设项目们] = useState<项目[]>([])
-  const [会话搜索, 设会话搜索] = useState('')
   const [新空间开, 设新空间开] = useState(false)
   const [新空间名, 设新空间名] = useState('')
   const [技能们, 设技能们] = useState<技能信息[]>([])
@@ -675,7 +675,6 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   }, [任务总览])
 
   const 过滤会话 = useMemo(() => {
-    const 词 = 会话搜索.trim().toLowerCase()
     const 现在 = Date.now()
     const 今天零点 = new Date()
     今天零点.setHours(0, 0, 0, 0)
@@ -685,7 +684,6 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
       筛时间 === '最近 30 天' ? 现在 - 30 * 24 * 60 * 60 * 1000 :
       0
     return 会话列表.filter((项) => {
-      if (词 && !`${项.title} ${项.preview || ''} ${项.tags || ''}`.toLowerCase().includes(词)) return false
       if (时间起点 && 项.updatedAt < 时间起点) return false
       if (筛状态 === '全部状态') return true
       const 任务态 = 任务状态映射.get(项.id) || ''
@@ -694,7 +692,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
       if (筛状态 === '失败') return 任务态 === '失败' || 任务态 === '已停止'
       return 任务态 === '等待输入' || 任务态 === '规划中'
     })
-  }, [会话列表, 会话搜索, 筛状态, 筛时间, 任务状态映射])
+  }, [会话列表, 筛状态, 筛时间, 任务状态映射])
 
   const 筛选启用 = 筛状态 !== '全部状态' || 筛时间 !== '全部时间'
 
@@ -1150,10 +1148,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
 
   const 全选任务 = 过滤会话.length > 0 && 过滤会话.every((项) => 选中任务.has(项.id))
   const 菜单任务 = 任务菜单 ? 会话列表.find((项) => 项.id === 任务菜单.id) || null : null
-  const 归档显示 = 归档会话.filter((项) => {
-    if (!会话搜索.trim()) return true
-    return 项.title.toLowerCase().includes(会话搜索.trim().toLowerCase())
-  })
+  const 归档显示 = 归档会话
 
   return (
     <div className="x-对话">
@@ -1190,18 +1185,8 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
             </button>
           </div>
         </div>
-        <div className="x-会话搜">
-          <span aria-hidden="true">⌕</span>
-          <input
-            value={会话搜索}
-            onChange={(事件) => {
-              设会话搜索(事件.target.value)
-              设任务展开(false)
-            }}
-            placeholder="搜索任务、预览或标签"
-            aria-label="搜索任务"
-          />
-          {会话搜索 ? <button type="button" onClick={() => 设会话搜索('')} aria-label="清空搜索">×</button> : null}
+        <div className="x-会话筛行">
+          <span className="x-小字">全部任务按最近活动排序</span>
           <button
             type="button"
             className="x-筛选钮"
@@ -1347,13 +1332,12 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
           {会话分组.length === 0 ? (
             <div className="x-任务空搜">
               <span>没有匹配的任务</span>
-              {筛选启用 || 会话搜索 ? (
+              {筛选启用 ? (
                 <button
                   type="button"
                   onClick={() => {
                     设筛状态('全部状态')
                     设筛时间('全部时间')
-                    设会话搜索('')
                   }}
                 >
                   清空条件
@@ -1385,7 +1369,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
                   </div>
                 ))
               ) : (
-                <div className="x-归档空">{会话搜索 ? '没有匹配的已归档任务' : '归档箱是空的'}</div>
+                <div className="x-归档空">归档箱是空的</div>
               )}
             </div>
           ) : null}
@@ -2136,7 +2120,6 @@ function 悬赏面(属性?: { 嵌入?: boolean }) {
   const [驳回词, 设驳回词] = useState('')
   const [画布开, 设画布开] = useState(false)
   const [筛态, 设筛态] = useState<'全部' | '待派单' | '执行中' | '待验收' | '已通过' | '已驳回' | '失败'>('全部')
-  const [搜词, 设搜词] = useState('')
 
   const 刷新 = async () => {
     const [悬赏列表, 运行列表, 自动状态, 修为] = await Promise.all([
@@ -2192,13 +2175,11 @@ function 悬赏面(属性?: { 嵌入?: boolean }) {
   )
 
   const 过滤单 = useMemo(() => {
-    const 词 = 搜词.trim().toLowerCase()
     return 单们.filter((项) => {
       if (筛态 !== '全部' && 项.状态 !== 筛态) return false
-      if (!词) return true
-      return `${项.标题} ${项.目标} ${项.验收标准} ${项.来源}`.toLowerCase().includes(词)
+      return true
     })
-  }, [单们, 筛态, 搜词])
+  }, [单们, 筛态])
 
   const 状态页签: Array<{ 名: typeof 筛态; 数: number }> = [
     { 名: '全部', 数: 单们.length },
@@ -2324,12 +2305,6 @@ function 悬赏面(属性?: { 嵌入?: boolean }) {
             </button>
           ))}
         </div>
-        <input
-          className="x-输入小 x-悬赏搜"
-          placeholder="搜标题、目标或验收标准"
-          value={搜词}
-          onChange={(事件) => 设搜词(事件.target.value)}
-        />
       </div>
 
       <div className="x-悬赏体 x-滚动">
@@ -2352,13 +2327,12 @@ function 悬赏面(属性?: { 嵌入?: boolean }) {
               ) : (
                 <>
                   <h3>没有匹配的悬赏单</h3>
-                  <p>当前筛选是「{筛态}」{搜词 ? `，关键词「${搜词}」` : ''}。换个条件再试，或清空筛选。</p>
+                  <p>当前筛选是「{筛态}」。换个条件再试，或清空筛选。</p>
                   <button
                     type="button"
                     className="x-按钮"
                     onClick={() => {
                       设筛态('全部')
-                      设搜词('')
                     }}
                   >
                     清空筛选
@@ -2763,6 +2737,9 @@ export function 新壳应用() {
   const [设置模型id, 设设置模型id] = useState('')
   const [设置键, 设设置键] = useState(0)
   const [能力签, 设能力签] = useState<能力页签>('专家团')
+  const [任务定位, 设任务定位] = useState<{ 页: 任务页; 词?: string; 键: number } | undefined>()
+  const [知识定位, 设知识定位] = useState<{ 页签: 知识页签; 词?: string; 键: number } | undefined>()
+  const [编码定位, 设编码定位] = useState<{ 路径: string; 键: number } | undefined>()
   const [全局队列, 设全局队列] = useState<对话队列状态>({ 运行中: [], 排队: [], 并发上限: 3, 排队上限: 20 })
   const [队列开, 设队列开] = useState(false)
   const [队列会话名, 设队列会话名] = useState<Record<string, string>>({})
@@ -2924,6 +2901,65 @@ export function 新壳应用() {
 
   const 关闭设置抽屉 = () => 设设置开(false)
 
+  const 定位到文字 = (词: string) => {
+    const 键 = 词.trim()
+    if (!键) return
+    const 节点们 = Array.from(document.querySelectorAll<HTMLElement>('.x-设置窗 *, .x-资源页 *'))
+      .filter((项) => !项.closest('.x-全局搜索') && 项.children.length === 0 && (项.textContent || '').trim().includes(键))
+    if (!节点们.length) return
+    const 目标 = 节点们
+      .sort((甲, 乙) => (甲.textContent || '').length - (乙.textContent || '').length)[0]
+    const 块 = 目标.closest<HTMLElement>('button, article, .x-设置行, .x-设置卡, .x-资源卡, .x-连接器行, li') || 目标
+    块.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    块.classList.add('x-定位高亮')
+    window.setTimeout(() => 块.classList.remove('x-定位高亮'), 1800)
+  }
+
+  const 打开全局目标 = (目标: 全局搜索目标) => {
+    if (目标.类 === '页面') {
+      if (目标.页 === '浏览器') {
+        设浏览开(true)
+        return
+      }
+      切面(目标.页)
+      return
+    }
+    if (目标.类 === '工作台') {
+      设任务定位({ 页: 目标.页, 词: 目标.词, 键: Date.now() })
+      切面('工作台')
+      return
+    }
+    if (目标.类 === '能力') {
+      设能力签(目标.页签)
+      切面('能力')
+      if (目标.词) window.setTimeout(() => 定位到文字(目标.词!), 300)
+      return
+    }
+    if (目标.类 === '知识') {
+      设知识定位({ 页签: 目标.页签, 词: 目标.词, 键: Date.now() })
+      切面('知识')
+      if (目标.词 && (目标.页签 === '记忆' || 目标.页签 === '进化')) {
+        window.setTimeout(() => 定位到文字(目标.词!), 380)
+      }
+      return
+    }
+    if (目标.类 === '设置') {
+      if (目标.模型id) 打开设置(目标.模型id)
+      else 打开设置页(目标.页)
+      if (目标.词) window.setTimeout(() => 定位到文字(目标.词!), 320)
+      return
+    }
+    if (目标.类 === '会话') {
+      设初会话(目标.id)
+      切面('对话')
+      return
+    }
+    if (目标.类 === '编码') {
+      设编码定位({ 路径: 目标.文件, 键: Date.now() })
+      切面('编码')
+    }
+  }
+
   const 设置去主页面 = (页: string) => {
     设设置开(false)
     window.setTimeout(() => void 桥.设置窗口.去主页面(页), 0)
@@ -2969,7 +3005,7 @@ export function 新壳应用() {
         </div>
       </div>
       <aside className="x-轨">
-        <div className="x-品牌">神识</div>
+        <全局搜索 on打开={打开全局目标} />
         <nav className="x-导航">
           {(['对话', '工作台', '能力', '知识', '编码'] as 面[]).map((项) => (
             <button
@@ -3094,6 +3130,7 @@ export function 新壳应用() {
         <对话面 on去设置模型={(id) => 打开设置(id)} 模型刷新键={模型刷新键} 初会话={初会话} />
       ) : 面 === '工作台' ? (
         <工作台面
+          定位={任务定位}
           on打开会话={(id) => {
             设初会话(id)
             切面('对话')
@@ -3123,13 +3160,14 @@ export function 新壳应用() {
         />
       ) : 面 === '知识' ? (
         <知识面
+          定位={知识定位}
           on打开会话={(id) => {
             设初会话(id)
             切面('对话')
           }}
         />
       ) : (
-        <编码面 />
+        <编码面 定位文件={编码定位} />
       )}
 
       {设置开 ? (
