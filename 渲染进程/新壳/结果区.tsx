@@ -57,7 +57,28 @@ function 预览文字(值: 文件预览结果 | null): string {
   return ''
 }
 
-function 内联预览({ 数据, on全屏, on系统打开 }: { 数据: 文件预览结果 | null; on全屏: () => void; on系统打开: () => void }) {
+function 预览纯文本(值: 文件预览结果 | null): string {
+  if (!值 || !值.成功) return ''
+  const 文字 = 预览文字(值)
+  if (文字) return 文字
+  if (值.类型 === '表格' && 值.表格) return 值.表格.map((行) => 行.join('\t')).join('\n')
+  if (值.类型 === '幻灯片' && 值.幻灯片) {
+    return 值.幻灯片.map((页) => `第 ${页.页码} 页\n${页.文本}`).join('\n\n')
+  }
+  return ''
+}
+
+function 内联预览({
+  数据,
+  on全屏,
+  on系统打开,
+  on复制
+}: {
+  数据: 文件预览结果 | null
+  on全屏: () => void
+  on系统打开: () => void
+  on复制: () => void
+}) {
   if (!数据) return <div className="x-结果空">选择一个产物或文件开始预览</div>
   if (!数据.成功) {
     return (
@@ -75,6 +96,9 @@ function 内联预览({ 数据, on全屏, on系统打开 }: { 数据: 文件预�
           <span className="x-小字">{数据.类型}{数据.大小 ? ` · ${大小(数据.大小)}` : ''}</span>
         </div>
         <div className="x-结果预览钮">
+          {预览纯文本(数据) ? (
+            <button type="button" className="x-按钮 x-小钮" onClick={on复制}>复制内容</button>
+          ) : null}
           <button type="button" className="x-按钮 x-小钮" onClick={on全屏}>全屏</button>
           <button type="button" className="x-按钮 x-小钮" onClick={on系统打开}>系统打开</button>
         </div>
@@ -203,6 +227,21 @@ export function 结果区(属性: 结果区属性) {
     await 打开预览(拼路径(根目录, 相对路径))
   }
 
+  async function 复制(文本: string, 标签: string) {
+    if (!文本) {
+      设提示('这个文件没有可复制的文本')
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(文本)
+      const 消息 = `${标签}已复制到剪贴板`
+      设提示(消息)
+      window.setTimeout(() => 设提示((旧) => (旧 === 消息 ? '' : 旧)), 1800)
+    } catch {
+      设提示('复制失败，请改用“系统打开”')
+    }
+  }
+
   async function 执行回滚() {
     设回滚中(true)
     try {
@@ -220,13 +259,14 @@ export function 结果区(属性: 结果区属性) {
   const 当前状态 = 属性.任务?.status || ''
   const 状态文案 = 当前状态 || '还没有任务记录'
   const 变更统计 = 变更?.统计 || { 新增数: 0, 修改数: 0, 删除数: 0 }
+  const 页签们: 结果页签[] = ['概览', '文件', '变更', '预览']
 
   return (
     <aside className="x-结果区" aria-label="任务结果">
       <header className="x-结果头">
         <div className="x-结果标题">
           <span className="x-结果眉">任务结果</span>
-          <strong title={属性.任务?.goal || '当前任务'}>{属性.任务?.goal || 属性.工作区 || '还没有任务'}</strong>
+          <strong title={属性.任务?.goal || '当前任务'}>{属性.任务?.goal || (属性.会话id ? '等待第一条任务' : '还没有任务')}</strong>
         </div>
         <div className="x-结果头钮">
           <button type="button" className="x-图标钮" title="刷新结果" onClick={() => void 刷新全部()}>↻</button>
@@ -246,15 +286,24 @@ export function 结果区(属性: 结果区属性) {
       </div>
 
       <div className="x-结果签" role="tablist" aria-label="结果视图">
-        {(['概览', '文件', '变更', '预览'] as 结果页签[]).map((项) => (
+        {页签们.map((项, 序) => (
           <button
             key={项}
             type="button"
             role="tab"
             aria-selected={页签 === 项}
+            tabIndex={页签 === 项 ? 0 : -1}
             className="x-结果签钮"
             data-选={页签 === 项 ? '是' : '否'}
             onClick={() => 设页签(项)}
+            onKeyDown={(事件) => {
+              if (事件.key !== 'ArrowLeft' && 事件.key !== 'ArrowRight') return
+              事件.preventDefault()
+              const 下 = 事件.key === 'ArrowRight' ? (序 + 1) % 页签们.length : (序 - 1 + 页签们.length) % 页签们.length
+              设页签(页签们[下])
+              const 钮们 = 事件.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+              钮们?.[下]?.focus()
+            }}
           >
             {项}
             {项 === '文件' && 文件?.文件.length ? <span>{文件.文件.length}</span> : null}
@@ -402,8 +451,14 @@ export function 结果区(属性: 结果区属性) {
               数据={预览}
               on全屏={() => 设预览全屏(true)}
               on系统打开={() => { if (预览路径) void 桥.系统.打开路径(预览路径) }}
+              on复制={() => void 复制(预览纯文本(预览), '预览内容')}
             />
-            {预览路径 ? <div className="x-结果预览路径" title={预览路径}>{预览路径}</div> : null}
+            {预览路径 ? (
+              <div className="x-结果预览路径" title={预览路径}>
+                <span>{预览路径}</span>
+                <button type="button" onClick={() => void 复制(预览路径, '文件路径')}>复制路径</button>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -420,6 +475,7 @@ export function 结果区(属性: 结果区属性) {
                 数据={预览}
                 on全屏={() => 设预览全屏(false)}
                 on系统打开={() => { if (预览路径) void 桥.系统.打开路径(预览路径) }}
+                on复制={() => void 复制(预览纯文本(预览), '预览内容')}
               />
             </div>
           </div>

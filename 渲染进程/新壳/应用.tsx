@@ -70,6 +70,25 @@ interface 产物项 {
   时间: number
 }
 
+function 导航图形({ 名 }: { 名: string }) {
+  const 图形 =
+    名 === '对话' ? <path d="M21 11.5a8.4 8.4 0 0 1-9.3 8.3c-1.1 0-2.1-.2-3-.5L3 21l1.7-5.1A8.4 8.4 0 1 1 21 11.5z" /> :
+    名 === '工作台' ? <><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M7 8h10M7 12h6M7 16h8" /></> :
+    名 === '能力' ? <><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></> :
+    名 === '资料库' ? <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /> :
+    名 === '自动化' ? <><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></> :
+    名 === '编码' ? <path d="M8 9l-4 3 4 3M16 9l4 3-4 3M14 5l-4 14" /> :
+    名 === '成长' ? <path d="M4 18V10M10 18V6M16 18v-5M3 20h18M17 7l4-4M17 3h4v4" /> :
+    名 === '悬赏' ? <><circle cx="12" cy="12" r="8" /><path d="M12 7l1.5 3 3.5.4-2.5 2.3.7 3.5-3.2-1.8-3.2 1.8.7-3.5-2.5-2.3 3.5-.4z" /></> :
+    名 === '浏览器' ? <><circle cx="12" cy="12" r="8" /><path d="M4 12h16M12 4a13 13 0 0 1 0 16M12 4a13 13 0 0 0 0 16" /></> :
+    <><circle cx="12" cy="12" r="3" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4" /></>
+  return (
+    <svg className="x-导航图形" viewBox="0 0 24 24" aria-hidden="true">
+      {图形}
+    </svg>
+  )
+}
+
 function 取时间(时间戳: number): string {
   if (!时间戳) return ''
   const 日期 = new Date(时间戳)
@@ -156,6 +175,11 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   const [任务总览, 设任务总览] = useState<任务运行记录[]>([])
   const [任务产物, 设任务产物] = useState<任务产物总览项[]>([])
   const [结果开, 设结果开] = useState(() => window.innerWidth >= 1160)
+  const [筛选开, 设筛选开] = useState(false)
+  const [筛状态, 设筛状态] = useState<'全部状态' | '进行中' | '已完成' | '失败' | '待处理'>('全部状态')
+  const [筛时间, 设筛时间] = useState<'全部时间' | '今天' | '最近 7 天' | '最近 30 天'>('全部时间')
+  const [任务展开, 设任务展开] = useState(false)
+  const [窄窗, 设窄窗] = useState(() => window.innerWidth < 1160)
   const [任务模板们, 设任务模板们] = useState<任务模板[]>([])
   const [场景, 设场景] = useState('全部')
   const [项目们, 设项目们] = useState<项目[]>([])
@@ -195,8 +219,28 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   }, [当前])
 
   useEffect(() => {
+    if (!窄窗 || !结果开) return
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key === 'Escape') 设结果开(false)
+    }
+    window.addEventListener('keydown', 按键)
+    return () => window.removeEventListener('keydown', 按键)
+  }, [窄窗, 结果开])
+
+  useEffect(() => {
+    if (!筛选开) return
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key === 'Escape') 设筛选开(false)
+    }
+    window.addEventListener('keydown', 按键)
+    return () => window.removeEventListener('keydown', 按键)
+  }, [筛选开])
+
+  useEffect(() => {
     const 处理宽度 = () => {
-      if (window.innerWidth < 1160) 设结果开(false)
+      const 窄 = window.innerWidth < 1160
+      设窄窗(窄)
+      if (窄) 设结果开(false)
     }
     处理宽度()
     window.addEventListener('resize', 处理宽度)
@@ -350,6 +394,16 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     window.setTimeout(() => 设任务目录提示(''), 2400)
   }
 
+  const 切换置顶 = async (项: 会话) => {
+    try {
+      await 桥.会话.置顶(项.id, !项.pinned)
+      设会话列表(await 桥.会话.列表())
+    } catch {
+      设任务目录提示('置顶失败，任务列表没有变化')
+      window.setTimeout(() => 设任务目录提示(''), 2200)
+    }
+  }
+
   const 新建空间 = async () => {
     const 名 = 新空间名.trim()
     if (!名) return
@@ -447,9 +501,27 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
 
   const 过滤会话 = useMemo(() => {
     const 词 = 会话搜索.trim().toLowerCase()
-    if (!词) return 会话列表
-    return 会话列表.filter((项) => `${项.title} ${项.preview || ''} ${项.tags || ''}`.toLowerCase().includes(词))
-  }, [会话列表, 会话搜索])
+    const 现在 = Date.now()
+    const 今天零点 = new Date()
+    今天零点.setHours(0, 0, 0, 0)
+    const 时间起点 =
+      筛时间 === '今天' ? 今天零点.getTime() :
+      筛时间 === '最近 7 天' ? 现在 - 7 * 24 * 60 * 60 * 1000 :
+      筛时间 === '最近 30 天' ? 现在 - 30 * 24 * 60 * 60 * 1000 :
+      0
+    return 会话列表.filter((项) => {
+      if (词 && !`${项.title} ${项.preview || ''} ${项.tags || ''}`.toLowerCase().includes(词)) return false
+      if (时间起点 && 项.updatedAt < 时间起点) return false
+      if (筛状态 === '全部状态') return true
+      const 任务态 = 任务状态映射.get(项.id) || ''
+      if (筛状态 === '进行中') return 任务态 === '运行中'
+      if (筛状态 === '已完成') return 任务态 === '成功' || 任务态 === '已完成'
+      if (筛状态 === '失败') return 任务态 === '失败' || 任务态 === '已停止'
+      return 任务态 === '等待输入' || 任务态 === '规划中'
+    })
+  }, [会话列表, 会话搜索, 筛状态, 筛时间, 任务状态映射])
+
+  const 筛选启用 = 筛状态 !== '全部状态' || 筛时间 !== '全部时间'
 
   const 会话分组 = useMemo(() => {
     const 组: Array<{ 名: string; id: string; 项: 会话[] }> = []
@@ -464,10 +536,15 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     return 组
   }, [过滤会话, 项目们])
 
+  const 隐藏任务数 = useMemo(
+    () => 任务展开 ? 0 : 会话分组.reduce((数, 组) => 数 + Math.max(0, 组.项.length - 8), 0),
+    [会话分组, 任务展开]
+  )
+
   const 场景们 = useMemo(() => ['全部', '办公', '研究', '代码', '生活'], [])
   const 模板过滤 = useMemo(() => {
-    if (场景 === '全部') return 任务模板们.slice(0, 8)
-    return 任务模板们.filter((项) => `${项.标签.join(' ')} ${项.标题} ${项.说明}`.includes(场景)).slice(0, 8)
+    if (场景 === '全部') return 任务模板们.slice(0, 4)
+    return 任务模板们.filter((项) => `${项.标签.join(' ')} ${项.标题} ${项.说明}`.includes(场景)).slice(0, 4)
   }, [任务模板们, 场景])
 
   const 取消排队任务 = async (会话id: string) => {
@@ -905,20 +982,91 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
             <span>{会话列表.length}</span>
           </div>
           <div className="x-会话头钮">
-            <button type="button" className="x-图标钮" title="新建任务" onClick={() => void 新建()}>＋</button>
-            <button type="button" className="x-图标钮" title="新建空间" onClick={() => 设新空间开((旧) => !旧)}>▱</button>
+            <button type="button" className="x-图标钮" title="新建任务" aria-label="新建任务" onClick={() => void 新建()}>
+              <svg className="x-导航图形" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
+            <button type="button" className="x-图标钮" title="新建空间" aria-label="新建空间" onClick={() => 设新空间开((旧) => !旧)}>
+              <svg className="x-导航图形" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 11v6M9 14h6" /></svg>
+            </button>
           </div>
         </div>
         <div className="x-会话搜">
           <span aria-hidden="true">⌕</span>
           <input
             value={会话搜索}
-            onChange={(事件) => 设会话搜索(事件.target.value)}
+            onChange={(事件) => {
+              设会话搜索(事件.target.value)
+              设任务展开(false)
+            }}
             placeholder="搜索任务、预览或标签"
             aria-label="搜索任务"
           />
           {会话搜索 ? <button type="button" onClick={() => 设会话搜索('')} aria-label="清空搜索">×</button> : null}
+          <button
+            type="button"
+            className="x-筛选钮"
+            data-主={筛选启用 ? '是' : undefined}
+            title="按状态和时间筛选"
+            aria-label="筛选任务"
+            aria-expanded={筛选开}
+            onClick={() => 设筛选开((旧) => !旧)}
+          >
+            筛选{筛选启用 ? ' ·' : ''}
+          </button>
         </div>
+        {筛选开 ? (
+          <div className="x-筛选板">
+            <div className="x-筛选头">
+              <strong>筛选任务</strong>
+              <button
+                type="button"
+                onClick={() => {
+                  设筛状态('全部状态')
+                  设筛时间('全部时间')
+                  设任务展开(false)
+                }}
+              >
+                重置
+              </button>
+            </div>
+            <div className="x-筛选组">
+              <span>状态</span>
+              <div className="x-筛选签">
+                {(['全部状态', '进行中', '已完成', '失败', '待处理'] as const).map((项) => (
+                  <button
+                    key={项}
+                    type="button"
+                    data-选={筛状态 === 项 ? '是' : '否'}
+                    onClick={() => {
+                      设筛状态(项)
+                      设任务展开(false)
+                    }}
+                  >
+                    {项}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="x-筛选组">
+              <span>时间</span>
+              <div className="x-筛选签">
+                {(['全部时间', '今天', '最近 7 天', '最近 30 天'] as const).map((项) => (
+                  <button
+                    key={项}
+                    type="button"
+                    data-选={筛时间 === 项 ? '是' : '否'}
+                    onClick={() => {
+                      设筛时间(项)
+                      设任务展开(false)
+                    }}
+                  >
+                    {项}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : null}
         <button type="button" className="x-新建任务主" onClick={() => void 新建()}>
           <span>＋</span> 新建任务
         </button>
@@ -942,30 +1090,60 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
                 <span>{组.名}</span>
                 <span>{组.项.length}</span>
               </div>
-              {组.项.map((项) => {
+              {(任务展开 ? 组.项 : 组.项.slice(0, 8)).map((项) => {
                 const 状态 = 任务状态映射.get(项.id) || ''
                 return (
-                  <button
-                    key={项.id}
-                    type="button"
-                    className="x-会话项"
-                    data-选={项.id === 当前 ? '是' : '否'}
-                    data-态={状态}
-                    onClick={() => 设当前(项.id)}
-                    title={`${项.title || '未命名'}\n${项.preview || ''}`}
-                  >
-                    <span className="x-任务态点" data-态={状态} />
-                    <span className="x-任务项文">
-                      <span className="x-任务项题">{项.title || '未命名'}</span>
-                      <span className="x-任务项副">{项.preview || (状态 ? `${状态} · 最近更新` : '还没有消息')}</span>
-                    </span>
-                    {状态 ? <span className="x-任务态文">{状态}</span> : null}
-                  </button>
+                  <div key={项.id} className="x-任务项壳" data-选={项.id === 当前 ? '是' : '否'}>
+                    <button
+                      type="button"
+                      className="x-会话项"
+                      data-选={项.id === 当前 ? '是' : '否'}
+                      data-态={状态}
+                      onClick={() => 设当前(项.id)}
+                      title={`${项.title || '未命名'}\n${项.preview || '还没有消息'}`}
+                    >
+                      <span className="x-任务态点" data-态={状态} />
+                      <span className="x-任务项文">
+                        <span className="x-任务项题">{项.title || '未命名'}</span>
+                        <span className="x-任务项副">{状态 || '未开始'} · {多久前(项.updatedAt)}</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="x-任务钉"
+                      title={项.pinned ? '取消置顶' : '置顶任务'}
+                      aria-label={项.pinned ? '取消置顶' : '置顶任务'}
+                      onClick={() => void 切换置顶(项)}
+                    >
+                      {项.pinned ? '取消' : '置顶'}
+                    </button>
+                  </div>
                 )
               })}
             </div>
           ))}
-          {会话分组.length === 0 ? <div className="x-任务空搜">没有匹配的任务</div> : null}
+          {会话分组.length === 0 ? (
+            <div className="x-任务空搜">
+              <span>没有匹配的任务</span>
+              {筛选启用 || 会话搜索 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    设筛状态('全部状态')
+                    设筛时间('全部时间')
+                    设会话搜索('')
+                  }}
+                >
+                  清空条件
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {会话分组.length > 0 && (隐藏任务数 > 0 || 任务展开) ? (
+            <button type="button" className="x-任务更多" onClick={() => 设任务展开((旧) => !旧)}>
+              {任务展开 ? '收起' : `查看更多（${隐藏任务数}）`}
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -1049,15 +1227,6 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
                     <span className="x-模板卡底">使用模板 →</span>
                   </button>
                 ))}
-              </div>
-              <div className="x-空态近">
-                <span>最近任务</span>
-                {任务总览.slice(0, 3).map((项) => (
-                  <button key={项.id} type="button" onClick={() => 设当前(项.conversationId)}>
-                    {项.goal || '未命名任务'}
-                  </button>
-                ))}
-                {任务总览.length === 0 ? <i>还没有历史任务，从上面的模板开始。</i> : null}
               </div>
             </div>
           ) : (
@@ -1526,6 +1695,9 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
           </div>
         </div>
       </div>
+      {窄窗 && 结果开 ? (
+        <button type="button" className="x-结果遮罩" aria-label="关闭任务结果" onClick={() => 设结果开(false)} />
+      ) : null}
       {结果开 ? (
         <结果区
           会话id={当前}
@@ -2340,8 +2512,8 @@ export function 新壳应用() {
                 切面(项)
               }}
             >
-              <span className="x-导航点" />
-              {项 === '工作台' ? '任务' : 项 === '悬赏' ? '炼神' : 项}
+              <导航图形 名={项} />
+              <span className="x-导航名">{项 === '工作台' ? '任务' : 项 === '悬赏' ? '炼神' : 项}</span>
             </button>
           ))}
           <button
@@ -2350,8 +2522,8 @@ export function 新壳应用() {
             data-选={浏览开 ? '是' : '否'}
             onClick={() => 设浏览开(true)}
           >
-            <span className="x-导航点" />
-            浏览器
+            <导航图形 名="浏览器" />
+            <span className="x-导航名">浏览器</span>
           </button>
         </nav>
         <div className="x-轨脚">
@@ -2366,8 +2538,8 @@ export function 新壳应用() {
             </button>
           ) : null}
           <button type="button" className="x-导航按钮" onClick={() => 打开设置()}>
-            <span className="x-导航点" />
-            设置
+            <导航图形 名="设置" />
+            <span className="x-导航名">设置</span>
           </button>
           <span className="x-小字">v{版本} · 本地单机</span>
         </div>

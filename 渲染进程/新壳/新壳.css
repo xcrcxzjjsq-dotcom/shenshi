@@ -9861,9 +9861,281 @@ body {
     flex-basis: 164px;
   }
   .x-模板组 {
-    grid-template-columns: 1fr;
-    max-height: 260px;
-    overflow: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* 空态按真实窗口高度收口，模板与最近任务不再被外层滚动裁掉 */
+.x-空态 {
+  padding: 16px 18px;
+}
+
+.x-空态题 {
+  margin: 9px 0 5px;
+  font-size: clamp(22px, 2.6vw, 28px);
+}
+
+.x-空态文 {
+  margin-bottom: 10px;
+  line-height: 1.55;
+}
+
+.x-模板卡 {
+  min-height: 80px;
+  padding: 8px 10px;
+  gap: 2px;
+}
+
+.x-模板卡文 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.4;
+}
+
+.x-空态近 {
+  margin-top: 9px;
+  padding-top: 8px;
+}
+
+.x-空态近 button {
+  max-width: 160px;
+}
+
+/* ===== 1.8.1 细节补齐：任务筛选/置顶/更多、导航图形、结果复制、窄窗遮罩 ===== */
+
+.x-导航图形 {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.82;
+}
+
+.x-图标钮 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.x-导航名 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-导航按钮[data-选='是'] .x-导航图形 {
+  opacity: 1;
+}
+
+.x-筛选钮 {
+  flex: 0 0 auto;
+  padding: 0 2px 0 6px !important;
+  border-left: 1px solid var(--x-玻璃线) !important;
+  color: var(--x-次) !important;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.x-筛选钮[data-主='是'] {
+  color: var(--x-主) !important;
+  font-weight: 650;
+}
+
+.x-筛选板 {
+  margin: 0 10px 8px;
+  padding: 9px 10px 10px;
+  border: 1px solid var(--x-玻璃线);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.46);
+  box-shadow: 0 8px 18px rgba(24, 43, 35, 0.05);
+}
+
+.x-筛选头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 11px;
+}
+
+.x-筛选头 button {
+  border: 0;
+  background: transparent;
+  color: var(--x-主);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.x-筛选组 {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 7px;
+}
+
+.x-筛选组 > span {
+  flex: 0 0 26px;
+  padding-top: 4px;
+  color: var(--x-弱);
+  font-size: 9.5px;
+}
+
+.x-筛选签 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.x-筛选签 button {
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.4);
+  color: var(--x-次);
+  font-size: 9.5px;
+  cursor: pointer;
+}
+
+.x-筛选签 button[data-选='是'] {
+  border-color: rgba(48, 141, 121, 0.3);
+  background: rgba(48, 141, 121, 0.1);
+  color: var(--x-主);
+  font-weight: 600;
+}
+
+.x-任务项壳 {
+  position: relative;
+}
+
+.x-任务项壳 .x-会话项 {
+  padding-right: 34px;
+}
+
+.x-任务钉 {
+  position: absolute;
+  top: 5px;
+  right: 3px;
+  transform: none;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.68);
+  color: var(--x-次);
+  font-size: 8.5px;
+  line-height: 1.3;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 140ms ease, color 140ms ease;
+}
+
+.x-任务项壳:hover .x-任务钉,
+.x-任务钉:focus-visible {
+  opacity: 1;
+}
+
+.x-任务钉:hover {
+  color: var(--x-主);
+}
+
+.x-任务空搜 {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.x-任务空搜 button {
+  padding: 3px 7px;
+  border: 1px solid var(--x-玻璃线);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.4);
+  color: var(--x-主);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.x-任务更多 {
+  display: block;
+  margin: 4px 10px 8px;
+  padding: 6px 0;
+  border: 1px dashed var(--x-玻璃线);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.x-任务更多:hover {
+  border-color: rgba(48, 141, 121, 0.3);
+  color: var(--x-主);
+}
+
+.x-结果遮罩 {
+  position: fixed;
+  inset: 48px 0 0 0;
+  z-index: 29;
+  border: 0;
+  background: rgba(19, 35, 29, 0.16);
+  backdrop-filter: blur(1.5px);
+  cursor: default;
+}
+
+.x-结果预览路径 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: visible;
+  white-space: normal;
+}
+
+.x-结果预览路径 span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-结果预览路径 button {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border: 1px solid var(--x-玻璃线);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.5);
+  color: var(--x-次);
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.x-结果预览路径 button:hover {
+  color: var(--x-主);
+  border-color: rgba(48, 141, 121, 0.3);
+}
+
+.x-资源空 {
+  padding: 24px 18px;
+}
+
+@media (min-width: 1401px) {
+  .x-模板组 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1400px) {
+  .x-会话栏 {
+    width: 214px;
+    flex-basis: 214px;
   }
 }
 
