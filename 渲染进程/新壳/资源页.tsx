@@ -7,10 +7,12 @@ import type {
   知识文档摘要,
   知识集合摘要,
   定时概览,
-  定时任务
+  定时任务,
+  文件预览结果
 } from '../../共享/类型'
 import { 桥 } from '../接口/桥接'
 import { 定时任务面板 } from './定时任务面板'
+import { 预览面板 } from './预览面板'
 
 function 错误文本(错误: unknown): string {
   return 错误 instanceof Error ? 错误.message : String(错误 || '未知错误')
@@ -42,6 +44,7 @@ export function 能力面(属性: {
   const [连接器们, 设连接器们] = useState<连接器信息[]>([])
   const [载入, 设载入] = useState(true)
   const [提示, 设提示] = useState('')
+  const [切换中, 设切换中] = useState('')
 
   const 刷新 = async () => {
     设载入(true)
@@ -66,8 +69,31 @@ export function 能力面(属性: {
     void 刷新()
   }, [])
 
+  const 切换技能 = async (技能: 技能信息) => {
+    if (切换中) return
+    设切换中(技能.file)
+    设提示('')
+    try {
+      await 桥.技能.启用(技能.file, !技能.enabled)
+      设技能们((旧) => 旧.map((项) => 项.file === 技能.file ? { ...项, enabled: !技能.enabled } : 项))
+      设提示(`已${技能.enabled ? '停用' : '启用'}「${技能.name}」`)
+    } catch (错误) {
+      设提示(`切换技能失败：${错误文本(错误)}`)
+    } finally {
+      设切换中('')
+    }
+  }
+
   const 已启用技能 = 技能们.filter((项) => 项.enabled).length
   const 启用连接器 = 连接器们.filter((项) => 项.启用).length
+  const 主操作 = 页签 === '专家团' ? '新建/管理团队' : 页签 === '技能' ? '安装技能' : '新增连接器'
+  const 执行主操作 = () => {
+    if (页签 === '专家团') {
+      属性.on进入专家团()
+      return
+    }
+    属性.on打开设置(页签 === '技能' ? '能力中心' : '连接器')
+  }
 
   return (
     <section className="x-资源页">
@@ -95,12 +121,8 @@ export function 能力面(属性: {
         </nav>
         <div className="x-资源动作">
           <button type="button" className="x-资源次钮" onClick={() => void 刷新()}>刷新</button>
-          <button
-            type="button"
-            className="x-资源主钮"
-            onClick={() => 属性.on打开设置(页签 === '连接器' ? '连接器' : '能力中心')}
-          >
-            管理{页签}
+          <button type="button" className="x-资源主钮" onClick={执行主操作}>
+            {主操作}
           </button>
         </div>
       </div>
@@ -113,8 +135,8 @@ export function 能力面(属性: {
           {团队们.length === 0 ? (
             <div className="x-资源空">
               <strong>还没有专家团</strong>
-              <span>在设置的能力中心里新建团队，给每个成员分配预算和只读工具白名单。</span>
-              <button type="button" className="x-资源主钮" onClick={() => 属性.on打开设置('能力中心')}>去创建</button>
+              <span>在这里直接新建团队，给每个成员分配预算和只读工具白名单。</span>
+              <button type="button" className="x-资源主钮" onClick={() => 属性.on进入专家团()}>新建团队</button>
             </div>
           ) : (
             团队们.map((团队) => (
@@ -140,20 +162,27 @@ export function 能力面(属性: {
           {技能们.length === 0 ? (
             <div className="x-资源空">
               <strong>还没有技能</strong>
-              <span>技能是可以被模型按需载入的方法包；在能力中心安装或导入后，会出现在对话的 @ 能力里。</span>
+              <span>技能是可以被模型按需载入的方法包；安装后会直接出现在这里，可随时开关。</span>
               <button type="button" className="x-资源主钮" onClick={() => 属性.on打开设置('能力中心')}>去安装</button>
             </div>
           ) : (
             技能们.map((技能) => (
               <article key={技能.name} className="x-资源卡" data-态={技能.enabled ? '启用' : '停用'}>
                 <div className="x-资源卡头">
-                  <span className="x-资源标">{技能.enabled ? '已挂载' : 技能.installed ? '已安装' : '未安装'}</span>
+                  <span className="x-资源标" data-态={技能.enabled ? '启用' : '停用'}>{技能.enabled ? '已启用' : 技能.installed ? '已停用' : '未安装'}</span>
                   <strong>{技能.name}</strong>
                 </div>
                 <p>{技能.description || '没有技能说明。'}</p>
                 <div className="x-资源卡脚">
                   <span>{技能.tags || '无标签'}</span>
                   <span>使用 {技能.useCount} · 成 {技能.successCount} / 败 {技能.failCount}</span>
+                  <button
+                    type="button"
+                    disabled={Boolean(切换中)}
+                    onClick={() => void 切换技能(技能)}
+                  >
+                    {切换中 === 技能.file ? '切换中…' : 技能.enabled ? '停用' : '启用'}
+                  </button>
                 </div>
               </article>
             ))
@@ -202,6 +231,9 @@ export function 资料库面(属性: { on打开会话: (会话id: string) => voi
   const [词, 设词] = useState('')
   const [载入, 设载入] = useState(true)
   const [提示, 设提示] = useState('')
+  const [预览, 设预览] = useState<文件预览结果 | null>(null)
+  const [预览开, 设预览开] = useState(false)
+  const [预览路径, 设预览路径] = useState('')
 
   useEffect(() => {
     let 有效 = true
@@ -244,6 +276,17 @@ export function 资料库面(属性: { on打开会话: (会话id: string) => voi
       await 桥.系统.打开路径(路径)
     } catch (错误) {
       设提示(`打开失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 打开预览 = async (路径: string) => {
+    设预览路径(路径)
+    设预览开(true)
+    设预览({ 成功: false, 类型: '不支持', 说明: '正在读取…' })
+    try {
+      设预览(await 桥.系统.读取预览(路径))
+    } catch (错误) {
+      设预览({ 成功: false, 类型: '不支持', 说明: `读取预览失败：${错误文本(错误)}` })
     }
   }
 
@@ -301,6 +344,7 @@ export function 资料库面(属性: { on打开会话: (会话id: string) => voi
                   </div>
                   <span className="x-资料态" data-态={项.status}>{项.status}</span>
                   <div className="x-资料钮">
+                    <button type="button" onClick={() => void 打开预览(项.path)}>预览</button>
                     <button type="button" onClick={() => void 打开文件(项.path)}>打开文件</button>
                     <button type="button" onClick={() => 属性.on打开会话(项.conversationId)}>回到任务</button>
                   </div>
@@ -340,6 +384,12 @@ export function 资料库面(属性: { on打开会话: (会话id: string) => voi
           )}
         </>
       ) : null}
+      <预览面板
+        开={预览开}
+        数据={预览}
+        on关闭={() => 设预览开(false)}
+        on系统打开={() => { if (预览路径) void 桥.系统.打开路径(预览路径) }}
+      />
     </section>
   )
 }

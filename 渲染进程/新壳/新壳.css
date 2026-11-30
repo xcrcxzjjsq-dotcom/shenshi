@@ -2194,6 +2194,19 @@ a:focus-visible,
   padding: 2px 0 6px;
 }
 
+.x-工作台 .x-成长页 {
+  width: 100%;
+  margin: 0;
+}
+
+.x-工作台 .x-成长工具条 {
+  padding-top: 0;
+}
+
+.x-成长工具条 .x-输入小 {
+  width: min(300px, 100%);
+}
+
 .x-成长搜索 {
   max-width: 360px;
 }
@@ -11098,6 +11111,11 @@ body {
   color: var(--x-主);
   font-size: 10px;
   cursor: pointer;
+}
+
+.x-资源卡脚 button:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .x-资源段题 {

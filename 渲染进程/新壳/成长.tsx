@@ -1,13 +1,14 @@
 /**
- * 成长：记忆 / 进化 / 待办 / 任务
+ * 成长：记忆 / 进化 / 待办
  *
  * 这一页只做“后端已有能力”的可视化，不复制业务逻辑：
- * 数据仍由 记忆仓库、提醒仓库、进化引擎、任务仓库提供，页面只负责展示与触发。
+ * 数据仍由 记忆仓库、提醒仓库、进化引擎提供，页面只负责展示与触发。
+ * 历史任务运行记录统一由任务页承载，不再在这里维护第二份列表。
  */
 import { useEffect, useMemo, useState } from 'react'
 import type { 记忆条目, 提醒条目, 进化记录, 任务运行记录, 任务统计 } from '../../共享/类型'
 
-type 页签 = '记忆' | '进化' | '待办' | '任务'
+type 页签 = '记忆' | '进化' | '待办'
 
 function 取时间(时间戳: number): string {
   if (!时间戳) return ''
@@ -463,19 +464,21 @@ function 待办页(属性: { on变更: () => void }) {
 
 /* ============================== 任务 ============================== */
 
-function 任务页() {
+export function 任务运行页(属性: { on变更?: () => void }) {
   const [任务们, 设任务们] = useState<任务运行记录[]>([])
   const [统计, 设统计] = useState<任务统计 | null>(null)
   const [详情, 设详情] = useState<任务运行记录 | null>(null)
   const [提示, 设提示] = useState('')
   const [忙, 设忙] = useState('')
   const [筛选, 设筛选] = useState<'全部' | '成功' | '失败' | '运行中'>('全部')
+  const [词, 设词] = useState('')
 
   const 刷新 = async () => {
     try {
       const [列表, 统计值] = await Promise.all([window.小M.任务.列表(50), window.小M.任务.统计()])
       设任务们(列表)
       设统计(统计值)
+      属性.on变更?.()
     } catch (错误) {
       设提示(`读取任务失败：${错误文本(错误)}`)
     }
@@ -516,9 +519,11 @@ function 任务页() {
   }
 
   const 显示 = useMemo(() => {
-    if (筛选 === '全部') return 任务们
-    return 任务们.filter((项) => 状态文案(项.status) === 筛选)
-  }, [任务们, 筛选])
+    const 按态 = 筛选 === '全部' ? 任务们 : 任务们.filter((项) => 状态文案(项.status) === 筛选)
+    const 键 = 词.trim().toLowerCase()
+    if (!键) return 按态
+    return 按态.filter((项) => `${项.conversationTitle}${项.goal}${项.summary}${项.model}${状态文案(项.status)}`.toLowerCase().includes(键))
+  }, [任务们, 筛选, 词])
 
   return (
     <div className="x-成长页">
@@ -535,6 +540,12 @@ function 任务页() {
           </button>
         ))}
         <span className="x-小字">最近 {任务们.length} 条</span>
+        <input
+          className="x-输入小"
+          value={词}
+          onChange={(事件) => 设词(事件.target.value)}
+          placeholder="搜索任务标题、目标、模型"
+        />
       </div>
 
       {提示 ? <div className="x-成长提示">{提示}</div> : null}
@@ -716,14 +727,12 @@ export function 成长面() {
   const [页, 设页] = useState<页签>('记忆')
   const [记忆数, 设记忆数] = useState(0)
   const [待办数, 设待办数] = useState(0)
-  const [任务数, 设任务数] = useState(0)
 
   const 刷新概览 = async () => {
     try {
-      const [记忆, 提醒, 任务] = await Promise.all([window.小M.记忆.列表(), window.小M.提醒.列表(), window.小M.任务.统计()])
+      const [记忆, 提醒] = await Promise.all([window.小M.记忆.列表(), window.小M.提醒.列表()])
       设记忆数(记忆.length)
       设待办数(提醒.filter((项) => !项.done).length)
-      设任务数(任务.total)
     } catch {
       // 概览失败不阻塞页面；各页自己会显示错误
     }
@@ -744,11 +753,11 @@ export function 成长面() {
         <div className="x-页头文">
           <h2 className="x-页头标题">成长</h2>
           <p className="x-页头副">
-            记忆、进化、待办、任务在一个地方收口：记忆 {记忆数} 条 · 未完成待办 {待办数} 条 · 任务 {任务数} 条。
+            记忆、进化、待办在一个地方收口：记忆 {记忆数} 条 · 未完成待办 {待办数} 条。任务运行记录请到「任务」页。
           </p>
         </div>
         <div className="x-页头操作">
-          {(['记忆', '进化', '待办', '任务'] as 页签[]).map((项) => (
+          {(['记忆', '进化', '待办'] as 页签[]).map((项) => (
             <button
               key={项}
               type="button"
@@ -766,7 +775,6 @@ export function 成长面() {
         {页 === '记忆' ? <记忆页 on变更={() => void 刷新概览()} /> : null}
         {页 === '进化' ? <进化页 /> : null}
         {页 === '待办' ? <待办页 on变更={() => void 刷新概览()} /> : null}
-        {页 === '任务' ? <任务页 /> : null}
       </div>
     </div>
   )

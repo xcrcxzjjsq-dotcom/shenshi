@@ -18,21 +18,14 @@ import type {
   知识集合摘要,
   知识片段,
   记忆召回解释,
-  技能信息,
   技能市场条目,
   外部市场配置,
   专家个性信息,
-  专家团信息,
-  专家团写入,
-  专家团运行记录,
-  专家团导出格式,
-  专家工具项,
   连接器信息,
   连接器写入,
   连接器类型,
   连接器条目,
   连接器测试结果,
-  记忆条目,
   启动状态,
   自有网关状态,
   语音转写状态,
@@ -78,7 +71,7 @@ const 导航项们: 导航项[] = [
   { id: '运行环境', 组: '功能', 说明: '启动、网关、语音、定时与沙箱', 关键词: ['运行环境', '启动', '网关', 'Whisper', '语音', '定时', '沙箱', '浏览器', '常驻', '后台'] },
   { id: '模型', 组: '功能', 说明: '内置模型与自定义模型', 关键词: ['模型', '接口', 'API', '供应商', '上下文', '本地'] },
   { id: '数据管理', 组: '数据与安全', 说明: '数据目录、备份与知识库', 关键词: ['数据', '备份', '导出', '知识库', '索引', '目录'] },
-  { id: '应用管理', 组: '数据与安全', 说明: '版本、更新与第三方能力', 关键词: ['应用', '版本', '更新', '技能', '插件', '第三方'] },
+  { id: '应用管理', 组: '数据与安全', 说明: '版本、更新与桌面伙伴', 关键词: ['应用', '版本', '更新', '桌面伙伴', '桌宠'] },
   { id: '安全中心', 组: '数据与安全', 说明: '权限与安全策略', 关键词: ['安全', '权限', '工具', '授权', '沙盒', '自我改造'] }
 ]
 
@@ -649,9 +642,6 @@ function 个性化页(属性: 页面属性) {
 
 function 记忆页(属性: 页面属性) {
   const 设 = 属性.设
-  const [记忆, 设记忆] = useState<记忆条目[]>([])
-  const [载入中, 设载入中] = useState(true)
-  const [清除中, 设清除中] = useState(false)
   const [召回词, 设召回词] = useState('')
   const [召回果, 设召回果] = useState<记忆召回解释[] | null>(null)
   const [召回中, 设召回中] = useState(false)
@@ -672,33 +662,13 @@ function 记忆页(属性: 页面属性) {
     }
   }
 
-  const 刷新 = async () => {
-    设载入中(true)
-    try {
-      设记忆(await 桥.记忆.列表())
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    } finally {
-      设载入中(false)
-    }
-  }
-
-  useEffect(() => {
-    void 刷新()
-  }, [])
-
   return (
     <>
-      <页面头 标题="记忆与进化" 副题="查看、删除长期记忆，并配置心跳复盘与自动进化。" />
-      <卡 标题="长期记忆" 说明="每次对话会自动召回相关记忆；删除后无法恢复。" 右={
-        <div className="x-设置卡按钮组">
-          <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新()}>
-            刷新
-          </button>
-          <button type="button" className="x-按钮 x-小钮" onClick={() => void 桥.设置窗口.去主页面('成长')}>
-            打开成长中心
-          </button>
-        </div>
+      <页面头 标题="记忆与进化" 副题="配置自动记忆、召回测试、心跳复盘与自动进化；记忆条目统一在成长页管理。" />
+      <卡 标题="长期记忆" 说明="每次对话会自动召回相关记忆；新增、检索和删除都在成长页完成。" 右={
+        <button type="button" className="x-按钮 x-小钮" onClick={() => void 桥.设置窗口.去主页面('成长')}>
+          打开成长页
+        </button>
       }>
         <行
           标题="自动记忆"
@@ -710,47 +680,6 @@ function 记忆页(属性: 页面属性) {
           说明="1–20 条；条数越多越占上下文。"
           控件={<数字设置 值={Number(设.memoryInjectLimit)} 最小={1} 最大={20} 保存={(值) => void 属性.保存({ memoryInjectLimit: 值 })} />}
         />
-        <div className="x-设置块">
-          <div className="x-设置块头">
-            <span className="x-设置块标题">已保存的记忆</span>
-            <span className="x-小字">{载入中 ? '读取中…' : `${记忆.length} 条`}</span>
-          </div>
-          {记忆.length === 0 && !载入中 ? (
-            <div className="x-设置空">还没有长期记忆。开启自动记忆后，稳定偏好会出现在这里。</div>
-          ) : (
-            <div className="x-记忆列表">
-              {记忆.slice(0, 12).map((项) => (
-                <div key={项.id} className="x-记忆行">
-                  <div>
-                    <span className="x-记忆内容">{项.content}</span>
-                    <span className="x-记忆元">
-                      {项.category || '未分类'} · {new Date(项.updatedAt || 项.createdAt || 0).toLocaleString('zh-CN')}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="x-小钮"
-                    disabled={清除中}
-                    onClick={async () => {
-                      设清除中(true)
-                      try {
-                        await 桥.记忆.删除(项.id)
-                        设记忆((旧) => 旧.filter((条) => 条.id !== 项.id))
-                        属性.提示('成功', '已删除该条记忆')
-                      } catch (错误) {
-                        属性.提示('错误', 错误文本(错误))
-                      } finally {
-                        设清除中(false)
-                      }
-                    }}
-                  >
-                    删除
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
         <div className="x-知识召回">
           <div className="x-设置分节">召回解释测试</div>
           <div className="x-设置行说明">输入一句话，看看这一轮会召回哪些长期记忆、得分多少，以及命中的是哪些片段。</div>
@@ -1172,43 +1101,11 @@ function 智能体页(属性: 页面属性) {
 function 能力页(属性: 页面属性) {
   const 设 = 属性.设
   const [专家们, 设专家们] = useState<专家个性信息[]>([])
-  const [团队们, 设团队们] = useState<专家团信息[]>([])
-  const [团队编辑, 设团队编辑] = useState<专家团写入 | null>(null)
-  const [团队记录, 设团队记录] = useState<专家团运行记录[]>([])
-  const [专家工具, 设专家工具] = useState<专家工具项[]>([])
-  const [记录团队, 设记录团队] = useState('')
-  const [导出中, 设导出中] = useState(false)
-  const [导出路径, 设导出路径] = useState('')
-  const [记录状态, 设记录状态] = useState<'全部' | '完成' | '部分失败' | '失败' | '中止'>('全部')
-  const [记录搜索, 设记录搜索] = useState('')
-  const [导出格式, 设导出格式] = useState<专家团导出格式>('md')
-  const [导出隐藏请求, 设导出隐藏请求] = useState(false)
-  const 记录请求号 = useRef(0)
-  const 记录团队引用 = useRef('')
   const [市场们, 设市场们] = useState<外部市场配置[]>([])
   const [条目们, 设条目们] = useState<技能市场条目[]>([])
   const [关键词, 设关键词] = useState('')
   const [搜索中, 设搜索中] = useState(false)
   const [载入中, 设载入中] = useState(true)
-
-  const 显示团队记录 = useMemo(() => {
-    const 词 = 记录搜索.trim().toLowerCase()
-    return 团队记录.filter((项) => {
-      if (记录状态 !== '全部' && 项.状态 !== 记录状态) return false
-      if (!词) return true
-      const 文本 = [
-        项.状态,
-        项.编排,
-        项.会话id,
-        项.说明,
-        项.请求 || '',
-        ...项.参与者.flatMap((人) => [人.名称, 人.角色, 人.摘要, 人.错误 || ''])
-      ]
-        .join('\n')
-        .toLowerCase()
-      return 文本.includes(词)
-    })
-  }, [团队记录, 记录状态, 记录搜索])
 
   const 刷新专家 = async () => {
     try {
@@ -1218,98 +1115,12 @@ function 能力页(属性: 页面属性) {
     }
   }
 
-  const 刷新团队 = async () => {
-    try {
-      设团队们(await 桥.专家团.列表())
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    }
-  }
-
-  const 载入团队记录 = async (团队id: string, 提示错误 = true) => {
-    const 请求号 = ++记录请求号.current
-    try {
-      const 记录 = await 桥.专家团.运行记录(团队id)
-      if (请求号 !== 记录请求号.current || 记录团队引用.current !== 团队id) return
-      设团队记录(记录)
-      设导出路径('')
-    } catch (错误) {
-      if (提示错误 && 请求号 === 记录请求号.current && 记录团队引用.current === 团队id) {
-        属性.提示('错误', 错误文本(错误))
-      }
-    }
-  }
-
-  const 打开团队记录 = async (团队id: string) => {
-    设团队编辑(null)
-    设导出路径('')
-    记录团队引用.current = 团队id
-    设记录团队(团队id)
-    await 载入团队记录(团队id)
-  }
-
-  const 关闭团队记录 = () => {
-    记录请求号.current += 1
-    记录团队引用.current = ''
-    设记录团队('')
-    设团队记录([])
-    设导出路径('')
-  }
-
-  const 清空团队记录 = async (团队id: string) => {
-    if (!window.confirm('清空这个专家团的所有运行记录？')) return
-    const 请求号 = ++记录请求号.current
-    try {
-      const 剩余 = await 桥.专家团.清空运行记录(团队id)
-      if (请求号 === 记录请求号.current && 记录团队引用.current === 团队id) {
-        设团队记录(剩余)
-        设导出路径('')
-      }
-      属性.提示('成功', '该团运行记录已清空')
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    }
-  }
-
-  const 导出团队记录 = async (团队id: string, 格式: 专家团导出格式, 记录ids: string[], 隐藏请求: boolean) => {
-    if (导出中 || 记录ids.length === 0) return
-    设导出中(true)
-    try {
-      const 结果 = await 桥.专家团.导出运行记录(团队id, { 格式, 记录ids, 隐藏请求 })
-      if (!结果.ok) throw new Error(结果.message)
-      if (记录团队引用.current === 团队id) 设导出路径(结果.路径 || '')
-      属性.提示('成功', 结果.message)
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    } finally {
-      设导出中(false)
-    }
-  }
-
-  useEffect(() => {
-    const 取消 = 桥.事件.专家团记录((事件) => {
-      const 当前 = 记录团队引用.current
-      if (!当前 || 事件.团队id !== 当前) return
-      void 载入团队记录(当前, false)
-    })
-    return 取消
-  }, [])
-
   useEffect(() => {
     void (async () => {
       try {
-        const [专家列表, 团队列表, 市场列表, 记录列表, 工具列表] = await Promise.all([
-          桥.专家个性.列表(),
-          桥.专家团.列表(),
-          桥.市场.列表(),
-          桥.专家团.运行记录(),
-          桥.专家团.工具清单()
-        ])
+        const [专家列表, 市场列表] = await Promise.all([桥.专家个性.列表(), 桥.市场.列表()])
         设专家们(专家列表)
-        设团队们(团队列表)
         设市场们(市场列表)
-        设团队记录(记录列表)
-        设专家工具(工具列表)
       } catch (错误) {
         属性.提示('错误', 错误文本(错误))
       } finally {
@@ -1322,7 +1133,7 @@ function 能力页(属性: 页面属性) {
 
   const 搜索技能 = async () => {
     if (!技能市场) {
-      属性.提示('错误', '没有可用的技能市场；请先在「应用管理」里添加 ClawHub 或标准 JSON 市场。')
+      属性.提示('错误', '没有可用的技能市场；本机技能可直接在能力页管理，市场安装暂不可用。')
       return
     }
     设搜索中(true)
@@ -1337,214 +1148,9 @@ function 能力页(属性: 页面属性) {
     }
   }
 
-  const 专家候选 = 专家们.filter((项) => 项.类型 === '专家')
-  const 团队里的专家 = (id: string) => 专家们.find((项) => 项.id === id)
-  const 团队工具候选 = (编辑: 专家团写入): string[] =>
-    [编辑.团长id || '', ...(编辑.成员ids ?? []), ...(编辑.替补ids ?? [])].filter(
-      (id, 位置, 全部) => Boolean(id) && 全部.indexOf(id) === 位置
-    )
-  const 团队工具分配 = (编辑: 专家团写入): Record<string, string[]> | undefined => {
-    const 分配 = 编辑.工具分配
-    return 分配 && Object.keys(分配).length > 0 ? 分配 : undefined
-  }
-  const 团队工具白名单 = (编辑: 专家团写入, id: string): string[] => {
-    const 分配 = 团队工具分配(编辑)
-    if (分配) return (分配[id] ?? []).filter((名称) => 工具总名.includes(名称))
-    if (编辑.工具成员ids !== undefined && !编辑.工具成员ids.includes(id)) return []
-    if (编辑.允许工具ids === undefined) return [...工具总名]
-    return 编辑.允许工具ids.filter((名称) => 工具总名.includes(名称))
-  }
-  const 填充工具分配 = (编辑: 专家团写入, 覆盖: Record<string, string[]> = {}): Record<string, string[]> => {
-    const 现有 = 团队工具分配(编辑)
-    const 基础 =
-      现有 ??
-      Object.fromEntries(团队工具候选(编辑).map((id) => [id, 团队工具白名单(编辑, id)]))
-    return { ...基础, ...覆盖 }
-  }
-  const 设成员工具 = (id: string, 名称: string) => {
-    设团队编辑((旧) => {
-      if (!旧) return 旧
-      const 分配 = 填充工具分配(旧)
-      const 已选 = 分配[id] ?? []
-      const 新名单 = 已选.includes(名称) ? 已选.filter((项) => 项 !== 名称) : [...已选, 名称]
-      return { ...旧, 工具分配: { ...分配, [id]: 新名单 }, 工具成员ids: [], 允许工具ids: [] }
-    })
-  }
-  const 设单人工具 = (id: string, 全选: boolean) => {
-    设团队编辑((旧) => {
-      if (!旧) return 旧
-      return {
-        ...旧,
-        工具分配: 填充工具分配(旧, { [id]: 全选 ? [...工具总名] : [] }),
-        工具成员ids: [],
-        允许工具ids: []
-      }
-    })
-  }
-  const 设全员工具 = (全选: boolean) => {
-    设团队编辑((旧) => {
-      if (!旧) return 旧
-      const 分配 = Object.fromEntries(团队工具候选(旧).map((id) => [id, 全选 ? [...工具总名] : []]))
-      return { ...旧, 工具分配: 分配, 工具成员ids: [], 允许工具ids: [] }
-    })
-  }
-  const 设单人Token = (id: string, 原值: string) => {
-    const 数 = Math.max(0, Math.min(2000000, Math.round(Number(原值) || 0)))
-    设团队编辑((旧) => {
-      if (!旧) return 旧
-      const 映射 = { ...(旧.成员Token预算 ?? {}) }
-      if (数 > 0) 映射[id] = 数
-      else delete 映射[id]
-      return { ...旧, 成员Token预算: Object.keys(映射).length > 0 ? 映射 : undefined }
-    })
-  }
-  const 成员Token数 = (编辑: 专家团写入): number =>
-    Object.values(编辑.成员Token预算 ?? {}).filter((值) => Number(值) > 0).length
-  const 专家名单 = (ids?: string[]): string =>
-    ids === undefined ? '全部' : ids.length === 0 ? '未指定' : ids.map((id) => 团队里的专家(id)?.名称 || id).join('、')
-  const 工具总名 = 专家工具.map((项) => 项.名称)
-  const 工具标签 = (名称: string): string => 专家工具.find((项) => 项.名称 === 名称)?.标签 || 名称
-  const 工具短名: Record<string, string> = {
-    read_file: '读文件',
-    list_directory: '列目录',
-    search_files: '搜文件',
-    coding_list: '编码列',
-    coding_read: '编码读',
-    coding_search: '编码搜',
-    coding_git: 'Git',
-    web_search: '联网',
-    fetch_url: '抓网页',
-    list_skills: '列技能',
-    use_skill: '用技能',
-    search_memory: '查记忆'
-  }
-  const 工具短标签 = (名称: string): string => 工具短名[名称] || 工具标签(名称).slice(0, 4)
-  const 团队角色 = (编辑: 专家团写入, id: string): string =>
-    id === 编辑.团长id ? '团长' : (编辑.替补ids ?? []).includes(id) ? '替补' : '成员'
-  const 工具摘要 = (
-    项: {
-      允许只读工具?: boolean
-      允许工具ids?: string[]
-      工具成员ids?: string[]
-      工具分配?: Record<string, string[]>
-    },
-    带名字 = false
-  ): string => {
-    if (!项.允许只读工具) return '不调用'
-    if (项.工具分配) {
-      const 有工具 = Object.entries(项.工具分配).filter(([, 名单]) => 名单.length > 0)
-      if (!带名字) return `逐成员 ${有工具.length} 位有工具`
-      if (有工具.length === 0) return '逐成员 全部无工具'
-      return `逐成员 ${有工具.map(([id, 名单]) => `${团队里的专家(id)?.名称 || id} ${名单.length === 1 ? 工具标签(名单[0]) : `${名单.length}项`}`).join('、')}`
-    }
-    const 数量 = 项.允许工具ids === undefined ? 工具总名.length : 项.允许工具ids.length
-    return `只读 ${数量} 项（${专家名单(项.工具成员ids)}）`
-  }
-  const 团队工具统计 = (编辑: 专家团写入): { 人数: number; 项数: number; 候选: number } => {
-    const 候选 = 团队工具候选(编辑)
-    let 人数 = 0
-    let 项数 = 0
-    for (const id of 候选) {
-      const 名单 = 团队工具白名单(编辑, id)
-      if (名单.length > 0) 人数 += 1
-      项数 += 名单.length
-    }
-    return { 人数, 项数, 候选: 候选.length }
-  }
-  const Token文本 = (值?: number): string => {
-    const 数 = Math.max(0, Math.round(Number(值) || 0))
-    return 数 > 0 ? 数.toLocaleString('zh-CN') : '不限制'
-  }
-  const Token用量文本 = (值?: number, 估算?: boolean): string => {
-    const 数 = Math.max(0, Math.round(Number(值) || 0))
-    return `${估算 ? '约 ' : ''}${数.toLocaleString('zh-CN')}`
-  }
-  const 耗时文本 = (耗时ms: number): string => {
-    const 毫秒 = Math.max(0, Math.round(Number(耗时ms) || 0))
-    if (毫秒 <= 0) return '0ms'
-    if (毫秒 < 1000) return `${毫秒}ms`
-    const 秒 = 毫秒 / 1000
-    return 秒 < 10 ? `${秒.toFixed(1)}s` : `${Math.round(秒)}s`
-  }
-
-  const 新建团队 = () => {
-    设团队编辑({ 名称: '', 描述: '', 团长id: '', 成员ids: [], 替补ids: [], 成员超时秒: 45, 团队预算秒: 180, 团队Token预算: 120000, 成员Token预算: undefined, 允许只读工具: false, 允许工具ids: undefined, 工具分配: undefined, 编排: '并行', 启用: true })
-  }
-
-  const 编辑团队 = (项: 专家团信息) => {
-    设团队编辑({
-      id: 项.id,
-      名称: 项.名称,
-      描述: 项.描述,
-      团长id: 项.团长id,
-      成员ids: [...项.成员ids],
-      替补ids: [...(项.替补ids ?? [])],
-      成员超时秒: 项.成员超时秒 ?? 45,
-      团队预算秒: 项.团队预算秒 ?? 180,
-      团队Token预算: 项.团队Token预算 ?? 0,
-      成员Token预算: 项.成员Token预算
-        ? Object.fromEntries(Object.entries(项.成员Token预算).map(([id, 值]) => [id, Number(值) || 0]))
-        : undefined,
-      允许只读工具: Boolean(项.允许只读工具),
-      工具成员ids: 项.工具成员ids === undefined ? undefined : [...项.工具成员ids],
-      允许工具ids: 项.允许工具ids === undefined ? undefined : [...项.允许工具ids],
-      工具分配: 项.工具分配
-        ? Object.fromEntries(Object.entries(项.工具分配).map(([id, 名单]) => [id, [...名单]]))
-        : undefined,
-      编排: 项.编排,
-      启用: 项.启用
-    })
-  }
-
-  const 保存团队 = async () => {
-    if (!团队编辑) return
-    try {
-      await 桥.专家团.保存(
-        团队编辑.工具分配 ? { ...团队编辑, 工具成员ids: [], 允许工具ids: [] } : 团队编辑
-      )
-      设团队编辑(null)
-      await 刷新团队()
-      属性.提示('成功', '专家团已保存；在对话输入区选择后，本轮会先跑成员意见再汇总')
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    }
-  }
-
-  const 删除团队 = async (项: 专家团信息) => {
-    if (!window.confirm(`删除专家团「${项.名称}」？成员和团长配置会一起删除。`)) return
-    try {
-      const 剩余 = await 桥.专家团.删除(项.id)
-      设团队们(剩余)
-      if (记录团队 === 项.id) {
-        关闭团队记录()
-      }
-      属性.提示('成功', `已删除「${项.名称}」`)
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    }
-  }
-
-  const 切换成员 = (id: string) => {
-    设团队编辑((旧) => {
-      if (!旧) return 旧
-      const 现有 = 旧.成员ids ?? []
-      const 下一个 = 现有.includes(id) ? 现有.filter((值) => 值 !== id) : [...现有, id].slice(0, 8)
-      return { ...旧, 成员ids: 下一个, 替补ids: (旧.替补ids ?? []).filter((值) => 值 !== id) }
-    })
-  }
-
-  const 切换替补 = (id: string) => {
-    设团队编辑((旧) => {
-      if (!旧) return 旧
-      const 现有 = 旧.替补ids ?? []
-      const 下一个 = 现有.includes(id) ? 现有.filter((值) => 值 !== id) : [...现有, id].slice(0, 6)
-      return { ...旧, 替补ids: 下一个 }
-    })
-  }
-
   return (
     <>
-      <页面头 标题="能力中心" 副题="文生图、专家个性、外部技能市场；专家团已独立成页，设置里只保留入口。" />
+      <页面头 标题="能力中心" 副题="文生图端点、专家个性与外部技能市场；安装技能后回到能力页直接启用。" />
       <卡 标题="文生图" 说明="OpenAI 兼容的 /images/generations 端点；配置后对话里的文生图工具才可用。">
         <行
           标题="图像端点"
@@ -1571,7 +1177,7 @@ function 能力页(属性: 页面属性) {
         <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新专家()}>刷新</button>
       }>
         {载入中 ? <div className="x-设置空">正在读取专家库…</div> : 专家们.length === 0 ? (
-          <div className="x-设置空">还没有专家或个性。可以从「应用管理」导入 JSON，或稍后在专家中心添加。</div>
+          <div className="x-设置空">还没有专家或个性。专家个性当前只能启用已安装条目；没有条目时先导入或新增专家。</div>
         ) : (
           <div className="x-知识列表">
             {专家们.map((项) => (
@@ -1593,12 +1199,7 @@ function 能力页(属性: 页面属性) {
           </div>
         )}
       </卡>
-            <卡 标题="专家团" 说明="团队、成员、Token 预算与只读工具统一在独立专家团页维护；设置里不再保留第二套表单。" 右={
-        <button type="button" className="x-按钮 x-小钮" onClick={() => void 桥.设置窗口.去主页面('专家团')}>打开专家团页</button>
-      }>
-        <div className="x-设置空">新建、编辑、删除、运行记录与累计 Token 都在主窗口「专家团」页完成。</div>
-      </卡>
-      <卡 标题="技能市场" 说明={技能市场 ? `当前市场：${技能市场.名称}；安装后默认停用。` : '还没有技能市场。'} 右={
+            <卡 标题="技能市场" 说明={技能市场 ? `当前市场：${技能市场.名称}；安装后默认停用，在能力页技能页签直接启用。` : '还没有技能市场。'} 右={
         <div className="x-行组">
           <input
             className="x-输入小"
@@ -1613,7 +1214,7 @@ function 能力页(属性: 页面属性) {
         </div>
       }>
         {条目们.length === 0 ? (
-          <div className="x-设置空">输入关键词后搜索；安装的技能会出现在「应用管理」的技能列表里，默认不启用。</div>
+          <div className="x-设置空">输入关键词后搜索；安装的技能会出现在能力页技能页签，默认不启用，可直接在那里打开。</div>
         ) : (
           <div className="x-知识列表">
             {条目们.map((项) => (
@@ -1628,7 +1229,7 @@ function 能力页(属性: 页面属性) {
                   onClick={async () => {
                     try {
                       await 桥.市场.技能安装(项.市场id, 项.id)
-                      属性.提示('成功', `已安装「${项.名称}」，默认停用，请到应用管理确认后启用`)
+                      属性.提示('成功', `已安装「${项.名称}」，默认停用；到能力页技能页签直接启用`)
                     } catch (错误) {
                       属性.提示('错误', 错误文本(错误))
                     }
@@ -2298,7 +1899,9 @@ function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 数据�
   const [召回果, 设召回果] = useState<知识片段[] | null>(null)
   const [召回中, 设召回中] = useState(false)
   const [重建中, 设重建中] = useState(false)
+  const [选中目录, 设选中目录] = useState('')
   const 显示知识 = 集合筛选 === '全部' ? 知识库 : 知识库.filter((项) => 项.collection === 集合筛选)
+  const 目录项 = 属性.数据根?.分类.find((类) => 类.名称 === (选中目录 || 属性.数据根?.分类[0]?.名称))
 
   const 建集合 = async () => {
     const 名 = 新集合名.trim()
@@ -2361,17 +1964,32 @@ function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 数据�
         {属性.数据根 ? (
           <>
             <div className="x-设置目录">
-              {属性.数据根.分类.map((类) => (
-                <div key={类.名称} className="x-目录行">
-                  <div>
-                    <span className="x-设置行标题">{类.名称}</span>
-                    <span className="x-设置行说明" title={类.路径}>{类.路径}</span>
-                  </div>
-                  <button type="button" className="x-小钮" onClick={() => void 桥.系统.打开路径(类.路径)}>打开</button>
+              <div className="x-目录行">
+                <div>
+                  <span className="x-设置行标题">目录位置</span>
+                  <span className="x-设置行说明" title={目录项?.路径}>{目录项?.路径 || '选择一个分类查看路径'}</span>
                 </div>
-              ))}
+                <select
+                  className="x-输入小 x-知识召回选择"
+                  value={选中目录 || 属性.数据根.分类[0]?.名称 || ''}
+                  onChange={(事件) => 设选中目录(事件.target.value)}
+                >
+                  {属性.数据根.分类.map((类) => (
+                    <option key={类.名称} value={类.名称}>{类.名称}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="x-小钮"
+                  disabled={!目录项}
+                  onClick={() => 目录项 && void 桥.系统.打开路径(目录项.路径)}
+                >
+                  打开
+                </button>
+              </div>
             </div>
             <div className="x-设置卡按钮组 x-设置底部按钮">
+              <button type="button" className="x-按钮 x-小钮" onClick={() => 属性.数据根 && void 桥.系统.打开路径(属性.数据根.根目录)}>打开数据根</button>
               <button type="button" className="x-按钮 x-小钮" onClick={async () => {
                 try {
                   const 路径 = await 桥.系统.选择目录('选择新的数据目录', 属性.数据根?.根目录 || '')
@@ -2632,25 +2250,12 @@ function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 数据�
 function 应用页(属性: 页面属性 & { 应用: 应用信息 | null; 刷新应用: () => Promise<void> }) {
   const 设 = 属性.设
   const 常 = 设.开放爪.常规
-  const [技能们, 设技能们] = useState<技能信息[]>([])
   const [更新结果, 设更新结果] = useState('')
   const [更新中, 设更新中] = useState(false)
 
-  const 刷新技能 = async () => {
-    try {
-      设技能们(await 桥.技能.列表())
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    }
-  }
-
-  useEffect(() => {
-    void 刷新技能()
-  }, [])
-
   return (
     <>
-      <页面头 标题="应用管理" 副题="程序版本、更新、桌面伙伴与第三方技能。" />
+      <页面头 标题="应用管理" 副题="程序版本、更新与桌面伙伴。" />
       <卡 标题="程序信息" 说明={属性.应用 ? `${属性.应用.名称} ${属性.应用.版本} · ${属性.应用.运行时} · ${属性.应用.安装类型}` : '读取中…'} 右={
         <button type="button" className="x-按钮 x-小钮" onClick={() => void 属性.刷新应用()}>刷新</button>
       }>
@@ -2711,36 +2316,6 @@ function 应用页(属性: 页面属性 & { 应用: 应用信息 | null; 刷新�
           说明="百分比，影响桌宠大小。"
           控件={<数字设置 值={Number(常.桌面伙伴缩放)} 最小={60} 最大={160} 保存={(值) => void 属性.保存({ 开放爪: { ...设.开放爪, 常规: { ...常, 桌面伙伴缩放: 值 } } })} />}
         />
-      </卡>
-      <卡 标题="第三方技能" 说明="已安装的技能可以单独启用或卸载；禁用后不会挂载给模型。" 右={
-        <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新技能()}>刷新</button>
-      }>
-        {技能们.length === 0 ? (
-          <div className="x-设置空">还没有安装第三方技能。</div>
-        ) : (
-          <div className="x-技能列表">
-            {技能们.slice(0, 20).map((项) => (
-              <div key={项.file} className="x-技能行">
-                <div>
-                  <span className="x-设置行标题">{项.name}</span>
-                  <span className="x-设置行说明">{项.description || '未填写说明'} · 使用 {项.useCount ?? 0} 次</span>
-                </div>
-                <开关钮
-                  开={Boolean(项.enabled)}
-                  改={async (值) => {
-                    try {
-                      const 新 = await 桥.技能.启用(项.file, 值)
-                      设技能们((旧) => 旧.map((条) => (条.file === 项.file ? 新 : 条)))
-                      属性.提示('成功', `${项.name} 已${值 ? '启用' : '停用'}`)
-                    } catch (错误) {
-                      属性.提示('错误', 错误文本(错误))
-                    }
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-        )}
       </卡>
     </>
   )
@@ -3250,11 +2825,10 @@ const 设置索引: { 名: string; 页: 设置页; 关键词: string }[] = [
   { 名: '记忆管理与清除', 页: '记忆与进化', 关键词: '记忆 清除 删除 召回' },
   { 名: '自动进化与心跳', 页: '记忆与进化', 关键词: '进化 心跳 复盘' },
   { 名: '智能体步数与预算', 页: '智能体', 关键词: '智能体 agent 步数 token 分钟' },
-  { 名: '工具权限与询问级别', 页: '安全中心', 关键词: '权限 确认 询问 授权' },
+  { 名: '工具权限与询问级别', 页: '智能体', 关键词: '权限 确认 询问 授权' },
   { 名: 'MCP 主机', 页: '智能体', 关键词: 'mcp 服务器 工具' },
   { 名: '文生图', 页: '能力中心', 关键词: '文生图 图像 绘图 seedream' },
   { 名: '专家与个性', 页: '能力中心', 关键词: '专家 个性 提示词 角色' },
-  { 名: '专家团', 页: '能力中心', 关键词: '专家团 团长 成员 串行 并行 召唤 替补 超时 预算 token 运行记录 工具 白名单 逐工具' },
   { 名: '技能市场', 页: '能力中心', 关键词: '技能市场 clawhub 安装 下载' },
   { 名: '启动阶段与自有网关', 页: '运行环境', 关键词: '启动 网关 gateway 自启 自动重启' },
   { 名: '语音转写与 Whisper', 页: '运行环境', 关键词: '语音 whisper 安装 模型 录音' },
@@ -3267,7 +2841,6 @@ const 设置索引: { 名: string; 页: 设置页; 关键词: string }[] = [
   { 名: '本地知识库', 页: '数据管理', 关键词: '知识库 索引 文档' },
   { 名: '程序版本与更新', 页: '应用管理', 关键词: '版本 更新 安装包' },
   { 名: '桌面伙伴', 页: '应用管理', 关键词: '桌宠 桌面伙伴 悬浮窗' },
-  { 名: '第三方技能', 页: '应用管理', 关键词: '技能 插件 第三方' },
   { 名: '沙盒与安全策略', 页: '安全中心', 关键词: '沙盒 安全 剪贴板 网络 隔离' },
   { 名: '自我改造', 页: '安全中心', 关键词: '自我改造 源码 回滚 确认' }
 ]
