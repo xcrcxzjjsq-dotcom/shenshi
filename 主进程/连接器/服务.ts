@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import tls from 'node:tls'
+import { TextDecoder } from 'node:util'
 import { safeStorage } from 'electron'
 import { 数据子目录 } from '../数据层/数据根'
 import { 广播全部, 频道 } from '../事件总线'
@@ -522,6 +523,19 @@ class IMAP会话 extends 行会话 {
     return 名称
   }
 
+  async 选取(名称: string): Promise<number> {
+    const 响应 = await this.命令(`EXAMINE "${转义IMAP(名称)}"`)
+    const 末行 = 响应[响应.length - 1] || ''
+    if (!/^[^ ]+ OK/i.test(末行)) throw new Error(`IMAP 打开邮箱失败：${末行.slice(0, 160)}`)
+    const 存在 = 响应.join('\n').match(/^\* (\d+) EXISTS$/im)
+    return 存在 ? Number(存在[1]) : 0
+  }
+
+  /** 只拉邮件头，不读正文；BODY.PEEK 不会改变已读标记 */
+  async 邮件头(起: number, 止: number): Promise<string[]> {
+    return this.命令(`FETCH ${起}:${止} (UID INTERNALDATE BODY.PEEK[HEADER.FIELDS (SUBJECT FROM DATE)])`)
+  }
+
   async 关闭(): Promise<void> {
     try {
       await this.命令('LOGOUT', 3000)
@@ -534,6 +548,104 @@ class IMAP会话 extends 行会话 {
 
 function 转义IMAP(值: string): string {
   return String(值 || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+}
+
+function 解码邮件字节(字节: Uint8Array, 字符集: string): string {
+  try {
+    return new TextDecoder(字符集.trim().toLowerCase() || 'utf-8', { fatal: false }).decode(字节)
+  } catch {
+    return new TextDecoder('utf-8', { fatal: false }).decode(字节)
+  }
+}
+
+function 解码邮件头(值: string): string {
+  return String(值 || '')
+    .replace(/=\?([^?]+)\?([BbQq])\?([^?]+)\?=/g, (_, 字符集: string, 编码: string, 文本: string) => {
+      try {
+        if (编码.toUpperCase() === 'B') return 解码邮件字节(Buffer.from(文本, 'base64'), 字符集)
+        const 字节: number[] = []
+        for (let 位 = 0; 位 < 文本.length; 位 += 1) {
+          const 字 = 文本[位]
+          if (字 === '=' && /^[0-9A-Fa-f]{2}$/.test(文本.slice(位 + 1, 位 + 3))) {
+            字节.push(parseInt(文本.slice(位 + 1, 位 + 3), 16))
+            位 += 2
+          } else if (字 === '_') {
+            字节.push(32)
+          } else {
+            字节.push(字.charCodeAt(0))
+          }
+        }
+        return 解码邮件字节(Uint8Array.from(字节), 字符集)
+      } catch {
+        return 文本
+      }
+    })
+    .replace(/\r?\n/g, ' ')
+    .trim()
+}
+
+function 解析邮件头块(行们: string[]): Record<string, string> {
+  const 头: Record<string, string> = {}
+  let 当前 = ''
+  for (const 行 of 行们) {
+    if (!行.trim()) {
+      当前 = ''
+      continue
+    }
+    if (/^[ \t]/.test(行) && 当前) {
+      头[当前] = `${头[当前]} ${行.trim()}`
+      continue
+    }
+    const 匹配 = 行.match(/^([^:]+):\s*(.*)$/)
+    if (!匹配) {
+      当前 = ''
+      continue
+    }
+    当前 = 匹配[1].trim().toLowerCase()
+    头[当前] = 匹配[2]
+  }
+  return 头
+}
+
+function 解析IMAP时间(原文: string): number | undefined {
+  const 匹配 = 原文.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4}) (\d{2}):(\d{2}):(\d{2}) ([+-])(\d{2})(\d{2})/)
+  if (!匹配) return undefined
+  const 月 = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(匹配[2].toLowerCase())
+  if (月 < 0) return undefined
+  const 偏移 = (Number(匹配[8]) * 60 + Number(匹配[9])) * 60000 * (匹配[7] === '-' ? -1 : 1)
+  return Date.UTC(Number(匹配[3]), 月, Number(匹配[1]), Number(匹配[4]), Number(匹配[5]), Number(匹配[6])) - 偏移
+}
+
+function 解析IMAP邮件(行们: string[], 项: 存储记录): 连接器条目[] {
+  const 条目: 连接器条目[] = []
+  let 当前: { 头: string[]; 内部时间: string; uid: string } | null = null
+  const 收尾 = () => {
+    if (!当前) return
+    const 头 = 解析邮件头块(当前.头)
+    const 主题 = 解码邮件头(头.subject || '') || '（无主题）'
+    const 发件人 = 解码邮件头(头.from || '')
+    const 时间 = 解析IMAP时间(当前.内部时间) ?? 解析时间(头.date || '')
+    const 摘要 = `${发件人 ? `来自 ${发件人}；` : ''}IMAP 只读邮件头，未读取正文`
+    条目.push(归一条目(项.id, 'IMAP', 主题, 摘要, undefined, 时间, 发件人 || undefined))
+    当前 = null
+  }
+  for (const 行 of 行们) {
+    if (/^\* \d+ FETCH \(/i.test(行)) {
+      收尾()
+      const 日期 = 行.match(/INTERNALDATE "([^"]+)"/i)
+      const uid = 行.match(/\bUID (\d+)/i)
+      当前 = { 头: [], 内部时间: 日期?.[1] ?? '', uid: uid?.[1] ?? '' }
+      continue
+    }
+    if (!当前) continue
+    if (行 === ')') {
+      收尾()
+      continue
+    }
+    当前.头.push(行)
+  }
+  收尾()
+  return 条目
 }
 
 function 解析邮件主机(项: 存储记录): { 主机: string; 端口: number; tls: boolean } {
@@ -615,8 +727,17 @@ async function 拉取IMAP(项: 存储记录, 限制: number): Promise<连接器�
     await 会话.登录(项.用户名 ?? '', 解密密码(项.密码密文 ?? ''))
     const 邮箱 = await 会话.邮箱()
     if (邮箱.length === 0) throw new Error('IMAP 登录成功，但没有列出任何邮箱')
+    const 总数 = await 会话.选取('INBOX')
+    if (总数 > 0) {
+      const 取数 = Math.min(限制, 5, 总数)
+      const 首封 = 总数 - 取数 + 1
+      const 响应 = await 会话.邮件头(首封, 总数)
+      const 邮件 = 解析IMAP邮件(响应, 项)
+      if (邮件.length === 0) throw new Error(`IMAP INBOX 有 ${总数} 封邮件，但未能解析出邮件头`)
+      return 邮件
+    }
     return 邮箱.slice(0, 限制).map((名称) =>
-      归一条目(项.id, 'IMAP', 名称, 'IMAP 邮件文件夹；可在邮箱客户端查看正文', undefined, Date.now())
+      归一条目(项.id, 'IMAP', 名称, 'IMAP 邮件文件夹；INBOX 暂无邮件，未读取正文', undefined, Date.now())
     )
   } finally {
     await 会话.关闭().catch(() => undefined)
@@ -881,7 +1002,7 @@ export async function 测试连接器(输入: 连接器写入): Promise<连接�
     const 条目 = await 拉取一次(项, 3)
     const 说明 =
       项.类型 === 'IMAP'
-        ? `IMAP 登录正常，列出 ${条目.length} 个邮箱文件夹`
+        ? `IMAP 登录正常，取到 ${条目.length} 条最近条目`
         : `连接正常，取到 ${条目.length} 条样例`
     return { ok: true, message: 说明, 耗时ms: Date.now() - 开始, 条目数: 条目.length }
   } catch (错误) {
