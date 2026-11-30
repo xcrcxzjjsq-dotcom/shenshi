@@ -516,13 +516,6 @@ export function 知识面(属性: {
 
   return (
     <section className="x-资源页 x-知识页">
-      <header className="x-资源头">
-        <div>
-          <span className="x-资源眉">知识</span>
-          <h1>产物、知识与长期记忆</h1>
-          <p>任务产物、本机知识、长期记忆、进化记录和待办都在这里；任务运行记录统一在「任务」页。</p>
-        </div>
-      </header>
       <div className="x-资源工具条">
         <nav className="x-资源签">
           {(['产物', '知识库', '记忆', '进化', '待办'] as 知识页签[]).map((项) => (

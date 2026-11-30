@@ -86,10 +86,6 @@ export function 工作台面(属性: {
   return (
     <section className="x-工作台">
       <header className="x-工作台头">
-        <div>
-          <h1>任务</h1>
-          <p>运行记录、定时、炼神与待处理消息在这里收口；任务产物统一放在「知识」页。</p>
-        </div>
         <div className="x-工作台统计">
           <span><b>{任务们.length}</b> 任务</span>
           <span><b>{消息们.length}</b> 待处理</span>

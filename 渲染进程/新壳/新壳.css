@@ -4586,25 +4586,6 @@ a:focus-visible,
   overflow-y: auto;
 }
 
-.x-设置页头 {
-  max-width: 900px;
-  margin: 0 auto 18px;
-}
-
-.x-设置页头 h1 {
-  margin: 0 0 6px;
-  font-size: 23px;
-  font-weight: 720;
-  letter-spacing: -0.02em;
-}
-
-.x-设置页头 p {
-  margin: 0;
-  color: var(--x-次);
-  font-size: 12.5px;
-  line-height: 1.6;
-}
-
 .x-设置卡 {
   max-width: 900px;
   margin: 0 auto 14px;
@@ -6883,22 +6864,6 @@ body {
   background-size: 3px 3px;
 }
 
-.x-设置页头 {
-  margin-bottom: 22px;
-}
-
-.x-设置页头 h1 {
-  margin-bottom: 8px;
-  font-size: 26px;
-  font-weight: 740;
-  letter-spacing: -0.03em;
-}
-
-.x-设置页头 p {
-  font-size: 12.5px;
-  line-height: 1.7;
-}
-
 .x-设置卡 {
   margin-bottom: 16px;
   border: 1px solid var(--x-玻璃线);
@@ -7404,26 +7369,12 @@ body {
 
 .x-工作台头 {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: flex-end;
   gap: 18px;
   flex-wrap: wrap;
-  padding-bottom: 18px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--x-线);
-}
-
-.x-工作台头 h1 {
-  margin: 0 0 6px;
-  font-size: 24px;
-  letter-spacing: -0.02em;
-}
-
-.x-工作台头 p {
-  margin: 0;
-  color: var(--x-次);
-  font-size: 13px;
-  max-width: 720px;
-  line-height: 1.7;
 }
 
 .x-工作台统计 {
@@ -8757,21 +8708,8 @@ body {
 .x-会话头 {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: 16px 12px 10px;
-}
-
-.x-会话头题 {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  font-size: 15px;
-}
-
-.x-会话头题 span {
-  color: var(--x-次);
-  font-size: 11px;
-  font-weight: 500;
 }
 
 .x-会话头钮 {
@@ -10861,41 +10799,6 @@ body {
   background: var(--x-底);
 }
 
-.x-资源头 {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--x-线);
-}
-
-.x-资源眉 {
-  display: inline-block;
-  margin-bottom: 7px;
-  color: var(--x-主);
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: 0.16em;
-}
-
-.x-资源头 h1 {
-  margin: 0 0 6px;
-  color: var(--x-字);
-  font-size: clamp(24px, 2.6vw, 32px);
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
-
-.x-资源头 p {
-  max-width: 720px;
-  margin: 0;
-  color: var(--x-次);
-  font-size: 13px;
-  line-height: 1.7;
-}
-
 .x-资源统计 {
   display: flex;
   gap: 22px;
@@ -11388,9 +11291,6 @@ body {
 @media (max-width: 1000px) {
   .x-资源页 {
     padding: 20px 16px 30px;
-  }
-  .x-资源头 {
-    align-items: flex-start;
   }
   .x-资源统计 {
     gap: 14px;

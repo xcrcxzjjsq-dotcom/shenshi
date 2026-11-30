@@ -1154,10 +1154,6 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     <div className="x-对话">
       <div className="x-会话栏">
         <div className="x-会话头">
-          <div className="x-会话头题">
-            <strong>任务</strong>
-            <span>{会话列表.length}</span>
-          </div>
           <div className="x-会话头钮">
             {会话列表.length ? (
               <button
@@ -1186,7 +1182,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
           </div>
         </div>
         <div className="x-会话筛行">
-          <span className="x-小字">全部任务按最近活动排序</span>
+          <span className="x-小字">{会话列表.length} 项</span>
           <button
             type="button"
             className="x-筛选钮"
