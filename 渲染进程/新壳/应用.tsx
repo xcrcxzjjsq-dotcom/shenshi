@@ -155,7 +155,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   const [任务步, 设任务步] = useState<任务运行记录 | null>(null)
   const [任务总览, 设任务总览] = useState<任务运行记录[]>([])
   const [任务产物, 设任务产物] = useState<任务产物总览项[]>([])
-  const [结果开, 设结果开] = useState(true)
+  const [结果开, 设结果开] = useState(() => window.innerWidth >= 1160)
   const [任务模板们, 设任务模板们] = useState<任务模板[]>([])
   const [场景, 设场景] = useState('全部')
   const [项目们, 设项目们] = useState<项目[]>([])
@@ -193,6 +193,15 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   useEffect(() => {
     当前引用.current = 当前
   }, [当前])
+
+  useEffect(() => {
+    const 处理宽度 = () => {
+      if (window.innerWidth < 1160) 设结果开(false)
+    }
+    处理宽度()
+    window.addEventListener('resize', 处理宽度)
+    return () => window.removeEventListener('resize', 处理宽度)
+  }, [])
 
   useEffect(() => {
     let 取消 = false

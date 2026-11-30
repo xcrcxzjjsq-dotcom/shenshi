@@ -9839,7 +9839,18 @@ body {
 
 @media (max-width: 1160px) {
   .x-结果区 {
-    display: none;
+    position: fixed;
+    top: 48px;
+    right: 10px;
+    bottom: 12px;
+    width: min(360px, calc(100vw - 24px));
+    min-width: 0;
+    flex: none;
+    z-index: 30;
+    border: 1px solid var(--x-玻璃线);
+    border-radius: 16px;
+    box-shadow: 0 22px 60px rgba(18, 39, 31, 0.22);
+    overflow: hidden;
   }
   .x-会话栏 {
     width: 190px;
