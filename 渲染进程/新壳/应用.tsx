@@ -4,7 +4,7 @@
  * 一级面：对话、成长、编码、悬赏；技能与插件在对话工具里调用，
  * 设置统一在主窗口右侧抽屉打开，浏览器从左侧栏直接打开；旧「能力」抽屉不再对外提供入口。
  */
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { 桥 } from '../接口/桥接'
@@ -678,8 +678,8 @@ function 对话面(属性: {
   }
 
   const 打开任务菜单 = (x源: number, y源: number, 项: 会话) => {
-    const 宽 = 208
-    const 高 = 318
+    const 宽 = 320
+    const 高 = 400
     const x = Math.max(8, Math.min(window.innerWidth - 宽 - 8, x源))
     const y = Math.max(34, Math.min(window.innerHeight - 高 - 8, y源))
     设任务菜单({ id: 项.id, x, y })
@@ -3644,6 +3644,9 @@ export function 新壳应用() {
   const [朗读响应, 设朗读响应] = useState(false)
   const [导航设置开, 设导航设置开] = useState(false)
   const [导航坐标, 设导航坐标] = useState({ x: 214, y: 52 })
+  const 导航面板引用 = useRef<HTMLDivElement>(null)
+  const [拖动导航, 设拖动导航] = useState<string | null>(null)
+  const [拖动目标, 设拖动目标] = useState<{ 键: string; 后: boolean } | null>(null)
   const [隐藏导航, 设隐藏导航] = useState<string[]>(() => {
     try {
       const 值 = JSON.parse(读本地(本地键.隐藏导航) || '[]')
@@ -3675,6 +3678,21 @@ export function 新壳应用() {
   useEffect(() => {
     写本地(本地键.导航顺序, JSON.stringify(导航顺序))
   }, [导航顺序])
+
+  useLayoutEffect(() => {
+    if (!导航设置开) return
+    const 面板 = 导航面板引用.current
+    if (!面板) return
+    const 范围 = 面板.getBoundingClientRect()
+    const 右溢 = 范围.right - (window.innerWidth - 8)
+    const 下溢 = 范围.bottom - (window.innerHeight - 8)
+    if (右溢 <= 0 && 下溢 <= 0) return
+    const 比例 = 面板.offsetWidth > 0 ? 范围.width / 面板.offsetWidth : 1
+    设导航坐标((旧) => ({
+      x: 旧.x - Math.max(0, 右溢) / 比例,
+      y: 旧.y - Math.max(0, 下溢) / 比例
+    }))
+  }, [导航设置开, 导航坐标.x, 导航坐标.y])
 
   useEffect(() => {
     if (!导航设置开) return
@@ -3968,10 +3986,8 @@ export function 新壳应用() {
           const 目标 = 事件.target as HTMLElement
           if (目标.closest('input, textarea')) return
           事件.preventDefault()
-          const 宽 = 286
-          const 高 = 372
-          const x = Math.max(8, Math.min(window.innerWidth - 宽 - 8, 事件.clientX))
-          const y = Math.max(34, Math.min(window.innerHeight - 高 - 8, 事件.clientY))
+          const x = Math.max(8, 事件.clientX)
+          const y = Math.max(34, 事件.clientY)
           设导航坐标({ x, y })
           设导航设置开(true)
         }}
@@ -4038,21 +4054,66 @@ export function 新壳应用() {
           className="x-导航设置"
           role="dialog"
           aria-label="自定义左侧导航"
+          ref={导航面板引用}
           style={{ left: 导航坐标.x, top: 导航坐标.y }}
         >
           <div className="x-导航设置头">
-            <div>
-              <span className="x-导航设置眉">导航布局</span>
-              <strong>自定义导航</strong>
-            </div>
-            <button type="button" className="x-图标钮" aria-label="关闭自定义导航" onClick={() => 设导航设置开(false)}>×</button>
+            <strong>自定义导航</strong>
+            <button type="button" className="x-图标钮 x-导航设置关" aria-label="关闭自定义导航" onClick={() => 设导航设置开(false)}>×</button>
           </div>
-          <p className="x-小字">上下箭头调整顺序，勾选控制知识、编码、浏览器是否显示。</p>
+          <div className="x-导航设置节">一级菜单</div>
+          <p className="x-小字">拖动右侧六点手柄调整顺序；勾选控制知识、编码、浏览器是否显示。</p>
           <div className="x-导航设置列">
             {导航顺序.map((项, 序) => {
               const 可隐藏 = 导航可隐藏.includes(项)
               return (
-                <div key={项} className="x-导航设置行">
+                <div
+                  key={项}
+                  className="x-导航设置行"
+                  data-拖动={拖动导航 === 项 ? '是' : '否'}
+                  data-拖过={拖动目标?.键 === 项 ? '是' : '否'}
+                  data-后={拖动目标?.键 === 项 && 拖动目标.后 ? '是' : '否'}
+                  draggable
+                  onDragStart={(事件) => {
+                    设拖动导航(项)
+                    设拖动目标(null)
+                    事件.dataTransfer.effectAllowed = 'move'
+                    事件.dataTransfer.setData('text/plain', 项)
+                  }}
+                  onDragOver={(事件) => {
+                    if (!拖动导航 || 拖动导航 === 项) return
+                    事件.preventDefault()
+                    事件.dataTransfer.dropEffect = 'move'
+                    const 范围 = 事件.currentTarget.getBoundingClientRect()
+                    设拖动目标({ 键: 项, 后: 事件.clientY > 范围.top + 范围.height / 2 })
+                  }}
+                  onDragLeave={(事件) => {
+                    if (事件.currentTarget.contains(事件.relatedTarget as Node | null)) return
+                    设拖动目标((旧) => (旧?.键 === 项 ? null : 旧))
+                  }}
+                  onDrop={(事件) => {
+                    事件.preventDefault()
+                    if (!拖动导航 || 拖动导航 === 项) return
+                    const 范围 = 事件.currentTarget.getBoundingClientRect()
+                    const 后 = 事件.clientY > 范围.top + 范围.height / 2
+                    设导航顺序((旧) => {
+                      const 从 = 旧.indexOf(拖动导航)
+                      const 到 = 旧.indexOf(项)
+                      if (从 < 0 || 到 < 0 || 从 === 到) return 旧
+                      const 新 = 旧.filter((名) => 名 !== 拖动导航)
+                      let 插入 = 新.indexOf(项)
+                      if (后) 插入 += 1
+                      新.splice(插入, 0, 拖动导航)
+                      return 新
+                    })
+                    设拖动导航(null)
+                    设拖动目标(null)
+                  }}
+                  onDragEnd={() => {
+                    设拖动导航(null)
+                    设拖动目标(null)
+                  }}
+                >
                   <span className="x-导航设置号">{String(序 + 1).padStart(2, '0')}</span>
                   <label className="x-导航设置主">
                     <input
@@ -4072,34 +4133,27 @@ export function 新壳应用() {
                       <span className="x-导航设置副">{可隐藏 ? '可隐藏' : '固定显示'}</span>
                     </span>
                   </label>
-                  <div className="x-导航排序钮">
-                    <button
-                      type="button"
-                      aria-label={`${导航显示名[项] || 项}上移`}
-                      disabled={序 === 0}
-                      onClick={() => 设导航顺序((旧) => {
-                        if (序 === 0) return 旧
+                  <button
+                    type="button"
+                    className="x-导航拖动柄"
+                    title="拖动排序；聚焦后也可用上下方向键移动"
+                    aria-label={`拖动${导航显示名[项] || 项}排序`}
+                    onKeyDown={(事件) => {
+                      if (事件.key !== 'ArrowUp' && 事件.key !== 'ArrowDown') return
+                      事件.preventDefault()
+                      const 方向 = 事件.key === 'ArrowUp' ? -1 : 1
+                      设导航顺序((旧) => {
+                        const 当前 = 旧.indexOf(项)
+                        const 目标 = 当前 + 方向
+                        if (当前 < 0 || 目标 < 0 || 目标 >= 旧.length) return 旧
                         const 新 = [...旧]
-                        ;[新[序 - 1], 新[序]] = [新[序], 新[序 - 1]]
+                        ;[新[当前], 新[目标]] = [新[目标], 新[当前]]
                         return 新
-                      })}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`${导航显示名[项] || 项}下移`}
-                      disabled={序 === 导航顺序.length - 1}
-                      onClick={() => 设导航顺序((旧) => {
-                        if (序 >= 旧.length - 1) return 旧
-                        const 新 = [...旧]
-                        ;[新[序 + 1], 新[序]] = [新[序], 新[序 + 1]]
-                        return 新
-                      })}
-                    >
-                      ↓
-                    </button>
-                  </div>
+                      })
+                    }}
+                  >
+                    ⠿
+                  </button>
                 </div>
               )
             })}
