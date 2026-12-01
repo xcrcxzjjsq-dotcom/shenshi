@@ -42,7 +42,6 @@ import { 专家团面 } from './专家团页'
 import { 能力面, 知识面, 自动化面, type 知识页签 } from './资源页'
 import type { 能力页签 } from './能力面'
 import { 结果区 } from './结果区'
-import { 液态光景, 启用液态光景 } from './液态玻璃'
 import { 设置窗口 } from './设置窗口'
 import { 全局搜索, type 全局搜索目标 } from './全局搜索'
 
@@ -451,6 +450,14 @@ function 对话面(属性: {
   }, [属性.自动朗读])
 
   useEffect(() => {
+    try {
+      const 动效值 = window.localStorage.getItem('x-动态效果')
+      const 系统省 = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      const 省 = 动效值 === '省电' || (动效值 !== '始终开启' && 系统省)
+      document.documentElement.dataset.动效 = 省 ? '省' : '全'
+    } catch {
+      document.documentElement.dataset.动效 = '全'
+    }
     void 桥.设置.读取()
       .then((值) => {
         设划词开(Boolean(值.开放爪?.常规?.AI划词工具栏))
@@ -3593,7 +3600,6 @@ function 播放提示音(声音: string): void {
 }
 
 export function 新壳应用() {
-  启用液态光景()
   const [面, 设面] = useState<面>(() => {
     const 保存 = 读本地(本地键.面)
     return 保存 === '工作台' || 保存 === '专家团' || 保存 === '能力' || 保存 === '知识' || 保存 === '编码' ? 保存 : '对话'
@@ -3908,7 +3914,6 @@ export function 新壳应用() {
 
   return (
     <div className="x-壳">
-      <液态光景 />
       <div className="x-顶栏">
         <div className="x-窗口钮组">
           <button type="button" className="x-窗口钮" aria-label="最小化" onClick={() => void 桥.系统.窗口控制.最小化()}>

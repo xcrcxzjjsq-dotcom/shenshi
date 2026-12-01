@@ -46,7 +46,7 @@ a:focus-visible,
   --x-字: #1a1c1a;
   --x-次: #666a65;
   --x-弱: #9aa09a;
-  --x-主: #1d5f55;
+  --x-主: #3157ff;
   --x-主浅: #e7f0ed;
   --x-主线: #c9ddd7;
   --x-危: #b4453c;
@@ -69,7 +69,7 @@ a:focus-visible,
   --x-字: #e8ece8;
   --x-次: #a7aea8;
   --x-弱: #7d857f;
-  --x-主: #5fb3a3;
+  --x-主: #7d8dff;
   --x-主浅: #1c2d29;
   --x-主线: #335047;
   --x-危: #e07a70;
@@ -978,7 +978,7 @@ a:focus-visible,
 
 .x-节点[data-选='是'] {
   border-color: var(--x-主);
-  box-shadow: 0 0 0 2px rgba(29, 95, 85, 0.12);
+  box-shadow: 0 0 0 2px rgba(49, 87, 255, 0.12);
 }
 
 .x-节点:active {
@@ -1009,7 +1009,7 @@ a:focus-visible,
 }
 
 .x-节点型[data-型='工具'] {
-  background: rgba(29, 95, 85, 0.08);
+  background: rgba(49, 87, 255, 0.08);
   color: var(--x-主);
 }
 
@@ -5905,10 +5905,10 @@ a:focus-visible,
 }
 
 .x-主题预览 {
-  --p-侧: #1d5f55;
+  --p-侧: #3157ff;
   --p-字: #20594f;
   --p-面: rgba(255, 255, 255, 0.76);
-  --p-线: rgba(24, 43, 35, 0.12);
+  --p-线: rgba(14, 16, 21, 0.12);
   --p-高光: rgba(255, 255, 255, 0.32);
   position: relative;
   display: block;
@@ -5927,7 +5927,7 @@ a:focus-visible,
 .x-主题预览-深色 {
   --p-侧: #0d2723;
   --p-字: #9fd8ca;
-  --p-面: rgba(25, 42, 36, 0.74);
+  --p-面: rgba(10, 11, 14, 0.74);
   --p-线: rgba(255, 255, 255, 0.12);
   --p-高光: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.18);
@@ -5984,14 +5984,14 @@ a:focus-visible,
 
 /* 跟随系统预览：上下各取一半明暗，直观看清明暗自动切换 */
 .x-主题预览-跟随系统 {
-  --p-侧: #1d5f55;
+  --p-侧: #3157ff;
   --p-字: #20594f;
-  --p-面: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0 50%, rgba(25, 42, 36, 0.76) 50% 100%);
+  --p-面: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0 50%, rgba(10, 11, 14, 0.76) 50% 100%);
   background: linear-gradient(180deg, #ffffff 0 50%, #15231e 50% 100%);
 }
 
 .x-主题预览-跟随系统 .x-预览侧 {
-  background: linear-gradient(180deg, #1d5f55 0 50%, #0a2a24 50% 100%);
+  background: linear-gradient(180deg, #3157ff 0 50%, #0a2a24 50% 100%);
 }
 
 .x-主题预览-跟随系统 .x-预览标题 {
@@ -6485,7 +6485,7 @@ a:focus-visible,
   --x-字: #17211d;
   --x-次: #56645f;
   --x-弱: #88958f;
-  --x-主: #1c7162;
+  --x-主: #3157ff;
   --x-主浅: rgba(38, 132, 112, 0.13);
   --x-主线: rgba(38, 132, 112, 0.3);
   --x-危: #b24a3f;
@@ -6530,7 +6530,7 @@ a:focus-visible,
   --x-字: #eaf1ec;
   --x-次: #a6b4ad;
   --x-弱: #7b8a83;
-  --x-主: #6fc8b3;
+  --x-主: #7d8dff;
   --x-主浅: rgba(88, 190, 165, 0.13);
   --x-主线: rgba(88, 190, 165, 0.28);
   --x-危: #e08a7e;
@@ -6728,7 +6728,7 @@ body {
 }
 
 :root[data-主题='深色'] .x-顶栏 {
-  background: linear-gradient(180deg, rgba(38, 50, 45, 0.64), rgba(17, 24, 21, 0.2));
+  background: linear-gradient(180deg, rgba(20, 22, 27, 0.64), rgba(10, 11, 14, 0.2));
 }
 
 .x-窗口钮 {
@@ -6787,7 +6787,7 @@ body {
 .x-导航按钮[data-选='是'] {
   border-color: var(--x-玻璃线);
   background:
-    linear-gradient(100deg, rgba(47, 141, 121, 0.16), rgba(255, 255, 255, 0.3) 72%);
+    linear-gradient(100deg, rgba(49, 87, 255, 0.16), rgba(255, 255, 255, 0.3) 72%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), 0 8px 20px rgba(31, 89, 74, 0.07);
   color: var(--x-字);
 }
@@ -7030,7 +7030,7 @@ body {
 }
 
 .x-会话项[data-选='是'] {
-  background: linear-gradient(100deg, rgba(48, 141, 121, 0.13), rgba(255, 255, 255, 0.22));
+  background: linear-gradient(100deg, rgba(49, 87, 255, 0.13), rgba(255, 255, 255, 0.22));
   box-shadow: inset 2px 0 0 var(--x-主), inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
@@ -7042,7 +7042,7 @@ body {
   position: relative;
   padding: 30px 0 16px;
   background-image:
-    radial-gradient(rgba(24, 43, 35, 0.022) 0.6px, transparent 0.8px),
+    radial-gradient(rgba(14, 16, 21, 0.022) 0.6px, transparent 0.8px),
     radial-gradient(110% 70% at 82% 0%, rgba(255, 255, 255, 0.14), transparent 62%);
   background-size: 3px 3px, auto;
 }
@@ -7058,7 +7058,7 @@ body {
   border-radius: 20px 20px 20px 8px;
   border: 1px solid var(--x-玻璃线);
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.42));
-  box-shadow: 0 12px 30px rgba(24, 43, 35, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  box-shadow: 0 12px 30px rgba(14, 16, 21, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.82);
   font-size: 14px;
   line-height: 1.78;
 }
@@ -7103,13 +7103,13 @@ body {
   border-left: 2px solid var(--x-主线);
   border-radius: 16px;
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.54), rgba(255, 255, 255, 0.26));
-  box-shadow: 0 10px 26px rgba(24, 43, 35, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  box-shadow: 0 10px 26px rgba(14, 16, 21, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.7);
   transition: transform 200ms ease, box-shadow 200ms ease;
 }
 
 .x-工具卡:hover {
   transform: translateY(-1px);
-  box-shadow: 0 16px 34px rgba(24, 43, 35, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  box-shadow: 0 16px 34px rgba(14, 16, 21, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 :root[data-主题='深色'] .x-工具卡 {
@@ -7145,11 +7145,11 @@ body {
 
 .x-输入区 {
   padding: 12px 0 24px;
-  background: linear-gradient(to top, rgba(234, 241, 237, 0.72) 44%, transparent);
+  background: linear-gradient(to top, rgba(233, 236, 242, 0.72) 44%, transparent);
 }
 
 :root[data-主题='深色'] .x-输入区 {
-  background: linear-gradient(to top, rgba(11, 17, 16, 0.72) 44%, transparent);
+  background: linear-gradient(to top, rgba(10, 11, 14, 0.72) 44%, transparent);
 }
 
 /* 专家团：输入区上方显示成员进度，任务栏里提供召唤入口 */
@@ -7569,7 +7569,7 @@ body {
 .x-发送 {
   width: 38px;
   height: 38px;
-  background: linear-gradient(145deg, #2b8b76, #175a4d);
+  background: linear-gradient(145deg, #4f6dff, #2444da);
   box-shadow: 0 8px 20px rgba(22, 87, 72, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.4);
   color: #f4fffa;
   font-size: 16px;
@@ -7736,7 +7736,7 @@ body {
   border: 1px solid var(--x-玻璃线);
   border-radius: 999px;
   background: var(--x-玻璃面);
-  box-shadow: 0 10px 26px rgba(24, 43, 35, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  box-shadow: 0 10px 26px rgba(14, 16, 21, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.7);
   backdrop-filter: blur(14px) saturate(1.2);
   pointer-events: none;
   font-size: 11.5px;
@@ -7808,7 +7808,7 @@ body {
   z-index: 120;
   display: flex;
   justify-content: flex-end;
-  background: rgba(10, 17, 14, 0.34);
+  background: rgba(8, 10, 15, 0.34);
   backdrop-filter: blur(3px);
   animation: x-设置遮罩入 180ms ease both;
 }
@@ -7821,7 +7821,7 @@ body {
   border-left: 1px solid var(--x-玻璃线);
   border-radius: 24px 0 0 24px;
   background: var(--x-壳面);
-  box-shadow: -28px 0 84px rgba(12, 28, 21, 0.24), inset 1px 0 0 rgba(255, 255, 255, 0.44);
+  box-shadow: -28px 0 84px rgba(8, 10, 15, 0.24), inset 1px 0 0 rgba(255, 255, 255, 0.44);
   overflow: hidden;
   animation: x-设置抽屉入 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -7874,7 +7874,7 @@ body {
 }
 
 :root[data-主题='深色'] .x-设置窗头 {
-  background: linear-gradient(180deg, rgba(38, 50, 45, 0.62), rgba(17, 24, 21, 0.18));
+  background: linear-gradient(180deg, rgba(20, 22, 27, 0.62), rgba(10, 11, 14, 0.18));
 }
 
 .x-设置窗标 {
@@ -7967,7 +7967,7 @@ body {
 
 .x-设置主滚动 {
   padding: 30px 38px 68px;
-  background-image: radial-gradient(rgba(24, 43, 35, 0.02) 0.6px, transparent 0.8px);
+  background-image: radial-gradient(rgba(14, 16, 21, 0.02) 0.6px, transparent 0.8px);
   background-size: 3px 3px;
 }
 
@@ -7976,7 +7976,7 @@ body {
   border: 1px solid var(--x-玻璃线);
   border-radius: 20px;
   background: linear-gradient(155deg, rgba(255, 255, 255, 0.66), rgba(255, 255, 255, 0.34));
-  box-shadow: 0 16px 40px rgba(24, 43, 35, 0.075), inset 0 1px 0 rgba(255, 255, 255, 0.76);
+  box-shadow: 0 16px 40px rgba(14, 16, 21, 0.075), inset 0 1px 0 rgba(255, 255, 255, 0.76);
   backdrop-filter: blur(14px) saturate(1.15);
 }
 
@@ -8142,7 +8142,7 @@ body {
 .x-成长体,
 .x-悬赏体,
 .x-编码页 {
-  background-image: radial-gradient(rgba(24, 43, 35, 0.02) 0.6px, transparent 0.8px);
+  background-image: radial-gradient(rgba(14, 16, 21, 0.02) 0.6px, transparent 0.8px);
   background-size: 3px 3px;
 }
 
@@ -8152,7 +8152,7 @@ body {
 .x-卡 {
   border-color: var(--x-玻璃线);
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.32));
-  box-shadow: 0 12px 32px rgba(24, 43, 35, 0.065), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  box-shadow: 0 12px 32px rgba(14, 16, 21, 0.065), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 :root[data-主题='深色'] .x-成长卡,
@@ -8174,7 +8174,7 @@ body {
 .x-按钮:hover {
   border-color: var(--x-玻璃边);
   background: rgba(255, 255, 255, 0.48);
-  box-shadow: 0 6px 16px rgba(24, 43, 35, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  box-shadow: 0 6px 16px rgba(14, 16, 21, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.6);
   transform: translateY(-1px);
 }
 
@@ -8511,7 +8511,7 @@ body {
 .x-空态 { max-width: 640px; }
 .x-空态题 { margin: 0 0 8px; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
 .x-空态文 { margin: 0 0 16px; max-width: 540px; color: var(--x-次文); font-size: 13.5px; line-height: 1.75; }
-.x-空态片组 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.x-空态片组 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .x-空态片 {
   display: flex;
   flex-direction: column;
@@ -9982,9 +9982,9 @@ body {
   gap: 6px;
   margin: 0 10px 8px;
   height: 34px;
-  border: 1px solid rgba(48, 141, 121, 0.32);
+  border: 1px solid rgba(49, 87, 255, 0.32);
   border-radius: 10px;
-  background: linear-gradient(135deg, rgba(48, 141, 121, 0.14), rgba(255, 255, 255, 0.42));
+  background: linear-gradient(135deg, rgba(49, 87, 255, 0.14), rgba(255, 255, 255, 0.42));
   color: var(--x-主);
   font-size: 12.5px;
   font-weight: 650;
@@ -9992,7 +9992,7 @@ body {
 }
 
 .x-新建任务主:hover {
-  background: linear-gradient(135deg, rgba(48, 141, 121, 0.2), rgba(255, 255, 255, 0.56));
+  background: linear-gradient(135deg, rgba(49, 87, 255, 0.2), rgba(255, 255, 255, 0.56));
 }
 
 .x-新空间行 {
@@ -10053,7 +10053,7 @@ body {
 }
 
 .x-会话项[data-选='是'] {
-  background: linear-gradient(100deg, rgba(48, 141, 121, 0.13), rgba(255, 255, 255, 0.24));
+  background: linear-gradient(100deg, rgba(49, 87, 255, 0.13), rgba(255, 255, 255, 0.24));
   box-shadow: inset 2px 0 0 var(--x-主);
 }
 
@@ -10132,7 +10132,7 @@ body {
   border-radius: 14px 14px 14px 8px;
   font-size: 13.5px;
   line-height: 1.66;
-  box-shadow: 0 6px 18px rgba(24, 43, 35, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  box-shadow: 0 6px 18px rgba(14, 16, 21, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .x-消息[data-角色='user'] .x-气泡 {
@@ -10152,9 +10152,9 @@ body {
   align-items: center;
   gap: 5px;
   padding: 4px 9px;
-  border: 1px solid rgba(48, 141, 121, 0.2);
+  border: 1px solid rgba(49, 87, 255, 0.2);
   border-radius: 999px;
-  background: rgba(48, 141, 121, 0.08);
+  background: rgba(49, 87, 255, 0.08);
   color: var(--x-主);
   font-size: 10.5px;
   font-weight: 600;
@@ -10191,15 +10191,15 @@ body {
 }
 
 .x-场景签钮[data-选='是'] {
-  border-color: rgba(48, 141, 121, 0.35);
-  background: rgba(48, 141, 121, 0.12);
+  border-color: rgba(49, 87, 255, 0.35);
+  background: rgba(49, 87, 255, 0.12);
   color: var(--x-主);
   font-weight: 650;
 }
 
 .x-模板组 {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 7px;
 }
 
@@ -10220,15 +10220,15 @@ body {
 
 .x-模板卡:hover {
   transform: translateY(-1px);
-  border-color: rgba(48, 141, 121, 0.3);
-  box-shadow: 0 8px 18px rgba(24, 43, 35, 0.07);
+  border-color: rgba(49, 87, 255, 0.3);
+  box-shadow: 0 8px 18px rgba(14, 16, 21, 0.07);
 }
 
 .x-模板卡标 {
   align-self: flex-start;
   padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(48, 141, 121, 0.1);
+  background: rgba(49, 87, 255, 0.1);
   color: var(--x-主);
   font-size: 9.5px;
 }
@@ -10376,8 +10376,8 @@ body {
 }
 
 .x-能力项:hover {
-  border-color: rgba(48, 141, 121, 0.24);
-  background: rgba(48, 141, 121, 0.08);
+  border-color: rgba(49, 87, 255, 0.24);
+  background: rgba(49, 87, 255, 0.08);
 }
 
 .x-能力项名 {
@@ -10513,7 +10513,7 @@ body {
 }
 
 .x-结果签钮[data-选='是'] {
-  background: rgba(48, 141, 121, 0.1);
+  background: rgba(49, 87, 255, 0.1);
   color: var(--x-主);
   font-weight: 650;
 }
@@ -10638,8 +10638,8 @@ body {
 }
 
 .x-结果产物:hover {
-  border-color: rgba(48, 141, 121, 0.2);
-  background: rgba(48, 141, 121, 0.06);
+  border-color: rgba(49, 87, 255, 0.2);
+  background: rgba(49, 87, 255, 0.06);
 }
 
 .x-结果产物图 {
@@ -10649,7 +10649,7 @@ body {
   height: 26px;
   flex: 0 0 auto;
   border-radius: 7px;
-  background: rgba(48, 141, 121, 0.12);
+  background: rgba(49, 87, 255, 0.12);
   color: var(--x-主);
   font-size: 10px;
   font-weight: 700;
@@ -10678,9 +10678,9 @@ body {
 .x-结果主钮 {
   width: 100%;
   height: 30px;
-  border: 1px solid rgba(48, 141, 121, 0.26);
+  border: 1px solid rgba(49, 87, 255, 0.26);
   border-radius: 9px;
-  background: rgba(48, 141, 121, 0.1);
+  background: rgba(49, 87, 255, 0.1);
   color: var(--x-主);
   font-size: 10.5px;
   font-weight: 650;
@@ -10720,7 +10720,7 @@ body {
 }
 
 .x-结果文件:hover {
-  background: rgba(48, 141, 121, 0.06);
+  background: rgba(49, 87, 255, 0.06);
 }
 
 .x-结果文件[data-目录='是'] {
@@ -10990,7 +10990,7 @@ body {
 }
 
 .x-结果抽屉:hover {
-  background: rgba(48, 141, 121, 0.1);
+  background: rgba(49, 87, 255, 0.1);
   color: var(--x-主);
 }
 
@@ -11193,7 +11193,7 @@ body {
 }
 
 .x-任务钉:hover {
-  background: rgba(48, 141, 121, 0.12);
+  background: rgba(49, 87, 255, 0.12);
   color: var(--x-主);
 }
 
@@ -11225,8 +11225,8 @@ body {
 }
 
 .x-任务勾[data-选='是'] {
-  border-color: rgba(48, 141, 121, 0.5);
-  background: rgba(48, 141, 121, 0.16);
+  border-color: rgba(49, 87, 255, 0.5);
+  background: rgba(49, 87, 255, 0.16);
   font-weight: 700;
 }
 
@@ -11241,11 +11241,11 @@ body {
 
 .x-会话列::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: rgba(48, 141, 121, 0.2);
+  background: rgba(49, 87, 255, 0.2);
 }
 
 .x-会话列::-webkit-scrollbar-thumb:hover {
-  background: rgba(48, 141, 121, 0.36);
+  background: rgba(49, 87, 255, 0.36);
 }
 
 .x-会话列::-webkit-scrollbar-track {
@@ -11276,8 +11276,8 @@ body {
 
 .x-归档入口:hover,
 .x-归档入口[data-开='是'] {
-  border-color: rgba(48, 141, 121, 0.28);
-  background: rgba(48, 141, 121, 0.08);
+  border-color: rgba(49, 87, 255, 0.28);
+  background: rgba(49, 87, 255, 0.08);
   color: var(--x-主);
 }
 
@@ -11341,9 +11341,9 @@ body {
 .x-归档恢复 {
   flex: none;
   padding: 3px 7px;
-  border: 1px solid rgba(48, 141, 121, 0.25);
+  border: 1px solid rgba(49, 87, 255, 0.25);
   border-radius: 6px;
-  background: rgba(48, 141, 121, 0.07);
+  background: rgba(49, 87, 255, 0.07);
   color: var(--x-主);
   font-size: 9.5px;
   cursor: pointer;
@@ -11357,7 +11357,7 @@ body {
 
 .x-批量条 {
   padding: 7px;
-  border: 1px solid rgba(48, 141, 121, 0.22);
+  border: 1px solid rgba(49, 87, 255, 0.22);
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.34);
 }
@@ -11384,7 +11384,7 @@ body {
 }
 
 .x-批量头 button:hover {
-  background: rgba(48, 141, 121, 0.08);
+  background: rgba(49, 87, 255, 0.08);
   color: var(--x-主);
 }
 
@@ -11462,7 +11462,7 @@ body {
 
 .x-任务菜单 button:hover,
 .x-任务菜单 button:focus-visible {
-  background: rgba(48, 141, 121, 0.09);
+  background: rgba(49, 87, 255, 0.09);
   color: var(--x-主);
   outline: 0;
 }
@@ -11530,8 +11530,8 @@ body {
 }
 
 .x-轻模态 input:focus {
-  border-color: rgba(48, 141, 121, 0.38);
-  box-shadow: 0 0 0 3px rgba(48, 141, 121, 0.08);
+  border-color: rgba(49, 87, 255, 0.38);
+  box-shadow: 0 0 0 3px rgba(49, 87, 255, 0.08);
 }
 
 .x-轻脚 {
@@ -11559,8 +11559,8 @@ body {
 }
 
 .x-轻脚 button[data-主='是'] {
-  border-color: rgba(48, 141, 121, 0.32);
-  background: rgba(48, 141, 121, 0.13);
+  border-color: rgba(49, 87, 255, 0.32);
+  background: rgba(49, 87, 255, 0.13);
   color: var(--x-主);
   font-weight: 600;
 }
@@ -11606,7 +11606,7 @@ body {
 
 .x-文件签滚动::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: rgba(48, 141, 121, 0.22);
+  background: rgba(49, 87, 255, 0.22);
 }
 
 .x-文件签滚动::-webkit-scrollbar-track {
@@ -11631,9 +11631,9 @@ body {
 }
 
 .x-文件签项[data-选='是'] {
-  border-color: rgba(48, 141, 121, 0.34);
-  background: rgba(48, 141, 121, 0.1);
-  box-shadow: inset 0 -2px 0 rgba(48, 141, 121, 0.42);
+  border-color: rgba(49, 87, 255, 0.34);
+  background: rgba(49, 87, 255, 0.1);
+  box-shadow: inset 0 -2px 0 rgba(49, 87, 255, 0.42);
 }
 
 .x-文件签名 {
@@ -11706,8 +11706,8 @@ body {
 
 .x-文件加:hover,
 .x-文件加[aria-expanded='true'] {
-  border-color: rgba(48, 141, 121, 0.3);
-  background: rgba(48, 141, 121, 0.09);
+  border-color: rgba(49, 87, 255, 0.3);
+  background: rgba(49, 87, 255, 0.09);
   color: var(--x-主);
 }
 
@@ -11767,7 +11767,7 @@ body {
 }
 
 .x-文件加列 button:hover {
-  background: rgba(48, 141, 121, 0.08);
+  background: rgba(49, 87, 255, 0.08);
   color: var(--x-主);
 }
 
@@ -11822,7 +11822,7 @@ body {
 }
 
 .x-任务更多:hover {
-  border-color: rgba(48, 141, 121, 0.3);
+  border-color: rgba(49, 87, 255, 0.3);
   color: var(--x-主);
 }
 
@@ -11865,7 +11865,7 @@ body {
 
 .x-结果预览路径 button:hover {
   color: var(--x-主);
-  border-color: rgba(48, 141, 121, 0.3);
+  border-color: rgba(49, 87, 255, 0.3);
 }
 
 .x-资源空 {
@@ -12043,13 +12043,13 @@ body {
 }
 
 .x-资源主钮 {
-  border: 1px solid rgba(48, 141, 121, 0.32);
-  background: rgba(48, 141, 121, 0.11);
+  border: 1px solid rgba(49, 87, 255, 0.32);
+  background: rgba(49, 87, 255, 0.11);
   color: var(--x-主);
 }
 
 .x-资源主钮:hover {
-  background: rgba(48, 141, 121, 0.17);
+  background: rgba(49, 87, 255, 0.17);
 }
 
 .x-资源次钮 {
@@ -12138,7 +12138,7 @@ body {
 .x-资源卡:hover {
   transform: translateY(-1px);
   border-color: color-mix(in srgb, var(--x-主) 32%, var(--x-线));
-  box-shadow: 0 12px 26px rgba(24, 43, 35, 0.08);
+  box-shadow: 0 12px 26px rgba(14, 16, 21, 0.08);
 }
 
 .x-资源卡[data-态='停用'] {
@@ -12163,7 +12163,7 @@ body {
   flex: 0 0 auto;
   padding: 2px 6px;
   border-radius: 999px;
-  background: rgba(48, 141, 121, 0.1);
+  background: rgba(49, 87, 255, 0.1);
   color: var(--x-主);
   font-size: 9px;
   line-height: 1.5;
@@ -12203,7 +12203,7 @@ body {
   padding: 3px 8px;
   border: 0;
   border-radius: 6px;
-  background: rgba(48, 141, 121, 0.09);
+  background: rgba(49, 87, 255, 0.09);
   color: var(--x-主);
   font-size: 10px;
   cursor: pointer;
@@ -12253,7 +12253,7 @@ body {
   height: 38px;
   flex: 0 0 auto;
   border-radius: 9px;
-  background: rgba(48, 141, 121, 0.11);
+  background: rgba(49, 87, 255, 0.11);
   color: var(--x-主);
   font-size: 9.5px;
   font-weight: 700;
@@ -12288,7 +12288,7 @@ body {
   flex: 0 0 auto;
   padding: 2px 6px;
   border-radius: 999px;
-  background: rgba(48, 141, 121, 0.1);
+  background: rgba(49, 87, 255, 0.1);
   color: var(--x-主);
   font-size: 9px;
 }
@@ -12350,7 +12350,7 @@ body {
   align-self: flex-start;
   padding: 2px 6px;
   border-radius: 999px;
-  background: rgba(48, 141, 121, 0.1);
+  background: rgba(49, 87, 255, 0.1);
   color: var(--x-主);
   font-size: 9px;
 }
@@ -14037,18 +14037,18 @@ body {
 /* 会话页打磨：滚动条、回到最新与语音状态条 */
 .x-对话体 {
   scrollbar-width: thin;
-  scrollbar-color: rgba(34, 72, 58, 0.26) transparent;
+  scrollbar-color: rgba(14, 16, 21, 0.26) transparent;
 }
 .x-对话体::-webkit-scrollbar { width: 10px; }
 .x-对话体::-webkit-scrollbar-track { background: transparent; }
 .x-对话体::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: 999px;
-  background: rgba(34, 72, 58, 0.24);
+  background: rgba(14, 16, 21, 0.24);
   background-clip: padding-box;
 }
 .x-对话体::-webkit-scrollbar-thumb:hover {
-  background: rgba(34, 72, 58, 0.4);
+  background: rgba(14, 16, 21, 0.4);
   background-clip: padding-box;
 }
 :root[data-主题='深色'] .x-对话体 { scrollbar-color: rgba(193, 232, 218, 0.28) transparent; }
@@ -14090,3 +14090,1430 @@ body {
 }
 .x-语音行 .x-小字 { font-size: 12px; color: var(--x-次文); }
 :root[data-主题='深色'] .x-语音行 { background: rgba(154, 210, 190, 0.075); }
+
+/* ============================================================
+   主题 v2 · 2026 AI-native（替换旧液态玻璃与墨绿主题）
+   冷中性画布 + 单一钴蓝信号色 + 平面卡片 + 悬浮工作区。
+   旧光景、布纹、绿色渐变全部停用；布局与交互类名保持不变。
+   ============================================================ */
+
+:root {
+  --x-底: #e9ecf2;
+  --x-面: #ffffff;
+  --x-面2: #f8f9fb;
+  --x-面3: #eef0f4;
+  --x-块: #f0f2f6;
+  --x-块2: #e5e8ee;
+  --x-线: #e2e5eb;
+  --x-线强: #d3d8e1;
+  --x-字: #0e1015;
+  --x-次: #596170;
+  --x-弱: #89909c;
+  --x-次文: #596170;
+  --x-文: #0e1015;
+  --x-文弱: #89909c;
+  --x-文字: #0e1015;
+  --x-主: #3157ff;
+  --x-主色: #3157ff;
+  --x-主文: #2444d8;
+  --x-主浅: #edf1ff;
+  --x-主淡: rgba(49, 87, 255, 0.08);
+  --x-主弱: rgba(49, 87, 255, 0.14);
+  --x-主线: #cbd5ff;
+  --x-危: #c43f38;
+  --x-危浅: #fbeceb;
+  --x-危弱: rgba(196, 63, 56, 0.12);
+  --x-暖: #8a5a1f;
+  --x-暖浅: rgba(191, 139, 72, 0.12);
+  --x-暖线: rgba(186, 132, 67, 0.3);
+  --x-警弱: rgba(191, 139, 72, 0.12);
+  --x-圆: 16px;
+  --x-圆小: 10px;
+  --x-影: 0 1px 2px rgba(14, 16, 21, 0.04), 0 20px 56px rgba(14, 16, 21, 0.08);
+  --x-影小: 0 1px 2px rgba(14, 16, 21, 0.05);
+  --x-选中: #0e1015;
+  --x-选中字: #ffffff;
+  --x-选中浅: rgba(14, 16, 21, 0.06);
+  --x-用户泡: #0e1015;
+  --x-用户泡字: #ffffff;
+  --x-悬停: #f0f2f6;
+  --x-边: #e2e5eb;
+  --x-弱线: #eceef2;
+  --x-面板: #ffffff;
+  --x-卡: #ffffff;
+  --x-浮层面: #ffffff;
+
+  /* 旧令牌全部折成实体面，避免残留玻璃光 */
+  --x-玻璃边: #d3d8e1;
+  --x-玻璃线: #e2e5eb;
+  --x-玻璃侧: #ffffff;
+  --x-玻璃面: #ffffff;
+  --x-玻璃模糊: none;
+  --x-玻璃影: 0 1px 2px rgba(14, 16, 21, 0.04), 0 20px 56px rgba(14, 16, 21, 0.08);
+  --x-壳面: #f3f4f7;
+  --x-弹窗面: #ffffff;
+  --x-弹窗线: #e2e5eb;
+  --x-确认面: #ffffff;
+  --x-确认影: 0 20px 56px rgba(14, 16, 21, 0.14);
+  --x-遮罩: rgba(9, 11, 17, 0.36);
+  --x-光幕甲: #f3f4f7;
+  --x-光幕乙: #eef0f5;
+  --x-光甲: rgba(49, 87, 255, 0.08);
+  --x-光乙: rgba(255, 255, 255, 0);
+  --x-光丙: rgba(255, 255, 255, 0);
+}
+
+:root[data-主题='深色'] {
+  --x-底: #0a0b0e;
+  --x-面: #121419;
+  --x-面2: #0e1014;
+  --x-面3: #171a20;
+  --x-块: #181b22;
+  --x-块2: #232730;
+  --x-线: #272c36;
+  --x-线强: #3a404c;
+  --x-字: #f2f4f7;
+  --x-次: #9ca4b2;
+  --x-弱: #6e7684;
+  --x-次文: #9ca4b2;
+  --x-文: #f2f4f7;
+  --x-文弱: #6e7684;
+  --x-文字: #f2f4f7;
+  --x-主: #7d8dff;
+  --x-主色: #7d8dff;
+  --x-主文: #a8b3ff;
+  --x-主浅: #171c31;
+  --x-主淡: rgba(125, 141, 255, 0.12);
+  --x-主弱: rgba(125, 141, 255, 0.2);
+  --x-主线: #33406d;
+  --x-危: #e47b72;
+  --x-危浅: #2b1716;
+  --x-危弱: rgba(228, 123, 114, 0.16);
+  --x-暖: #ddb47b;
+  --x-暖浅: rgba(221, 180, 123, 0.12);
+  --x-暖线: rgba(221, 180, 123, 0.24);
+  --x-警弱: rgba(221, 180, 123, 0.12);
+  --x-圆: 16px;
+  --x-圆小: 10px;
+  --x-影: 0 1px 2px rgba(0, 0, 0, 0.24), 0 24px 60px rgba(0, 0, 0, 0.42);
+  --x-影小: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --x-选中: #f2f4f7;
+  --x-选中字: #0a0b0e;
+  --x-选中浅: rgba(255, 255, 255, 0.07);
+  --x-用户泡: #3157ff;
+  --x-用户泡字: #ffffff;
+  --x-悬停: #181b22;
+  --x-边: #272c36;
+  --x-弱线: #1c2028;
+  --x-面板: #121419;
+  --x-卡: #121419;
+  --x-浮层面: #161920;
+  --x-玻璃边: #3a404c;
+  --x-玻璃线: #272c36;
+  --x-玻璃侧: #121419;
+  --x-玻璃面: #121419;
+  --x-玻璃模糊: none;
+  --x-玻璃影: 0 1px 2px rgba(0, 0, 0, 0.24), 0 24px 60px rgba(0, 0, 0, 0.42);
+  --x-壳面: #0a0b0e;
+  --x-弹窗面: #161920;
+  --x-弹窗线: #272c36;
+  --x-确认面: #161920;
+  --x-确认影: 0 24px 60px rgba(0, 0, 0, 0.5);
+  --x-遮罩: rgba(0, 0, 0, 0.62);
+  --x-光幕甲: #0a0b0e;
+  --x-光幕乙: #0e1014;
+  --x-光甲: rgba(49, 87, 255, 0.12);
+  --x-光乙: rgba(255, 255, 255, 0);
+  --x-光丙: rgba(255, 255, 255, 0);
+}
+
+html,
+body,
+#root {
+  background: transparent;
+}
+
+body {
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', system-ui, sans-serif;
+  color: var(--x-字);
+  letter-spacing: -0.006em;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--x-主) 22%, transparent);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--x-主);
+  outline-offset: 2px;
+}
+
+/* 旧光景、布纹、折光彻底停用 */
+.x-光景,
+.x-折光,
+.x-织纹 {
+  display: none !important;
+}
+
+/* 外壳：干净画布，不做大玻璃 */
+.x-壳 {
+  padding-top: 40px;
+  border-radius: 18px;
+  background: var(--x-底);
+  box-shadow: none;
+}
+
+.x-顶栏 {
+  height: 40px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-面2);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.x-窗口钮 {
+  width: 34px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--x-弱);
+}
+.x-窗口钮:hover {
+  background: var(--x-块);
+  box-shadow: none;
+  color: var(--x-字);
+}
+
+/* 左轨：悬浮导航卡，不再铺满整高 */
+.x-轨 {
+  width: 200px;
+  flex-basis: 200px;
+  margin: 10px;
+  padding: 16px 10px 10px;
+  gap: 2px;
+  border: 1px solid var(--x-线);
+  border-radius: 16px;
+  background: var(--x-面);
+  backdrop-filter: none;
+  box-shadow: var(--x-影小);
+}
+
+.x-导航 {
+  gap: 2px;
+}
+
+.x-导航按钮 {
+  height: 38px;
+  padding: 0 11px;
+  gap: 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--x-次);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.x-导航按钮:hover {
+  border-color: transparent;
+  background: var(--x-块);
+  color: var(--x-字);
+  transform: none;
+}
+.x-导航按钮[data-选='是'] {
+  border-color: var(--x-选中);
+  background: var(--x-选中);
+  color: var(--x-选中字);
+  box-shadow: 0 6px 16px rgba(14, 16, 21, 0.14);
+  font-weight: 600;
+}
+:root[data-主题='深色'] .x-导航按钮[data-选='是'] {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+}
+.x-导航图形 {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  opacity: 0.92;
+}
+.x-导航按钮[data-选='是'] .x-导航图形 {
+  opacity: 1;
+}
+.x-导航点 {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--x-线强);
+}
+.x-导航按钮[data-选='是'] .x-导航点 {
+  background: var(--x-主);
+  box-shadow: none;
+}
+.x-轨脚 {
+  gap: 8px;
+  padding: 12px 5px 2px;
+  border-top: 1px solid var(--x-线);
+}
+
+/* 主工作区：一张悬浮白卡 */
+.x-对话 {
+  margin: 10px 10px 10px 0;
+  border: 1px solid var(--x-线);
+  border-radius: 16px;
+  background: var(--x-面);
+  box-shadow: var(--x-影小);
+  overflow: hidden;
+}
+.x-会话栏 {
+  border-right: 1px solid var(--x-线);
+  background: var(--x-面2);
+  backdrop-filter: none;
+}
+.x-会话头 {
+  padding: 16px 12px 10px;
+}
+.x-会话项 {
+  border-radius: 9px;
+}
+.x-会话项:hover {
+  background: var(--x-块);
+}
+.x-会话项[data-选='是'] {
+  background: var(--x-块);
+  box-shadow: inset 2px 0 0 var(--x-主);
+}
+.x-主区 {
+  background: var(--x-面);
+}
+.x-对话头 {
+  height: 62px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-面);
+  backdrop-filter: none;
+}
+.x-对话头文 strong {
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.x-对话头文 span {
+  color: var(--x-弱);
+  font-size: 11.5px;
+}
+.x-对话体 {
+  padding: 26px 0 18px;
+  background-color: var(--x-面);
+  background-image: radial-gradient(80% 40% at 50% 0%, color-mix(in srgb, var(--x-主) 4%, transparent), transparent 72%);
+  background-size: auto;
+  scrollbar-color: color-mix(in srgb, var(--x-字) 18%, transparent) transparent;
+}
+.x-消息列 {
+  width: min(820px, calc(100% - 96px));
+  gap: 24px;
+}
+
+/* 对话：用户实心块，助手直接落在画布上 */
+.x-气泡 {
+  max-width: 78%;
+  padding: 11px 15px;
+  border: 0;
+  border-radius: 16px 16px 5px 16px;
+  background: var(--x-用户泡);
+  color: var(--x-用户泡字);
+  box-shadow: 0 6px 18px rgba(14, 16, 21, 0.12);
+  font-size: 14px;
+  line-height: 1.76;
+}
+.x-消息[data-角色='assistant'] .x-气泡 {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--x-字);
+  box-shadow: none;
+  line-height: 1.8;
+}
+.x-消息[data-角色='user'] .x-气泡 {
+  border-radius: 16px 16px 5px 16px;
+  background: var(--x-用户泡);
+  border-color: transparent;
+  color: var(--x-用户泡字);
+  box-shadow: 0 6px 18px rgba(14, 16, 21, 0.12);
+}
+:root[data-主题='深色'] .x-消息[data-角色='user'] .x-气泡 {
+  background: var(--x-用户泡);
+  border-color: transparent;
+  color: var(--x-用户泡字);
+}
+.x-消息[data-角色='tool'] .x-气泡 {
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面2);
+  color: var(--x-次);
+}
+.x-气泡朗读,
+.x-气泡复制 {
+  height: 25px;
+  padding: 0 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  background: var(--x-面2);
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+.x-气泡朗读:hover,
+.x-气泡复制:hover {
+  border-color: var(--x-主线);
+  background: var(--x-主浅);
+  color: var(--x-主);
+}
+
+/* 工具卡与推理：平面状态卡 */
+.x-工具卡 {
+  width: min(820px, calc(100% - 96px));
+  border: 1px solid var(--x-线);
+  border-left: 3px solid var(--x-主);
+  border-radius: 12px;
+  background: var(--x-面2);
+  box-shadow: none;
+}
+.x-工具卡:hover {
+  transform: none;
+  box-shadow: none;
+}
+:root[data-主题='深色'] .x-工具卡 {
+  background: var(--x-面2);
+  box-shadow: none;
+}
+.x-工具卡头 {
+  padding: 10px 13px;
+  font-size: 12.5px;
+}
+.x-代码块 {
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面2);
+}
+:root[data-主题='深色'] .x-代码块 {
+  background: var(--x-面2);
+}
+
+/* 输入：一条安静的指令栏 */
+.x-输入区 {
+  padding: 10px 0 16px;
+  border-top: 1px solid var(--x-线);
+  background: var(--x-面);
+}
+:root[data-主题='深色'] .x-输入区 {
+  background: var(--x-面);
+}
+.x-输入卡 {
+  width: min(820px, calc(100% - 96px));
+  padding: 12px 14px 10px;
+  border: 1px solid var(--x-线强);
+  border-radius: 16px;
+  background: var(--x-面);
+  box-shadow: 0 10px 28px rgba(14, 16, 21, 0.055);
+}
+.x-输入卡:focus-within {
+  border-color: var(--x-主);
+  box-shadow: 0 0 0 3px var(--x-主浅), 0 10px 28px rgba(14, 16, 21, 0.06);
+}
+.x-输入框 {
+  min-height: 48px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.x-输入脚 {
+  margin-top: 5px;
+  padding-top: 7px;
+  border-top: 0;
+  gap: 6px;
+}
+.x-输入脚 .x-小字,
+.x-快捷键 {
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+.x-发送 {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--x-主);
+  box-shadow: 0 7px 18px rgba(49, 87, 255, 0.24);
+  color: #ffffff;
+  font-size: 15px;
+}
+.x-发送:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(49, 87, 255, 0.3);
+}
+.x-发送:not(:disabled):active {
+  transform: scale(0.96);
+}
+.x-发送:disabled {
+  background: var(--x-块2);
+  box-shadow: none;
+  color: var(--x-弱);
+}
+
+/* 空态：Command Center */
+.x-空态 {
+  width: min(840px, calc(100% - 64px));
+  max-width: 840px;
+  margin: auto;
+  padding: 22px 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  text-align: left;
+}
+.x-空态徽 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.x-空态徽::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--x-主);
+}
+.x-空态题 {
+  margin: 18px 0 8px;
+  font-size: clamp(26px, 3.4vw, 38px);
+  font-weight: 680;
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+}
+.x-空态文 {
+  max-width: 620px;
+  margin: 0 0 18px;
+  color: var(--x-次);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.x-起步条 {
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 7px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面2);
+}
+.x-起步标 {
+  color: var(--x-弱);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+.x-起步条 button {
+  height: 27px;
+  border-color: var(--x-线);
+  border-radius: 7px;
+  background: var(--x-面);
+  color: var(--x-次);
+  font-size: 11px;
+}
+.x-起步条 button:hover {
+  border-color: var(--x-主线);
+  background: var(--x-主浅);
+  color: var(--x-主);
+}
+.x-场景签 {
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.x-场景签钮 {
+  padding: 5px 11px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 11px;
+}
+.x-场景签钮:hover {
+  border-color: var(--x-线强);
+  color: var(--x-字);
+}
+.x-场景签钮[data-选='是'] {
+  border-color: var(--x-主);
+  background: var(--x-主);
+  color: #ffffff;
+  font-weight: 600;
+}
+.x-模板组 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.x-模板卡 {
+  min-height: 112px;
+  padding: 12px 13px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 14px;
+  background: var(--x-面);
+  box-shadow: none;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.x-模板卡:hover {
+  transform: translateY(-2px);
+  border-color: var(--x-主线);
+  box-shadow: 0 12px 30px rgba(14, 16, 21, 0.07);
+}
+.x-模板卡标 {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--x-主浅);
+  color: var(--x-主);
+  font-size: 9px;
+  font-weight: 600;
+}
+.x-模板卡题 {
+  margin-top: 2px;
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.x-模板卡文 {
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.x-模板卡底 {
+  color: var(--x-主);
+  font-size: 10px;
+  opacity: 1;
+}
+
+/* 结果区、对话内浮层 */
+.x-结果区 {
+  border-left: 1px solid var(--x-线);
+  background: var(--x-面);
+  backdrop-filter: none;
+}
+.x-结果卡 {
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  background: var(--x-面2);
+  box-shadow: none;
+}
+.x-结果抽屉 {
+  border-radius: 12px;
+  background: var(--x-选中);
+  box-shadow: 0 8px 24px rgba(14, 16, 21, 0.18);
+}
+.x-结果抽屉:hover {
+  background: var(--x-主);
+}
+.x-回底 {
+  border: 1px solid var(--x-线);
+  background: var(--x-面);
+  box-shadow: 0 8px 22px rgba(14, 16, 21, 0.1);
+}
+.x-回底:hover {
+  border-color: var(--x-主线);
+  background: var(--x-主浅);
+}
+.x-语音行 {
+  border-radius: 9px;
+  background: var(--x-面2);
+}
+
+/* 通用按钮与表单 */
+.x-按钮 {
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面);
+  box-shadow: none;
+  color: var(--x-字);
+}
+.x-按钮:hover {
+  border-color: var(--x-线强);
+  background: var(--x-面2);
+  box-shadow: none;
+  transform: none;
+}
+.x-按钮[data-主='是'] {
+  border-color: var(--x-主);
+  background: var(--x-主);
+  color: #ffffff;
+}
+.x-按钮[data-主='是']:hover {
+  border-color: var(--x-主);
+  background: color-mix(in srgb, var(--x-主) 86%, #000);
+  opacity: 1;
+}
+.x-按钮[data-选='是'] {
+  border-color: var(--x-主线);
+  background: var(--x-主浅);
+  color: var(--x-主);
+}
+.x-按钮[data-危='是'] {
+  border-color: color-mix(in srgb, var(--x-危) 32%, transparent);
+  color: var(--x-危);
+}
+.x-小钮 {
+  border-radius: 8px;
+}
+.x-输入小,
+.x-文本域,
+.x-下拉小 {
+  border-color: var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面);
+  box-shadow: none;
+}
+.x-输入小:focus,
+.x-文本域:focus,
+.x-下拉小:focus {
+  border-color: var(--x-主);
+  box-shadow: 0 0 0 3px var(--x-主浅);
+  outline: none;
+}
+.x-药 {
+  border-radius: 6px;
+  font-weight: 600;
+}
+.x-开关:checked {
+  background: var(--x-主);
+}
+
+/* 通用卡片去玻璃、去绿影 */
+.x-卡,
+.x-设置卡,
+.x-成长卡,
+.x-成长统计卡,
+.x-悬赏卡,
+.x-结果卡,
+.x-任务卡 {
+  border-color: var(--x-线);
+  background: var(--x-面) !important;
+  box-shadow: none;
+}
+:root[data-主题='深色'] .x-卡,
+:root[data-主题='深色'] .x-设置卡,
+:root[data-主题='深色'] .x-成长卡,
+:root[data-主题='深色'] .x-成长统计卡,
+:root[data-主题='深色'] .x-悬赏卡,
+:root[data-主题='深色'] .x-结果卡,
+:root[data-主题='深色'] .x-任务卡 {
+  background: var(--x-面) !important;
+  box-shadow: none;
+}
+.x-页头 {
+  padding: 22px 0 14px;
+}
+.x-页头标题 {
+  letter-spacing: -0.02em;
+}
+
+/* 设置窗口 */
+.x-设置窗 {
+  border: 1px solid var(--x-线);
+  border-radius: 16px;
+  background: var(--x-面);
+  box-shadow: var(--x-影);
+}
+.x-设置窗头 {
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-面2);
+  backdrop-filter: none;
+}
+.x-设置侧 {
+  border-right: 1px solid var(--x-线);
+  background: var(--x-面2);
+}
+.x-设置卡 {
+  border-radius: 14px;
+}
+
+/* 搜索与浮层：实体白卡 */
+.x-全局搜索壳 {
+  background: transparent;
+}
+.x-全局搜索 {
+  height: 34px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面);
+  box-shadow: none;
+}
+.x-全局搜索:focus-within,
+.x-全局搜索[data-开='是'] {
+  border-color: var(--x-主);
+  background: var(--x-面);
+  box-shadow: 0 0 0 3px var(--x-主浅);
+}
+.x-全局搜索面板,
+.x-环境浮层,
+.x-语音弹,
+.x-导航设置,
+.x-队列面板,
+.x-站点弹,
+.x-更多菜单 {
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  background: var(--x-弹窗面);
+  box-shadow: var(--x-影);
+  backdrop-filter: none;
+}
+.x-全局搜索行:hover,
+.x-全局搜索行[data-选='是'] {
+  background: var(--x-主浅);
+}
+.x-全局搜索文 mark {
+  background: var(--x-主浅);
+  color: var(--x-主);
+}
+
+/* 顶部状态胶囊 */
+.x-环境组 {
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面2);
+}
+.x-环境组:hover {
+  border-color: var(--x-线强);
+  background: var(--x-面);
+}
+
+/* 滚动条保持安静 */
+.x-对话体::-webkit-scrollbar {
+  width: 8px;
+}
+.x-对话体::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  background: color-mix(in srgb, var(--x-字) 18%, transparent);
+  background-clip: padding-box;
+}
+.x-对话体::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--x-字) 28%, transparent);
+  background-clip: padding-box;
+}
+:root[data-主题='深色'] .x-对话体 {
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+:root[data-主题='深色'] .x-对话体::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  background-clip: padding-box;
+}
+
+/* 主题预览卡同步新语言：黑轨 + 冷灰画布 + 白卡，不做大面积蓝块 */
+.x-主题预览 {
+  --p-侧: #0e1015;
+  --p-字: #0e1015;
+  --p-面: #ffffff;
+  --p-线: #dfe3ea;
+  --p-高光: transparent;
+  background: #e9ecf2;
+}
+.x-主题预览 .x-预览侧 {
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0e1015;
+}
+.x-主题预览 .x-预览侧 span {
+  background: rgba(255, 255, 255, 0.28);
+}
+.x-主题预览 .x-预览侧 span:first-child {
+  background: rgba(255, 255, 255, 0.9);
+}
+.x-主题预览 .x-预览主 {
+  background: transparent;
+}
+.x-主题预览 .x-预览标题 {
+  background: #0e1015;
+}
+.x-主题预览 .x-预览卡 {
+  border-color: #dfe3ea;
+  background: #ffffff;
+  box-shadow: none;
+}
+.x-主题预览 .x-预览卡-短 {
+  background: #f0f2f6;
+}
+.x-主题预览-深色 {
+  --p-侧: #171a20;
+  --p-字: #f2f4f7;
+  --p-面: #121419;
+  --p-线: #2a303a;
+  --p-高光: transparent;
+  background: #0a0b0e;
+}
+.x-主题预览-深色 .x-预览侧 {
+  border-right: 1px solid #2a303a;
+  background: #171a20;
+}
+.x-主题预览-深色 .x-预览标题 {
+  background: #f2f4f7;
+}
+.x-主题预览-深色 .x-预览卡 {
+  border-color: #2a303a;
+  background: #121419;
+}
+.x-主题预览-深色 .x-预览卡-短 {
+  background: #181b22;
+}
+.x-主题预览-跟随系统 {
+  background: linear-gradient(180deg, #e9ecf2 0 50%, #0a0b0e 50% 100%);
+}
+.x-主题预览-跟随系统 .x-预览侧 {
+  border-right: 1px solid #2a303a;
+  background: linear-gradient(180deg, #ffffff 0 50%, #121419 50% 100%);
+}
+.x-主题预览-跟随系统 .x-预览标题 {
+  background: linear-gradient(180deg, #0e1015 0 50%, #f2f4f7 50% 100%);
+}
+.x-主题预览-跟随系统 .x-预览卡 {
+  border-color: #dfe3ea;
+  background: linear-gradient(180deg, #ffffff 0 50%, #121419 50% 100%);
+}
+.x-主题预览-跟随系统 .x-预览卡-短 {
+  background: linear-gradient(180deg, #f0f2f6 0 50%, #181b22 50% 100%);
+}
+.x-主题卡[data-选='是'] {
+  border-color: var(--x-主);
+  box-shadow: 0 0 0 3px var(--x-主浅);
+}
+
+@media (max-width: 1180px) {
+  .x-轨 {
+    width: 188px;
+    flex-basis: 188px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .x-导航按钮 {
+    padding: 0 9px;
+    font-size: 12.5px;
+  }
+  .x-消息列,
+  .x-工具卡,
+  .x-输入卡 {
+    width: min(820px, calc(100% - 56px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .x-模板卡,
+  .x-导航按钮,
+  .x-发送 {
+    transition: none !important;
+  }
+}
+
+/* v2 细节修正：新建主按钮与模板密度 */
+.x-新建任务主 {
+  height: 38px;
+  border: 1px solid var(--x-字);
+  border-radius: 10px;
+  background: var(--x-字);
+  color: var(--x-面);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 8px 18px rgba(14, 16, 21, 0.14);
+  transition: background 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+.x-新建任务主:hover {
+  background: color-mix(in srgb, var(--x-字) 86%, var(--x-主));
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(14, 16, 21, 0.18);
+}
+:root[data-主题='深色'] .x-新建任务主 {
+  border-color: var(--x-主);
+  background: var(--x-主);
+  color: #ffffff;
+}
+.x-模板卡文 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* v2 设置抽屉：实体面板、下划线页签、无绿光 */
+.x-设置抽屉遮罩 {
+  background: rgba(8, 10, 15, 0.4);
+  backdrop-filter: none;
+}
+.x-设置抽屉 {
+  width: min(920px, 86vw);
+  border-left: 1px solid var(--x-线);
+  border-radius: 18px 0 0 18px;
+  background: var(--x-面);
+  box-shadow: -24px 0 72px rgba(8, 10, 15, 0.18);
+}
+.x-设置抽屉 .x-设置窗 {
+  background: var(--x-面);
+}
+.x-设置窗头 {
+  height: 44px;
+  flex-basis: 44px;
+  padding: 0 10px 0 18px;
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-面2);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.x-设置窗标 {
+  color: var(--x-弱);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+.x-设置窗题 {
+  font-size: 14px;
+  font-weight: 650;
+}
+.x-设置侧 {
+  width: 238px;
+  min-width: 238px;
+  gap: 4px;
+  padding: 16px 10px 16px 12px;
+  border-right: 1px solid var(--x-线);
+  background: var(--x-面2);
+  backdrop-filter: none;
+}
+.x-设置搜索 {
+  height: 34px;
+  margin: 0 2px 10px;
+  padding: 0 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面);
+  box-shadow: none;
+}
+.x-设置搜索:focus-within {
+  border-color: var(--x-主);
+  box-shadow: 0 0 0 3px var(--x-主浅);
+}
+.x-设置组名 {
+  padding: 8px 8px 3px;
+  color: var(--x-弱);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+.x-设置导航项 {
+  min-height: 40px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.x-设置导航项:hover {
+  border-color: transparent;
+  background: var(--x-块);
+  transform: none;
+}
+.x-设置导航项[data-选='是'] {
+  border-color: transparent;
+  background: var(--x-主浅);
+  box-shadow: inset 2px 0 0 var(--x-主);
+}
+.x-设置导航点 {
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: transparent;
+}
+.x-设置导航项[data-选='是'] .x-设置导航点 {
+  background: var(--x-主);
+  box-shadow: none;
+}
+.x-设置导航文案 b {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.x-设置导航文案 small {
+  font-size: 10px;
+}
+.x-设置主滚动 {
+  padding: 18px 30px 64px;
+  background-image: none;
+}
+.x-设置子签 {
+  top: -18px;
+  gap: 2px;
+  margin: -4px auto 14px;
+  padding: 6px 0 0;
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-面);
+  backdrop-filter: none;
+}
+.x-设置子签 button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 12px;
+}
+.x-设置子签 button:hover {
+  border-color: transparent;
+  color: var(--x-字);
+}
+.x-设置子签 button[data-选='是'] {
+  border-color: transparent;
+  border-bottom-color: var(--x-主);
+  background: transparent;
+  color: var(--x-字);
+  font-weight: 600;
+}
+.x-设置卡 {
+  margin-bottom: 14px;
+  border: 1px solid var(--x-线);
+  border-radius: 14px;
+  box-shadow: none;
+}
+.x-设置卡头 {
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--x-线);
+}
+.x-设置卡头 h3 {
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.x-设置行 {
+  min-height: 58px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--x-线);
+}
+.x-设置行:hover {
+  background: var(--x-面2);
+}
+:root[data-主题='深色'] .x-设置行:hover {
+  background: var(--x-面2);
+}
+.x-设置行标题 {
+  font-size: 13px;
+  font-weight: 600;
+}
+.x-设置行说明 {
+  color: var(--x-次);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.x-设置注释 {
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+
+/* v2 工作台：下划线页签与平面记录卡 */
+.x-工作台 {
+  padding: 12px 26px 34px;
+  background: var(--x-底);
+}
+.x-工作台页签 {
+  gap: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--x-线);
+}
+.x-工作台页签 button {
+  height: 42px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 13px;
+  font-weight: 500;
+}
+.x-工作台页签 button:hover {
+  color: var(--x-字);
+}
+.x-工作台页签 button[data-选='是'] {
+  border-color: transparent;
+  border-bottom-color: var(--x-主);
+  background: transparent;
+  color: var(--x-字);
+  box-shadow: none;
+  font-weight: 600;
+}
+.x-工作台刷新 {
+  height: 30px !important;
+  margin-left: auto;
+  padding: 0 12px !important;
+  border: 1px solid var(--x-线) !important;
+  border-radius: 8px !important;
+  background: var(--x-面) !important;
+  box-shadow: none;
+  font-size: 11.5px;
+}
+.x-工作台刷新:hover {
+  border-color: var(--x-线强) !important;
+  background: var(--x-面2) !important;
+}
+.x-工作台筛选 {
+  padding: 10px 0 14px;
+}
+.x-工作台筛选 button {
+  height: 27px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: var(--x-面);
+  font-size: 11.5px;
+}
+.x-工作台筛选 button[data-选='是'] {
+  border-color: var(--x-主线);
+  background: var(--x-主浅);
+  color: var(--x-主);
+  font-weight: 600;
+}
+.x-工作台任务 {
+  padding: 12px 14px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.x-工作台任务:hover {
+  border-color: var(--x-线强);
+}
+.x-工作台任务题 {
+  font-size: 13.5px;
+}
+.x-工作台目标 {
+  margin: 8px 0 10px;
+  font-size: 12.5px;
+}
+.x-工作台产物 {
+  border-radius: 10px;
+}
+.x-成长统计卡 {
+  border-radius: 12px !important;
+  box-shadow: none;
+}
+.x-成长统计卡 b {
+  letter-spacing: -0.03em;
+}
+
+/* v2 能力/知识页：统一页签、主按钮与空态 */
+.x-资源页 {
+  padding: 12px clamp(20px, 3vw, 34px) 34px;
+  background: var(--x-底);
+}
+.x-资源工具条 {
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--x-线);
+  align-items: center;
+}
+.x-资源签 {
+  gap: 0;
+}
+.x-资源签 button {
+  height: 42px;
+  padding: 0 13px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+}
+.x-资源签 button[data-选='是'] {
+  border-color: transparent;
+  border-bottom-color: var(--x-主);
+  background: transparent;
+  color: var(--x-字);
+  box-shadow: none;
+  font-weight: 600;
+}
+.x-资源签 button i {
+  border-radius: 5px;
+  background: var(--x-块);
+  font-size: 9px;
+}
+.x-资源动作 {
+  gap: 6px;
+  padding-bottom: 2px;
+}
+.x-资源主钮,
+.x-资源次钮 {
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+.x-资源主钮 {
+  border: 1px solid var(--x-主);
+  background: var(--x-主);
+  color: #ffffff;
+  box-shadow: 0 7px 16px rgba(49, 87, 255, 0.2);
+}
+.x-资源主钮:hover {
+  border-color: #2444da;
+  background: #2444da;
+}
+.x-资源次钮 {
+  border: 1px solid var(--x-线);
+  background: var(--x-面);
+  color: var(--x-次);
+  font-weight: 500;
+}
+.x-资源次钮:hover {
+  border-color: var(--x-线强);
+  background: var(--x-面2);
+  color: var(--x-字);
+}
+.x-资源空 {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 220px;
+  padding: 42px 20px;
+  border: 1px dashed var(--x-线强);
+  border-radius: 14px;
+  background: var(--x-面);
+  text-align: center;
+}
+.x-资源空 strong {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.x-资源空 span {
+  max-width: 460px;
+  margin: 8px auto 16px;
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.x-资源卡 {
+  border-radius: 12px;
+  box-shadow: none;
+}
+.x-资源卡:hover {
+  border-color: var(--x-线强);
+  box-shadow: 0 10px 24px rgba(14, 16, 21, 0.06);
+}
+.x-资源搜 {
+  height: 32px;
+  border-radius: 8px;
+  background: var(--x-面);
+}
+
+/* v2 主题预览修正：深色卡要有层级，跟随系统不做横向切断 */
+.x-主题预览-深色 {
+  --p-线: #3a404c;
+}
+.x-主题预览-深色 .x-预览侧 {
+  border-right-color: #3a404c;
+}
+.x-主题预览-深色 .x-预览卡 {
+  border-color: #3a404c;
+  background: #171a20;
+}
+.x-主题预览-深色 .x-预览卡-短 {
+  border-color: #303743;
+  background: #20242d;
+}
+.x-主题预览-跟随系统 .x-预览卡 {
+  border-color: #dfe3ea;
+  background: #ffffff;
+}
+.x-主题预览-跟随系统 .x-预览卡-短 {
+  border-color: #2a303a;
+  background: #121419;
+}
+
+:root[data-主题='深色'] .x-结果抽屉 {
+  border: 1px solid var(--x-线强);
+  background: var(--x-块2);
+  color: var(--x-字);
+  box-shadow: none;
+}
+:root[data-主题='深色'] .x-结果抽屉:hover {
+  border-color: var(--x-主);
+  background: var(--x-主);
+  color: #ffffff;
+}
+
+/* v2 空态 final：2×2 模板，完整描述，压缩垂直留白 */
+.x-对话体 {
+  padding: 20px 0 12px;
+}
+.x-空态 {
+  padding: 2px 0 0;
+}
+.x-空态题 {
+  margin: 13px 0 6px;
+  font-size: clamp(24px, 2.8vw, 34px);
+}
+.x-空态文 {
+  margin-bottom: 12px;
+}
+.x-起步条 {
+  margin-bottom: 10px;
+}
+.x-模板组 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.x-模板卡 {
+  min-height: 86px;
+  padding: 10px 12px;
+}
+.x-模板卡文 {
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+/* v2 细节收口 */
+.x-任务钉 {
+  border: 0;
+  background: transparent;
+  color: var(--x-弱);
+}
+.x-任务钉:hover {
+  background: var(--x-块);
+  color: var(--x-字);
+}
+.x-任务态点[data-态='运行中'] {
+  background: var(--x-主);
+  box-shadow: none;
+}
+.x-任务态点[data-态='已完成'],
+.x-任务态点[data-态='成功'] {
+  background: var(--x-主);
+}
+.x-主题预览-深色 .x-预览卡 {
+  background: #1b1f27;
+  border-color: #3a414d;
+}
+.x-主题预览-深色 .x-预览底 {
+  background: #0c0e12;
+}
+.x-主题预览-深色 .x-预览侧 {
+  background: #090a0d;
+}
+
+/* v2 矮窗口：模板卡收为标题级，避免底部被输入区截断 */
+@media (max-height: 800px) {
+  .x-模板卡 {
+    min-height: 68px;
+    padding: 9px 12px;
+  }
+  .x-模板卡文 {
+    display: none;
+  }
+}
+
+@media (max-height: 800px) {
+  .x-对话体 {
+    padding-bottom: 0;
+  }
+}
