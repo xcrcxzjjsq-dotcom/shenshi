@@ -21,7 +21,7 @@ import { 确保技能目录 } from './技能/技能库'
 import { 启动进化调度, 停止进化调度, 启动检查更新 } from './进化/调度器'
 import { 执行心跳 } from './进化/进化引擎'
 import { 初始化快捷键 } from './界面/快捷键'
-import { 同步原生主题 } from './界面/原生主题'
+import { 标记透明窗口, 同步原生主题 } from './界面/原生主题'
 import { 安装崩溃日志, 写崩溃日志 } from './诊断/诊断'
 import { 修复后台心跳路径 } from './进化/后台心跳'
 import { 转中文错误 } from '../共享/中文错误'
@@ -155,11 +155,11 @@ function 创建窗口(): void {
     minHeight: 640,
     show: false,
     title: '神识',
+    frame: false,
     transparent: true,
     backgroundColor: '#00000000',
-    hasShadow: true,
+    hasShadow: false,
     autoHideMenuBar: true,
-    titleBarStyle: 'hidden',
     icon: 图标路径(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -172,6 +172,7 @@ function 创建窗口(): void {
       webSecurity: true
     }
   })
+  标记透明窗口(窗口)
   窗口.setMenuBarVisibility(false)
 
   // 权限按设置页真实放行：麦克风、摄像头、位置、屏幕捕获、通知、剪贴板都与 OpenClaw 同构开关联动

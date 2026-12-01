@@ -14263,7 +14263,7 @@ a:focus-visible,
 /* 外壳：干净画布，不做大玻璃 */
 .x-壳 {
   padding-top: 40px;
-  border-radius: 18px;
+  border-radius: 30px;
   background: var(--x-底);
   box-shadow: none;
 }
@@ -15054,7 +15054,7 @@ a:focus-visible,
 .x-设置抽屉 {
   width: min(920px, 86vw);
   border-left: 1px solid var(--x-线);
-  border-radius: 18px 0 0 18px;
+  border-radius: 26px 0 0 26px;
   background: var(--x-面);
   box-shadow: -24px 0 72px rgba(8, 10, 15, 0.18);
 }
