@@ -1,0 +1,736 @@
+/* ============================================================
+   神识 · 无界线分区层
+   目标：彻底移除界面里的分隔线、描边线、选中强调线与线状阴影，
+   改用相邻区域的柔和背景色差建立层级。边框宽度保留，布局尺寸不变。
+   ============================================================ */
+
+:root {
+  --x-区-壳: #edf0f4;
+  --x-区-顶: #f1f4f7;
+  --x-区-轨: #f2f4f7;
+  --x-区-轨脚: #e9edf2;
+  --x-区-侧: #f7f9fb;
+  --x-区-主: #ffffff;
+  --x-区-页: #edf0f4;
+  --x-区-带: #f5f7fa;
+  --x-区-输入: #f1f4f8;
+  --x-区-卡: #f4f6f9;
+  --x-区-卡软: #f7f9fb;
+  --x-区-行甲: #fbfcfd;
+  --x-区-行乙: #f4f7fa;
+  --x-区-浮: #ffffff;
+  --x-区-选中: #e3e9ff;
+  --x-区-选悬: #edf1ff;
+  --x-区-危: #fbf1f0;
+  --x-区-危悬: #f7e7e5;
+  --x-区-成: #eff8f4;
+  --x-区-警: #fdf6e8;
+  --x-区-控件: #eef2f7;
+  --x-区-控件悬: #e5ebf3;
+  --x-区-控内: #f5f7fa;
+  --x-区-设置: #f2f4f7;
+  --x-区-设置侧: #e9edf2;
+  --x-区-设置页: #f2f5f8;
+  --x-区-设置卡头: #f5f8fb;
+  --x-区-设置分段: #e5eaf1;
+  --x-区-择: #dce5ff;
+  --x-区-择字: #2445d8;
+}
+
+:root[data-主题='深色'] {
+  --x-区-壳: #0b0e12;
+  --x-区-顶: #11151b;
+  --x-区-轨: #11151b;
+  --x-区-轨脚: #0d1015;
+  --x-区-侧: #151a21;
+  --x-区-主: #191e26;
+  --x-区-页: #0f1318;
+  --x-区-带: #1d232c;
+  --x-区-输入: #141920;
+  --x-区-卡: #222831;
+  --x-区-卡软: #1e242c;
+  --x-区-行甲: #1d232b;
+  --x-区-行乙: #232a33;
+  --x-区-浮: #1d232c;
+  --x-区-选中: #1c2542;
+  --x-区-选悬: #222c4c;
+  --x-区-危: #2a1818;
+  --x-区-危悬: #341c1c;
+  --x-区-成: #15251f;
+  --x-区-警: #292217;
+  --x-区-控件: #262d37;
+  --x-区-控件悬: #2e3642;
+  --x-区-控内: #20262f;
+  --x-区-设置: #101419;
+  --x-区-设置侧: #12171d;
+  --x-区-设置页: #171c24;
+  --x-区-设置卡头: #222932;
+  --x-区-设置分段: #2a323d;
+  --x-区-择: #20305a;
+  --x-区-择字: #b9c5ff;
+}
+
+/* 全局去线：只抹掉线的颜色，保留原边框宽度，避免任何布局跳动。 */
+:root:root:root body *,
+:root:root:root body *::before,
+:root:root:root body *::after {
+  border-color: transparent !important;
+}
+
+/* ------------------------------ 外壳与主工作区 ------------------------------ */
+
+.x-壳 {
+  background: var(--x-区-壳);
+}
+
+.x-顶栏 {
+  background: var(--x-区-顶);
+}
+
+.x-轨 {
+  background: var(--x-区-轨);
+}
+
+.x-轨脚 {
+  border-radius: 12px;
+  background: var(--x-区-轨脚);
+}
+
+.x-对话 {
+  background: var(--x-区-主);
+}
+
+.x-会话栏 {
+  background: var(--x-区-侧);
+}
+
+.x-主区,
+.x-对话体 {
+  background: var(--x-区-主);
+}
+
+/* 对话头与输入区各用一条柔和色带，取代原来的上下横线。 */
+.x-对话头 {
+  background: var(--x-区-带);
+}
+
+.x-输入区 {
+  background: var(--x-区-输入);
+}
+
+.x-结果区 {
+  background: var(--x-区-侧);
+}
+
+.x-结果卡,
+.x-输入卡,
+.x-工具卡,
+.x-代码块 {
+  background: var(--x-区-浮);
+}
+
+.x-输入卡 {
+  box-shadow: 0 10px 28px rgba(14, 16, 21, 0.055);
+}
+
+.x-输入卡:focus-within {
+  background: var(--x-区-浮);
+}
+
+/* 工具卡改用整块状态底色，不再依赖左边 3px 强调线。 */
+.x-工具卡 {
+  border-radius: 12px;
+  background: var(--x-区-卡);
+  box-shadow: none;
+}
+
+.x-工具卡[data-状态='运行'] {
+  background: color-mix(in srgb, var(--x-主) 9%, var(--x-区-浮));
+}
+
+.x-工具卡[data-状态='完成'] {
+  background: var(--x-区-成);
+}
+
+.x-工具卡[data-状态='失败'] {
+  background: var(--x-区-危);
+}
+
+.x-代码块 {
+  background: var(--x-区-卡);
+}
+
+.x-消息[data-角色='tool'] .x-气泡 {
+  background: var(--x-区-卡);
+}
+
+.x-气泡朗读,
+.x-气泡复制 {
+  background: var(--x-区-控件);
+}
+
+.x-气泡朗读:hover,
+.x-气泡复制:hover {
+  background: var(--x-区-择);
+}
+
+.x-聊天错 {
+  background: var(--x-区-危);
+}
+
+.x-语音行 {
+  background: var(--x-区-卡);
+}
+
+.x-空态徽,
+.x-起步条,
+.x-场景签钮 {
+  background: var(--x-区-卡);
+}
+
+.x-起步条 button {
+  background: var(--x-区-浮);
+}
+
+.x-模板卡 {
+  background: var(--x-区-卡软);
+}
+
+.x-模板卡:hover {
+  background: var(--x-区-控件);
+  box-shadow: 0 12px 30px rgba(14, 16, 21, 0.07);
+}
+
+.x-场景签钮[data-选='是'] {
+  background: var(--x-主);
+}
+
+.x-环境组 {
+  background: var(--x-区-控件);
+}
+
+.x-环境胶囊 {
+  background: transparent;
+}
+
+.x-全局搜索 {
+  background: var(--x-区-控件);
+}
+
+.x-全局搜索:focus-within,
+.x-全局搜索[data-开='是'] {
+  background: var(--x-区-浮);
+}
+
+.x-全局搜索键 {
+  border-radius: 6px;
+  background: var(--x-区-浮);
+}
+
+.x-结果抽屉 {
+  background: var(--x-区-轨脚);
+}
+
+/* 深色主工作区：各层用亮度差区分，不使用任何亮线。 */
+:root[data-主题='深色'] .x-结果抽屉 {
+  background: var(--x-区-控件);
+}
+
+/* ------------------------------ 导航与选中态 ------------------------------ */
+
+/* 选中态：整块淡蓝底 + 主色文字，取消左侧内嵌蓝线。 */
+.x-导航按钮[data-选='是'] {
+  border-color: transparent;
+  background: var(--x-区-选中);
+  box-shadow: none;
+  color: var(--x-区-择字);
+}
+
+.x-导航按钮[data-选='是']:hover {
+  background: var(--x-区-选悬);
+}
+
+.x-导航按钮[data-选='是'] .x-导航图形 {
+  color: var(--x-区-择字);
+}
+
+.x-导航按钮[data-选='是'] .x-导航点 {
+  background: var(--x-主);
+  box-shadow: none;
+}
+
+.x-会话项[data-选='是'] {
+  background: var(--x-区-选中);
+  box-shadow: none;
+  color: var(--x-区-择字);
+}
+
+.x-会话项[data-选='是']:hover {
+  background: var(--x-区-选悬);
+}
+
+.x-会话项:hover {
+  background: var(--x-区-控件);
+}
+
+/* ------------------------------ 设置窗口 ------------------------------ */
+
+.x-设置窗 {
+  background: var(--x-区-设置);
+}
+
+.x-设置窗头 {
+  background: var(--x-区-顶);
+}
+
+.x-设置侧 {
+  background: var(--x-区-设置侧);
+}
+
+.x-设置主,
+.x-设置主滚动 {
+  background: var(--x-区-设置页);
+}
+
+.x-设置搜索 {
+  background: var(--x-区-浮);
+}
+
+.x-设置搜索:focus-within {
+  background: var(--x-区-浮);
+}
+
+.x-设置导航项:hover {
+  background: var(--x-区-控件);
+}
+
+/* 设置导航选中态同样去掉左侧蓝条，改用整行淡蓝底。 */
+.x-设置导航项[data-选='是'] {
+  background: var(--x-区-择);
+  box-shadow: none;
+  color: var(--x-区-择字);
+}
+
+.x-设置导航项[data-选='是'] .x-设置导航文案 b,
+.x-设置导航项[data-选='是'] .x-设置导航文案 small {
+  color: var(--x-区-择字);
+}
+
+.x-设置导航项[data-选='是']:hover {
+  background: color-mix(in srgb, var(--x-区-择) 82%, var(--x-主) 18%);
+}
+
+.x-设置导航点 {
+  background: transparent;
+}
+
+.x-设置导航项[data-选='是'] .x-导航点,
+.x-设置导航项[data-选='是'] .x-设置导航点 {
+  background: transparent;
+}
+
+/* 卡片：页面冷灰底上的白卡；卡头浅带、正文行交替色带，替代全部横线。 */
+.x-设置卡 {
+  background: var(--x-区-浮) !important;
+  box-shadow: none;
+}
+
+.x-设置卡头 {
+  background: var(--x-区-设置卡头);
+}
+
+.x-设置行 {
+  background: var(--x-区-行甲);
+}
+
+.x-设置卡体 > .x-设置行:nth-child(even),
+.x-设置卡 > .x-设置行:nth-child(even) {
+  background: var(--x-区-行乙);
+}
+
+.x-设置行:hover {
+  background: var(--x-区-控件);
+}
+
+.x-设置块 {
+  background: var(--x-区-行甲);
+}
+
+.x-设置块:nth-child(even) {
+  background: var(--x-区-行乙);
+}
+
+.x-设置底部按钮 {
+  background: var(--x-区-设置卡头);
+}
+
+.x-设置分段 {
+  background: var(--x-区-设置分段);
+}
+
+.x-设置分段 button[data-选='是'] {
+  background: var(--x-区-浮);
+}
+
+.x-设置选择,
+.x-设置输入,
+.x-文本域,
+.x-输入小,
+.x-下拉小 {
+  background: var(--x-区-控件);
+}
+
+.x-设置选择:focus,
+.x-设置输入:focus,
+.x-文本域:focus,
+.x-输入小:focus,
+.x-下拉小:focus {
+  background: var(--x-区-浮);
+}
+
+.x-设置开关 {
+  background: var(--x-区-控件悬);
+}
+
+.x-设置开关[data-开='是'],
+.x-设置开关[aria-checked='true'] {
+  background: var(--x-主);
+}
+
+.x-主题卡 {
+  background: var(--x-区-浮);
+}
+
+.x-主题卡[data-选='是'] {
+  background: var(--x-区-择);
+  box-shadow: none;
+}
+
+.x-主题卡[data-选='是']:hover {
+  background: color-mix(in srgb, var(--x-区-择) 84%, var(--x-主) 16%);
+}
+
+/* 子页签：取消下划线，当前页签改为圆角淡蓝块。 */
+.x-设置子签 {
+  background: var(--x-区-设置页);
+}
+
+.x-设置子签 button {
+  border-radius: 9px;
+  background: transparent;
+}
+
+.x-设置子签 button[data-选='是'] {
+  background: var(--x-区-择);
+  color: var(--x-区-择字);
+}
+
+.x-设置子签 button:hover {
+  background: var(--x-区-控件);
+}
+
+.x-设置子签 button[data-选='是']:hover {
+  background: var(--x-区-选悬);
+}
+
+.x-设置提示条 {
+  background: var(--x-区-浮);
+}
+
+.x-设置提示条[data-类型='错误'] {
+  background: var(--x-区-危);
+}
+
+/* ------------------------------ 通用控件 ------------------------------ */
+
+.x-按钮 {
+  background: var(--x-区-控件);
+}
+
+.x-按钮:hover {
+  background: var(--x-区-控件悬);
+}
+
+.x-按钮[data-主='是'] {
+  background: var(--x-主);
+  color: #ffffff;
+}
+
+.x-按钮[data-主='是']:hover {
+  background: color-mix(in srgb, var(--x-主) 86%, #000);
+  color: #ffffff;
+}
+
+.x-按钮[data-选='是'] {
+  background: var(--x-区-择);
+  color: var(--x-区-择字);
+}
+
+.x-按钮[data-危='是'] {
+  background: var(--x-区-危);
+  color: var(--x-危);
+}
+
+.x-小钮,
+.x-语音钮,
+.x-语音箭头 {
+  background: var(--x-区-控件);
+}
+
+.x-小钮:hover,
+.x-语音钮:hover,
+.x-语音箭头:hover {
+  background: var(--x-区-控件悬);
+}
+
+.x-资源次钮 {
+  background: var(--x-区-控件);
+}
+
+.x-资源次钮:hover {
+  background: var(--x-区-控件悬);
+}
+
+.x-资源主钮 {
+  background: var(--x-主);
+}
+
+.x-药 {
+  background: var(--x-区-控件);
+}
+
+.x-连接器标签 {
+  background: var(--x-区-控件);
+}
+
+.x-工作台刷新 {
+  background: var(--x-区-浮) !important;
+}
+
+.x-工作台刷新:hover {
+  background: var(--x-区-控件) !important;
+}
+
+.x-工作台筛选 button {
+  background: var(--x-区-浮);
+}
+
+.x-工作台筛选 button[data-选='是'] {
+  background: var(--x-区-择);
+  color: var(--x-区-择字);
+}
+
+/* 通用页签：下划线改为块状选中。 */
+.x-工作台页签 button,
+.x-资源签 button,
+.x-工作台子签 button,
+.x-成长页签,
+.x-文件签项 {
+  border-radius: 9px;
+}
+
+.x-工作台页签 button[data-选='是'],
+.x-资源签 button[data-选='是'],
+.x-工作台子签 button[data-选='是'],
+.x-成长页签[data-选='是'],
+.x-文件签项[data-选='是'] {
+  background: var(--x-区-择);
+  color: var(--x-区-择字);
+  box-shadow: none;
+}
+
+.x-资源签 button[data-选='是'] i {
+  background: var(--x-区-选悬);
+  color: var(--x-区-择字);
+}
+
+/* 工作台与资源页：整页冷灰，卡片白，靠色差分区。 */
+.x-工作台,
+.x-资源页 {
+  background: var(--x-区-页);
+}
+
+.x-工作台任务,
+.x-资源卡,
+.x-卡,
+.x-任务卡,
+.x-成长卡,
+.x-成长统计卡,
+.x-悬赏卡,
+.x-结果卡 {
+  background: var(--x-区-浮) !important;
+  box-shadow: none;
+}
+
+.x-工作台任务:hover,
+.x-资源卡:hover {
+  background: var(--x-区-卡软);
+  box-shadow: 0 10px 24px rgba(14, 16, 21, 0.06);
+}
+
+.x-资源空 {
+  background: var(--x-区-浮);
+}
+
+/* 结果表格：去掉网格线后，用表头带与隔行底色维持行列可读性。 */
+.x-结果表格滚动,
+.x-预览表格滚动 {
+  background: var(--x-区-浮);
+}
+
+.x-结果表格,
+.x-预览表格 {
+  background: var(--x-区-浮);
+}
+
+.x-结果表格 tbody tr:nth-child(even) td,
+.x-预览表格 tbody tr:nth-child(even) td {
+  background: var(--x-区-行乙);
+}
+
+.x-结果表格 thead th,
+.x-预览表格 thead th {
+  background: var(--x-区-设置卡头);
+}
+
+/* 浮层：白/深浮面 + 阴影，不再描边。 */
+.x-全局搜索面板,
+.x-环境浮层,
+.x-语音弹,
+.x-导航设置,
+.x-队列面板,
+.x-站点弹,
+.x-更多菜单,
+.x-任务菜单,
+.x-设置抽屉,
+.x-确认面 {
+  background: var(--x-区-浮);
+}
+
+.x-任务菜单头 {
+  background: var(--x-区-设置卡头);
+}
+
+/* 菜单里原有的 1px 色条与拖拽落点线，改为整行底色反馈。 */
+.x-任务菜单线 {
+  background: transparent;
+}
+
+.x-导航设置行 {
+  background: var(--x-区-卡软);
+}
+
+.x-导航设置行:hover {
+  background: var(--x-区-控件);
+}
+
+.x-导航设置行[data-拖过='是'] {
+  background: var(--x-区-择);
+}
+
+.x-导航设置行[data-拖过='是']::after {
+  background: transparent;
+}
+
+.x-导航设置脚 {
+  background: var(--x-区-设置卡头);
+}
+
+.x-导航设置重置 {
+  background: var(--x-区-控件);
+}
+
+/* 任务菜单的危险项用底色表达，不再依赖描边。 */
+.x-任务菜单 > button[data-危='是']:hover {
+  background: var(--x-区-危);
+}
+
+/* ------------------------------ 深色适配 ------------------------------ */
+
+:root[data-主题='深色'] .x-壳 {
+  background: var(--x-区-壳);
+}
+
+:root[data-主题='深色'] .x-对话,
+:root[data-主题='深色'] .x-主区,
+:root[data-主题='深色'] .x-对话体 {
+  background: var(--x-区-主);
+}
+
+:root[data-主题='深色'] .x-对话头 {
+  background: var(--x-区-带);
+}
+
+:root[data-主题='深色'] .x-输入区 {
+  background: var(--x-区-输入);
+}
+
+:root[data-主题='深色'] .x-设置窗 {
+  background: var(--x-区-设置);
+}
+
+:root[data-主题='深色'] .x-设置侧 {
+  background: var(--x-区-设置侧);
+}
+
+:root[data-主题='深色'] .x-设置主,
+:root[data-主题='深色'] .x-设置主滚动,
+:root[data-主题='深色'] .x-设置子签 {
+  background: var(--x-区-设置页);
+}
+
+:root[data-主题='深色'] .x-设置卡 {
+  background: var(--x-区-浮) !important;
+}
+
+:root[data-主题='深色'] .x-设置卡头 {
+  background: var(--x-区-设置卡头);
+}
+
+:root[data-主题='深色'] .x-设置行 {
+  background: var(--x-区-行甲);
+}
+
+:root[data-主题='深色'] .x-设置卡体 > .x-设置行:nth-child(even),
+:root[data-主题='深色'] .x-设置卡 > .x-设置行:nth-child(even) {
+  background: var(--x-区-行乙);
+}
+
+:root[data-主题='深色'] .x-设置行:hover {
+  background: var(--x-区-控件);
+}
+
+:root[data-主题='深色'] .x-设置开关 {
+  background: var(--x-区-控件悬);
+}
+
+:root[data-主题='深色'] .x-设置开关[data-开='是'],
+:root[data-主题='深色'] .x-设置开关[aria-checked='true'] {
+  background: var(--x-主);
+}
+
+/* ------------------------------ 窄屏与矮窗 ------------------------------ */
+
+/* 只调整色块圆角，不触碰任何断点下的尺寸和排布。 */
+@media (max-width: 1180px) {
+  .x-轨,
+  .x-对话,
+  .x-设置窗 {
+    background-clip: padding-box;
+  }
+}
+
+@media (max-height: 800px) {
+  .x-输入区 {
+    background: var(--x-区-输入);
+  }
+}
+
+/* 高对比与减少动态时不改变分区色，只保证关闭过渡。 */
+@media (prefers-reduced-motion: reduce) {
+  .x-导航按钮,
+  .x-工具卡,
+  .x-设置行 {
+    transition: none !important;
+  }
+}
