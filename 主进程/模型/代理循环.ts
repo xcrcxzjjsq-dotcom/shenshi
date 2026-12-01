@@ -4,7 +4,7 @@ import { 追加消息, 最近消息, 消息总数, 最后用户消息, 取消息
 import { 触碰会话, 取会话权限 } from '../数据层/会话仓库'
 import { 广播, 频道 } from '../事件总线'
 import { 请求确认 as 发起确认, 取消会话确认, 取消所有确认 } from '../确认管理'
-import { 构建系统提示 } from './提示词'
+import { 构建系统提示, 构建检索查询 } from './提示词'
 import { 检索知识库 } from '../数据层/知识库仓库'
 import { 流式对话, type 消息负载 } from './客户端'
 import { 解析运行设置 } from './运行模式'
@@ -360,7 +360,11 @@ function 收尾记忆提取(会话id: string, 设置: ReturnType<typeof 读取�
   if (!设置.autoMemory) return
   try {
     const 总数 = 消息总数(会话id)
-    if (总数 % 8 !== 0) return
+    const 最近用户 = 最后用户消息(会话id)?.content || ''
+    const 有长期信号 = /(记住|以后|今后|每次|一律|统一|我的|我是|我在|我住|我习惯|我喜欢|我不喜欢|偏好|称呼|叫我|不要|别用|必须|只能)/.test(
+      最近用户.slice(0, 500)
+    )
+    if (总数 % 8 !== 0 && !有长期信号) return
     const 片段 = 最近消息(会话id, 8)
       .map((项) => `${项.role === 'user' ? '用户' : 项.role === 'assistant' ? '神识' : '工具'}：${项.content.slice(0, 1200)}`)
       .join('\n')
@@ -576,7 +580,19 @@ export async function 运行对话(
     }
 
     const 权限 = 取会话权限(conversationId)
-    const 基础系统提示 = 构建系统提示(设置, 存库内容, 权限, { 稳定缓存: 设置.当前模型运行器 !== 'openai' })
+    const 检索查询 = 构建检索查询(conversationId, 存库内容)
+    if (设置.当前模型运行器 === 'openai' && 检索查询 !== 存库内容) {
+      发事件({
+        type: '推理',
+        conversationId,
+        标签: '理解',
+        说明: `短句追问已结合最近对话补全检索：${摘要(检索查询, 140)}`
+      })
+    }
+    const 基础系统提示 = 构建系统提示(设置, 存库内容, 权限, {
+      稳定缓存: 设置.当前模型运行器 !== 'openai',
+      检索查询
+    })
     const 执行模式: 任务执行模式 = 选项.执行模式 === '规划' || 选项.执行模式 === '问答' ? 选项.执行模式 : '自动'
     const 模式提示 =
       执行模式 === '规划'
@@ -591,7 +607,7 @@ export async function 运行对话(
     // 与系统提示同源地再取一次检索命中，记到最终助手回答上供气泡回溯
     const 知识召回数 = Math.max(1, Math.min(12, Math.floor(设置.知识召回条数 || 4)))
     const 知识集合 = 设置.知识库集合列表?.length ? 设置.知识库集合列表 : undefined
-    const 本轮知识来源 = 检索知识库(存库内容, 知识召回数, 知识集合).map((f) => ({ id: f.id, title: f.title, source: f.source }))
+    const 本轮知识来源 = 检索知识库(检索查询, 知识召回数, 知识集合).map((f) => ({ id: f.id, title: f.title, source: f.source }))
     const 排除ids = new Set(选项.排除消息ids ?? [])
     const 历史 = 最近消息(conversationId, 设置.contextMessages).filter((项) => !排除ids.has(项.id))
     let 负载: 消息负载[] = [{ role: 'system', content: 系统提示 }, ...清洗历史(历史)]

@@ -1956,8 +1956,8 @@ export type 聊天事件 =
   | { type: '增量'; conversationId: string; messageId: string; text: string }
   | { type: '思考'; conversationId: string; messageId: string; text: string }
   | { type: '状态'; conversationId: string; text: string }
-  /** 本轮推理编排的可见说明：路由、上下文折叠、缓存命中 */
-  | { type: '推理'; conversationId: string; 标签: '路由' | '折叠' | '缓存'; 说明: string }
+  /** 本轮推理编排的可见说明：路由、上下文折叠、缓存命中、追问理解 */
+  | { type: '推理'; conversationId: string; 标签: '路由' | '折叠' | '缓存' | '理解'; 说明: string }
   | { type: '用量'; conversationId: string; messageId: string; 本轮: 用量快照 }
   | {
       type: '工具开始'
