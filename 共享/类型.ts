@@ -2855,7 +2855,7 @@ export interface 小M接口 {
     反馈(输入: 推荐反馈输入): Promise<{ ok: boolean; 统计: 推荐统计; message: string }>
     统计(): Promise<推荐统计>
   }
-  /** 本机提示词增强，不联网。 */
+  /** 提示词增强：优先调用当前模型，未配置或失败时本机兜底。 */
   提示词: {
     增强(文本: string): Promise<提示词增强结果>
   }

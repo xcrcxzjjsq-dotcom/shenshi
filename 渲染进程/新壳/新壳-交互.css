@@ -878,6 +878,17 @@
   line-height: 1.5;
 }
 
+.x-增强来源注 {
+  margin: 0 17px 7px;
+  padding: 6px 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+  color: var(--x-弱);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
 .x-增强警告 strong { color: var(--x-危); font-size: 11px; }
 
 .x-增强缺 {

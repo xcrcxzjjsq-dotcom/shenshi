@@ -2810,7 +2810,7 @@ function 对话面(属性: {
               <button
                 type="button"
                 className="x-产物入口 x-增强入口"
-                title={草稿.trim() ? '在本机优化这条提示词' : '先输入内容，再增强提示词'}
+                title={草稿.trim() ? '优化这条提示词' : '先输入内容，再增强提示词'}
                 disabled={!草稿.trim()}
                 onClick={() => {
                   if (!草稿.trim()) return

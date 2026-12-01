@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { 桥 } from '../接口/桥接'
 import type { 提示词增强结果 } from '../../共享/提示词增强'
 
@@ -56,7 +57,7 @@ export function 提示词增强弹层({ 原文, on关闭, on应用 }: 提示词�
     设编辑值(值 === '优化' ? 结果.优化文 : 结果.结构化文)
   }
 
-  return (
+  return createPortal(
     <div
       className="x-增强遮罩"
       role="dialog"
@@ -70,7 +71,7 @@ export function 提示词增强弹层({ 原文, on关闭, on应用 }: 提示词�
         <header className="x-增强头">
           <div>
             <h3 id="x-增强标题">增强优化提示词</h3>
-            <p>仅在本机处理，不联网、不调用模型；应用前可继续修改。</p>
+            <p>优先调用当前模型改写；未配置或失败时自动改用本机规则。应用前可继续修改。</p>
           </div>
           <button type="button" className="x-增强关" aria-label="关闭提示词增强" onClick={() => 关闭引用.current()}>×</button>
         </header>
@@ -91,7 +92,11 @@ export function 提示词增强弹层({ 原文, on关闭, on应用 }: 提示词�
               <button type="button" role="tab" aria-selected={模式 === '结构化'} data-选={模式 === '结构化' ? '是' : '否'} onClick={() => 切模式('结构化')}>
                 结构化
               </button>
-              <span className="x-增强耗时">{结果.耗时毫秒}ms · 本机</span>
+              <span className="x-增强耗时">
+                {结果.来源 === '模型'
+                  ? `AI · ${结果.模型 || '当前模型'} · ${结果.耗时毫秒 < 100 ? '<0.1' : (结果.耗时毫秒 / 1000).toFixed(1)}s`
+                  : `本机 · ${结果.耗时毫秒}ms`}
+              </span>
             </div>
 
             <div className="x-增强对比">
@@ -116,6 +121,10 @@ export function 提示词增强弹层({ 原文, on关闭, on应用 }: 提示词�
                 />
               </section>
             </div>
+
+            {结果.来源 === '本机' && /模型增强不可用|敏感信息/.test(结果.message) ? (
+              <div className="x-增强来源注">{结果.message}</div>
+            ) : null}
 
             {结果.敏感提示.length ? (
               <div className="x-增强警告" role="alert">
@@ -150,6 +159,7 @@ export function 提示词增强弹层({ 原文, on关闭, on应用 }: 提示词�
           </>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
