@@ -117,8 +117,6 @@ export const 模型预设: 预设[] = [
   }
 ]
 
-const 自定义预设 = { id: 'custom', 名称: '自定义 API', 服务商: '自定义服务商', baseUrl: '', 模型: [] as string[] }
-
 export function 是本机模型地址(baseUrl: string): boolean {
   try {
     const 主机 = new URL(baseUrl).hostname.toLowerCase()

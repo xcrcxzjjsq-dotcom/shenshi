@@ -17,8 +17,6 @@ import type {
   确认请求,
   工具调用请求,
   附件内容,
-  工具权限项,
-  工具授权值,
   内置网页状态,
   浏览器边界,
   浏览器记录,
@@ -315,8 +313,8 @@ function 对话面(属性: {
   const [聊天错误, 设聊天错误] = useState('')
   const [展开工具, 设展开工具] = useState('')
   const [工具记录, 设工具记录] = useState<工具项[]>([])
-  const [产物们, 设产物们] = useState<产物项[]>([])
-  const [看产物, 设看产物] = useState('')
+  const [, 设产物们] = useState<产物项[]>([])
+  const [, 设看产物] = useState('')
   const [待确认, 设待确认] = useState<确认请求 | null>(null)
   const [划词, 设划词] = useState<{ x: number; y: number; 文本: string } | null>(null)
   const [划词开, 设划词开] = useState(true)
@@ -366,8 +364,6 @@ function 对话面(属性: {
   const [技能们, 设技能们] = useState<技能信息[]>([])
   const [连接器们, 设连接器们] = useState<连接器信息[]>([])
   const [能力开, 设能力开] = useState(false)
-  const [选技能, 设选技能] = useState('')
-  const [选连接器, 设选连接器] = useState('')
   const [会话权限, 设会话权限] = useState<AI权限>('标准')
   const [专家团队, 设专家团队] = useState<专家团信息[]>([])
   const [召集团队, 设召集团队] = useState('')
@@ -393,7 +389,7 @@ function 对话面(属性: {
   const [复制了, 设复制了] = useState('')
   const [编辑消息, 设编辑消息] = useState<{ id: string; 值: string } | null>(null)
   const [语音失败, 设语音失败] = useState<{ 音频: string; 时长毫秒: number } | null>(null)
-  const [自动朗读, 设自动朗读] = useState(false)
+  const [, 设自动朗读] = useState(false)
   const [朗读中, 设朗读中] = useState(false)
   const 朗读音频 = useRef<HTMLAudioElement | null>(null)
   const 自动朗读参考 = useRef(false)

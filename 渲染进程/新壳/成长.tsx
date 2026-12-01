@@ -5,7 +5,7 @@
  * 数据仍由 记忆仓库、提醒仓库、进化引擎提供，页面只负责展示与触发。
  * 历史任务运行记录统一由任务页承载，不再在这里维护第二份列表。
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { 记忆条目, 提醒条目, 进化记录, 任务运行记录, 任务统计 } from '../../共享/类型'
 import { 错误文本 } from './反馈'
 import { 加载失败, 载入占位 } from './状态块'

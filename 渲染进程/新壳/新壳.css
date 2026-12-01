@@ -6573,139 +6573,6 @@ body {
   letter-spacing: var(--x-字距);
 }
 
-.x-光景 {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-.x-光幕 {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(90% 70% at 8% 0%, rgba(255, 255, 255, 0.4), transparent 62%),
-    linear-gradient(155deg, var(--x-光幕甲), var(--x-光幕乙));
-}
-
-.x-光雾 {
-  position: absolute;
-  border-radius: 50%;
-  opacity: 0.88;
-  will-change: transform, rotate;
-}
-
-.x-光雾甲 {
-  width: 68vw;
-  height: 68vw;
-  top: -30%;
-  left: -16%;
-  background: radial-gradient(circle at 52% 52%, var(--x-光甲), transparent 68%);
-  translate: calc(var(--x-指针x, 0) * -34px + var(--x-滚动, 0) * -26px) calc(var(--x-指针y, 0) * -24px + var(--x-滚动, 0) * -12px);
-  rotate: -12deg;
-  animation: x-光游甲 26s ease-in-out infinite alternate;
-}
-
-.x-光雾乙 {
-  width: 58vw;
-  height: 58vw;
-  top: 4%;
-  right: -24%;
-  background: radial-gradient(circle at 48% 48%, var(--x-光乙), transparent 66%);
-  translate: calc(var(--x-指针x, 0) * 26px + var(--x-滚动, 0) * 20px) calc(var(--x-指针y, 0) * 18px + var(--x-滚动, 0) * 10px);
-  rotate: 18deg;
-  animation: x-光游乙 31s ease-in-out infinite alternate;
-}
-
-.x-光雾丙 {
-  width: 66vw;
-  height: 66vw;
-  bottom: -42%;
-  left: 16%;
-  background: radial-gradient(circle at 50% 50%, var(--x-光丙), transparent 68%);
-  translate: calc(var(--x-指针x, 0) * 18px + var(--x-滚动, 0) * 32px) calc(var(--x-指针y, 0) * -28px + var(--x-滚动, 0) * -16px);
-  rotate: 8deg;
-  animation: x-光游丙 36s ease-in-out infinite alternate;
-}
-
-.x-折光 {
-  position: absolute;
-  inset: -22%;
-  opacity: 0.52;
-  background: conic-gradient(
-    from 20deg at 62% 38%,
-    transparent 0deg 58deg,
-    rgba(255, 255, 255, 0.32) 76deg,
-    transparent 96deg 154deg,
-    rgba(146, 224, 201, 0.2) 176deg,
-    transparent 196deg 272deg,
-    rgba(255, 216, 166, 0.2) 292deg,
-    transparent 312deg
-  );
-  translate: calc(var(--x-指针x, 0) * 12px) calc(var(--x-指针y, 0) * 10px);
-  rotate: 0deg;
-  animation: x-折光转 40s linear infinite;
-}
-
-.x-织纹 {
-  position: absolute;
-  inset: 0;
-  opacity: 0.5;
-  background-image:
-    repeating-linear-gradient(90deg, rgba(26, 48, 40, 0.035) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(0deg, rgba(26, 48, 40, 0.024) 0 1px, transparent 1px 3px);
-  background-size: 3px 3px;
-  mask-image: linear-gradient(160deg, rgba(0, 0, 0, 0.5), transparent 42%, rgba(0, 0, 0, 0.28));
-}
-
-:root[data-主题='深色'] .x-织纹 {
-  background-image:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.055) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 3px);
-}
-
-@keyframes x-光游甲 {
-  0% { rotate: -12deg; scale: 1; }
-  50% { rotate: 4deg; scale: 1.1; }
-  100% { rotate: -7deg; scale: 1.04; }
-}
-
-@keyframes x-光游乙 {
-  0% { rotate: 18deg; scale: 1.02; }
-  50% { rotate: -6deg; scale: 1.14; }
-  100% { rotate: 8deg; scale: 1.04; }
-}
-
-@keyframes x-光游丙 {
-  0% { rotate: 8deg; scale: 1; }
-  50% { rotate: -14deg; scale: 1.08; }
-  100% { rotate: 3deg; scale: 1.02; }
-}
-
-@keyframes x-折光转 {
-  to { rotate: 360deg; }
-}
-
-@keyframes x-光色 {
-  0% { opacity: 0.58; }
-  50% { opacity: 0.88; }
-  100% { opacity: 0.66; }
-}
-
-:root[data-停顿='是'] .x-光雾,
-:root[data-停顿='是'] .x-折光 {
-  animation-play-state: paused !important;
-}
-
-:root[data-动效='省'] .x-光雾 {
-  animation: x-光色 26s ease-in-out infinite alternate !important;
-  rotate: 0deg !important;
-  scale: 1 !important;
-}
-
-:root[data-动效='省'] .x-折光,
 :root[data-动效='省'] .x-审批,
 :root[data-动效='省'] .x-后台态 {
   animation: none !important;
@@ -8208,19 +8075,6 @@ body {
   backdrop-filter: none;
 }
 
-:root[data-低配='是'] .x-光雾 {
-  opacity: 0.6;
-  animation: none;
-}
-
-:root[data-低配='是'] .x-折光 {
-  display: none;
-}
-
-:root[data-低配='是'] .x-织纹 {
-  opacity: 0.24;
-}
-
 /* 浮层必须优先保证可读性：玻璃只留在边缘，主体接近不透明 */
 .x-模型弹窗遮罩,
 .x-画布遮罩,
@@ -8532,20 +8386,6 @@ body {
 .x-空态片题 { font-size: 13px; font-weight: 600; }
 .x-空态片文 { color: var(--x-次文); font-size: 12px; line-height: 1.5; }
 @media (max-width: 920px) { .x-空态片组 { grid-template-columns: 1fr; } }
-
-/* 动态主题：只有选择「动态」时才让环境光持续游动；浅色/深色保持静态玻璃 */
-:root[data-动态主题='否'] .x-光雾甲,
-:root[data-动态主题='否'] .x-光雾乙,
-:root[data-动态主题='否'] .x-光雾丙 {
-  animation: none;
-}
-:root[data-动态主题='是'] .x-光雾 {
-  opacity: 1;
-  filter: saturate(1.32);
-}
-:root[data-动态主题='是']:not([data-动效='省']) .x-光雾甲 { animation-duration: 20s; }
-:root[data-动态主题='是']:not([data-动效='省']) .x-光雾乙 { animation-duration: 24s; }
-:root[data-动态主题='是']:not([data-动效='省']) .x-光雾丙 { animation-duration: 28s; }
 
 /* 设置行内组合控件 */
 .x-行组 { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
@@ -14258,13 +14098,6 @@ a:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--x-主);
   outline-offset: 2px;
-}
-
-/* 旧光景、布纹、折光彻底停用 */
-.x-光景,
-.x-折光,
-.x-织纹 {
-  display: none !important;
 }
 
 /* 外壳：干净画布，不做大玻璃 */

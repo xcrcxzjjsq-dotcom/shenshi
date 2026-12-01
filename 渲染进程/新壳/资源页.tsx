@@ -32,8 +32,6 @@ function 文件名(路径: string): string {
 
 /* ============================== 资料库 ============================== */
 
-type 资料筛 = '全部' | '产物' | '知识库'
-
 export function 资料库面(属性: {
   on打开会话: (会话id: string) => void
   视图?: '产物' | '知识库'
@@ -45,10 +43,8 @@ export function 资料库面(属性: {
   const [产物们, 设产物们] = useState<任务产物总览项[]>([])
   const [知识们, 设知识们] = useState<知识文档摘要[]>([])
   const [集合们, 设集合们] = useState<知识集合摘要[]>([])
-  const [筛, 设筛] = useState<资料筛>(属性.视图 || '全部')
-  const [内部词, 设内部词] = useState(属性.初始词 || '')
-  const 词 = 属性.搜索词 ?? 内部词
-  const 设词 = 属性.on搜索词 ?? 设内部词
+  const 筛 = 属性.视图 || '全部'
+  const 词 = 属性.搜索词 ?? 属性.初始词 ?? ''
   const [载入, 设载入] = useState(true)
   const [载入错误, 设载入错误] = useState('')
   const [导入中, 设导入中] = useState(false)

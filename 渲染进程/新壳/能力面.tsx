@@ -18,14 +18,6 @@ import { 连接器面 } from './连接器面'
 import { 错误文本 } from './反馈'
 import { 加载失败, 载入占位 } from './状态块'
 
-function 短时间(时间: number): string {
-  if (!时间) return '未记录'
-  const 值 = new Date(时间)
-  return `${值.getMonth() + 1}-${String(值.getDate()).padStart(2, '0')} ${String(值.getHours()).padStart(2, '0')}:${String(
-    值.getMinutes()
-  ).padStart(2, '0')}`
-}
-
 export type 能力页签 = '专家个性' | '技能' | '连接器'
 
 export function 能力面(属性: {
