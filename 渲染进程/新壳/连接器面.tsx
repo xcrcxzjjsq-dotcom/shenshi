@@ -398,7 +398,9 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
         右={
           <div className="x-行组">
             <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新(选中id, true)} disabled={载入}>{载入 ? '读取中…' : '刷新'}</button>
-            <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建}>新建连接器</button>
+            {列表.length > 0 ? (
+              <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建}>新建连接器</button>
+            ) : null}
           </div>
         }
       >

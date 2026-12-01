@@ -1333,7 +1333,7 @@ function 对话面(属性: {
     try {
       const 状态 = await window.小M.开放爪.语音转写状态()
       if (!状态.二进制已就绪 || !状态.模型已就绪) {
-        设语音提示('语音转写组件未安装：到设置 →「语音转写」点安装/重试安装，完成后再录音')
+        设语音提示('语音转写组件未安装：到「设置 → 运行环境 → 语音转写」点安装/重试安装，完成后再录音')
         return
       }
       const 流 = await navigator.mediaDevices.getUserMedia({ audio: true })
@@ -2420,7 +2420,7 @@ function 对话面(属性: {
                 <section>
                   <div className="x-能力弹题">技能 <span>{技能们.length}</span></div>
                   <div className="x-能力弹列">
-                    {技能们.length === 0 ? <span className="x-能力空">还没有启用的技能，去设置 → 技能中心安装或启用。</span> : null}
+                    {技能们.length === 0 ? <span className="x-能力空">还没有启用的技能，去「能力 → 技能」安装或启用。</span> : null}
                     {技能们.slice(0, 8).map((项) => (
                       <button key={项.file} type="button" className="x-能力项" onClick={() => 插入技能(项.name)} title={项.description}>
                         <span className="x-能力项名">{项.name}</span>
@@ -2432,7 +2432,7 @@ function 对话面(属性: {
                 <section>
                   <div className="x-能力弹题">连接器 <span>{连接器们.length}</span></div>
                   <div className="x-能力弹列">
-                    {连接器们.length === 0 ? <span className="x-能力空">还没有连接器，去设置 → 连接器添加 RSS、WebDAV、IMAP 等。</span> : null}
+                    {连接器们.length === 0 ? <span className="x-能力空">还没有连接器，去「能力 → 连接器」添加 RSS、WebDAV、IMAP 等。</span> : null}
                     {连接器们.slice(0, 6).map((项) => (
                       <button key={项.id} type="button" className="x-能力项" onClick={() => 插入连接器(项.名称)} title={项.地址}>
                         <span className="x-能力项名">{项.名称}</span>
@@ -2695,7 +2695,6 @@ function 对话面(属性: {
           任务={任务步}
           产物={任务产物}
           工作区={任务目录}
-          on新建任务={() => void 新建()}
           on打开任务页={属性.on去任务页}
           on收起={() => 设结果开(false)}
         />
@@ -3927,7 +3926,7 @@ export function 新壳应用() {
   const [设置页, 设设置页] = useState('通用')
   const [设置模型id, 设设置模型id] = useState('')
   const [设置键, 设设置键] = useState(0)
-  const [能力签, 设能力签] = useState<能力页签>('专家团')
+  const [能力签, 设能力签] = useState<能力页签>('专家个性')
   const [任务定位, 设任务定位] = useState<{ 页: 任务页; 词?: string; 键: number } | undefined>()
   const [知识定位, 设知识定位] = useState<{ 页签: 知识页签; 词?: string; 键: number } | undefined>()
   const [编码定位, 设编码定位] = useState<{ 路径: string; 键: number } | undefined>()
@@ -4120,9 +4119,14 @@ export function 新壳应用() {
     const 取消打开 = 桥.设置窗口.在打开((选项) => {
       if (浏览开) 设浏览开(false)
       const 目标页 = String(选项?.页 || (选项?.模型id ? '模型' : '通用'))
+      if (目标页 === '专家团') {
+        设设置开(false)
+        设面('专家团')
+        return
+      }
       if (目标页 === '连接器' || 目标页 === '能力中心' || 目标页 === '技能' || 目标页 === '专家个性') {
         设设置开(false)
-        设能力签(目标页 === '连接器' ? '连接器' : 目标页 === '技能' ? '技能' : 目标页 === '专家个性' ? '专家个性' : '专家团')
+        设能力签(目标页 === '连接器' ? '连接器' : 目标页 === '技能' ? '技能' : '专家个性')
         设面('能力')
         return
       }
@@ -4193,6 +4197,7 @@ export function 新壳应用() {
         return
       }
       切面(目标.页)
+      if (目标.词) window.setTimeout(() => 定位到文字(目标.词!), 300)
       return
     }
     if (目标.类 === '工作台') {
@@ -4231,11 +4236,6 @@ export function 新壳应用() {
     }
   }
 
-  const 设置去主页面 = (页: string) => {
-    设设置开(false)
-    window.setTimeout(() => void 桥.设置窗口.去主页面(页), 0)
-  }
-
   // 兼容旧设置页深链：能力类旧页转到主窗口能力页；其余仍在主窗口打开对应抽屉页
   useEffect(() => {
     const 参数 = new URLSearchParams(window.location.search)
@@ -4246,8 +4246,12 @@ export function 新壳应用() {
       return
     }
     const 页 = 参数.get('页') || '通用'
+    if (页 === '专家团') {
+      切面('专家团')
+      return
+    }
     if (页 === '连接器' || 页 === '能力中心' || 页 === '技能' || 页 === '专家个性') {
-      设能力签(页 === '连接器' ? '连接器' : 页 === '技能' ? '技能' : 页 === '专家个性' ? '专家个性' : '专家团')
+      设能力签(页 === '连接器' ? '连接器' : 页 === '技能' ? '技能' : '专家个性')
       设面('能力')
       return
     }
@@ -4323,18 +4327,6 @@ export function 新壳应用() {
               </span>
             </button>
           ) : null}
-          <button
-            type="button"
-            className="x-导航按钮"
-            title="打开最近任务完成、失败与提醒"
-            onClick={() => {
-              设任务定位({ 页: '消息', 键: Date.now() })
-              切面('工作台')
-            }}
-          >
-            <导航图形 名="通知" />
-            <span className="x-导航名">通知</span>
-          </button>
           <button type="button" className="x-导航按钮" onClick={() => 打开设置()}>
             <导航图形 名="设置" />
             <span className="x-导航名">设置</span>
@@ -4579,7 +4571,6 @@ export function 新壳应用() {
       ) : 面 === '能力' ? (
         <能力面
           on进入专家团={() => 切面('专家团')}
-          on去设置={打开设置页}
           初始页签={能力签}
         />
       ) : 面 === '知识' ? (
@@ -4600,7 +4591,6 @@ export function 新壳应用() {
           初始页={设置页}
           初始模型id={设置模型id}
           on关闭={关闭设置抽屉}
-          on去主页面={设置去主页面}
         />
       ) : null}
     </div>

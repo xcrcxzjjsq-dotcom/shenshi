@@ -551,7 +551,9 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
       <div className="x-ExpertHubBar">
         <span className="x-ExpertHubBarNote">团队、Token 与只读工具都在本页编辑；保存后可直接发起一轮。</span>
         <button type="button" className="x-按钮 x-小钮" disabled={刷新中} aria-busy={刷新中} onClick={() => void 刷新()}>{刷新中 ? '刷新中…' : '刷新'}</button>
-        <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建团队</button>
+        {团队们.length > 0 ? (
+          <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建团队</button>
+        ) : null}
       </div>
 
       {提示 ? <div className="x-ExpertHubNotice">{提示}</div> : null}

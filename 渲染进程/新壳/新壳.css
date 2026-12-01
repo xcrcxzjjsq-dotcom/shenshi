@@ -6441,6 +6441,7 @@ a:focus-visible,
 }
 
 .x-本地目录行 b {
+  flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--x-字);

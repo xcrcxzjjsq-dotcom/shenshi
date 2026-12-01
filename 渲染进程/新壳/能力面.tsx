@@ -1,8 +1,8 @@
 /**
  * 能力面。
  *
- * 专家团、专家个性、技能和连接器的全部管理都在这里完成；
- * 设置只保留全局偏好，不再作为能力管理的跳板。
+ * 专家个性、技能和连接器在这里管理；专家团是独立页面，只保留顶部一个入口，
+ * 避免同一份团队列表在能力页和管理页各出现一次。设置只保留全局偏好。
  */
 import { useEffect, useRef, useState } from 'react'
 import type {
@@ -26,14 +26,13 @@ function 短时间(时间: number): string {
   ).padStart(2, '0')}`
 }
 
-export type 能力页签 = '专家团' | '专家个性' | '技能' | '连接器'
+export type 能力页签 = '专家个性' | '技能' | '连接器'
 
 export function 能力面(属性: {
   on进入专家团: () => void
-  on去设置?: (页: string) => void
   初始页签?: 能力页签
 }) {
-  const [页签, 设页签] = useState<能力页签>(属性.初始页签 || '专家团')
+  const [页签, 设页签] = useState<能力页签>(属性.初始页签 || '专家个性')
   const [团队们, 设团队们] = useState<专家团信息[]>([])
   const [个性们, 设个性们] = useState<专家个性信息[]>([])
   const [技能们, 设技能们] = useState<技能信息[]>([])
@@ -53,7 +52,7 @@ export function 能力面(属性: {
   const 刷新锁 = useRef(false)
 
   useEffect(() => {
-    设页签(属性.初始页签 || '专家团')
+    设页签(属性.初始页签 || '专家个性')
   }, [属性.初始页签])
 
   const 刷新 = async () => {
@@ -171,16 +170,13 @@ export function 能力面(属性: {
     }
   }
 
-  const 主操作 = 页签 === '专家团' ? '新建/管理团队' : ''
-  const 执行主操作 = () => {
-    if (页签 === '专家团') 属性.on进入专家团()
-  }
+  const 专家团入口 = 团队们.length ? `专家团 ${团队们.length}` : '新建专家团'
 
   return (
     <section className="x-资源页 x-能力页">
       <div className="x-资源工具条">
         <nav className="x-资源签">
-          {(['专家团', '专家个性', '技能', '连接器'] as 能力页签[]).map((项) => (
+          {(['专家个性', '技能', '连接器'] as 能力页签[]).map((项) => (
             <button
               key={项}
               type="button"
@@ -192,32 +188,25 @@ export function 能力面(属性: {
               }}
             >
               {项}
-              <i>{项 === '专家团' ? 团队们.length : 项 === '专家个性' ? 个性们.length : 项 === '技能' ? 技能们.length : 连接器们.length}</i>
+              <i>{项 === '专家个性' ? 个性们.length : 项 === '技能' ? 技能们.length : 连接器们.length}</i>
             </button>
           ))}
         </nav>
         <div className="x-资源动作">
           <button type="button" className="x-资源次钮" disabled={载入} aria-busy={载入} onClick={() => void 刷新()}>{载入 ? '刷新中…' : '刷新'}</button>
-          {属性.on去设置 ? (
-            <>
-              <button type="button" className="x-资源次钮" title="模型、供应商与文生图在设置里统一管理" onClick={() => 属性.on去设置?.('模型')}>
-                模型设置
-              </button>
-              <button type="button" className="x-资源次钮" title="MCP、权限与沙箱在设置的智能体页管理" onClick={() => 属性.on去设置?.('智能体')}>
-                MCP 与权限
-              </button>
-            </>
-          ) : null}
-          {主操作 ? (
-            <button type="button" className="x-资源主钮" onClick={执行主操作}>
-              {主操作}
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="x-资源次钮"
+            title="进入专家团管理：新建、编辑、预算与运行记录"
+            onClick={() => 属性.on进入专家团()}
+          >
+            {专家团入口}
+          </button>
         </div>
       </div>
 
       {提示 ? <div className="x-资源提示" data-态={提示态} role={提示态 === '错' ? 'alert' : 'status'}>{提示}</div> : null}
-      {载入 && !载入错误 ? <载入占位 标题="正在读取能力目录…" 说明="专家团、专家个性、技能与连接器会一起回来。" /> : null}
+      {载入 && !载入错误 ? <载入占位 标题="正在读取能力目录…" 说明="专家个性、技能与连接器会一起回来。" /> : null}
       {!载入 && 载入错误 ? (
         <加载失败
           标题="能力目录读取失败"
@@ -225,33 +214,6 @@ export function 能力面(属性: {
           重试={() => void 刷新()}
           重试中={载入}
         />
-      ) : null}
-
-      {!载入 && !载入错误 && 页签 === '专家团' ? (
-        <div className="x-资源网格">
-          {团队们.length === 0 ? (
-            <div className="x-资源空">
-              <strong>还没有专家团</strong>
-              <span>在这里直接新建团队，给每个成员分配预算和只读工具白名单。</span>
-              <button type="button" className="x-资源主钮" onClick={() => 属性.on进入专家团()}>新建团队</button>
-            </div>
-          ) : (
-            团队们.map((团队) => (
-              <article key={团队.id} className="x-资源卡">
-                <div className="x-资源卡头">
-                  <span className="x-资源标">{团队.启用 ? '启用' : '停用'}</span>
-                  <strong>{团队.名称}</strong>
-                </div>
-                <p>{团队.描述 || '没有填写团队说明。'}</p>
-                <div className="x-资源卡脚">
-                  <span>{团队.成员ids.length} 成员 · {团队.替补ids.length} 替补</span>
-                  <span>{团队.团队Token预算 ? `${团队.团队Token预算} Token 预算` : '不限额'}</span>
-                  <button type="button" onClick={属性.on进入专家团}>打开专家团</button>
-                </div>
-              </article>
-            ))
-          )}
-        </div>
       ) : null}
 
       {!载入 && !载入错误 && 页签 === '专家个性' ? (

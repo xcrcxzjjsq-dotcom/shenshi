@@ -546,9 +546,11 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
           </p>
         </div>
         <div className="x-页头操作">
-          <button type="button" className="x-资源次钮" onClick={() => void 选择目录()} disabled={概览加载 || Boolean(忙)}>
-            选择文件夹
-          </button>
+          {概览加载 || 概览?.已选择 || 概览错误 ? (
+            <button type="button" className="x-资源次钮" onClick={() => void 选择目录()} disabled={概览加载 || Boolean(忙)}>
+              选择文件夹
+            </button>
+          ) : null}
           <button type="button" className="x-资源次钮" onClick={() => void 刷新概览()} disabled={概览加载 || Boolean(忙)}>
             刷新
           </button>

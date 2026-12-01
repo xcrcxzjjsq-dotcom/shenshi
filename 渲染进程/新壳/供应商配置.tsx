@@ -8,7 +8,8 @@ import type {
   供应商信息,
   供应商模型,
   供应商模型选择,
-  供应商保存输入
+  供应商保存输入,
+  本地模型概览
 } from '../../共享/类型'
 import { 模型配置完整, 模型预设, 是本机模型地址, 供应商标记 } from './模型配置'
 
@@ -259,7 +260,15 @@ function 供应商凭据区(属性: {
 export function 供应商模型库(属性: {
   概览: 模型库概览 | null
   导入中: boolean
+  本地?: 本地模型概览 | null
+  本地读取中: boolean
+  本地读取错误: string
+  本地登记中: boolean
   on导入本地: () => void
+  on切换本地目录: () => Promise<void>
+  on打开本地目录: () => void
+  on全部登记: () => void
+  on刷新本地: () => void
   on添加模型: () => void
   on编辑模型: (项: 模型库条目) => void
   刷新: () => Promise<void>
@@ -446,17 +455,16 @@ export function 供应商模型库(属性: {
         </div>
         <div className="x-行组 x-供应商库按钮">
           <button type="button" className="x-按钮 x-小钮" onClick={属性.on添加模型}>手动添加模型</button>
-          <button type="button" className="x-按钮 x-小钮" onClick={属性.on导入本地} disabled={属性.导入中}>
-            {属性.导入中 ? '导入中…' : '导入本地 GGUF'}
-          </button>
-          <button
-            type="button"
-            className="x-按钮 x-小钮"
-            data-主="是"
-            onClick={() => { 设编辑组(null); 设弹窗开(true) }}
-          >
-            ＋ 添加供应商
-          </button>
+          {组们.length > 0 ? (
+            <button
+              type="button"
+              className="x-按钮 x-小钮"
+              data-主="是"
+              onClick={() => { 设编辑组(null); 设弹窗开(true) }}
+            >
+              ＋ 添加供应商
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -583,6 +591,39 @@ export function 供应商模型库(属性: {
         </div>
         {本展开 ? (
           <div className="x-供应商模型区">
+            <div className="x-本地目录行">
+              <span>模型目录</span>
+              <b title={属性.本地?.根目录 || '未设置'}>{属性.本地?.根目录 || (属性.本地读取中 ? '读取中…' : '未设置')}</b>
+              <button type="button" className="x-小钮" onClick={() => void 属性.on切换本地目录()}>切换目录</button>
+              <button type="button" className="x-小钮" onClick={属性.on打开本地目录}>打开目录</button>
+            </div>
+            {属性.本地读取错误 ? (
+              <div className="x-设置读取提示" data-态="错">
+                <span>读取本地模型失败：{属性.本地读取错误}</span>
+                <button type="button" className="x-按钮 x-小钮" onClick={() => void 属性.on刷新本地()}>重试</button>
+              </div>
+            ) : null}
+            {属性.本地 ? (
+              <>
+                <div className="x-本地模型摘要">
+                  <div><span>已登记</span><b>{属性.本地.模型.length} 个</b></div>
+                  <div><span>待登记文件</span><b>{属性.本地.待登记.length} 个</b></div>
+                  <div><span>运行器</span><b>{属性.本地.运行时?.已加载名称 || 属性.本地.运行时?.后端 || '未启动'}</b></div>
+                  <div><span>错误</span><b>{属性.本地.错误 || '无'}</b></div>
+                </div>
+                {属性.本地.待登记.length > 0 ? (
+                  <div className="x-本地待登记">
+                    <div>
+                      <b>发现 {属性.本地.待登记.length} 个未登记的 GGUF</b>
+                      <span>{属性.本地.待登记.slice(0, 3).map((文件) => 文件.文件名).join('、')}{属性.本地.待登记.length > 3 ? ' 等' : ''}</span>
+                    </div>
+                    <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={属性.本地登记中} onClick={属性.on全部登记}>
+                      {属性.本地登记中 ? '登记中…' : '全部登记'}
+                    </button>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
             {匹配本地.length === 0 ? (
               <div className="x-供应商无模型">还没有导入本地 GGUF；导入后由内置运行器直接加载。</div>
             ) : (

@@ -15,7 +15,6 @@ interface 结果区属性 {
   任务: 任务运行记录 | null
   产物: 任务产物总览项[]
   工作区: string
-  on新建任务?: () => void
   on打开任务页?: () => void
   on收起: () => void
 }
@@ -548,11 +547,6 @@ export function 结果区(属性: 结果区属性) {
               <div className="x-结果空">
                 <span>当前会话还没有任务记录。发送一条需要执行的指令后，这里会出现计划、产物和变更。</span>
                 <div className="x-结果空作">
-                  {属性.on新建任务 ? (
-                    <button type="button" className="x-按钮" data-主="是" onClick={属性.on新建任务}>
-                      新建任务
-                    </button>
-                  ) : null}
                   {属性.on打开任务页 ? (
                     <button type="button" className="x-按钮" onClick={属性.on打开任务页}>
                       打开任务页与模板

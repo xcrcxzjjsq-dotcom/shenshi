@@ -314,7 +314,7 @@ export function 资料库面(属性: {
         </header>
       )}
 
-      {显示筛 !== '产物' ? (
+      {显示筛 !== '产物' && 知识过滤.length > 0 ? (
         <div className="x-资源工具条 x-知识导入行">
           <button type="button" className="x-资源次钮" disabled={导入中} onClick={() => void 导入资料()}>
             {导入中 ? '导入中…' : '导入资料'}
@@ -638,7 +638,9 @@ export function 自动化面(属性: { on打开会话: (会话id: string) => voi
           <button type="button" className="x-资源次钮" disabled={刷新中} aria-busy={刷新中} onClick={() => void 刷新()}>
             {刷新中 ? '刷新中…' : '刷新'}
           </button>
-          <button type="button" className="x-资源主钮" onClick={() => 设面板开(true)}>新建 / 管理</button>
+          {任务们.length > 0 ? (
+            <button type="button" className="x-资源主钮" onClick={() => 设面板开(true)}>新建 / 管理</button>
+          ) : null}
         </div>
       </div>
 
@@ -659,7 +661,7 @@ export function 自动化面(属性: { on打开会话: (会话id: string) => voi
       {!载入 && !载入错误 && 任务们.length === 0 ? (
         <div className="x-资源空">
           <strong>还没有自动化任务</strong>
-          <span>用右上角的「新建 / 管理」开始：每天 09:00 生成晨间简报，或每周一整理上周记录。</span>
+          <span>点下方按钮开始：每天 09:00 生成晨间简报，或每周一整理上周记录。</span>
           <button type="button" className="x-资源主钮" onClick={() => 设面板开(true)}>创建第一个任务</button>
         </div>
       ) : null}
