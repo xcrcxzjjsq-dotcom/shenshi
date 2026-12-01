@@ -4,7 +4,7 @@
  * 一级面：对话、成长、编码、悬赏；技能与插件在对话工具里调用，
  * 设置统一在主窗口右侧抽屉打开，浏览器从左侧栏直接打开；旧「能力」抽屉不再对外提供入口。
  */
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { 桥 } from '../接口/桥接'
@@ -57,7 +57,19 @@ const 本地键 = {
   浏览会话: '神识.浏览器.会话',
   上次权限: '神识.对话.上次权限',
   上次目录: '神识.对话.上次目录',
-  隐藏导航: '神识.壳.隐藏导航'
+  隐藏导航: '神识.壳.隐藏导航',
+  导航顺序: '神识.壳.导航顺序'
+}
+
+const 导航全部 = ['对话', '工作台', '能力', '知识', '编码', '浏览器']
+const 导航可隐藏 = ['知识', '编码', '浏览器']
+const 导航显示名: Record<string, string> = {
+  对话: '会话',
+  工作台: '运行',
+  能力: '能力',
+  知识: '知识',
+  编码: '编码',
+  浏览器: '浏览器'
 }
 
 function 读本地(键: string): string {
@@ -665,13 +677,24 @@ function 对话面(属性: {
     }
   }
 
-  const 打开任务菜单 = (事件: ReactMouseEvent<HTMLButtonElement>, 项: 会话) => {
-    const 范围 = 事件.currentTarget.getBoundingClientRect()
-    const 宽 = 188
-    const 高 = 292
-    const x = Math.max(8, Math.min(window.innerWidth - 宽 - 8, 范围.right - 宽))
-    const y = Math.max(48, Math.min(window.innerHeight - 高 - 8, 范围.bottom + 4))
+  const 打开任务菜单 = (x源: number, y源: number, 项: 会话) => {
+    const 宽 = 208
+    const 高 = 318
+    const x = Math.max(8, Math.min(window.innerWidth - 宽 - 8, x源))
+    const y = Math.max(34, Math.min(window.innerHeight - 高 - 8, y源))
     设任务菜单({ id: 项.id, x, y })
+  }
+
+  const 任务菜单于指针 = (事件: ReactMouseEvent<HTMLElement>, 项: 会话) => {
+    事件.preventDefault()
+    打开任务菜单(事件.clientX, 事件.clientY, 项)
+  }
+
+  const 任务菜单于键盘 = (事件: ReactKeyboardEvent<HTMLElement>, 项: 会话) => {
+    if (事件.key !== 'ContextMenu' && !(事件.shiftKey && 事件.key === 'F10')) return
+    事件.preventDefault()
+    const 范围 = 事件.currentTarget.getBoundingClientRect()
+    打开任务菜单(范围.right - 12, 范围.top + 32, 项)
   }
 
   const 切换选中 = (id: string) => {
@@ -741,7 +764,7 @@ function 对话面(属性: {
       const id = 任务菜单.id
       设任务菜单(null)
       window.setTimeout(() => {
-        document.querySelector<HTMLButtonElement>(`[data-任务更多="${id}"]`)?.focus()
+        document.querySelector<HTMLButtonElement>(`[data-会话id="${id}"]`)?.focus()
       }, 0)
     }
     const 滚动 = () => 设任务菜单(null)
@@ -1553,7 +1576,10 @@ function 对话面(属性: {
                       className="x-会话项"
                       data-选={项.id === 当前 ? '是' : '否'}
                       data-态={状态}
+                      data-会话id={项.id}
                       onClick={() => (批量 ? 切换选中(项.id) : 设当前(项.id))}
+                      onContextMenu={(事件) => 任务菜单于指针(事件, 项)}
+                      onKeyDown={(事件) => 任务菜单于键盘(事件, 项)}
                       title={`${项.title || '未命名'}\n${项.preview || '还没有消息'}`}
                     >
                       <span className="x-任务态点" data-态={状态} />
@@ -1562,20 +1588,6 @@ function 对话面(属性: {
                         <span className="x-任务项副">{状态 || '未开始'} · {多久前(项.updatedAt)}</span>
                       </span>
                     </button>
-                    {!批量 ? (
-                      <button
-                        type="button"
-                        className="x-任务钉"
-                        data-任务更多={项.id}
-                        title="更多操作"
-                        aria-label="更多操作"
-                        aria-haspopup="menu"
-                        aria-expanded={任务菜单?.id === 项.id}
-                        onClick={(事件) => 打开任务菜单(事件, 项)}
-                      >
-                        ⋯
-                      </button>
-                    ) : null}
                   </div>
                 )
               })}
@@ -1673,9 +1685,8 @@ function 对话面(属性: {
             }}
           >
             <svg className="x-导航图形" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 6h16M4 12h10M4 18h16" />
+              <path d={会话栏显示 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} />
             </svg>
-            <span>{会话栏显示 ? '收起' : '会话'}</span>
           </button>
           <div className="x-对话头文">
             <strong title={当前标题}>{当前标题}</strong>
@@ -2406,7 +2417,10 @@ function 对话面(属性: {
           aria-label={`${菜单任务.title || '未命名'} 的操作`}
           style={{ left: 任务菜单.x, top: 任务菜单.y }}
         >
-          <div className="x-任务菜单头" title={菜单任务.title}>{菜单任务.title || '未命名'}</div>
+          <div className="x-任务菜单头">
+            <span>会话操作</span>
+            <strong title={菜单任务.title}>{菜单任务.title || '未命名'}</strong>
+          </div>
           <button
             type="button"
             role="menuitem"
@@ -3629,12 +3643,24 @@ export function 新壳应用() {
   const [系统深色, 设系统深色] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
   const [朗读响应, 设朗读响应] = useState(false)
   const [导航设置开, 设导航设置开] = useState(false)
+  const [导航坐标, 设导航坐标] = useState({ x: 214, y: 52 })
   const [隐藏导航, 设隐藏导航] = useState<string[]>(() => {
     try {
       const 值 = JSON.parse(读本地(本地键.隐藏导航) || '[]')
       return Array.isArray(值) ? 值.filter((项) => typeof 项 === 'string') : []
     } catch {
       return []
+    }
+  })
+  const [导航顺序, 设导航顺序] = useState<string[]>(() => {
+    try {
+      const 值 = JSON.parse(读本地(本地键.导航顺序) || '[]')
+      const 有效 = Array.isArray(值)
+        ? Array.from(new Set(值.filter((项): 项 is string => typeof 项 === 'string' && 导航全部.includes(项))))
+        : []
+      return [...有效, ...导航全部.filter((项) => !有效.includes(项))]
+    } catch {
+      return [...导航全部]
     }
   })
 
@@ -3647,10 +3673,14 @@ export function 新壳应用() {
   }, [隐藏导航])
 
   useEffect(() => {
+    写本地(本地键.导航顺序, JSON.stringify(导航顺序))
+  }, [导航顺序])
+
+  useEffect(() => {
     if (!导航设置开) return
     const 点外 = (事件: PointerEvent) => {
       const 目标 = 事件.target as Element | null
-      if (目标?.closest('.x-导航设置') || 目标?.closest('.x-导航自定义')) return
+      if (目标?.closest('.x-导航设置')) return
       设导航设置开(false)
     }
     const 按键 = (事件: KeyboardEvent) => {
@@ -3932,10 +3962,23 @@ export function 新壳应用() {
           </button>
         </div>
       </div>
-      <aside className="x-轨">
+      <aside
+        className="x-轨"
+        onContextMenu={(事件) => {
+          const 目标 = 事件.target as HTMLElement
+          if (目标.closest('input, textarea')) return
+          事件.preventDefault()
+          const 宽 = 286
+          const 高 = 372
+          const x = Math.max(8, Math.min(window.innerWidth - 宽 - 8, 事件.clientX))
+          const y = Math.max(34, Math.min(window.innerHeight - 高 - 8, 事件.clientY))
+          设导航坐标({ x, y })
+          设导航设置开(true)
+        }}
+      >
         <全局搜索 on打开={打开全局目标} />
-        <nav className="x-导航">
-          {(['对话', '工作台', '能力', '知识', '编码'] as 面[])
+        <nav className="x-导航" aria-label="主导航" title="右键可自定义导航">
+          {导航顺序
             .filter((项) => !隐藏导航.includes(项))
             .map((项) => (
               <button
@@ -3943,28 +3986,21 @@ export function 新壳应用() {
                 type="button"
                 className="x-导航按钮"
                 data-面={项}
-                data-选={!浏览开 && 面 === 项 ? '是' : '否'}
+                data-选={项 === '浏览器' ? (浏览开 ? '是' : '否') : !浏览开 && 面 === 项 ? '是' : '否'}
                 onClick={() => {
+                  if (项 === '浏览器') {
+                    设浏览开(true)
+                    return
+                  }
                   if (项 === '对话') 设初会话('')
                   if (项 === '工作台') 设任务定位({ 页: '运行记录', 键: Date.now() })
-                  切面(项)
+                  切面(项 as 面)
                 }}
               >
                 <导航图形 名={项} />
-                <span className="x-导航名">{项 === '工作台' ? '运行' : 项 === '对话' ? '会话' : 项}</span>
+                <span className="x-导航名">{导航显示名[项] || 项}</span>
               </button>
             ))}
-          {!隐藏导航.includes('浏览器') ? (
-            <button
-              type="button"
-              className="x-导航按钮"
-              data-选={浏览开 ? '是' : '否'}
-              onClick={() => 设浏览开(true)}
-            >
-              <导航图形 名="浏览器" />
-              <span className="x-导航名">浏览器</span>
-            </button>
-          ) : null}
         </nav>
         <div className="x-轨脚">
           {全局队列.运行中.length + 全局队列.排队.length > 0 ? (
@@ -3993,45 +4029,87 @@ export function 新壳应用() {
             <导航图形 名="设置" />
             <span className="x-导航名">设置</span>
           </button>
-          <button type="button" className="x-导航自定义" aria-expanded={导航设置开} onClick={() => 设导航设置开((旧) => !旧)}>
-            自定义导航
-          </button>
           <span className="x-小字">v{版本} · 本地单机</span>
         </div>
       </aside>
 
       {导航设置开 ? (
-        <div className="x-导航设置" role="dialog" aria-label="自定义左侧导航">
+        <div
+          className="x-导航设置"
+          role="dialog"
+          aria-label="自定义左侧导航"
+          style={{ left: 导航坐标.x, top: 导航坐标.y }}
+        >
           <div className="x-导航设置头">
-            <strong>左侧导航</strong>
+            <div>
+              <span className="x-导航设置眉">导航布局</span>
+              <strong>自定义导航</strong>
+            </div>
             <button type="button" className="x-图标钮" aria-label="关闭自定义导航" onClick={() => 设导航设置开(false)}>×</button>
           </div>
-          <p className="x-小字">会话、运行、能力、通知与设置固定显示；下面三项可以收起。</p>
-          {[
-            { 键: '知识', 名: '知识', 说明: '产物、知识库、记忆与进化' },
-            { 键: '编码', 名: '编码', 说明: '文件树、编辑与 Git' },
-            { 键: '浏览器', 名: '浏览器', 说明: '内置网页与站点权限' }
-          ].map((项) => (
-            <label key={项.键} className="x-导航设置行">
-              <input
-                type="checkbox"
-                checked={!隐藏导航.includes(项.键)}
-                onChange={(事件) => {
-                  const 显示 = 事件.target.checked
-                  设隐藏导航((旧) => 显示 ? 旧.filter((名) => 名 !== 项.键) : Array.from(new Set([...旧, 项.键])))
-                  if (!显示 && 项.键 === '浏览器' && 浏览开) 设浏览开(false)
-                  if (!显示 && 面 === 项.键) 切面('对话')
-                }}
-              />
-              <span>
-                <strong>{项.名}</strong>
-                <span className="x-小字">{项.说明}</span>
-              </span>
-            </label>
-          ))}
-          <button type="button" className="x-导航设置重置" onClick={() => 设隐藏导航([])}>
-            恢复全部入口
-          </button>
+          <p className="x-小字">上下箭头调整顺序，勾选控制知识、编码、浏览器是否显示。</p>
+          <div className="x-导航设置列">
+            {导航顺序.map((项, 序) => {
+              const 可隐藏 = 导航可隐藏.includes(项)
+              return (
+                <div key={项} className="x-导航设置行">
+                  <span className="x-导航设置号">{String(序 + 1).padStart(2, '0')}</span>
+                  <label className="x-导航设置主">
+                    <input
+                      type="checkbox"
+                      checked={可隐藏 ? !隐藏导航.includes(项) : true}
+                      disabled={!可隐藏}
+                      aria-label={`${导航显示名[项] || 项}${可隐藏 ? '显示' : '固定显示'}`}
+                      onChange={(事件) => {
+                        const 显示 = 事件.target.checked
+                        设隐藏导航((旧) => 显示 ? 旧.filter((名) => 名 !== 项) : Array.from(new Set([...旧, 项])))
+                        if (!显示 && 项 === '浏览器' && 浏览开) 设浏览开(false)
+                        if (!显示 && 面 === 项) 切面('对话')
+                      }}
+                    />
+                    <span>
+                      <strong>{导航显示名[项] || 项}</strong>
+                      <span className="x-导航设置副">{可隐藏 ? '可隐藏' : '固定显示'}</span>
+                    </span>
+                  </label>
+                  <div className="x-导航排序钮">
+                    <button
+                      type="button"
+                      aria-label={`${导航显示名[项] || 项}上移`}
+                      disabled={序 === 0}
+                      onClick={() => 设导航顺序((旧) => {
+                        if (序 === 0) return 旧
+                        const 新 = [...旧]
+                        ;[新[序 - 1], 新[序]] = [新[序], 新[序 - 1]]
+                        return 新
+                      })}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${导航显示名[项] || 项}下移`}
+                      disabled={序 === 导航顺序.length - 1}
+                      onClick={() => 设导航顺序((旧) => {
+                        if (序 >= 旧.length - 1) return 旧
+                        const 新 = [...旧]
+                        ;[新[序 + 1], 新[序]] = [新[序], 新[序 + 1]]
+                        return 新
+                      })}
+                    >
+                      ↓
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <div className="x-导航设置脚">
+            <span className="x-导航设置提示">右键导航区域可再次打开</span>
+            <button type="button" className="x-导航设置重置" onClick={() => { 设隐藏导航([]); 设导航顺序([...导航全部]) }}>
+              恢复默认
+            </button>
+          </div>
         </div>
       ) : null}
 

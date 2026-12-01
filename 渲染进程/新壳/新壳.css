@@ -15517,3 +15517,355 @@ a:focus-visible,
     padding-bottom: 0;
   }
 }
+
+/* 融壳整改：去掉内测灰槽，标题与内容连成一面 */
+.x-壳 {
+  padding-top: 28px;
+  background: var(--x-面);
+}
+.x-顶栏 {
+  height: 28px;
+  padding: 0 7px 0 12px;
+  border-bottom: 0;
+  background: transparent;
+}
+.x-窗口钮组 {
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+.x-顶栏:hover .x-窗口钮组,
+.x-窗口钮组:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+.x-窗口钮 {
+  width: 31px;
+  height: 23px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--x-弱);
+  font-size: 12px;
+}
+.x-窗口钮:hover {
+  background: var(--x-块);
+  color: var(--x-字);
+}
+.x-窗口钮[aria-label='关闭']:hover {
+  background: #e5484d;
+  color: #fff;
+}
+.x-轨 {
+  width: 220px;
+  flex: 0 0 220px;
+  margin: 0;
+  padding: 10px 10px 12px;
+  border: 0;
+  border-right: 1px solid var(--x-线);
+  border-radius: 0;
+  background: var(--x-面);
+  box-shadow: none;
+}
+.x-对话 {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--x-面);
+  box-shadow: none;
+}
+.x-会话栏 {
+  border-right: 1px solid var(--x-线);
+  background: var(--x-面);
+}
+.x-主区 {
+  background: var(--x-面);
+}
+.x-对话头 {
+  height: 56px;
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-面);
+}
+.x-对话体 {
+  background: var(--x-面);
+  background-image: none;
+}
+.x-输入区 {
+  background: var(--x-面);
+}
+
+/* 选中态改成钴蓝淡面 + 左侧蓝线，取消黑色实心 */
+.x-导航按钮[data-选='是'] {
+  border-color: transparent;
+  background: var(--x-主浅);
+  color: var(--x-主);
+  box-shadow: inset 2px 0 0 var(--x-主);
+}
+.x-导航按钮[data-选='是'] .x-导航图形 {
+  color: var(--x-主);
+}
+.x-新建任务主 {
+  height: 36px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面);
+  color: var(--x-字);
+  font-weight: 500;
+  box-shadow: none;
+}
+.x-新建任务主:hover {
+  border-color: var(--x-主线);
+  background: var(--x-主浅);
+  color: var(--x-主);
+  box-shadow: none;
+  transform: none;
+}
+.x-新建任务主 span {
+  color: var(--x-主);
+  font-weight: 600;
+}
+:root[data-主题='深色'] .x-新建任务主 {
+  border-color: var(--x-线);
+  background: var(--x-面);
+  color: var(--x-字);
+}
+:root[data-主题='深色'] .x-新建任务主:hover {
+  border-color: var(--x-主线);
+  background: var(--x-主浅);
+  color: var(--x-主);
+}
+
+/* 会话栏收起改成单箭头无底按钮 */
+.x-会话开关 {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--x-弱);
+  gap: 0;
+}
+.x-会话开关:hover {
+  border: 0;
+  background: var(--x-块);
+  color: var(--x-字);
+}
+.x-会话开关 .x-导航图形 {
+  width: 16px;
+  height: 16px;
+}
+
+/* 会话右键菜单：轻浮层、分组头、圆点引导 */
+.x-任务菜单 {
+  width: 208px;
+  padding: 6px;
+  border: 1px solid var(--x-线);
+  border-radius: 14px;
+  background: var(--x-面);
+  box-shadow: 0 22px 60px rgba(12, 16, 26, .2), 0 2px 8px rgba(12, 16, 26, .08);
+  animation: x-菜单进入 140ms cubic-bezier(.2, .8, .2, 1) both;
+  transform-origin: 0 0;
+}
+.x-任务菜单头 {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 0 5px;
+  padding: 8px 9px 9px;
+  border-bottom: 1px solid var(--x-线);
+}
+.x-任务菜单头 span {
+  color: var(--x-弱);
+  font-size: 9.5px;
+  letter-spacing: .14em;
+}
+.x-任务菜单头 strong {
+  overflow: hidden;
+  color: var(--x-字);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.x-任务菜单 > button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  height: 33px;
+  padding: 0 9px;
+  border-radius: 8px;
+  color: var(--x-次);
+  font-size: 12px;
+}
+.x-任务菜单 > button::before {
+  display: block;
+  flex: 0 0 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--x-线强);
+  content: '';
+}
+.x-任务菜单 > button:hover {
+  background: var(--x-块);
+  color: var(--x-字);
+}
+.x-任务菜单 > button:hover::before {
+  background: var(--x-主);
+}
+.x-任务菜单 > button[data-危='是'] {
+  color: #d33d42;
+}
+.x-任务菜单 > button[data-危='是']::before {
+  background: #e5484d;
+}
+.x-任务菜单 > button[data-危='是']:hover {
+  background: #fff1f1;
+  color: #b42328;
+}
+:root[data-主题='深色'] .x-任务菜单 > button[data-危='是']:hover {
+  background: #2a1517;
+  color: #ff8a8f;
+}
+.x-任务菜单线 {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--x-线);
+}
+@keyframes x-菜单进入 {
+  from { opacity: 0; transform: translateY(-3px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 右键导航设置：带序号、排序与恢复 */
+.x-导航设置 {
+  left: auto;
+  top: auto;
+  width: 286px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--x-面);
+  box-shadow: 0 22px 60px rgba(12, 16, 26, .22), 0 2px 8px rgba(12, 16, 26, .08);
+  animation: x-菜单进入 140ms cubic-bezier(.2, .8, .2, 1) both;
+}
+.x-导航设置头 {
+  align-items: flex-start;
+  margin: 2px 4px 6px;
+  padding: 4px 4px 8px;
+  border-bottom: 1px solid var(--x-线);
+}
+.x-导航设置头 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.x-导航设置眉 {
+  color: var(--x-弱);
+  font-size: 9.5px;
+  letter-spacing: .14em;
+}
+.x-导航设置头 strong {
+  font-size: 14px;
+}
+.x-导航设置 > p {
+  margin: 0 4px 8px;
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+.x-导航设置列 {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 50vh;
+  overflow: auto;
+}
+.x-导航设置行 {
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px;
+}
+.x-导航设置号 {
+  width: 22px;
+  color: var(--x-弱);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.x-导航设置主 {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+}
+.x-导航设置主 input {
+  margin: 0;
+}
+.x-导航设置主 > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.x-导航设置主 strong {
+  font-size: 12px;
+}
+.x-导航设置副 {
+  color: var(--x-弱);
+  font-size: 9.5px;
+}
+.x-导航排序钮 {
+  display: flex;
+  gap: 2px;
+}
+.x-导航排序钮 button {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--x-弱);
+  font-size: 12px;
+  cursor: pointer;
+}
+.x-导航排序钮 button:hover:not(:disabled) {
+  background: var(--x-主浅);
+  color: var(--x-主);
+}
+.x-导航排序钮 button:disabled {
+  opacity: .3;
+  cursor: default;
+}
+.x-导航设置脚 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 7px;
+  padding: 8px 4px 2px;
+  border-top: 1px solid var(--x-线);
+}
+.x-导航设置提示 {
+  color: var(--x-弱);
+  font-size: 9.5px;
+}
+.x-导航设置脚 .x-导航设置重置 {
+  width: auto;
+  height: 26px;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  background: var(--x-面2);
+  font-size: 10.5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .x-任务菜单, .x-导航设置 { animation: none; }
+}
