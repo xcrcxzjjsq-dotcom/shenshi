@@ -55,7 +55,10 @@ const 本地键 = {
   会话栏: '神识.对话.会话栏',
   草稿: '神识.对话.草稿.',
   滚动: '神识.对话.滚动.',
-  浏览会话: '神识.浏览器.会话'
+  浏览会话: '神识.浏览器.会话',
+  上次权限: '神识.对话.上次权限',
+  上次目录: '神识.对话.上次目录',
+  隐藏导航: '神识.壳.隐藏导航'
 }
 
 function 读本地(键: string): string {
@@ -157,6 +160,7 @@ function 导航图形({ 名 }: { 名: string }) {
     名 === '成长' ? <path d="M4 18V10M10 18V6M16 18v-5M3 20h18M17 7l4-4M17 3h4v4" /> :
     名 === '悬赏' ? <><circle cx="12" cy="12" r="8" /><path d="M12 7l1.5 3 3.5.4-2.5 2.3.7 3.5-3.2-1.8-3.2 1.8.7-3.5-2.5-2.3 3.5-.4z" /></> :
     名 === '浏览器' ? <><circle cx="12" cy="12" r="8" /><path d="M4 12h16M12 4a13 13 0 0 1 0 16M12 4a13 13 0 0 0 0 16" /></> :
+    名 === '通知' ? <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></> :
     <><circle cx="12" cy="12" r="3" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4" /></>
   return (
     <svg className="x-导航图形" viewBox="0 0 24 24" aria-hidden="true">
@@ -221,6 +225,7 @@ function 附件署名(附件: 附件内容[]): string {
 
 function 对话面(属性: {
   on去设置模型: (id?: string) => void
+  on去设置页?: (页: string) => void
   模型刷新键: number
   初会话?: string
   自动朗读?: boolean
@@ -240,7 +245,6 @@ function 对话面(属性: {
   const [展开工具, 设展开工具] = useState('')
   const [工具记录, 设工具记录] = useState<工具项[]>([])
   const [产物们, 设产物们] = useState<产物项[]>([])
-  const [产物开, 设产物开] = useState(false)
   const [看产物, 设看产物] = useState('')
   const [待确认, 设待确认] = useState<确认请求 | null>(null)
   const [划词, 设划词] = useState<{ x: number; y: number; 文本: string } | null>(null)
@@ -260,7 +264,12 @@ function 对话面(属性: {
   const [结果开, 设结果开] = useState(false)
   const [窄窗, 设窄窗] = useState(() => window.innerWidth < 1440)
   const [会话栏开, 设会话栏开] = useState(() => 读本地(本地键.会话栏) !== '收')
+  const [会话栏窄收, 设会话栏窄收] = useState(false)
+  const [窄屏展开, 设窄屏展开] = useState(false)
+  const 会话栏显示 = 会话栏开 && (!会话栏窄收 || 窄屏展开)
+  const [环境开, 设环境开] = useState(false)
   const [高级开, 设高级开] = useState(false)
+  const [语音菜单开, 设语音菜单开] = useState(false)
   const [已载会话, 设已载会话] = useState('')
   const 任务已打开 = useRef('')
   const 待看新任务 = useRef(false)
@@ -345,7 +354,13 @@ function 对话面(属性: {
     const 处理宽度 = () => {
       const 窄 = window.innerWidth < 1440
       设窄窗(窄)
-      if (窄) 设结果开(false)
+      设会话栏窄收(window.innerWidth < 1100)
+      if (window.innerWidth >= 1100) 设窄屏展开(false)
+      if (窄) {
+        设结果开(false)
+        设环境开(false)
+        设语音菜单开(false)
+      }
     }
     处理宽度()
     window.addEventListener('resize', 处理宽度)
@@ -378,6 +393,26 @@ function 对话面(属性: {
     window.addEventListener('keydown', 按键)
     return () => window.removeEventListener('keydown', 按键)
   }, [窄窗, 结果开])
+
+  useEffect(() => {
+    if (!环境开 && !语音菜单开) return
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key !== 'Escape') return
+      设环境开(false)
+      设语音菜单开(false)
+    }
+    const 点外 = (事件: PointerEvent) => {
+      const 目标 = 事件.target as Element | null
+      if (环境开 && !目标?.closest('.x-环境组')) 设环境开(false)
+      if (语音菜单开 && !目标?.closest('.x-语音组')) 设语音菜单开(false)
+    }
+    window.addEventListener('keydown', 按键)
+    document.addEventListener('pointerdown', 点外, true)
+    return () => {
+      window.removeEventListener('keydown', 按键)
+      document.removeEventListener('pointerdown', 点外, true)
+    }
+  }, [环境开, 语音菜单开])
 
   useEffect(() => {
     let 取消 = false
@@ -531,6 +566,7 @@ function 对话面(属性: {
   const 切权限 = async (权限: AI权限) => {
     if (!当前 || 权限 === 会话权限) return
     设会话权限(权限)
+    写本地(本地键.上次权限, 权限)
     try {
       await 桥.会话.设置权限(当前, 权限)
       设会话列表((旧) => 旧.map((项) => (项.id === 当前 ? { ...项, permission: 权限 } : 项)))
@@ -740,7 +776,10 @@ function 对话面(属性: {
   const 选任务目录 = async () => {
     if (!当前) return
     const 结果 = await 桥.任务.选工作区(当前)
-    设任务目录(结果.目录)
+    if (结果.ok && 结果.目录) {
+      设任务目录(结果.目录)
+      写本地(本地键.上次目录, 结果.目录)
+    }
     设任务目录提示(结果.message)
     window.setTimeout(() => 设任务目录提示(''), 2200)
   }
@@ -749,6 +788,7 @@ function 对话面(属性: {
     if (!当前) return
     const 结果 = await 桥.任务.设工作区(当前, '')
     设任务目录('')
+    写本地(本地键.上次目录, '')
     设任务目录提示(结果.message)
     window.setTimeout(() => 设任务目录提示(''), 2200)
   }
@@ -816,7 +856,7 @@ function 对话面(属性: {
       if (项.length) 组.push({ 名: 空间.name, id: 空间.id, 项 })
     }
     const 未归 = 过滤会话.filter((项) => !项.pinned && !项.项目id)
-    if (未归.length) 组.push({ 名: '最近任务', id: 'recent', 项: 未归 })
+    if (未归.length) 组.push({ 名: '最近会话', id: 'recent', 项: 未归 })
     return 组
   }, [过滤会话, 项目们])
 
@@ -841,7 +881,6 @@ function 对话面(属性: {
 
   useEffect(() => {
     设产物们([])
-    设产物开(false)
     设看产物('')
   }, [当前])
 
@@ -1060,6 +1099,14 @@ function 对话面(属性: {
     return 列表
   }, [消息们])
 
+  const 最近回复 = useMemo(() => {
+    for (let 序 = 消息们.length - 1; 序 >= 0; 序 -= 1) {
+      const 项 = 消息们[序]
+      if (项.role === 'assistant' && String(项.content || '').trim()) return String(项.content).trim()
+    }
+    return ''
+  }, [消息们])
+
   const 识别录音 = async (音频: string, 时长毫秒: number) => {
     设语音失败(null)
     设语音提示('正在本机转写…')
@@ -1198,9 +1245,33 @@ function 对话面(属性: {
   }
 
   const 新建 = async () => {
-    const 新 = await 桥.会话.新建('新对话')
-    设会话列表((旧) => [新, ...旧])
+    const 上次权 = 读本地(本地键.上次权限) as AI权限
+    const 上次目 = 读本地(本地键.上次目录)
+    const 新 = await 桥.会话.新建('新会话')
+    let 继承权限 = 新.permission || '标准'
+    let 继承目录 = ''
+    if (上次目) {
+      try {
+        const 目录结果 = await 桥.任务.设工作区(新.id, 上次目)
+        if (目录结果.ok) 继承目录 = 上次目
+        else 写本地(本地键.上次目录, '')
+      } catch {
+        /* 上次目录已不可用时按未设置处理 */
+        写本地(本地键.上次目录, '')
+      }
+    }
+    if (上次权 === '只读' || 上次权 === '标准' || 上次权 === '高权限') {
+      try {
+        await 桥.会话.设置权限(新.id, 上次权)
+        继承权限 = 上次权
+      } catch {
+        /* 权限继承失败时保留默认权限 */
+      }
+    }
+    设会话列表((旧) => [{ ...新, permission: 继承权限 }, ...旧])
     设当前(新.id)
+    设任务目录(继承目录)
+    设会话权限(继承权限)
   }
 
   const 追加附件 = (列表: 附件内容[]) => {
@@ -1359,10 +1430,10 @@ function 对话面(属性: {
   const 当前上下文 = 任务步?.goal || 当前会话项?.preview || '输入一句话开始，结果会进右侧抽屉'
 
   return (
-    <div className="x-对话" data-会话栏={会话栏开 ? '开' : '收'}>
+    <div className="x-对话" data-会话栏={会话栏显示 ? '开' : '收'}>
       <div className="x-会话栏">
         <div className="x-会话头">
-          <strong className="x-会话题">任务</strong>
+          <strong className="x-会话题">会话</strong>
           <div className="x-会话头钮">
             {会话列表.length ? (
               <button
@@ -1382,16 +1453,13 @@ function 对话面(属性: {
                 </svg>
               </button>
             ) : null}
-            <button type="button" className="x-图标钮" title="新建任务" aria-label="新建任务" onClick={() => void 新建()}>
-              <svg className="x-导航图形" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-            </button>
             <button type="button" className="x-图标钮" title="新建空间" aria-label="新建空间" onClick={() => 设新空间开((旧) => !旧)}>
               <svg className="x-导航图形" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 11v6M9 14h6" /></svg>
             </button>
           </div>
         </div>
         <button type="button" className="x-新建任务主" onClick={() => void 新建()}>
-          <span>＋</span> 新建任务
+          <span>＋</span> 新建会话
         </button>
         {新空间开 ? (
           <div className="x-新空间行">
@@ -1548,26 +1616,109 @@ function 对话面(属性: {
           <button
             type="button"
             className="x-会话开关"
-            aria-label={会话栏开 ? '收起任务栏' : '展开任务栏'}
-            aria-pressed={会话栏开}
-            title={会话栏开 ? '收起任务栏，给对话更多空间' : '展开任务栏'}
-            onClick={() => 设会话栏开((旧) => !旧)}
+            aria-label={会话栏显示 ? '收起会话栏' : '展开会话栏'}
+            aria-pressed={会话栏显示}
+            title={会话栏显示 ? '收起会话栏，给对话更多空间' : '展开会话栏，切换或新建会话'}
+            onClick={() => {
+              if (会话栏窄收) {
+                设会话栏开(true)
+                设窄屏展开((旧) => !旧)
+              } else 设会话栏开((旧) => !旧)
+            }}
           >
             <svg className="x-导航图形" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 6h16M4 12h10M4 18h16" />
             </svg>
-            <span>{会话栏开 ? '收起' : '任务'}</span>
+            <span>{会话栏显示 ? '收起' : '会话'}</span>
           </button>
           <div className="x-对话头文">
             <strong title={当前标题}>{当前标题}</strong>
             <span title={当前上下文}>{当前上下文}</span>
           </div>
-          <div className="x-上下文片组">
-            <span className="x-上下文片" title={任务目录 || '跟随设置里的全局工作目录'}>
-              <span className="x-上下文点" data-态={任务目录 ? 'yes' : 'no'} />
-              {任务目录 ? 短路径(任务目录) : '跟随全局目录'}
-            </span>
-            <span className="x-上下文片" title="当前会话允许的工具权限">{会话权限}</span>
+          <div className="x-环境组">
+            <button
+              type="button"
+              className="x-环境胶囊"
+              aria-haspopup="dialog"
+              aria-expanded={环境开}
+              title="权限、工作目录和执行模式"
+              onClick={() => 设环境开((旧) => !旧)}
+            >
+              <span className="x-环境点" data-权限={会话权限} />
+              <span className="x-环境权限">{会话权限}</span>
+              <span className="x-环境分隔" aria-hidden="true">·</span>
+              <span className="x-环境目录">{任务目录 ? 短路径(任务目录) : '全局目录'}</span>
+              <span className="x-环境箭头" aria-hidden="true">⌄</span>
+            </button>
+            {环境开 ? (
+              <div className="x-环境浮层" role="dialog" aria-label="运行环境">
+                <div className="x-环境浮题">
+                  <strong>运行环境</strong>
+                  <span>只影响这个会话</span>
+                </div>
+                <div className="x-环境节">
+                  <span className="x-环境标签">权限</span>
+                  <div className="x-环境签组">
+                    {(['只读', '标准', '高权限'] as AI权限[]).map((权限) => (
+                      <button
+                        key={权限}
+                        type="button"
+                        data-选={会话权限 === 权限 ? '是' : '否'}
+                        onClick={() => void 切权限(权限)}
+                      >
+                        {权限}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="x-环境节">
+                  <span className="x-环境标签">工作目录</span>
+                  <div className="x-环境目组">
+                    <span className="x-环境目录文" title={任务目录 || '跟随设置里的全局工作目录'}>
+                      {任务目录 || '跟随设置里的全局工作目录'}
+                    </span>
+                    <button type="button" className="x-环境小钮" onClick={() => void 选任务目录()}>
+                      选择
+                    </button>
+                    {任务目录 ? (
+                      <>
+                        <button type="button" className="x-环境小钮" onClick={() => void 桥.系统.打开路径(任务目录)}>
+                          打开
+                        </button>
+                        <button type="button" className="x-环境小钮" onClick={() => void 清任务目录()}>
+                          跟随全局
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="x-环境节">
+                  <span className="x-环境标签">执行模式</span>
+                  <div className="x-环境签组">
+                    {(['自动', '规划', '问答'] as Array<'自动' | '规划' | '问答'>).map((模式) => (
+                      <button
+                        key={模式}
+                        type="button"
+                        data-选={执行模式 === 模式 ? '是' : '否'}
+                        onClick={() => void 切执行模式(模式)}
+                      >
+                        {模式}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="x-环境设置"
+                  onClick={() => {
+                    设环境开(false)
+                    属性.on去设置页?.('运行环境')
+                  }}
+                >
+                  打开运行环境设置 →
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
         {忙 && !确认可见 ? (
@@ -1623,6 +1774,18 @@ function 对话面(属性: {
               <div className="x-空态徽">本地单机 · 数据不出本机</div>
               <h2 className="x-空态题">今天想交付什么？</h2>
               <p className="x-空态文">一句话交给神识。它会拆步骤、调工具、把文档/表格/代码/网页放进右侧结果区；你也可以先选一个场景模板。</p>
+              <div className="x-起步条" aria-label="开始前的运行环境">
+                <span className="x-起步标">开始前</span>
+                <button type="button" onClick={() => 属性.on去设置模型(模型库?.当前模型id)}>
+                  模型 · {模型库?.模型列表.find((项) => 项.id === 模型库?.当前模型id)?.名称 || '未选择'}
+                </button>
+                <button type="button" onClick={() => void 选任务目录()}>
+                  目录 · {任务目录 ? 短路径(任务目录) : '跟随全局'}
+                </button>
+                <button type="button" onClick={() => 设环境开(true)}>
+                  权限 · {会话权限}
+                </button>
+              </div>
               <div className="x-场景签" role="tablist" aria-label="场景模板">
                 {场景们.map((项) => (
                   <button
@@ -1784,35 +1947,6 @@ function 对话面(属性: {
           )}
         </div>
 
-        {产物开 ? (
-          <aside className="x-产物栏">
-            <div className="x-产物头">
-              <span>产物 · {产物们.length}</span>
-              <button type="button" className="x-按钮" onClick={() => 设产物开(false)}>
-                关闭
-              </button>
-            </div>
-            <div className="x-产物列 x-滚动">
-              {产物们.length === 0 ? <span className="x-小字">这一轮还没有工具产物</span> : null}
-              {产物们.map((项) => (
-                <button
-                  key={项.id}
-                  type="button"
-                  className="x-产物项"
-                  data-选={看产物 === 项.id ? '是' : '否'}
-                  onClick={() => 设看产物((旧) => (旧 === 项.id ? '' : 项.id))}
-                >
-                  <span className="x-产物名">{项.名}</span>
-                  <span className="x-小字">
-                    {取时间(项.时间)} · {项.结果.length} 字
-                  </span>
-                  {看产物 === 项.id ? <pre className="x-代码块 x-产物全文">{项.结果}</pre> : null}
-                </button>
-              ))}
-            </div>
-          </aside>
-        ) : null}
-
         {划词 ? (
           <div className="x-划词条" style={{ left: 划词.x, top: 划词.y }} onMouseDown={(事件) => 事件.preventDefault()}>
             <button type="button" onClick={() => 划词操作('解释')}>解释</button>
@@ -1917,26 +2051,6 @@ function 对话面(属性: {
           ) : null}
           {高级开 ? (
           <div className="x-任务栏">
-            <div className="x-模式组" role="group" aria-label="任务执行模式">
-              {(['自动', '规划', '问答'] as const).map((模式) => (
-                <button
-                  key={模式}
-                  type="button"
-                  className="x-模式钮"
-                  data-选中={执行模式 === 模式 ? '是' : undefined}
-                  title={
-                    模式 === '自动'
-                      ? '正常调用工具办事'
-                      : 模式 === '规划'
-                        ? '只输出可执行计划，不改文件、不跑命令'
-                        : '只基于已有上下文回答，不调用工具'
-                  }
-                  onClick={() => void 切执行模式(模式)}
-                >
-                  {模式}
-                </button>
-              ))}
-            </div>
             <div className="x-任务栏主">
               <span className="x-任务栏标">专家团</span>
               <select
@@ -1953,36 +2067,9 @@ function 对话面(属性: {
                 ))}
               </select>
             </div>
-            <div className="x-任务栏主">
-              <span className="x-任务栏标">权限</span>
-              <select
-                className="x-团队选 x-权限选"
-                value={会话权限}
-                title="只读不写入；标准允许常规写操作；高权限允许高风险工具"
-                onChange={(事件) => void 切权限(事件.target.value as AI权限)}
-              >
-                <option value="只读">只读</option>
-                <option value="标准">标准</option>
-                <option value="高权限">高权限</option>
-              </select>
-            </div>
-            <div className="x-任务栏主">
-              <span className="x-任务栏标">工作目录</span>
-              <span className={`x-任务栏路${任务目录 ? '' : ' x-任务栏路默认'}`} title={任务目录 || '跟随设置里的全局工作目录'}>
-                {任务目录 || '跟随全局设置'}
-              </span>
-            </div>
             <div className="x-任务栏钮">
               <button type="button" className="x-按钮 x-小钮" data-主={能力开 ? '是' : undefined} onClick={() => 设能力开((旧) => !旧)}>
-                能力
-              </button>
-              {任务目录 ? (
-                <button type="button" className="x-按钮 x-小钮" onClick={() => void 清任务目录()}>
-                  恢复全局
-                </button>
-              ) : null}
-              <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={() => void 选任务目录()}>
-                选择目录
+                引用能力
               </button>
             </div>
           </div>
@@ -2121,14 +2208,6 @@ function 对话面(属性: {
                 on选择={(id) => void 切换模型(id)}
                 on去配置={属性.on去设置模型}
               />
-              <button
-                type="button"
-                className="x-产物入口"
-                disabled={产物们.length === 0}
-                onClick={() => 设产物开((旧) => !旧)}
-              >
-                产物 {产物们.length}
-              </button>
               <button type="button" className="x-产物入口" onClick={() => void 选择附件()}>
                 + 附件
               </button>
@@ -2136,22 +2215,85 @@ function 对话面(属性: {
                 type="button"
                 className="x-产物入口 x-更多入口"
                 aria-expanded={高级开}
-                title="执行模式、专家团、权限和工作目录"
+                title="专家团与能力引用"
                 onClick={() => 设高级开((旧) => !旧)}
               >
                 更多 {高级开 ? '▴' : '▾'}
               </button>
               <span className="x-小字 x-快捷键">Shift + 回车换行</span>
-              <button
-                type="button"
-                className="x-按钮 x-小钮 x-语音钮"
-                title="语音输入"
-                disabled={忙}
-                data-录={录音中 ? '是' : '否'}
-                onClick={() => void (录音中 ? 停止录音() : 开始录音())}
-              >
-                {录音中 ? '结束' : '语音'}
-              </button>
+              <div className="x-语音组">
+                <button
+                  type="button"
+                  className="x-按钮 x-小钮 x-语音钮"
+                  title="语音输入"
+                  disabled={忙}
+                  data-录={录音中 ? '是' : '否'}
+                  onClick={() => {
+                    设语音菜单开(false)
+                    void (录音中 ? 停止录音() : 开始录音())
+                  }}
+                >
+                  {录音中 ? '结束' : '语音'}
+                </button>
+                <button
+                  type="button"
+                  className="x-语音箭头"
+                  aria-label="语音与朗读菜单"
+                  aria-expanded={语音菜单开}
+                  title="语音输入、朗读与语音设置"
+                  onClick={() => 设语音菜单开((旧) => !旧)}
+                >
+                  ⌄
+                </button>
+                {语音菜单开 ? (
+                  <div className="x-语音弹" role="menu" aria-label="语音与朗读">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={忙}
+                      onClick={() => {
+                        设语音菜单开(false)
+                        void (录音中 ? 停止录音() : 开始录音())
+                      }}
+                    >
+                      {录音中 ? '结束语音输入' : '开始语音输入'}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!最近回复 || 朗读中}
+                      onClick={() => {
+                        设语音菜单开(false)
+                        if (最近回复) void 朗读文本(最近回复)
+                      }}
+                    >
+                      朗读最近回复
+                    </button>
+                    {朗读中 ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          设语音菜单开(false)
+                          停止朗读()
+                        }}
+                      >
+                        停止朗读
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        设语音菜单开(false)
+                        属性.on去设置页?.('运行环境')
+                      }}
+                    >
+                      语音与朗读设置
+                    </button>
+                  </div>
+                ) : null}
+              </div>
               {忙 ? (
                 <button type="button" className="x-按钮" onClick={() => void 停止()}>
                   停止
@@ -2180,7 +2322,8 @@ function 对话面(属性: {
         />
       ) : (
         <button type="button" className="x-结果抽屉" title="打开任务结果区" onClick={() => 设结果开(true)}>
-          结果
+          <span>结果</span>
+          {任务产物.length ? <i className="x-结果数">{任务产物.length}</i> : null}
         </button>
       )}
 
@@ -2724,6 +2867,7 @@ function 浏览面(属性: { on关闭: () => void }) {
   const [权限们, 设权限们] = useState<浏览器权限项[]>([])
   const [下载目录, 设下载目录] = useState('')
   const [更多开, 设更多开] = useState(false)
+  const [站点开, 设站点开] = useState(false)
   const [查找开, 设查找开] = useState(false)
   const [侧栏, 设侧栏] = useState<'' | '书签' | '历史' | '下载' | '权限'>('')
   const 会话签名 = useRef('')
@@ -2895,7 +3039,6 @@ function 浏览面(属性: { on关闭: () => void }) {
   const 当前站点 = 站点来源(状态?.地址 || 地址)
   const 本站权限 = 权限们.filter((项) => 项.来源 === 当前站点)
   const 下载数 = 状态?.下载们?.length || 0
-  const 下载中数 = (状态?.下载们 || []).filter((项) => 项.状态 === '下载中').length
 
   const 答复权限 = async (允许: boolean, 记住: boolean, 文案: string) => {
     try {
@@ -2926,8 +3069,29 @@ function 浏览面(属性: { on关闭: () => void }) {
     }
   }
 
+  useEffect(() => {
+    if (!站点开 && !更多开) return
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key !== 'Escape') return
+      设站点开(false)
+      设更多开(false)
+    }
+    const 点外 = (事件: PointerEvent) => {
+      const 目标 = 事件.target as Element | null
+      if (站点开 && !目标?.closest('.x-站点信息') && !目标?.closest('.x-站点弹')) 设站点开(false)
+      if (更多开 && !目标?.closest('.x-浏览更多钮') && !目标?.closest('.x-浏览更多')) 设更多开(false)
+    }
+    window.addEventListener('keydown', 按键)
+    document.addEventListener('pointerdown', 点外, true)
+    return () => {
+      window.removeEventListener('keydown', 按键)
+      document.removeEventListener('pointerdown', 点外, true)
+    }
+  }, [站点开, 更多开])
+
   const 开关侧栏 = (目标: '书签' | '历史' | '下载' | '权限') => {
     设更多开(false)
+    设站点开(false)
     设侧栏((旧) => (旧 === 目标 ? '' : 目标))
     if (目标 === '书签') void 刷新书签()
     if (目标 === '历史') void window.小M.浏览器.历史().then(设历史们).catch((错误) => 设提示(`读取历史失败：${错误文本(错误)}`))
@@ -3009,27 +3173,21 @@ function 浏览面(属性: { on关闭: () => void }) {
               if (事件.key === 'Escape') 事件.currentTarget.blur()
             }}
           />
-          {本站权限.length ? (
-            <button
-              type="button"
-              className="x-站点权限"
-              title={`${当前站点} 已记住 ${本站权限.length} 项权限，点击查看或撤销`}
-              onClick={() => 开关侧栏('权限')}
-            >
-              权限 {本站权限.length}
-            </button>
-          ) : null}
-          {下载数 ? (
-            <button
-              type="button"
-              className="x-站点下载"
-              data-进行={下载中数 ? '是' : '否'}
-              title={`${下载数} 个下载任务，点击查看`}
-              onClick={() => 开关侧栏('下载')}
-            >
-              下载 {下载数}
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="x-站点信息"
+            aria-haspopup="menu"
+            aria-expanded={站点开}
+            title={`${当前站点 || '当前站点'}：权限 ${本站权限.length} 项，下载 ${下载数} 项，书签 ${书签们.length} 条`}
+            onClick={() => {
+              设更多开(false)
+              设站点开((旧) => !旧)
+            }}
+          >
+            <span className="x-站点点" data-有={本站权限.length || 下载数 ? '是' : '否'} aria-hidden="true" />
+            站点
+            {本站权限.length || 下载数 ? <i>{本站权限.length + 下载数}</i> : null}
+          </button>
           <button type="button" className="x-浏览前往" aria-label="访问地址" title="访问地址" onClick={() => void 前往()}>
             ↵
           </button>
@@ -3040,8 +3198,11 @@ function 浏览面(属性: { on关闭: () => void }) {
           aria-label="更多浏览工具"
           aria-haspopup="menu"
           aria-expanded={更多开}
-          title="更多工具：查找、缩放、书签、历史、打印"
-          onClick={() => 设更多开((旧) => !旧)}
+          title="更多工具：查找、缩放、打印"
+          onClick={() => {
+            设站点开(false)
+            设更多开((旧) => !旧)
+          }}
         >
           ⋯
         </button>
@@ -3049,24 +3210,46 @@ function 浏览面(属性: { on关闭: () => void }) {
           ×
         </button>
       </div>
+      {站点开 ? (
+        <div className="x-站点弹" role="menu" aria-label="站点信息">
+          <div className="x-站点弹头">
+            <strong title={状态?.地址 || 地址}>{站点名(状态?.地址 || 地址) || '当前站点'}</strong>
+            <span>{当前站点 || '未加载'}</span>
+          </div>
+          <button type="button" role="menuitem" onClick={() => 开关侧栏('权限')}>
+            站点权限 <i>{本站权限.length}</i>
+          </button>
+          <button type="button" role="menuitem" onClick={() => 开关侧栏('下载')}>
+            下载 <i>{下载数}</i>
+          </button>
+          <div className="x-站点弹组" role="group" aria-label="收藏与浏览记录">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                设站点开(false)
+                void window.小M.浏览器.加书签().then((值) => { 设书签们(值); 设提示('已加入书签') }).catch((错误) => 设提示(`收藏失败：${错误文本(错误)}`))
+              }}
+            >
+              收藏当前页
+            </button>
+            <button type="button" role="menuitem" onClick={() => 开关侧栏('书签')}>
+              书签 {书签们.length}
+            </button>
+            <button type="button" role="menuitem" onClick={() => 开关侧栏('历史')}>
+              历史
+            </button>
+          </div>
+          <button type="button" role="menuitem" onClick={() => { 设站点开(false); void 选择下载目录() }}>
+            下载目录 · {短路径(下载目录 || '下载/神识下载')}
+          </button>
+        </div>
+      ) : null}
       {更多开 ? (
         <div className="x-浏览更多" role="menu" aria-label="更多浏览工具">
           <button type="button" role="menuitem" onClick={() => { 设查找开(true); 设更多开(false) }}>
             页内查找
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              设更多开(false)
-              void window.小M.浏览器.加书签().then((值) => { 设书签们(值); 设提示('已加入书签') }).catch((错误) => 设提示(`收藏失败：${错误文本(错误)}`))
-            }}
-          >
-            收藏当前页
-          </button>
-          <button type="button" role="menuitem" onClick={() => 开关侧栏('书签')}>书签 {书签们.length}</button>
-          <button type="button" role="menuitem" onClick={() => 开关侧栏('历史')}>历史</button>
-          <button type="button" role="menuitem" onClick={() => 开关侧栏('下载')}>下载 {下载数}</button>
           <button type="button" role="menuitem" onClick={() => { 设更多开(false); void 执行(() => window.小M.浏览器.打印(), '已打开打印') }}>打印</button>
           <button
             type="button"
@@ -3348,10 +3531,41 @@ export function 新壳应用() {
   const [队列会话名, 设队列会话名] = useState<Record<string, string>>({})
   const [系统深色, 设系统深色] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
   const [朗读响应, 设朗读响应] = useState(false)
+  const [导航设置开, 设导航设置开] = useState(false)
+  const [隐藏导航, 设隐藏导航] = useState<string[]>(() => {
+    try {
+      const 值 = JSON.parse(读本地(本地键.隐藏导航) || '[]')
+      return Array.isArray(值) ? 值.filter((项) => typeof 项 === 'string') : []
+    } catch {
+      return []
+    }
+  })
 
   useEffect(() => {
     写本地(本地键.面, 面)
   }, [面])
+
+  useEffect(() => {
+    写本地(本地键.隐藏导航, JSON.stringify(隐藏导航))
+  }, [隐藏导航])
+
+  useEffect(() => {
+    if (!导航设置开) return
+    const 点外 = (事件: PointerEvent) => {
+      const 目标 = 事件.target as Element | null
+      if (目标?.closest('.x-导航设置') || 目标?.closest('.x-导航自定义')) return
+      设导航设置开(false)
+    }
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key === 'Escape') 设导航设置开(false)
+    }
+    document.addEventListener('pointerdown', 点外, true)
+    window.addEventListener('keydown', 按键)
+    return () => {
+      document.removeEventListener('pointerdown', 点外, true)
+      window.removeEventListener('keydown', 按键)
+    }
+  }, [导航设置开])
 
   useEffect(() => {
     写本地(本地键.浏览开, 浏览开 ? '1' : '0')
@@ -3625,31 +3839,36 @@ export function 新壳应用() {
       <aside className="x-轨">
         <全局搜索 on打开={打开全局目标} />
         <nav className="x-导航">
-          {(['对话', '工作台', '能力', '知识', '编码'] as 面[]).map((项) => (
+          {(['对话', '工作台', '能力', '知识', '编码'] as 面[])
+            .filter((项) => !隐藏导航.includes(项))
+            .map((项) => (
+              <button
+                key={项}
+                type="button"
+                className="x-导航按钮"
+                data-面={项}
+                data-选={!浏览开 && 面 === 项 ? '是' : '否'}
+                onClick={() => {
+                  if (项 === '对话') 设初会话('')
+                  if (项 === '工作台') 设任务定位({ 页: '运行记录', 键: Date.now() })
+                  切面(项)
+                }}
+              >
+                <导航图形 名={项} />
+                <span className="x-导航名">{项 === '工作台' ? '运行' : 项 === '对话' ? '会话' : 项}</span>
+              </button>
+            ))}
+          {!隐藏导航.includes('浏览器') ? (
             <button
-              key={项}
               type="button"
               className="x-导航按钮"
-              data-面={项}
-              data-选={!浏览开 && 面 === 项 ? '是' : '否'}
-              onClick={() => {
-                if (项 === '对话') 设初会话('')
-                切面(项)
-              }}
+              data-选={浏览开 ? '是' : '否'}
+              onClick={() => 设浏览开(true)}
             >
-              <导航图形 名={项} />
-              <span className="x-导航名">{项 === '工作台' ? '任务' : 项}</span>
+              <导航图形 名="浏览器" />
+              <span className="x-导航名">浏览器</span>
             </button>
-          ))}
-          <button
-            type="button"
-            className="x-导航按钮"
-            data-选={浏览开 ? '是' : '否'}
-            onClick={() => 设浏览开(true)}
-          >
-            <导航图形 名="浏览器" />
-            <span className="x-导航名">浏览器</span>
-          </button>
+          ) : null}
         </nav>
         <div className="x-轨脚">
           {全局队列.运行中.length + 全局队列.排队.length > 0 ? (
@@ -3662,13 +3881,63 @@ export function 新壳应用() {
               </span>
             </button>
           ) : null}
+          <button
+            type="button"
+            className="x-导航按钮"
+            title="打开最近任务完成、失败与提醒"
+            onClick={() => {
+              设任务定位({ 页: '消息', 键: Date.now() })
+              切面('工作台')
+            }}
+          >
+            <导航图形 名="通知" />
+            <span className="x-导航名">通知</span>
+          </button>
           <button type="button" className="x-导航按钮" onClick={() => 打开设置()}>
             <导航图形 名="设置" />
             <span className="x-导航名">设置</span>
           </button>
+          <button type="button" className="x-导航自定义" aria-expanded={导航设置开} onClick={() => 设导航设置开((旧) => !旧)}>
+            自定义导航
+          </button>
           <span className="x-小字">v{版本} · 本地单机</span>
         </div>
       </aside>
+
+      {导航设置开 ? (
+        <div className="x-导航设置" role="dialog" aria-label="自定义左侧导航">
+          <div className="x-导航设置头">
+            <strong>左侧导航</strong>
+            <button type="button" className="x-图标钮" aria-label="关闭自定义导航" onClick={() => 设导航设置开(false)}>×</button>
+          </div>
+          <p className="x-小字">会话、运行、能力、通知与设置固定显示；下面三项可以收起。</p>
+          {[
+            { 键: '知识', 名: '知识', 说明: '产物、知识库、记忆与进化' },
+            { 键: '编码', 名: '编码', 说明: '文件树、编辑与 Git' },
+            { 键: '浏览器', 名: '浏览器', 说明: '内置网页与站点权限' }
+          ].map((项) => (
+            <label key={项.键} className="x-导航设置行">
+              <input
+                type="checkbox"
+                checked={!隐藏导航.includes(项.键)}
+                onChange={(事件) => {
+                  const 显示 = 事件.target.checked
+                  设隐藏导航((旧) => 显示 ? 旧.filter((名) => 名 !== 项.键) : Array.from(new Set([...旧, 项.键])))
+                  if (!显示 && 项.键 === '浏览器' && 浏览开) 设浏览开(false)
+                  if (!显示 && 面 === 项.键) 切面('对话')
+                }}
+              />
+              <span>
+                <strong>{项.名}</strong>
+                <span className="x-小字">{项.说明}</span>
+              </span>
+            </label>
+          ))}
+          <button type="button" className="x-导航设置重置" onClick={() => 设隐藏导航([])}>
+            恢复全部入口
+          </button>
+        </div>
+      ) : null}
 
       {队列开 ? (
         <div className="x-队列面板" role="dialog" aria-label="任务队列">
@@ -3747,10 +4016,14 @@ export function 新壳应用() {
       ) : 面 === '对话' ? (
         <对话面
           on去设置模型={(id) => 打开设置(id)}
+          on去设置页={打开设置页}
           模型刷新键={模型刷新键}
           初会话={初会话}
           自动朗读={朗读响应}
-          on去任务页={() => 切面('工作台')}
+          on去任务页={() => {
+            设任务定位({ 页: '运行记录', 键: Date.now() })
+            切面('工作台')
+          }}
           on当前会话={(id) => {
             if (id && id !== 初会话) 设初会话(id)
           }}
@@ -3758,6 +4031,7 @@ export function 新壳应用() {
       ) : 面 === '工作台' ? (
         <工作台面
           定位={任务定位}
+          on定位消费={() => 设任务定位(undefined)}
           on打开会话={(id) => {
             设初会话(id)
             切面('对话')
@@ -3783,6 +4057,7 @@ export function 新壳应用() {
       ) : 面 === '能力' ? (
         <能力面
           on进入专家团={() => 切面('专家团')}
+          on去设置={打开设置页}
           初始页签={能力签}
         />
       ) : 面 === '知识' ? (

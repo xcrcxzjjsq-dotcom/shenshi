@@ -159,6 +159,7 @@ export function 结果区(属性: 结果区属性) {
   const [提示, 设提示] = useState('')
   const [回滚确认, 设回滚确认] = useState(false)
   const [回滚中, 设回滚中] = useState(false)
+  const [操作中, 设操作中] = useState(false)
   const 请求号 = useRef(0)
   const 预览号 = useRef(0)
 
@@ -339,6 +340,23 @@ export function 结果区(属性: 结果区属性) {
   const 状态文案 = 当前状态 || '还没有任务记录'
   const 变更统计 = 变更?.统计 || { 新增数: 0, 修改数: 0, 删除数: 0 }
   const 页签们: 结果页签[] = ['概览', '文件', '变更', '预览']
+  const 可继续 = 当前状态 === '运行中' || 当前状态 === '等待输入'
+  const 可重试 = 当前状态 === '失败' || 当前状态 === '已停止'
+
+  const 操作任务 = async (动作: '继续' | '重试') => {
+    if (!属性.任务 || 操作中) return
+    设操作中(true)
+    try {
+      const 结果 = 动作 === '继续' ? await 桥.任务.继续(属性.任务.id) : await 桥.任务.重试(属性.任务.id)
+      设提示(结果.ok ? `${动作}已提交` : `${动作}失败：${结果.message}`)
+      await 刷新全部()
+    } catch (错误) {
+      设提示(`${动作}失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+    } finally {
+      设操作中(false)
+      window.setTimeout(() => 设提示(''), 2600)
+    }
+  }
 
   return (
     <aside className="x-结果区" aria-label="任务结果">
@@ -362,6 +380,30 @@ export function 结果区(属性: 结果区属性) {
             {属性.工作区}
           </button>
         ) : <span className="x-结果时间">跟随全局工作区</span>}
+        {属性.任务 && (可继续 || 可重试 || 最新产物) ? (
+          <div className="x-结果作">
+            {可继续 ? (
+              <button type="button" className="x-结果主作" disabled={操作中} onClick={() => void 操作任务('继续')}>
+                继续
+              </button>
+            ) : null}
+            {可重试 ? (
+              <button type="button" className="x-结果主作" disabled={操作中} onClick={() => void 操作任务('重试')}>
+                重试
+              </button>
+            ) : null}
+            {最新产物 ? (
+              <button
+                type="button"
+                className="x-结果次作"
+                title={最新产物.path}
+                onClick={() => void 桥.系统.打开路径(最新产物.path).catch((错误) => 设提示(`打开产物失败：${错误 instanceof Error ? 错误.message : String(错误)}`))}
+              >
+                打开产物
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="x-结果签" role="tablist" aria-label="结果视图">

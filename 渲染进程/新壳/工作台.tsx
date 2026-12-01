@@ -4,6 +4,8 @@ import type { 任务运行记录, 提醒条目 } from '../../共享/类型'
 import { 任务运行页 } from './成长'
 
 export type 任务页 = '运行记录' | '定时' | '炼神' | '消息'
+type 顶页 = '运行记录' | '自动化' | '通知'
+type 自动子 = '定时' | '炼神'
 
 function 时间(值: number): string {
   if (!值) return '—'
@@ -17,14 +19,20 @@ export function 工作台面(属性: {
   定时页?: ReactNode
   炼神页?: ReactNode
   定位?: { 页: 任务页; 词?: string; 键: number }
+  on定位消费?: () => void
 }) {
   const [页, 设页] = useState<任务页>('运行记录')
+  const [自动子, 设自动子] = useState<自动子>('定时')
   const [任务们, 设任务们] = useState<任务运行记录[]>([])
   const [提醒, 设提醒] = useState<提醒条目[]>([])
   const [提示, 设提示] = useState('')
 
   useEffect(() => {
-    if (属性.定位) 设页(属性.定位.页)
+    if (属性.定位) {
+      设页(属性.定位.页)
+      if (属性.定位.页 === '定时' || 属性.定位.页 === '炼神') 设自动子(属性.定位.页)
+      window.setTimeout(() => 属性.on定位消费?.(), 0)
+    }
     const 词 = 属性.定位?.词?.trim()
     if (!词) return
     let 次数 = 0
@@ -73,6 +81,8 @@ export function 工作台面(属性: {
         列表.push({ id: `失_${任务.id}`, 类型: '失败', 标题: 任务.conversationTitle || '未命名任务', 说明: 任务.summary || 任务.goal || '本轮失败', 时间: 任务.endedAt || 任务.startedAt, 任务id: 任务.id, 会话id: 任务.conversationId })
       } else if (任务.status === '已停止') {
         列表.push({ id: `停_${任务.id}`, 类型: '已停止', 标题: 任务.conversationTitle || '未命名任务', 说明: 任务.summary || '任务已停止，可继续', 时间: 任务.endedAt || 任务.startedAt, 任务id: 任务.id, 会话id: 任务.conversationId })
+      } else if ((任务.status === '已完成' || 任务.status === '成功') && (任务.endedAt || 任务.startedAt) > Date.now() - 7 * 86400_000) {
+        列表.push({ id: `成_${任务.id}`, 类型: '完成', 标题: 任务.conversationTitle || '未命名任务', 说明: 任务.summary || 任务.goal || '任务已完成', 时间: 任务.endedAt || 任务.startedAt, 会话id: 任务.conversationId })
       }
     }
     for (const 项 of 提醒) {
@@ -80,20 +90,48 @@ export function 工作台面(属性: {
         列表.push({ id: `提_${项.id}`, 类型: '提醒', 标题: 项.title, 说明: 项.note || '到期待处理', 时间: 项.dueAt })
       }
     }
-    return 列表.sort((甲, 乙) => 乙.时间 - 甲.时间)
+    return 列表.sort((甲, 乙) => 乙.时间 - 甲.时间).slice(0, 60)
   }, [任务们, 提醒])
+
+  const 顶页: 顶页 = 页 === '定时' || 页 === '炼神' ? '自动化' : 页 === '消息' ? '通知' : '运行记录'
 
   return (
     <section className="x-工作台">
       <nav className="x-工作台页签">
-        {(['运行记录', '定时', '炼神', '消息'] as 任务页[]).map((项) => (
-          <button key={项} type="button" data-选={页 === 项 ? '是' : '否'} onClick={() => 设页(项)}>
+        {(['运行记录', '自动化', '通知'] as 顶页[]).map((项) => (
+          <button
+            key={项}
+            type="button"
+            data-选={顶页 === 项 ? '是' : '否'}
+            onClick={() => {
+              if (项 === '运行记录') 设页('运行记录')
+              else if (项 === '自动化') 设页(自动子)
+              else 设页('消息')
+            }}
+          >
             {项}
-            {项 === '消息' ? ` · ${消息们.length}` : ''}
+            {项 === '通知' ? ` · ${消息们.length}` : ''}
           </button>
         ))}
         <button type="button" className="x-工作台刷新" onClick={() => void 刷新()}>刷新</button>
       </nav>
+      {顶页 === '自动化' ? (
+        <nav className="x-工作台子签" aria-label="自动化类型">
+          {(['定时', '炼神'] as 自动子[]).map((项) => (
+            <button
+              key={项}
+              type="button"
+              data-选={页 === 项 ? '是' : '否'}
+              onClick={() => {
+                设自动子(项)
+                设页(项)
+              }}
+            >
+              {项}
+            </button>
+          ))}
+        </nav>
+      ) : null}
       {提示 ? <div className="x-工作台提示">{提示}</div> : null}
 
       {页 === '运行记录' ? <任务运行页 on变更={() => void 刷新()} /> : null}
@@ -102,9 +140,9 @@ export function 工作台面(属性: {
 
       {页 === '消息' ? (
         <>
-          <div className="x-工作台筛选"><span className="x-小字">失败任务、已停止任务与到期提醒；个人本机单用户，不做团队消息。</span></div>
+          <div className="x-工作台筛选"><span className="x-小字">最近 7 天的完成、失败、已停止任务与到期提醒；个人本机单用户，不做团队消息。</span></div>
           {消息们.length === 0 ? (
-            <div className="x-工作台空">没有待处理消息。任务完成与失败会在这里汇总。</div>
+            <div className="x-工作台空">没有待处理通知。任务完成、失败、停止与到期提醒会汇总在这里。</div>
           ) : (
             <div className="x-工作台消息列">
               {消息们.map((项) => (
@@ -116,7 +154,7 @@ export function 工作台面(属性: {
                     <span className="x-小字">{时间(项.时间)}</span>
                   </div>
                   {项.会话id ? (
-                    <button type="button" className="x-按钮 x-小钮" onClick={() => 属性.on打开会话(项.会话id!)}>打开对话</button>
+                    <button type="button" className="x-按钮 x-小钮" onClick={() => 属性.on打开会话(项.会话id!)}>打开会话</button>
                   ) : null}
                   {项.任务id ? (
                     <button type="button" className="x-按钮 x-小钮" onClick={async () => {

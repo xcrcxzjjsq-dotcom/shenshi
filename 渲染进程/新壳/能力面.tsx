@@ -32,6 +32,7 @@ export type 能力页签 = '专家团' | '专家个性' | '技能' | '连接器'
 
 export function 能力面(属性: {
   on进入专家团: () => void
+  on去设置?: (页: string) => void
   初始页签?: 能力页签
 }) {
   const [页签, 设页签] = useState<能力页签>(属性.初始页签 || '专家团')
@@ -162,6 +163,16 @@ export function 能力面(属性: {
         </nav>
         <div className="x-资源动作">
           <button type="button" className="x-资源次钮" onClick={() => void 刷新()}>刷新</button>
+          {属性.on去设置 ? (
+            <>
+              <button type="button" className="x-资源次钮" title="模型、供应商与文生图在设置里统一管理" onClick={() => 属性.on去设置?.('模型')}>
+                模型设置
+              </button>
+              <button type="button" className="x-资源次钮" title="MCP、权限与沙箱在设置的智能体页管理" onClick={() => 属性.on去设置?.('智能体')}>
+                MCP 与权限
+              </button>
+            </>
+          ) : null}
           {主操作 ? (
             <button type="button" className="x-资源主钮" onClick={执行主操作}>
               {主操作}
