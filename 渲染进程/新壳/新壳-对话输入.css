@@ -24,7 +24,7 @@
   min-height: 22px;
   margin-bottom: 8px;
   color: var(--x-次);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1;
 }
 .x-消息徽 {
@@ -36,23 +36,23 @@
   background: var(--x-字);
   color: var(--x-面);
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  letter-spacing: var(--x-字距);
 }
 .x-消息名 {
   color: var(--x-字);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 .x-消息时 {
   color: var(--x-弱);
-  font-size: 10.5px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 .x-流态 {
   margin-left: 2px;
   color: var(--x-主);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
 }
 .x-流点 {
@@ -74,8 +74,8 @@
 .x-思考占位 {
   padding: 2px 0;
   color: var(--x-弱);
-  font-size: 12.5px;
-  line-height: 1.7;
+  font-size: 13px;
+  line-height: 1.54;
 }
 
 /* 助手：无气泡，像文档一样阅读 */
@@ -89,7 +89,7 @@
   color: var(--x-字);
   box-shadow: none;
   font-size: 14px;
-  line-height: 1.78;
+  line-height: 1.54;
 }
 .x-思考行 {
   margin: 0 0 10px;
@@ -98,9 +98,9 @@
   border-radius: 10px;
   background: var(--x-面2);
   color: var(--x-弱);
-  font-size: 11.5px;
+  font-size: 12px;
   font-style: normal;
-  line-height: 1.6;
+  line-height: 1.5;
 }
 
 /* 用户：中性浅面 + 右侧贴边，不再使用黑色/强蓝大泡 */
@@ -113,7 +113,7 @@
   color: var(--x-字);
   box-shadow: none;
   font-size: 14px;
-  line-height: 1.7;
+  line-height: 1.54;
 }
 :root[data-主题='深色'] .x-消息[data-角色='user'] .x-气泡 {
   background: color-mix(in srgb, var(--x-字) 8%, var(--x-面));
@@ -125,7 +125,7 @@
   margin-top: 5px;
   padding-right: 2px;
   color: var(--x-弱);
-  font-size: 10.5px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -153,7 +153,7 @@
   border-radius: 7px;
   background: transparent;
   color: var(--x-弱);
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1;
 }
 .x-气泡脚 .x-气泡朗读:hover,
@@ -167,7 +167,7 @@
   margin-left: auto;
   padding-right: 2px;
   color: var(--x-弱);
-  font-size: 10.5px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -209,11 +209,11 @@
 }
 .x-工具卡态 {
   color: var(--x-弱);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 .x-工具卡箭 {
   color: var(--x-弱);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 .x-工具卡:hover {
   border-color: var(--x-线强);
@@ -224,7 +224,7 @@
 /* ---------- Markdown / 代码块 ---------- */
 .x-富文本 {
   font-size: 14px;
-  line-height: 1.78;
+  line-height: 1.54;
 }
 .x-富文本 p {
   margin: 0 0 10px;
@@ -233,16 +233,16 @@
 .x-富文本 h2,
 .x-富文本 h3 {
   margin: 16px 0 8px;
-  letter-spacing: -0.012em;
+  letter-spacing: var(--x-字距);
 }
-.x-富文本 h2 { font-size: 18px; }
+.x-富文本 h2 { font-size: 20px; }
 .x-富文本 ul,
 .x-富文本 ol {
   margin: 4px 0 8px;
   padding-left: 22px;
-  line-height: 1.62;
+  line-height: 1.5;
 }
-.x-富文本 li { margin: 1px 0; line-height: 1.62; }
+.x-富文本 li { margin: 1px 0; line-height: 1.5; }
 .x-富文本 li > p { margin: 0; }
 .x-富文本 li > ul,
 .x-富文本 li > ol { margin: 2px 0; }
@@ -266,9 +266,9 @@
 .x-码语言 {
   overflow: hidden;
   color: var(--x-弱);
-  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-family: var(--x-字族等宽);
   font-size: 10px;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--x-字距);
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
@@ -280,7 +280,7 @@
   border-radius: 6px;
   background: transparent;
   color: var(--x-弱);
-  font-size: 10.5px;
+  font-size: 11px;
   cursor: pointer;
 }
 .x-码复制:hover {
@@ -305,8 +305,8 @@
   border-radius: 0;
   background: transparent;
   color: inherit;
-  font-size: 12.5px;
-  line-height: 1.7;
+  font-size: 13px;
+  line-height: 1.54;
   white-space: pre;
 }
 .x-富文本 code {
@@ -351,7 +351,7 @@
   color: var(--x-字);
   font: inherit;
   font-size: 14px;
-  line-height: 1.65;
+  line-height: 1.5;
   overflow-y: hidden;
 }
 .x-输入框:focus {
@@ -378,7 +378,7 @@
   border-radius: 8px;
   background: transparent;
   color: var(--x-次);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .x-输入脚 .x-产物入口:hover {
   border-color: var(--x-线);
@@ -462,7 +462,7 @@
 .x-输入字数 {
   padding: 2px 2px 0;
   color: var(--x-弱);
-  font-size: 10.5px;
+  font-size: 11px;
   text-align: right;
 }
 .x-输入字数[data-超='是'] {
@@ -478,8 +478,8 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--x-危) 4%, var(--x-面));
   color: var(--x-字);
-  font-size: 11.5px;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.4;
 }
 .x-聊天错标 {
   flex: 0 0 16px !important;
@@ -491,7 +491,7 @@
   background: var(--x-危);
   color: #fff;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .x-聊天错文 {
   flex: 1;
@@ -506,7 +506,7 @@
   border-radius: 6px;
   background: var(--x-面);
   color: var(--x-次);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 .x-聊天错关 {
   flex: 0 0 22px !important;

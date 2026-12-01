@@ -53,7 +53,9 @@ export class 错误边界 extends React.Component<属性, 状态> {
             boxSizing: 'border-box',
             background: 深色 ? '#070b10' : '#f1f4f7',
             color: 深色 ? '#dcebf2' : '#16202b',
-            fontFamily: 'system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif'
+            fontFamily: '"SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", Roboto, sans-serif',
+            fontSize: 13,
+            lineHeight: 1.5385
           }}
         >
           <div
@@ -66,9 +68,9 @@ export class 错误边界 extends React.Component<属性, 状态> {
               boxShadow: 深色 ? '0 18px 50px rgba(0,0,0,.4)' : '0 18px 50px rgba(15, 23, 42, 0.08)'
             }}
           >
-            <div style={{ fontSize: 13, color: 深色 ? '#93a9b6' : '#526673', letterSpacing: 0.4 }}>神识 · 界面保护</div>
-            <h2 style={{ margin: '10px 0 8px', fontSize: 20, fontWeight: 650 }}>界面加载异常</h2>
-            <p style={{ margin: '0 0 18px', color: 深色 ? '#93a9b6' : '#526673', lineHeight: 1.7 }}>
+            <div style={{ fontSize: 13, lineHeight: '16px', color: 深色 ? '#93a9b6' : '#526673', letterSpacing: 0 }}>神识 · 界面保护</div>
+            <h2 style={{ margin: '10px 0 8px', fontSize: 20, lineHeight: 1.4, fontWeight: 600 }}>界面加载异常</h2>
+            <p style={{ margin: '0 0 18px', fontSize: 13, lineHeight: '20px', color: 深色 ? '#93a9b6' : '#526673' }}>
               某个面板在运行时抛出了错误，应用已拦截，没有让窗口变成空白。可以重新加载；若反复出现，请把下面的信息发给开发者。
             </p>
             <pre
@@ -78,8 +80,9 @@ export class 错误边界 extends React.Component<属性, 状态> {
                 borderRadius: 10,
                 background: 深色 ? '#16202b' : '#f6f9fb',
                 color: 深色 ? '#93a9b6' : '#526673',
+                fontFamily: '"JetBrains Mono", "SF Mono", Monaco, Consolas, monospace',
                 fontSize: 12,
-                lineHeight: 1.6,
+                lineHeight: 1.5,
                 maxHeight: 180,
                 overflow: 'auto',
                 whiteSpace: 'pre-wrap',
@@ -98,8 +101,9 @@ export class 错误边界 extends React.Component<属性, 状态> {
                   padding: '10px 18px',
                   background: 'var(--主色, #0e7f9a)',
                   color: 'var(--主色反, #fff)',
-                  fontSize: 14,
-                  fontWeight: 600,
+                  fontSize: 13,
+                  lineHeight: '20px',
+                  fontWeight: 500,
                   cursor: 'pointer'
                 }}
               >
