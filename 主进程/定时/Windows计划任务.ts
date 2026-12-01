@@ -163,13 +163,6 @@ export async function 同步全部后台任务(): Promise<{ ok: boolean; message
           : '全部定时任务已登记到 Windows 计划任务',
     失败
   }
-}
-
-/** 供诊断页使用的路径文案 */
-export function 后台任务名(id: string): string {
-  return 任务名(id)
-}
-
-export function 程序目录(): string {
+}export function 程序目录(): string {
   return path.dirname(程序路径())
 }

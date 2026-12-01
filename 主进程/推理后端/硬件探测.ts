@@ -216,8 +216,3 @@ export async function 探测硬件(_设置: { 本地引擎路径?: string; 运�
     探测中 = null
   }
 }
-
-export function 清空硬件缓存(): void {
-  缓存 = null
-}
-

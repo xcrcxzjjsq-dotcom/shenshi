@@ -93,20 +93,3 @@ export function 清理子工作区(目录: string): 清理结果 {
   fs.rmSync(目标, { recursive: true, force: true })
   return { 已删除: !fs.existsSync(目标), 删除文件数: 统计.文件数 }
 }
-
-/** 列出基目录下超过保留时长的子工作区，供启动时清理 */
-export function 扫描残留子工作区(基目录: string, 保留毫秒 = 24 * 60 * 60 * 1000): string[] {
-  if (!fs.existsSync(基目录)) return []
-  const 现在 = Date.now()
-  return fs
-    .readdirSync(基目录, { withFileTypes: true })
-    .filter((项) => 项.isDirectory())
-    .map((项) => path.join(基目录, 项.name))
-    .filter((目录) => {
-      try {
-        return 现在 - fs.statSync(目录).mtimeMs > 保留毫秒
-      } catch {
-        return false
-      }
-    })
-}

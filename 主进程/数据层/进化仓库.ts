@@ -49,10 +49,3 @@ export function 列出进化记录(限制 = 80): 进化记录[] {
     .all(限制) as 进化行[]
   return 行.map(映射)
 }
-
-export function 最近进化时间(): number {
-  const 行 = 获取数据库()
-    .prepare('SELECT created_at FROM 进化日志表 ORDER BY created_at DESC LIMIT 1')
-    .get() as { created_at: number } | undefined
-  return 行 ? 行.created_at : 0
-}

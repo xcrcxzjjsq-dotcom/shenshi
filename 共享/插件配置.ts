@@ -93,21 +93,3 @@ export function 解析外部插件文本(文本: string): 外部插件配置[] {
   if (结果.length === 0) throw new Error('插件条目缺少名称、启动命令或服务地址')
   return 结果
 }
-
-export function 序列化外部插件列表(列表: 外部插件配置[]): string {
-  return JSON.stringify(
-    {
-      servers: 列表.map((项) => ({
-        名称: 项.名称,
-        传输: 项.传输,
-        命令: 项.传输 === 'stdio' ? 项.命令 : '',
-        参数: 项.传输 === 'stdio' ? 项.参数 : [],
-        地址: 项.传输 === 'http' ? 项.地址 : '',
-        环境变量: 项.环境变量,
-        启用: 项.启用
-      }))
-    },
-    null,
-    2
-  )
-}

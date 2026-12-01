@@ -144,19 +144,7 @@ function 写缓存(键: string, 摘要: string): void {
     if (最旧) 摘要缓存.delete(最旧)
   }
   摘要缓存.set(键, { at: Date.now(), 摘要 })
-}
-
-export function 折叠缓存统计(): { 命中: number; 未命中: number; 条目: number } {
-  return { 命中: 缓存命中数, 未命中: 缓存未命中数, 条目: 摘要缓存.size }
-}
-
-export function 清空折叠缓存(): void {
-  摘要缓存.clear()
-  缓存命中数 = 0
-  缓存未命中数 = 0
-}
-
-/**
+}/**
  * 仅当总 token 超过预算的 72% 且用户轮数多于「保留轮数」时才折叠。
  * 摘要写入系统消息末尾，剩余最近轮次原样保留；未触发时原样返回。
  */

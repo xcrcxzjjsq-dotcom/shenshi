@@ -509,8 +509,3 @@ export function 复制数据根到(新目录: string, 排除目录: string[] = [
     }
   }
 }
-
-/** 重新解析根目录（仅在测试或切换后使用） */
-export function 清除数据根缓存(): void {
-  缓存根目录 = ''
-}

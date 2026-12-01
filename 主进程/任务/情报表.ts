@@ -77,16 +77,7 @@ export function 列出情报(上限 = 24): 炼神情报[] {
     )
     .all(Math.max(1, Math.min(80, 上限))) as Array<Record<string, unknown>>
   return 行.map(映射)
-}
-
-export function 取情报(id: string): 炼神情报 | null {
-  const 行 = 连接().prepare('SELECT * FROM 炼神情报表 WHERE id = ?').get(String(id || '')) as
-    | Record<string, unknown>
-    | undefined
-  return 行 ? 映射(行) : null
-}
-
-export function 标记情报已用(id: string): void {
+}export function 标记情报已用(id: string): void {
   连接().prepare("UPDATE 炼神情报表 SET status = '已用' WHERE id = ?").run(id)
 }
 

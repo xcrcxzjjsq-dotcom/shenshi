@@ -11,8 +11,6 @@ import { 取快照 } from '../引擎/工作区快照'
 import { 拓扑排序 } from './任务图'
 import type { 智能体子任务 } from '../../共享/多智能体'
 
-export const 合并备份目录名 = '合并备份'
-
 /** 副本刚创建时的哈希清单；合并时拿它和「现在」比，才知道子 Agent 到底改了哪些文件 */
 export type 分支基线 = Record<string, string>
 

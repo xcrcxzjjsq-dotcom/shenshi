@@ -67,19 +67,7 @@ async function 取解析器(): Promise<Parser> {
     return 解析器
   })()
   return 解析器承诺
-}
-
-/** 暖机：提前把 wasm 加载好，避免第一次点仓库图卡 300ms */
-export async function 预热符号表(): Promise<{ ok: boolean; 错误?: string }> {
-  try {
-    await 取解析器()
-    return { ok: true }
-  } catch (错误) {
-    return { ok: false, 错误: 错误 instanceof 符号表错误 ? 错误.message : '语法解析器初始化失败，请检查安装包里的「语法」目录' }
-  }
-}
-
-function 去引号(文本: string): string {
+}function 去引号(文本: string): string {
   const 值 = String(文本 || '').trim()
   if ((值.startsWith("'") && 值.endsWith("'")) || (值.startsWith('"') && 值.endsWith('"')) || (值.startsWith('`') && 值.endsWith('`'))) {
     return 值.slice(1, -1)

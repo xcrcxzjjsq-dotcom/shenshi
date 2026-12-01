@@ -116,9 +116,3 @@ export function 记录跟进反馈(输入: 推荐反馈输入): { ok: boolean; �
 export function 读取推荐统计(): 推荐统计 {
   return 计算推荐统计(读取())
 }
-
-export function 清空推荐反馈(): 推荐统计 {
-  缓存 = []
-  写入([])
-  return 计算推荐统计([])
-}

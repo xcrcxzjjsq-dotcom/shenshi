@@ -10,15 +10,7 @@ const 透明窗口集 = new WeakSet<BrowserWindow>()
 /** 主窗口用 CSS 圆角裁切透明窗体，切换主题时不能把底色改回不透明，否则圆角外会露出白块 */
 export function 标记透明窗口(窗口: BrowserWindow): void {
   透明窗口集.add(窗口)
-}
-
-export function 标题栏配色(深色: boolean): { color: string; symbolColor: string } {
-  return 深色
-    ? { color: 深色窗口底, symbolColor: '#e7edf7' }
-    : { color: 浅色窗口底, symbolColor: '#253247' }
-}
-
-/** 标题栏按钮由界面自绘，窗口只保留系统底色；不要让系统再画出第二套原生按钮 */
+}/** 标题栏按钮由界面自绘，窗口只保留系统底色；不要让系统再画出第二套原生按钮 */
 export function 应用标题栏主题(窗口: BrowserWindow, 深色: boolean): void {
   if (窗口.isDestroyed()) return
   if (透明窗口集.has(窗口)) return

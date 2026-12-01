@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { app, safeStorage } from 'electron'
 import { 数据根目录, 数据子目录 } from './数据根'
-import { 分类库列表, 分类库文件, type 分类库定义 } from './分类库'
+import { 分类库列表, 分类库文件 } from './分类库'
 
 /** better-sqlite3 的连接类型 */
 export type 数据库连接 = import('better-sqlite3').Database
@@ -1051,9 +1051,4 @@ export function 落盘全部数据库(): Array<{ busy?: number; log?: number; ch
     )
   }
   return 结果
-}
-
-/** 分类库定义在运行时的路径；给诊断和备份显示用 */
-export function 分类库文件清单(): Array<{ 定义: 分类库定义; 路径: string }> {
-  return 分类库列表.map((定义) => ({ 定义, 路径: 分类库文件(定义) }))
 }

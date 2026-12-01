@@ -232,17 +232,7 @@ export function 搜索连接器条目(关键词: string, 限制 = 8): Array<连�
     ...项,
     连接器名称: 名称表.get(项.连接器id) || '已删除的连接器'
   }))
-}
-
-export function 连接器状态文本(): string {
-  const 列表 = 列出连接器()
-  if (列表.length === 0) return '还没有连接器'
-  return 列表
-    .map((项) => `${项.名称}（${项.类型}，${项.启用 ? '启用' : '停用'}，${项.条目数} 条）`)
-    .join('；')
-}
-
-function 超时请求(地址: string, 选项: RequestInit = {}, 超时 = 拉取超时ms): Promise<Response> {
+}function 超时请求(地址: string, 选项: RequestInit = {}, 超时 = 拉取超时ms): Promise<Response> {
   const 控制器 = new AbortController()
   const 计时 = setTimeout(() => 控制器.abort(), 超时)
   return fetch(地址, { ...选项, signal: 控制器.signal }).finally(() => clearTimeout(计时))

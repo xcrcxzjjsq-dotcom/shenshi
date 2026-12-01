@@ -7,7 +7,6 @@ import { 读取模型库 } from '../数据层/模型配置仓库'
 import { 流式对话, type 消息负载 } from '../模型/客户端'
 import { 读取并发统计, 清空队列, 设置队列配置, 提交, 记录首token样本, 队列已满错误 } from './并发'
 import { MCP工具定义, MCP调用工具 } from './MCP'
-import { 读取后端状态 } from './后端'
 import { 组装设置 } from './模型解析'
 import { 处理Responses } from './Responses'
 import { 处理Messages } from './Messages'
@@ -370,8 +369,3 @@ export async function 实测一次(设置: 应用设置): Promise<{ 首token毫�
   if (首token毫秒) 记录首token样本(首token毫秒, 正文.length / 秒)
   return { 首token毫秒, 输出字符数: 正文.length, 吞吐字符每秒: Math.round((正文.length / 秒) * 100) / 100, 文本: 正文.slice(0, 200) }
 }
-
-export async function 后端摘要(): Promise<ReturnType<typeof 读取后端状态>> {
-  return 读取后端状态(读取设置())
-}
-

@@ -9,10 +9,6 @@ import { 建立符号索引, 查找符号引用, 映射测试文件, type 符号
 const 缓存有效期 = 60_000
 let 缓存: { 根: string; 索引: 符号索引; 时间: number } | null = null
 
-export function 清符号缓存(): void {
-  缓存 = null
-}
-
 export async function 取符号索引(选项: { 强制?: boolean; 上限?: number } = {}): Promise<符号索引> {
   const 概览 = 读取编码概览()
   if (!概览.根目录) {

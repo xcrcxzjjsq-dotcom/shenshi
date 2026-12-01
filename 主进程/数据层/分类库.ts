@@ -23,10 +23,3 @@ export const 分类库列表: 分类库定义[] = [
 export function 分类库文件(定义: 分类库定义): string {
   return path.join(数据子目录(...定义.目录), 定义.文件)
 }
-
-/** 按中文键取定义，避免调用方散落别名 */
-export function 取分类库(键: 分类库键): 分类库定义 {
-  const 定义 = 分类库列表.find((项) => 项.键 === 键)
-  if (!定义) throw new Error(`未知分类库：${键}`)
-  return 定义
-}
