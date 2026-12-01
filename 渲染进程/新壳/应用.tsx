@@ -4,7 +4,7 @@
  * 一级面：对话、成长、编码、悬赏；技能与插件在对话工具里调用，
  * 设置统一在主窗口右侧抽屉打开，浏览器从左侧栏直接打开；旧「能力」抽屉不再对外提供入口。
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
+import { isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { 桥 } from '../接口/桥接'
@@ -35,6 +35,7 @@ import type {
 import type { 悬赏单, 编排运行, 修为档案 } from '../../共享/编排'
 import { 模型快速选择 } from './模型配置'
 import './新壳.css'
+import './新壳-对话输入.css'
 import { 画布 } from './画布'
 import { 编码面 } from './编码'
 import { 工作台面, type 任务页 } from './工作台'
@@ -63,6 +64,8 @@ const 本地键 = {
 
 const 导航全部 = ['对话', '工作台', '能力', '知识', '编码', '浏览器']
 const 导航可隐藏 = ['知识', '编码', '浏览器']
+const 最大输入字数 = 20000
+const 最大附件数 = 10
 const 导航显示名: Record<string, string> = {
   对话: '会话',
   工作台: '运行',
@@ -208,6 +211,49 @@ function 字节大小(字节: number): string {
   return `${(值 / 1024 / 1024).toFixed(1)} MB`
 }
 
+function 消息时刻(时间?: number | null): string {
+  if (!时间) return ''
+  const 日 = new Date(时间)
+  if (Number.isNaN(日.getTime())) return ''
+  return `${String(日.getHours()).padStart(2, '0')}:${String(日.getMinutes()).padStart(2, '0')}`
+}
+
+/** 代码块：保留语言标签与一键复制，长代码只在块内横向滚动。 */
+function 代码块(属性: { children?: ReactNode }) {
+  const [已复制, 设已复制] = useState(false)
+  const 子 = 属性.children
+  let 原文 = ''
+  let 语言 = ''
+  if (isValidElement<{ children?: ReactNode; className?: string }>(子)) {
+    原文 = String(子.props.children ?? '').replace(/\n$/, '')
+    语言 = String(子.props.className || '').replace(/^language-/, '')
+  }
+  const 复制 = async () => {
+    if (!原文) return
+    const 成 = await 复制到剪贴板(原文)
+    if (!成) return
+    设已复制(true)
+    window.setTimeout(() => 设已复制(false), 1600)
+  }
+  return (
+    <div className="x-码块">
+      <div className="x-码头">
+        <span className="x-码语言">{语言 || '代码'}</span>
+        <button type="button" className="x-码复制" onClick={() => void 复制()} aria-label="复制代码块">
+          {已复制 ? '已复制' : '复制'}
+        </button>
+      </div>
+      <pre>{子}</pre>
+    </div>
+  )
+}
+
+/** 流式输出时代码围栏可能还没闭合，显示前临时补齐，避免半截代码闪成普通文本。 */
+function 补齐流式围栏(文本: string): string {
+  const 围栏数 = (文本.match(/```/g) || []).length
+  return 围栏数 % 2 === 1 ? `${文本}\n\`\`\`` : 文本
+}
+
 /** 助手正文按 Markdown 渲染；用户原文保持纯文本，避免把用户输入当格式解析。 */
 function 富文本(属性: { 文本: string }) {
   return (
@@ -219,7 +265,8 @@ function 富文本(属性: { 文本: string }) {
             <a href={href} target="_blank" rel="noreferrer">
               {children}
             </a>
-          )
+          ),
+          pre: ({ children }) => <代码块>{children}</代码块>
         }}
       >
         {属性.文本}
@@ -316,6 +363,10 @@ function 对话面(属性: {
   const 任务待刷新 = useRef(false)
   const 批量前展开 = useRef(false)
   const 输入引用 = useRef<HTMLTextAreaElement | null>(null)
+  const 历史游标 = useRef(-1)
+  const 历史底稿 = useRef('')
+  const [拖拽中, 设拖拽中] = useState(false)
+  const [输入焦点, 设输入焦点] = useState(false)
   const [模型库, 设模型库] = useState<模型库概览 | null>(null)
   const 确认队列 = useRef<确认请求[]>([])
   const 底 = useRef<HTMLDivElement | null>(null)
@@ -340,6 +391,8 @@ function 对话面(属性: {
   useEffect(() => {
     当前引用.current = 当前
     属性.on当前会话?.(当前)
+    历史游标.current = -1
+    历史底稿.current = ''
     if (!当前) {
       设已载会话('')
       return
@@ -356,12 +409,14 @@ function 对话面(属性: {
     任务已打开.current = ''
   }, [当前])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const 框 = 输入引用.current
     if (!框) return
     框.style.height = 'auto'
-    框.style.height = `${Math.min(180, Math.max(38, 框.scrollHeight))}px`
-  }, [草稿])
+    const 目标 = Math.min(200, Math.max(44, 框.scrollHeight))
+    框.style.height = `${目标}px`
+    框.style.overflowY = 框.scrollHeight > 200 ? 'auto' : 'hidden'
+  }, [草稿, 当前])
 
   useEffect(() => {
     const 处理宽度 = () => {
@@ -1284,6 +1339,7 @@ function 对话面(属性: {
 
 
   const 写草稿 = (值: string | ((旧: string) => string)) => {
+    历史游标.current = -1
     if (typeof 值 === 'function') {
       设草稿((旧) => {
         const 新 = 值(旧)
@@ -1333,8 +1389,14 @@ function 对话面(属性: {
 
   const 追加附件 = (列表: 附件内容[]) => {
     if (!列表.length) return
-    设附件们((旧) => [...旧, ...列表].slice(0, 10))
-    设聊天错误('')
+    const 剩余 = Math.max(0, 最大附件数 - 附件们.length)
+    if (列表.length > 剩余) {
+      设聊天错误(`最多添加 ${最大附件数} 个附件，多出的 ${列表.length - 剩余} 个未加入`)
+    } else {
+      设聊天错误('')
+    }
+    if (剩余 <= 0) return
+    设附件们((旧) => [...旧, ...列表.slice(0, 剩余)])
   }
 
   const 选择附件 = async () => {
@@ -1350,7 +1412,7 @@ function 对话面(属性: {
     if (!文件们.length) return
     try {
       const 结果: 附件内容[] = []
-      for (const 文件 of 文件们.slice(0, 10)) {
+      for (const 文件 of 文件们) {
         const 数据 = new Uint8Array(await 文件.arrayBuffer())
         结果.push(await 桥.系统.解析拖拽附件(文件.name, 数据))
       }
@@ -1379,6 +1441,10 @@ function 对话面(属性: {
     const 本轮附件 = 传入?.附件 ?? 附件们
     const 本轮团队 = 传入?.团队id ?? 召集团队
     if (!文本 && !本轮附件.length) return
+    if ((传入?.文本 ?? 草稿).length > 最大输入字数) {
+      设聊天错误(`输入内容超过 ${最大输入字数} 字，请精简后再发送`)
+      return
+    }
     let 会话id = 传入?.会话id ?? 当前
     if (忙) {
       if (跟进方式 === '队列' && !传入 && 会话id) {
@@ -1491,12 +1557,104 @@ function 对话面(属性: {
     }
   }
 
+  const 插入换行 = (框: HTMLTextAreaElement) => {
+    const 起 = 框.selectionStart
+    const 止 = 框.selectionEnd
+    const 新值 = `${草稿.slice(0, 起)}\n${草稿.slice(止)}`
+    写草稿(新值)
+    window.requestAnimationFrame(() => {
+      const 新框 = 输入引用.current
+      if (!新框) return
+      新框.focus()
+      新框.setSelectionRange(起 + 1, 起 + 1)
+    })
+  }
+
+  const 输入按键 = (事件: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    const 原生 = 事件.nativeEvent as globalThis.KeyboardEvent & { isComposing?: boolean; keyCode?: number }
+    if (原生.isComposing || 原生.keyCode === 229) return
+    const 框 = 事件.currentTarget
+
+    if (事件.key === 'Enter') {
+      if (事件.shiftKey) return
+      if (事件.altKey) {
+        事件.preventDefault()
+        插入换行(框)
+        return
+      }
+      if (事件.ctrlKey || 事件.metaKey) return
+      事件.preventDefault()
+      void 发送()
+      return
+    }
+
+    if (事件.key.toLowerCase() === 'j' && (事件.ctrlKey || 事件.metaKey) && !事件.shiftKey) {
+      事件.preventDefault()
+      插入换行(框)
+      return
+    }
+
+    if (事件.key === 'Tab' && 忙 && 跟进方式 === '队列' && 草稿.trim()) {
+      事件.preventDefault()
+      void 发送()
+      return
+    }
+
+    if (事件.shiftKey || 事件.altKey || 事件.ctrlKey || 事件.metaKey) return
+    if (框.selectionStart !== 框.selectionEnd) return
+
+    if (事件.key === 'ArrowUp' && 框.selectionStart === 0 && 用户历史.length) {
+      事件.preventDefault()
+      if (历史游标.current < 0) {
+        历史底稿.current = 草稿
+        历史游标.current = 0
+      } else {
+        历史游标.current = Math.min(用户历史.length - 1, 历史游标.current + 1)
+      }
+      const 序号 = 历史游标.current
+      写草稿(用户历史[序号])
+      历史游标.current = 序号
+      window.requestAnimationFrame(() => {
+        输入引用.current?.setSelectionRange(0, 0)
+      })
+      return
+    }
+
+    if (事件.key === 'ArrowDown' && 历史游标.current >= 0) {
+      事件.preventDefault()
+      if (历史游标.current === 0) {
+        历史游标.current = -1
+        写草稿(历史底稿.current)
+        window.requestAnimationFrame(() => {
+          const 新框 = 输入引用.current
+          新框?.setSelectionRange(新框.value.length, 新框.value.length)
+        })
+        return
+      }
+      历史游标.current -= 1
+      const 序号 = 历史游标.current
+      写草稿(用户历史[序号] || '')
+      历史游标.current = 序号
+      window.requestAnimationFrame(() => {
+        const 新框 = 输入引用.current
+        新框?.setSelectionRange(新框.value.length, 新框.value.length)
+      })
+    }
+  }
+
   const 全选任务 = 过滤会话.length > 0 && 过滤会话.every((项) => 选中任务.has(项.id))
   const 菜单任务 = 任务菜单 ? 会话列表.find((项) => 项.id === 任务菜单.id) || null : null
   const 归档显示 = 归档会话
   const 当前会话项 = 会话列表.find((项) => 项.id === 当前)
   const 当前标题 = 当前会话项?.title || (当前 ? '当前任务' : '新任务')
   const 当前上下文 = 任务步?.goal || 当前会话项?.preview || '输入一句话开始，结果会进右侧抽屉'
+  const 用户历史 = useMemo(
+    () => 消息们.filter((项) => 项.role === 'user').map((项) => String(项.content || '').trim()).filter(Boolean).reverse(),
+    [消息们, 当前]
+  )
+  const 输入字数 = 草稿.length
+  const 输入可发 = Boolean(草稿.trim() || 附件们.length) && 输入字数 <= 最大输入字数
+  const 载入会话中 = Boolean(当前) && 已载会话 !== 当前
 
   return (
     <div className="x-对话" data-会话栏={会话栏显示 ? '开' : '收'}>
@@ -1885,9 +2043,21 @@ function 对话面(属性: {
             </div>
           ) : (
             <div className="x-消息列">
+              {载入会话中 ? (
+                <div className="x-会话载入" role="status" aria-live="polite">
+                  正在载入会话…
+                </div>
+              ) : null}
               {渲染项们.map((项) =>
                 项.类型 === '消息' ? (
                   <div key={项.id} className="x-消息" data-角色={项.消息.role === 'user' ? 'user' : 'assistant'}>
+                    {项.消息.role !== 'user' ? (
+                      <div className="x-消息签">
+                        <span className="x-消息徽" aria-hidden="true">识</span>
+                        <span className="x-消息名">神识</span>
+                        <time className="x-消息时">{消息时刻(项.消息.createdAt)}</time>
+                      </div>
+                    ) : null}
                     {项.消息.reasoning ? <div className="x-思考行">{项.消息.reasoning.slice(0, 400)}</div> : null}
                     {项.消息.content ? (
                       <div className="x-气泡">
@@ -1897,39 +2067,41 @@ function 对话面(属性: {
                           <span className="x-用户原文">{项.消息.content}</span>
                         )}
                         {项.消息.role === 'assistant' ? (
-                          <button
-                            type="button"
-                            className="x-气泡朗读"
-                            title={朗读中 ? '停止当前朗读' : '用本机系统语音朗读这条回复'}
-                            onClick={() => {
-                              if (朗读中) 停止朗读()
-                              else void 朗读文本(String(项.消息.content || ''))
-                            }}
-                          >
-                            {朗读中 ? '停止朗读' : '朗读'}
-                          </button>
-                        ) : null}
-                        {项.消息.role === 'assistant' ? (
-                          <button
-                            type="button"
-                            className="x-气泡复制"
-                            title="复制这条回复的正文"
-                            onClick={() => void 复制消息(项.id, String(项.消息.content || ''))}
-                          >
-                            {复制了 === 项.id ? '已复制' : '复制'}
-                          </button>
-                        ) : null}
-                        {项.消息.role === 'assistant' && String(项.消息.content).includes('4100') ? (
-                          <button
-                            type="button"
-                            className="x-气泡配置"
-                            onClick={() => 属性.on去设置模型(模型库?.当前模型id)}
-                          >
-                            前往配置
-                          </button>
+                          <div className="x-气泡脚">
+                            <button
+                              type="button"
+                              className="x-气泡朗读"
+                              title={朗读中 ? '停止当前朗读' : '用本机系统语音朗读这条回复'}
+                              onClick={() => {
+                                if (朗读中) 停止朗读()
+                                else void 朗读文本(String(项.消息.content || ''))
+                              }}
+                            >
+                              {朗读中 ? '停止朗读' : '朗读'}
+                            </button>
+                            <button
+                              type="button"
+                              className="x-气泡复制"
+                              title="复制这条回复的正文"
+                              onClick={() => void 复制消息(项.id, String(项.消息.content || ''))}
+                            >
+                              {复制了 === 项.id ? '已复制' : '复制'}
+                            </button>
+                            {String(项.消息.content).includes('4100') ? (
+                              <button
+                                type="button"
+                                className="x-气泡配置"
+                                onClick={() => 属性.on去设置模型(模型库?.当前模型id)}
+                              >
+                                前往配置
+                              </button>
+                            ) : null}
+                            <span className="x-气泡时刻">{消息时刻(项.消息.createdAt)}</span>
+                          </div>
                         ) : null}
                       </div>
                     ) : null}
+                    {项.消息.role === 'user' ? <time className="x-用户时刻">{消息时刻(项.消息.createdAt)}</time> : null}
                   </div>
                 ) : (
                   <div key={项.id} className="x-工具组">
@@ -2007,9 +2179,26 @@ function 对话面(属性: {
                   ))}
                 </div>
               ) : null}
+              {忙 && !流.文本 ? (
+                <div className="x-消息" data-角色="assistant" data-思考="是">
+                  <div className="x-消息签">
+                    <span className="x-消息徽" aria-hidden="true">识</span>
+                    <span className="x-消息名">神识</span>
+                    <span className="x-流态" role="status">正在思考</span>
+                    <span className="x-流点" aria-hidden="true" />
+                  </div>
+                  <div className="x-思考占位">正在准备回复…</div>
+                </div>
+              ) : null}
               {流.文本 ? (
-                <div className="x-消息" data-角色="assistant">
-                  <div className="x-气泡"><富文本 文本={流.文本} /></div>
+                <div className="x-消息" data-角色="assistant" data-流="是">
+                  <div className="x-消息签">
+                    <span className="x-消息徽" aria-hidden="true">识</span>
+                    <span className="x-消息名">神识</span>
+                    <span className="x-流态" role="status">正在生成</span>
+                    <span className="x-流点" aria-hidden="true" />
+                  </div>
+                  <div className="x-气泡"><富文本 文本={补齐流式围栏(流.文本)} /></div>
                 </div>
               ) : null}
             </div>
@@ -2198,11 +2387,23 @@ function 对话面(属性: {
           <div
             className="x-输入卡"
             data-高级={高级开 ? '开' : '合'}
+            data-焦点={输入焦点 ? '是' : '否'}
+            data-拖拽={拖拽中 ? '是' : '否'}
+            onDragEnter={(事件) => {
+              if (Array.from(事件.dataTransfer?.types || []).includes('Files')) 设拖拽中(true)
+            }}
             onDragOver={(事件) => {
               事件.preventDefault()
               事件.dataTransfer.dropEffect = 'copy'
             }}
-            onDrop={(事件) => void 拖入附件(事件)}
+            onDragLeave={(事件) => {
+              const 下个 = 事件.relatedTarget as Node | null
+              if (!下个 || !事件.currentTarget.contains(下个)) 设拖拽中(false)
+            }}
+            onDrop={(事件) => {
+              设拖拽中(false)
+              void 拖入附件(事件)
+            }}
           >
             {附件们.length ? (
               <div className="x-附件行">
@@ -2226,17 +2427,33 @@ function 对话面(属性: {
               className="x-输入框"
               ref={输入引用}
               rows={1}
-              placeholder="输入要交给神识的任务，可拖入或粘贴文件；回车发送"
+              aria-label="输入任务"
+              aria-describedby={输入字数 > 1000 ? 'x-输入字数' : undefined}
+              placeholder="描述你的任务…"
               value={草稿}
-              onChange={(事件) => 写草稿(事件.target.value)}
-              onPaste={(事件) => void 粘贴附件(事件)}
-              onKeyDown={(事件) => {
-                if (事件.key === 'Enter' && !事件.shiftKey) {
-                  事件.preventDefault()
-                  void 发送()
-                }
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(事件) => {
+                历史游标.current = -1
+                写草稿(事件.target.value)
               }}
+              onPaste={(事件) => void 粘贴附件(事件)}
+              onFocus={() => 设输入焦点(true)}
+              onBlur={() => 设输入焦点(false)}
+              onKeyDown={输入按键}
             />
+            {输入字数 > 1000 ? (
+              <div className="x-输入字数" id="x-输入字数" data-超={输入字数 > 最大输入字数 ? '是' : '否'}>
+                {输入字数 > 最大输入字数
+                  ? `超出 ${输入字数 - 最大输入字数} 字，请精简后发送`
+                  : `${输入字数.toLocaleString()} / ${最大输入字数.toLocaleString()}`}
+              </div>
+            ) : null}
+            {拖拽中 ? (
+              <div className="x-拖入盖" aria-hidden="true">
+                <span className="x-拖入框">松开以添加附件</span>
+              </div>
+            ) : null}
             {队列数 > 0 ? (
               <div className="x-语音行">
                 <span className="x-小字">已加入发送队列：{队列数} 条；本轮结束后会依次发送。</span>
@@ -2285,25 +2502,36 @@ function 对话面(属性: {
               </div>
             ) : null}
             <div className="x-输入脚">
+              <button type="button" className="x-产物入口" title="添加文件、图片或文档" onClick={() => void 选择附件()}>
+                <span aria-hidden="true">＋</span> 附件
+              </button>
+              <button
+                type="button"
+                className="x-产物入口 x-引用入口"
+                title="引用技能、连接器或专家团能力"
+                aria-expanded={能力开}
+                onClick={() => 设能力开((旧) => !旧)}
+              >
+                @ 引用
+              </button>
+              <button
+                type="button"
+                className="x-产物入口 x-更多入口"
+                aria-expanded={高级开}
+                title="专家团与更多发送选项"
+                onClick={() => 设高级开((旧) => !旧)}
+              >
+                更多 {高级开 ? '▴' : '▾'}
+              </button>
+              <span className="x-小字 x-快捷键">
+                {忙 ? 'Tab 加入队列 · Shift+Enter 换行' : 'Enter 发送 · Shift+Enter 换行'}
+              </span>
               <模型快速选择
                 模型列表={模型库?.模型列表 || []}
                 当前模型id={模型库?.当前模型id || ''}
                 on选择={(id) => void 切换模型(id)}
                 on去配置={属性.on去设置模型}
               />
-              <button type="button" className="x-产物入口" onClick={() => void 选择附件()}>
-                + 附件
-              </button>
-              <button
-                type="button"
-                className="x-产物入口 x-更多入口"
-                aria-expanded={高级开}
-                title="专家团与能力引用"
-                onClick={() => 设高级开((旧) => !旧)}
-              >
-                更多 {高级开 ? '▴' : '▾'}
-              </button>
-              <span className="x-小字 x-快捷键">Shift + 回车换行</span>
               <div className="x-语音组">
                 <button
                   type="button"
@@ -2378,11 +2606,18 @@ function 对话面(属性: {
                 ) : null}
               </div>
               {忙 ? (
-                <button type="button" className="x-按钮" onClick={() => void 停止()}>
+                <button type="button" className="x-按钮 x-停止生成" onClick={() => void 停止()}>
                   停止
                 </button>
               ) : (
-                <button type="button" className="x-发送" disabled={!草稿.trim() && !附件们.length} onClick={() => void 发送()}>
+                <button
+                  type="button"
+                  className="x-发送"
+                  aria-label="发送消息"
+                  title={输入字数 > 最大输入字数 ? `超过 ${最大输入字数} 字，无法发送` : '发送消息'}
+                  disabled={!输入可发}
+                  onClick={() => void 发送()}
+                >
                   ↑
                 </button>
               )}

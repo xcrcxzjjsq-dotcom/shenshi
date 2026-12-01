@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { 新壳应用 } from './新壳/应用'
 import { 错误边界 } from './组件/错误边界'
 import './新壳/新壳.css'
+import './新壳/新壳-对话输入.css'
 
 const 容器 = document.getElementById('root')
 
