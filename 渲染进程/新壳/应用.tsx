@@ -265,6 +265,7 @@ function 对话面(属性: {
   const 任务已打开 = useRef('')
   const 待看新任务 = useRef(false)
   const 跟随底 = useRef(true)
+  const 恢复锁 = useRef(false)
   const 待恢复滚动 = useRef<number | null>(null)
   const 滚动保存器 = useRef<number | null>(null)
   const [任务展开, 设任务展开] = useState(false)
@@ -328,6 +329,7 @@ function 对话面(属性: {
     const 存滚动 = 读本地(`${本地键.滚动}${当前}`)
     待恢复滚动.current = 存滚动 ? Number(存滚动) : null
     跟随底.current = !存滚动
+    恢复锁.current = false
     待看新任务.current = false
     任务已打开.current = ''
   }, [当前])
@@ -958,11 +960,24 @@ function 对话面(属性: {
     const 待恢复 = 待恢复滚动.current
     if (待恢复 !== null) {
       待恢复滚动.current = null
+      恢复锁.current = true
       window.requestAnimationFrame(() => {
-        if (底.current === 体) 体.scrollTop = Math.min(待恢复, 体.scrollHeight)
+        window.requestAnimationFrame(() => {
+          if (底.current !== 体) {
+            恢复锁.current = false
+            return
+          }
+          const 最大 = Math.max(1, 体.scrollHeight - 体.clientHeight)
+          体.scrollTop = Math.min(待恢复, 最大)
+          window.requestAnimationFrame(() => {
+            if (底.current === 体) 跟随底.current = 体.scrollTop >= 最大 - 80
+            恢复锁.current = false
+          })
+        })
       })
       return
     }
+    if (恢复锁.current) return
     if (!跟随底.current) return
     if (消息们.length === 0 && !流.文本 && 流.推理.length === 0 && 工具记录.length === 0) {
       体.scrollTop = 0
@@ -1590,6 +1605,7 @@ function 对话面(属性: {
           onScroll={(事件) => {
             const 体 = 事件.currentTarget
             const 范围 = Math.max(1, 体.scrollHeight - 体.clientHeight)
+            if (恢复锁.current) return
             跟随底.current = 体.scrollTop >= 范围 - 80
             document.documentElement.style.setProperty('--x-滚动', (体.scrollTop / 范围).toFixed(3))
             if (当前) {
