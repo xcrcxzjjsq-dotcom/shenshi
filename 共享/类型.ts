@@ -25,6 +25,9 @@ import type {
 } from './接入向导'
 import type { 符号索引, 符号引用结果, 测试映射结果 } from './符号图'
 import type { 智能体事件, 智能体权限决策记录, 智能体检查点, 智能体调用树节点 } from './智能体'
+import type { 交互解析结果 } from './交互协议'
+import type { 跟进推荐结果, 推荐反馈输入, 推荐统计 } from './跟进推荐'
+import type { 提示词增强结果 } from './提示词增强'
 
 /** 模型返回的一次工具调用请求 */
 export interface 工具调用请求 {
@@ -1953,6 +1956,8 @@ export interface 用量快照 {
 
 export type 聊天事件 =
   | { type: '开始'; conversationId: string; messageId: string }
+  /** 用户消息已落库；所有窗口据此追加或替换本地占位，保证多窗口立即一致 */
+  | { type: '用户消息'; conversationId: string; 消息: 消息 }
   | { type: '增量'; conversationId: string; messageId: string; text: string }
   | { type: '思考'; conversationId: string; messageId: string; text: string }
   | { type: '状态'; conversationId: string; text: string }
@@ -2777,6 +2782,20 @@ export interface 任务保存产物结果 {
   message: string
 }
 
+/** 任务终态广播；系统通知被关闭时仍可用于界面内提示，但 systemNotification 为 false。 */
+export interface 任务状态事件 {
+  runId: string
+  会话标题: string
+  目标: string
+  状态: string
+  状态文案: string
+  摘要: string
+  分类: '信息' | '紧急'
+  通知键: string
+  时间: number
+  系统通知: boolean
+}
+
 export interface 小M接口 {
   设置: {
     读取(): Promise<应用设置>
@@ -2823,6 +2842,32 @@ export interface 小M接口 {
   }
   消息: {
     列表(会话id: string): Promise<消息[]>
+  }
+  /** 解析助手正文中的主提问、轮播和动态 UI；主进程与界面使用同一套校验。 */
+  交互: {
+    解析(文本: string): Promise<交互解析结果>
+    /** 用户在交互卡片上主动点击复制；与智能体沙盒剪贴板权限隔离。 */
+    复制文本(文本: string): Promise<void>
+  }
+  /** 基于最近对话与任务状态的本地跟进推荐；反馈只落动作与短标题。 */
+  跟进推荐: {
+    获取(会话id: string, 刷新轮次?: number): Promise<跟进推荐结果>
+    反馈(输入: 推荐反馈输入): Promise<{ ok: boolean; 统计: 推荐统计; message: string }>
+    统计(): Promise<推荐统计>
+  }
+  /** 本机提示词增强，不联网。 */
+  提示词: {
+    增强(文本: string): Promise<提示词增强结果>
+  }
+  /** 独立对话浮窗；同一时间只保留一个，关闭默认隐藏并保留对话。 */
+  浮窗: {
+    打开(会话id: string): Promise<{ ok: boolean; message: string; 会话id: string }>
+    切换(会话id: string): Promise<{ ok: boolean; message: string }>
+    关闭(): Promise<{ ok: boolean; message: string }>
+    最小化(): Promise<{ ok: boolean; message: string }>
+    置顶(值: boolean): Promise<{ ok: boolean; 置顶: boolean; message: string }>
+    状态(): Promise<{ 打开: boolean; 会话id: string; 置顶: boolean }>
+    打开主窗口(): Promise<{ ok: boolean; message: string }>
   }
   聊天: {
     发送(请求: 发送请求): Promise<发送结果>
@@ -3318,6 +3363,8 @@ export interface 小M接口 {
     会话更新(回调: (数据: { conversationId: string }) => void): () => void
     对话队列(回调: (状态: 对话队列状态) => void): () => void
     炼神(回调: (数据: { 新发布: number }) => void): () => void
+    /** 任务成功/失败/停止/中断的终态事件，同一任务同一终态只触发一次 */
+    任务状态(回调: (数据: 任务状态事件) => void): () => void
     /** 专家团运行记录落盘后广播；团队 id 与本轮记录 id，用于设置页实时刷新 */
     专家团记录(回调: (数据: { 团队id: string; 记录id: string }) => void): () => void
     /** 后台连接器同步完成；设置页据此更新列表和当前条目，不必手动刷新 */

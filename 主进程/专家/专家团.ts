@@ -555,7 +555,7 @@ export async function 运行专家团(
 
   const 推一位 = (项: 单专家结果, 团队名: string) => {
     参与者.push(转成记录(项))
-    广播(频道.聊天, {
+    广播全部(频道.聊天, {
       type: '专家团',
       conversationId,
       阶段: 项.角色 === '团长' ? '团长' : '成员',
@@ -569,7 +569,7 @@ export async function 运行专家团(
   }
 
   try {
-    广播(频道.聊天, {
+    广播全部(频道.聊天, {
       type: '专家团',
       conversationId,
       阶段: '开始',
@@ -683,7 +683,7 @@ export async function 运行专家团(
       参与者.length === 0 ? '失败' : 失败参与者 === 参与者.length ? '失败' : 失败参与者 ? '部分失败' : '完成'
     记录状态 = 状态
     结束说明 = `已收齐 ${成功成员.length} 位成员意见${团长 ? (团长成功 ? '和团长汇总' : '，团长汇总失败') : ''}${失败参与者 ? `；${失败参与者} 条失败记录` : ''}`
-    广播(频道.聊天, {
+    广播全部(频道.聊天, {
       type: '专家团',
       conversationId,
       阶段: '完成',
@@ -701,7 +701,7 @@ export async function 运行专家团(
     记录状态 = 信号?.aborted ? '中止' : '失败'
     const 原因 = 错误 instanceof Error ? 错误.message : String(错误)
     结束说明 = 信号?.aborted ? `已中止：${原因}` : `失败：${原因}`
-    广播(频道.聊天, {
+    广播全部(频道.聊天, {
       type: '专家团',
       conversationId,
       阶段: '失败',
@@ -747,3 +747,4 @@ export async function 运行专家团(
     }
   }
 }
+

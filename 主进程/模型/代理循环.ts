@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import { 读取设置 } from '../数据层/设置仓库'
 import { 追加消息, 最近消息, 消息总数, 最后用户消息, 取消息, 删除消息, 取消息之后 } from '../数据层/消息仓库'
 import { 触碰会话, 取会话权限 } from '../数据层/会话仓库'
-import { 广播, 频道 } from '../事件总线'
+import { 广播全部, 频道 } from '../事件总线'
 import { 请求确认 as 发起确认, 取消会话确认, 取消所有确认 } from '../确认管理'
 import { 构建系统提示, 构建检索查询 } from './提示词'
 import { 检索知识库 } from '../数据层/知识库仓库'
@@ -34,7 +34,7 @@ import type { 聊天事件, 发送请求, 工具调用请求, 消息, 附件内�
 const 运行中 = new Map<string, AbortController>()
 
 function 发事件(事件: 聊天事件): void {
-  广播(频道.聊天, 事件)
+  广播全部(频道.聊天, 事件)
 }
 
 /** 从输入里的 @技能 引用提取路由名；邮箱等前置字母数字的 @ 不算 */
@@ -558,7 +558,10 @@ export async function 运行对话(
     if (!text.trim() && 原始附件.length === 0) throw new Error('消息内容为空')
 
     // 落库存占位说明 + 附件清单；附件正文仍只在本轮发送，但清单保留下来供重新生成/编辑重发还原
-    if (!选项.不追加用户) 追加消息({ conversationId, role: 'user', content: 存库内容, attachments: 原始附件 })
+    if (!选项.不追加用户) {
+      const 用户消息 = 追加消息({ conversationId, role: 'user', content: 存库内容, attachments: 原始附件 })
+      发事件({ type: '用户消息', conversationId, 消息: 用户消息 })
+    }
 
     const 自动命名来源 = text.trim() || 原始附件[0]?.name || ''
     触碰会话(conversationId, 自动命名来源.slice(0, 28))
@@ -1396,4 +1399,5 @@ export function 编辑并重发(会话id: string, 消息id: string, 新内容: s
   )
   return { ok: 结果.ok, message: 结果.message }
 }
+
 

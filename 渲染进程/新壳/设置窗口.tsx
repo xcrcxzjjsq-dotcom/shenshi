@@ -141,6 +141,28 @@ function 应用动效偏好(值: 动效偏好): void {
   window.setTimeout(() => 通道.close(), 120)
 }
 
+const 设置折叠事件 = 'x-设置折叠广播'
+
+function 读设置缓存(键: string, 默认: string): string {
+  try {
+    return localStorage.getItem(键) ?? 默认
+  } catch {
+    return 默认
+  }
+}
+
+function 写设置缓存(键: string, 值: string): void {
+  try {
+    localStorage.setItem(键, 值)
+  } catch {
+    // 隐私模式或存储受限时只影响本次会话
+  }
+}
+
+function 读折叠(键: string): boolean {
+  return 读设置缓存(键, '开') !== '关'
+}
+
 /** 跟随系统与固定主题统一折算成实际明暗，供两套窗口共用 */
 function 实际主题(主题: string, 系统深色: boolean): '浅色' | '深色' {
   if (主题 === '浅色' || 主题 === '深色') return 主题
@@ -174,16 +196,46 @@ function 行(属性: { 标题: string; 说明?: string; 控件: ReactNode }) {
 }
 
 function 卡(属性: { 标题: string; 说明?: string; 右?: ReactNode; children?: ReactNode }) {
+  const 缓存键 = `x-设置折叠:${属性.标题}`
+  const [展开, 设展开] = useState(() => 读折叠(缓存键))
+  const 内容id = `设置组-${属性.标题}`
+
+  useEffect(() => {
+    写设置缓存(缓存键, 展开 ? '开' : '关')
+  }, [缓存键, 展开])
+
+  useEffect(() => {
+    const 听 = (事件: Event) => {
+      const 状态 = (事件 as CustomEvent<string>).detail
+      if (状态 === '开' || 状态 === '关') 设展开(状态 === '开')
+    }
+    window.addEventListener(设置折叠事件, 听)
+    return () => window.removeEventListener(设置折叠事件, 听)
+  }, [])
+
   return (
-    <section className="x-设置卡">
+    <section className="x-设置卡" data-折叠={展开 ? '开' : '关'}>
       <div className="x-设置卡头">
-        <div>
-          <h3>{属性.标题}</h3>
-          {属性.说明 ? <p>{属性.说明}</p> : null}
-        </div>
+        <button
+          type="button"
+          className="x-设置折叠钮"
+          aria-expanded={展开}
+          aria-controls={内容id}
+          onClick={() => 设展开((旧) => !旧)}
+        >
+          <span className="x-设置折叠文">
+            <span className="x-设置卡题">{属性.标题}</span>
+            {属性.说明 ? <span className="x-设置卡说">{属性.说明}</span> : null}
+          </span>
+          <span className="x-设置折叠态">{展开 ? '收起' : '展开'}</span>
+        </button>
         {属性.右 ? <div className="x-设置卡右">{属性.右}</div> : null}
       </div>
-      <div className="x-设置卡体">{属性.children}</div>
+      {展开 ? (
+        <div className="x-设置卡体" id={内容id}>
+          {属性.children}
+        </div>
+      ) : null}
     </section>
   )
 }
@@ -318,7 +370,7 @@ function 通用页(属性: 页面属性) {
 
   return (
     <>
-      <卡 标题="基础" 说明="这些设置即时生效，不需要重启神识。">
+      <卡 标题="对话与界面" 说明="高频设置：发送行为与本机界面字号，保存后即时生效。">
         <行
           标题="生成中继续发消息"
           说明="引导会先停下本轮再按新方向继续；队列会等本轮结束后依次处理。"
@@ -351,46 +403,6 @@ function 通用页(属性: 页面属性) {
                 属性.提示('成功', '字体大小已即时生效')
               }}
             />
-          }
-        />
-        <行
-          标题="锁屏运行"
-          说明="锁屏后保持后台任务与定时调度运行。"
-          控件={<开关钮 开={Boolean(设.锁屏运行)} 改={(值) => void 属性.保存({ 锁屏运行: 值 })} />}
-        />
-        <行
-          标题="防止系统休眠"
-          说明="运行时阻止显示器休眠，适合长任务与本地模型加载。"
-          控件={<开关钮 开={Boolean(设.防止系统休眠)} 改={(值) => void 属性.保存({ 防止系统休眠: 值 })} />}
-        />
-        <行
-          标题="开机自启"
-          说明="登录 Windows 后自动拉起神识；由系统登录项管理。"
-          控件={<开关钮 开={Boolean(常.自动启动)} 改={(值) => void 改常规({ 自动启动: 值 })} />}
-        />
-        <行
-          标题="网络代理"
-          说明="直连不走代理；跟随系统读取 Windows 的代理设置；手动填写代理地址后立即应用。"
-          控件={
-            <div className="x-列组">
-              <分段
-                值={代理模式}
-                选项={[
-                  { 值: '直连', 名: '直连' },
-                  { 值: '跟随系统', 名: '跟随系统' },
-                  { 值: '手动', 名: '手动' }
-                ]}
-                改={(值) => void 属性.保存({ 网络代理模式: 值 as 应用设置['网络代理模式'] })}
-              />
-              {代理模式 === '手动' ? (
-                <文本设置
-                  值={String(设.网络代理 || '')}
-                  占位="http://127.0.0.1:7890"
-                  宽={260}
-                  保存={(值) => void 属性.保存({ 网络代理: 值.trim(), 网络代理模式: '手动' })}
-                />
-              ) : null}
-            </div>
           }
         />
       </卡>
@@ -434,6 +446,53 @@ function 通用页(属性: 页面属性) {
           }
         />
       </卡>
+
+      <卡 标题="后台运行" 说明="锁屏、休眠和开机启动；只影响本机运行方式，不改对话逻辑。">
+        <行
+          标题="锁屏运行"
+          说明="锁屏后保持后台任务与定时调度运行。"
+          控件={<开关钮 开={Boolean(设.锁屏运行)} 改={(值) => void 属性.保存({ 锁屏运行: 值 })} />}
+        />
+        <行
+          标题="防止系统休眠"
+          说明="运行时阻止显示器休眠，适合长任务与本地模型加载。"
+          控件={<开关钮 开={Boolean(设.防止系统休眠)} 改={(值) => void 属性.保存({ 防止系统休眠: 值 })} />}
+        />
+        <行
+          标题="开机自启"
+          说明="登录 Windows 后自动拉起神识；由系统登录项管理。"
+          控件={<开关钮 开={Boolean(常.自动启动)} 改={(值) => void 改常规({ 自动启动: 值 })} />}
+        />
+      </卡>
+
+      <卡 标题="网络连接" 说明="代理立即应用；只有手动模式才显示地址输入。">
+        <行
+          标题="网络代理"
+          说明="直连不走代理；跟随系统读取 Windows 的代理设置；手动填写代理地址后立即应用。"
+          控件={
+            <div className="x-列组">
+              <分段
+                值={代理模式}
+                选项={[
+                  { 值: '直连', 名: '直连' },
+                  { 值: '跟随系统', 名: '跟随系统' },
+                  { 值: '手动', 名: '手动' }
+                ]}
+                改={(值) => void 属性.保存({ 网络代理模式: 值 as 应用设置['网络代理模式'] })}
+              />
+              {代理模式 === '手动' ? (
+                <文本设置
+                  值={String(设.网络代理 || '')}
+                  占位="http://127.0.0.1:7890"
+                  宽={260}
+                  保存={(值) => void 属性.保存({ 网络代理: 值.trim(), 网络代理模式: '手动' })}
+                />
+              ) : null}
+            </div>
+          }
+        />
+      </卡>
+
     </>
   )
 }
@@ -457,7 +516,8 @@ function 外观页(属性: 页面属性 & { 系统深色: boolean }) {
   const 动效开 = 动效 !== '省电'
   return (
     <>
-      <div className="x-主题网格">
+      <卡 标题="主题与外观" 说明="先选明暗主题，再决定是否保留过渡与环境光；两套主题共用同一套版式。">
+        <div className="x-主题网格">
         {选项.map((项) => (
           <button
             key={项.值}
@@ -492,6 +552,7 @@ function 外观页(属性: 页面属性 & { 系统深色: boolean }) {
         <span>当前实际显示：{实际}</span>
         <span>跟随系统时，Windows 切到深色会自动同步。</span>
       </div>
+      </卡>
       <卡 标题="动态效果" 说明="独立于主题开关；关闭后停止界面过渡与环境光，版式不变。">
         <行
           标题="启用动态效果"
@@ -2306,9 +2367,14 @@ export function 设置窗口(属性: {
 }) {
   const 抽屉引用 = useRef<HTMLDivElement>(null)
   const 前焦点 = useRef<HTMLElement | null>(null)
-  const 初始 = 解析设置页(属性.初始页) || { 页: '通用' as 设置页 }
+  const 缓存页 = 解析设置页(读设置缓存('x-设置页', ''))
+  const 初始 = 解析设置页(属性.初始页) || 缓存页 || { 页: '通用' as 设置页 }
+  const 缓存子 = 读设置缓存('x-设置子页', '')
+  const 初始子 = 初始.子 || (合并子页[初始.页]?.some((项) => 项.键 === 缓存子)
+    ? (缓存子 as 设置子页)
+    : undefined)
   const [页, 设页] = useState<设置页>(初始.页)
-  const [子页们, 设子页们] = useState<Partial<Record<设置页, 设置子页>>>(初始.子 ? { [初始.页]: 初始.子 } : {})
+  const [子页们, 设子页们] = useState<Partial<Record<设置页, 设置子页>>>(初始子 ? { [初始.页]: 初始子 } : {})
   const [设置值, 设设置值] = useState<应用设置 | null>(null)
   const [设置读取中, 设设置读取中] = useState(true)
   const [设置读取错误, 设设置读取错误] = useState('')
@@ -2545,6 +2611,16 @@ export function 设置窗口(属性: {
     设子页们((旧) => ({ ...旧, [页]: 子 }))
   }
 
+  useEffect(() => {
+    写设置缓存('x-设置页', 页)
+    const 子 = 当前子()
+    if (子) 写设置缓存('x-设置子页', 子)
+  }, [页, 子页们])
+
+  const 广播折叠 = (开: boolean) => {
+    window.dispatchEvent(new CustomEvent(设置折叠事件, { detail: 开 ? '开' : '关' }))
+  }
+
   const 带子签 = (内容: ReactNode) => {
     const 签们 = 合并子页[页]
     if (!签们) return 内容
@@ -2663,6 +2739,22 @@ export function 设置窗口(属性: {
         </aside>
 
         <main className="x-设置主">
+          <div className="x-设置工具栏">
+            <div className="x-设置位置">
+              <b>{页}</b>
+              {合并子页[页]?.find((项) => 项.键 === 当前子())?.名 ? (
+                <span>{合并子页[页]?.find((项) => 项.键 === 当前子())?.名}</span>
+              ) : null}
+            </div>
+            <div className="x-设置工具钮组">
+              <button type="button" className="x-设置工具钮" onClick={() => 广播折叠(true)}>
+                展开全部
+              </button>
+              <button type="button" className="x-设置工具钮" onClick={() => 广播折叠(false)}>
+                收起全部
+              </button>
+            </div>
+          </div>
           <div className="x-设置主滚动">{渲染页()}</div>
         </main>
       </div>

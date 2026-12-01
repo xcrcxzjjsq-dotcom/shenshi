@@ -541,7 +541,7 @@ function 待办页(属性: { on变更: () => void }) {
 
 /* ============================== 任务 ============================== */
 
-export function 任务运行页(属性: { on变更?: () => void }) {
+export function 任务运行页(属性: { on变更?: () => void; 刷新键?: number }) {
   const [任务们, 设任务们] = useState<任务运行记录[]>([])
   const [统计, 设统计] = useState<任务统计 | null>(null)
   const [详情, 设详情] = useState<任务运行记录 | null>(null)
@@ -575,7 +575,7 @@ export function 任务运行页(属性: { on变更?: () => void }) {
 
   useEffect(() => {
     void 刷新(false, true)
-  }, [])
+  }, [属性.刷新键])
 
   const 打开详情 = async (任务: 任务运行记录) => {
     if (详情?.id === 任务.id) {
@@ -674,7 +674,7 @@ export function 任务运行页(属性: { on变更?: () => void }) {
         {显示.map((任务) => {
           const 开 = 详情?.id === 任务.id
           return (
-            <div key={任务.id} className="x-成长卡">
+            <div key={任务.id} className="x-成长卡" data-任务id={任务.id}>
               <div className="x-成长卡头">
                 <span className="x-徽标" data-态={状态文案(任务.status)}>
                   {状态文案(任务.status)}

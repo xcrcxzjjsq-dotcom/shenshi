@@ -50,6 +50,11 @@ import type { 能力页签 } from './能力面'
 import { 结果区 } from './结果区'
 import { 设置窗口 } from './设置窗口'
 import { 全局搜索, type 全局搜索目标 } from './全局搜索'
+import { 交互内容 } from './交互内容'
+import { 跟进推荐条 } from './跟进推荐'
+import { 提示词增强弹层 } from './提示词增强'
+import { 任务通知提示 } from './任务通知提示'
+import './新壳-交互.css'
 
 type 面 = '对话' | '工作台' | '专家团' | '能力' | '知识' | '编码'
 
@@ -374,6 +379,9 @@ function 对话面(属性: {
   const 输入引用 = useRef<HTMLTextAreaElement | null>(null)
   const 历史游标 = useRef(-1)
   const 历史底稿 = useRef('')
+  const [增强开, 设增强开] = useState(false)
+  const [增强原文, 设增强原文] = useState('')
+  const [推荐隐藏, 设推荐隐藏] = useState(false)
   const [拖拽中, 设拖拽中] = useState(false)
   const [输入焦点, 设输入焦点] = useState(false)
   const [模型库, 设模型库] = useState<模型库概览 | null>(null)
@@ -383,6 +391,7 @@ function 对话面(属性: {
   const [语音提示, 设语音提示] = useState('')
   const [回底, 设回底] = useState(false)
   const [复制了, 设复制了] = useState('')
+  const [编辑消息, 设编辑消息] = useState<{ id: string; 值: string } | null>(null)
   const [语音失败, 设语音失败] = useState<{ 音频: string; 时长毫秒: number } | null>(null)
   const [自动朗读, 设自动朗读] = useState(false)
   const [朗读中, 设朗读中] = useState(false)
@@ -407,6 +416,7 @@ function 对话面(属性: {
       return
     }
     设草稿(读本地(`${本地键.草稿}${当前}`))
+    设推荐隐藏(false)
     设聊天错误('')
     设已载会话('')
     设结果开(false)
@@ -636,6 +646,7 @@ function 对话面(属性: {
     }
     // 切换会话时先清掉上一条会话的消息，避免在载入期间看到不属于当前会话的内容。
     设消息们([])
+    设编辑消息(null)
     void 载入消息(当前)
   }, [当前])
 
@@ -1020,7 +1031,15 @@ function 对话面(属性: {
       const 是收尾 = 事件.type === '完成' || 事件.type === '错误' || 事件.type === '排队取消'
       // 增量只喂给当前会话；收尾必须处理，否则用户切走后该会话的忙锁永远不释放
       if (!是收尾 && 会话id !== 当前引用.current) return
-      if (事件.type === '增量') {
+      if (事件.type === '用户消息') {
+        设消息们((旧) => {
+          if (旧.some((项) => 项.id === 事件.消息.id)) return 旧
+          const 清掉本地 = 旧.filter(
+            (项) => !(项.id.startsWith('本地_') && 项.conversationId === 事件.conversationId && 项.role === 'user')
+          )
+          return [...清掉本地, 事件.消息]
+        })
+      } else if (事件.type === '增量') {
         设流((旧) => ({ ...旧, 文本: 旧.文本 + 事件.text }))
       } else if (事件.type === '思考') {
         设流((旧) => ({ ...旧, 思考: 旧.思考 + 事件.text }))
@@ -1241,6 +1260,20 @@ function 对话面(属性: {
       列表.push({ 类型: '消息', id: 项.id, 消息: 项 })
     }
     return 列表
+  }, [消息们])
+
+  const 最后用户消息id = useMemo(() => {
+    for (let 序 = 消息们.length - 1; 序 >= 0; 序 -= 1) {
+      if (消息们[序].role === 'user') return 消息们[序].id
+    }
+    return ''
+  }, [消息们])
+
+  const 最后助手消息id = useMemo(() => {
+    for (let 序 = 消息们.length - 1; 序 >= 0; 序 -= 1) {
+      if (消息们[序].role === 'assistant') return 消息们[序].id
+    }
+    return ''
   }, [消息们])
 
   const 最近回复 = useMemo(() => {
@@ -1514,6 +1547,7 @@ function 对话面(属性: {
     设聊天错误('')
     待看新任务.current = true
     跟随底.current = true
+    设编辑消息(null)
     设忙集合((旧) => new Set(旧).add(会话id))
     设流({ 文本: '', 思考: '', 工具: [], 推理: [] }); 设工具记录([])
     设团队进度([])
@@ -1597,6 +1631,105 @@ function 对话面(属性: {
     } else {
       设聊天错误('复制失败：剪贴板不可用')
       window.setTimeout(() => 设聊天错误(''), 1800)
+    }
+  }
+
+  const 重新生成回答 = async () => {
+    if (!当前 || 忙) return
+    const 会话id = 当前
+    设聊天错误('')
+    设编辑消息(null)
+    设忙集合((旧) => new Set(旧).add(会话id))
+    try {
+      const 结果 = await 桥.聊天.重新生成(会话id)
+      if (!结果.ok) {
+        设忙集合((旧) => {
+          const 新 = new Set(旧)
+          新.delete(会话id)
+          return 新
+        })
+        设聊天错误(结果.message || '重新生成失败')
+        window.setTimeout(() => 设聊天错误(''), 2600)
+        return
+      }
+      const 列表 = await 桥.消息.列表(会话id)
+      if (当前引用.current === 会话id) 设消息们(列表)
+    } catch (错误) {
+      设忙集合((旧) => {
+        const 新 = new Set(旧)
+        新.delete(会话id)
+        return 新
+      })
+      设聊天错误(`重新生成失败：${错误文本(错误)}`)
+      window.setTimeout(() => 设聊天错误(''), 2600)
+    }
+  }
+
+  const 提交编辑 = async () => {
+    if (!当前 || 忙 || !编辑消息) return
+    const 文本 = 编辑消息.值.trim()
+    if (!文本) {
+      设聊天错误('编辑后的内容不能为空')
+      window.setTimeout(() => 设聊天错误(''), 2000)
+      return
+    }
+    const 会话id = 当前
+    const 消息id = 编辑消息.id
+    设聊天错误('')
+    设忙集合((旧) => new Set(旧).add(会话id))
+    try {
+      const 结果 = await 桥.聊天.编辑重发(会话id, 消息id, 文本)
+      if (!结果.ok) {
+        设忙集合((旧) => {
+          const 新 = new Set(旧)
+          新.delete(会话id)
+          return 新
+        })
+        设聊天错误(结果.message || '编辑重发失败')
+        window.setTimeout(() => 设聊天错误(''), 2600)
+        return
+      }
+      设编辑消息(null)
+      const 列表 = await 桥.消息.列表(会话id)
+      if (当前引用.current === 会话id) 设消息们(列表)
+    } catch (错误) {
+      设忙集合((旧) => {
+        const 新 = new Set(旧)
+        新.delete(会话id)
+        return 新
+      })
+      设聊天错误(`编辑重发失败：${错误文本(错误)}`)
+      window.setTimeout(() => 设聊天错误(''), 2600)
+    }
+  }
+
+  const 撤回提问 = async (消息id: string) => {
+    if (!当前 || 忙) return
+    if (!window.confirm('撤回这一轮提问？它之后的回复会被删除，原提问会放回输入框。')) return
+    const 会话id = 当前
+    设聊天错误('')
+    try {
+      const 结果 = await 桥.聊天.撤回本轮(会话id, 消息id)
+      if (!结果.ok) {
+        设聊天错误(结果.message || '撤回失败')
+        window.setTimeout(() => 设聊天错误(''), 2400)
+        return
+      }
+      if (当前引用.current === 会话id) {
+        设消息们((旧) => {
+          const 位置 = 旧.findIndex((项) => 项.id === 消息id)
+          return 位置 >= 0 ? 旧.slice(0, 位置) : 旧
+        })
+      }
+      if (结果.恢复消息) {
+        写草稿(String(结果.恢复消息.content || ''))
+        设附件们(结果.恢复消息.attachments ?? [])
+      }
+      设聊天错误(`已撤回这一轮提问，删除 ${结果.已删除} 条消息`)
+      window.setTimeout(() => 设聊天错误(''), 2400)
+    } catch (错误) {
+      设聊天错误(`撤回失败：${错误文本(错误)}`)
+      window.setTimeout(() => 设聊天错误(''), 2400)
     }
   }
 
@@ -2123,7 +2256,42 @@ function 对话面(属性: {
                     {项.消息.content ? (
                       <div className="x-气泡">
                         {项.消息.role === 'assistant' ? (
-                          <富文本 文本={String(项.消息.content)} />
+                          <交互内容
+                            文本={String(项.消息.content)}
+                            渲染正文={(文本) => <富文本 文本={文本} />}
+                            on填入={(文本) => {
+                              写草稿(文本)
+                              window.setTimeout(() => 输入引用.current?.focus(), 0)
+                            }}
+                            on发送={(文本) => void 发送({ 文本, 附件: [] })}
+                          />
+                        ) : 编辑消息?.id === 项.消息.id ? (
+                          <div className="x-消息编辑">
+                            <textarea
+                              value={编辑消息.值}
+                              aria-label="编辑这条提问"
+                              onChange={(事件) => 设编辑消息({ id: 项.消息.id, 值: 事件.target.value })}
+                              onKeyDown={(事件) => {
+                                const 原生 = 事件.nativeEvent as globalThis.KeyboardEvent & { isComposing?: boolean; keyCode?: number }
+                                if (原生.isComposing || 原生.keyCode === 229) return
+                                if (事件.key === 'Escape') {
+                                  设编辑消息(null)
+                                } else if (事件.key === 'Enter' && !事件.shiftKey) {
+                                  事件.preventDefault()
+                                  void 提交编辑()
+                                }
+                              }}
+                              autoFocus
+                            />
+                            <div className="x-消息编辑脚">
+                              <button type="button" className="x-消息编辑取消" onClick={() => 设编辑消息(null)}>
+                                取消
+                              </button>
+                              <button type="button" className="x-消息编辑提交" disabled={忙 || !编辑消息.值.trim()} onClick={() => void 提交编辑()}>
+                                保存并重发
+                              </button>
+                            </div>
+                          </div>
                         ) : (
                           <span className="x-用户原文">{项.消息.content}</span>
                         )}
@@ -2148,6 +2316,17 @@ function 对话面(属性: {
                             >
                               {复制了 === 项.id ? '已复制' : '复制'}
                             </button>
+                            {项.消息.id === 最后助手消息id ? (
+                              <button
+                                type="button"
+                                className="x-气泡重生成"
+                                title="按同一轮提问重新生成"
+                                disabled={忙}
+                                onClick={() => void 重新生成回答()}
+                              >
+                                重新生成
+                              </button>
+                            ) : null}
                             {String(项.消息.content).includes('4100') ? (
                               <button
                                 type="button"
@@ -2162,7 +2341,43 @@ function 对话面(属性: {
                         ) : null}
                       </div>
                     ) : null}
-                    {项.消息.role === 'user' ? <time className="x-用户时刻">{消息时刻(项.消息.createdAt)}</time> : null}
+                    {项.消息.role === 'user' ? (
+                      <div className="x-用户操作">
+                        {编辑消息?.id === 项.消息.id ? null : (
+                          <>
+                            <button
+                              type="button"
+                              className="x-用户操作钮"
+                              title="复制这条提问"
+                              onClick={() => void 复制消息(项.id, String(项.消息.content || ''))}
+                            >
+                              {复制了 === 项.id ? '已复制' : '复制'}
+                            </button>
+                            {!忙 ? (
+                              <button
+                                type="button"
+                                className="x-用户操作钮"
+                                title="编辑这条提问并重新发送"
+                                onClick={() => 设编辑消息({ id: 项.消息.id, 值: String(项.消息.content || '') })}
+                              >
+                                编辑
+                              </button>
+                            ) : null}
+                            {!忙 && 项.消息.id === 最后用户消息id ? (
+                              <button
+                                type="button"
+                                className="x-用户操作钮"
+                                title="撤回最后一轮提问"
+                                onClick={() => void 撤回提问(项.消息.id)}
+                              >
+                                撤回
+                              </button>
+                            ) : null}
+                          </>
+                        )}
+                        <time className="x-用户时刻">{消息时刻(项.消息.createdAt)}</time>
+                      </div>
+                    ) : null}
                   </div>
                 ) : (
                   <div key={项.id} className="x-工具组">
@@ -2445,6 +2660,18 @@ function 对话面(属性: {
             </div>
           ) : null}
           {任务目录提示 ? <div className="x-任务栏提示" data-态={/失败|错误|不可用|无法|不能/.test(任务目录提示) ? '错' : '成'} role="status">{任务目录提示}</div> : null}
+          {当前 ? (
+            <跟进推荐条
+              会话id={当前}
+              刷新键={`${已载会话}:${消息们.length}:${任务总览.length}:${忙 ? 1 : 0}`}
+              on填入={(文本) => {
+                写草稿(文本)
+                window.setTimeout(() => 输入引用.current?.focus(), 0)
+              }}
+              隐藏={推荐隐藏}
+              on显示切换={设推荐隐藏}
+            />
+          ) : null}
           <div
             className="x-输入卡"
             data-高级={高级开 ? '开' : '合'}
@@ -2584,6 +2811,41 @@ function 对话面(属性: {
               >
                 更多 {高级开 ? '▴' : '▾'}
               </button>
+              <button
+                type="button"
+                className="x-产物入口 x-增强入口"
+                title={草稿.trim() ? '在本机优化这条提示词' : '先输入内容，再增强提示词'}
+                disabled={!草稿.trim()}
+                onClick={() => {
+                  if (!草稿.trim()) return
+                  设增强原文(草稿)
+                  设增强开(true)
+                }}
+              >
+                <span className="x-入口文">✦ 增强</span>
+              </button>
+              <button
+                type="button"
+                className="x-产物入口 x-浮窗入口"
+                title={当前 ? '在独立浮窗中继续这段对话' : '先打开一个会话'}
+                disabled={!当前}
+                onClick={() => {
+                  if (!当前) return
+                  void 桥.浮窗.打开(当前).then((结果) => {
+                    if (!结果.ok) {
+                      设聊天错误(结果.message)
+                      window.setTimeout(() => 设聊天错误(''), 2200)
+                    }
+                  }).catch((异常) => 设聊天错误(异常 instanceof Error ? 异常.message : String(异常)))
+                }}
+              >
+                <span className="x-入口文">⧉ 浮窗</span>
+              </button>
+              {推荐隐藏 ? (
+                <button type="button" className="x-产物入口" onClick={() => 设推荐隐藏(false)} title="重新显示跟进建议">
+                  跟进
+                </button>
+              ) : null}
               <span className="x-小字 x-快捷键">
                 {忙 ? 'Tab 加入队列 · Shift+Enter 换行' : 'Enter 发送 · Shift+Enter 换行'}
               </span>
@@ -2686,6 +2948,20 @@ function 对话面(属性: {
           </div>
         </div>
       </div>
+      {增强开 ? (
+        <提示词增强弹层
+          原文={增强原文}
+          on关闭={() => {
+            设增强开(false)
+            window.setTimeout(() => 输入引用.current?.focus(), 0)
+          }}
+          on应用={(文本) => {
+            写草稿(文本)
+            设增强开(false)
+            window.setTimeout(() => 输入引用.current?.focus(), 0)
+          }}
+        />
+      ) : null}
       {窄窗 && 结果开 ? (
         <button type="button" className="x-结果遮罩" aria-label="关闭任务结果" onClick={() => 设结果开(false)} />
       ) : null}
@@ -4118,7 +4394,7 @@ export function 新壳应用() {
   useEffect(() => {
     const 取消打开 = 桥.设置窗口.在打开((选项) => {
       if (浏览开) 设浏览开(false)
-      const 目标页 = String(选项?.页 || (选项?.模型id ? '模型' : '通用'))
+      const 目标页 = String(选项?.页 || (选项?.模型id ? '模型' : ''))
       if (目标页 === '专家团') {
         设设置开(false)
         设面('专家团')
@@ -4160,7 +4436,7 @@ export function 新壳应用() {
 
   const 打开设置 = (模型id?: string) => {
     if (浏览开) 设浏览开(false)
-    设设置页(模型id ? '模型' : '通用')
+    设设置页(模型id ? '模型' : '')
     设设置模型id(模型id || '')
     设设置键((旧) => 旧 + 1)
     设设置开(true)
@@ -4593,6 +4869,13 @@ export function 新壳应用() {
           on关闭={关闭设置抽屉}
         />
       ) : null}
+
+      <任务通知提示
+        on查看={(runId) => {
+          设任务定位({ 页: '运行记录', 词: runId, 键: Date.now() })
+          切面('工作台')
+        }}
+      />
     </div>
   )
 }

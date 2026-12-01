@@ -16,6 +16,7 @@
     "build:renderer": "vite build",
     "build": "npm run build:sandbox && npm run build:main && npm run build:renderer",
     "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.json --noEmit",
+    "test:unit": "node -e \"require('node:fs').rmSync('.测试输出',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-include=\".测试输出/共享/*.js\" --test-coverage-lines=80 --test-coverage-functions=80 .测试输出/测试/七项功能/交互协议.test.js .测试输出/测试/七项功能/任务通知.test.js .测试输出/测试/七项功能/提示词增强.test.js .测试输出/测试/七项功能/跟进推荐.test.js",
     "version:check": "node 脚本/版本检查.mjs",
     "serve:update": "node 脚本/本地更新源.mjs",
     "start": "npm run build && electron .",

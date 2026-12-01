@@ -9,7 +9,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { 广播, 频道 } from '../事件总线'
+import { 广播, 广播全部, 频道 } from '../事件总线'
 import { 读取设置 } from '../数据层/设置仓库'
 import { 数据子目录 } from '../数据层/数据根'
 import type { 发送请求, 发送结果, 对话队列状态, 对话队列恢复结果, 操作结果, 附件内容 } from '../../共享/类型'
@@ -335,7 +335,7 @@ function 泵(): void {
         // 运行对话内部会把生成错误落成聊天事件；这里只处理启动前就抛出的失败，
         // 否则排队任务会悄悄消失，用户只看到队列空了却没有回答。
         const 说明 = 错误 instanceof Error ? 错误.message : String(错误 || '未知错误')
-        广播(频道.聊天, {
+        广播全部(频道.聊天, {
           type: '错误',
           conversationId: 项.conversationId,
           message: `排队任务启动失败：${说明}`,
@@ -419,7 +419,7 @@ export function 取消排队(会话id: string): 操作结果 {
   写快照()
   广播状态()
   const 信息 = `已取消「${项?.文本 || '未命名任务'}」的排队`
-  广播(频道.聊天, { type: '排队取消', conversationId: 会话id, message: 信息 })
+  广播全部(频道.聊天, { type: '排队取消', conversationId: 会话id, message: 信息 })
   return { ok: true, message: 信息 }
 }
 
@@ -438,3 +438,4 @@ export function 清空对话队列(): void {
   写快照()
   广播状态()
 }
+

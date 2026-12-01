@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { 获取数据库 } from './数据库'
 import { 读取智能体事件, 读取智能体权限, 读取智能体检查点 } from '../智能体/账本'
+import { 通知任务终态 } from '../通知/任务通知'
 import type { 智能体事件, 智能体权限决策记录, 智能体检查点 } from '../../共享/智能体'
 
 const 本进程任务者 = `pid-${process.pid}`
@@ -236,10 +237,40 @@ export function 删除任务(id: string): void {
   连接值.prepare('DELETE FROM 任务运行表 WHERE id = ?').run(id)
 }
 
-export function 结束任务(runId: string, status: string, summary = ''): void {  const 现在 = Date.now()
-  连接()
+export function 结束任务(runId: string, status: string, summary = ''): void {
+  const 连接值 = 连接()
+  const 旧 = 连接值
+    .prepare('SELECT status, ended_at FROM 任务运行表 WHERE id = ?')
+    .get(String(runId || '')) as { status?: string; ended_at?: number } | undefined
+  if (!旧) return
+  // 收尾可能被异常路径重复调用；同一终态不重复写库，也不重复推通知。
+  if (String(旧.status || '') === status && Number(旧.ended_at || 0) > 0) return
+  const 现在 = Date.now()
+  连接值
     .prepare('UPDATE 任务运行表 SET status = ?, summary = ?, ended_at = ?, run_owner = \'\', heartbeat_at = 0 WHERE id = ?')
     .run(status, summary.slice(0, 2000), 现在, runId)
+  if (status === '运行中') return
+  const 行 = 连接值
+    .prepare(
+      `SELECT r.goal, r.started_at, r.ended_at, COALESCE(c.title, '') AS conversation_title
+       FROM 任务运行表 r LEFT JOIN duihua.会话表 c ON c.id = r.conversation_id
+       WHERE r.id = ?`
+    )
+    .get(String(runId || '')) as Record<string, unknown> | undefined
+  if (!行) return
+  try {
+    通知任务终态({
+      runId: String(runId || ''),
+      会话标题: String(行.conversation_title || ''),
+      目标: String(行.goal || ''),
+      状态: String(status || ''),
+      摘要: String(summary || ''),
+      开始时间: Number(行.started_at) || 0,
+      结束时间: Number(行.ended_at) || 现在
+    })
+  } catch {
+    // 通知失败不能回滚已经落库的任务终态
+  }
 }
 
 /** 长任务运行期间续命；前台启动收尾时只回收心跳失效的 run */

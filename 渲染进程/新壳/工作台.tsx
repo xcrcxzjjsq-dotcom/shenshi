@@ -39,7 +39,7 @@ export function 工作台面(属性: {
     if (属性.定位) {
       设页(属性.定位.页)
       if (属性.定位.页 === '定时' || 属性.定位.页 === '炼神') 设自动子(属性.定位.页)
-      window.setTimeout(() => 属性.on定位消费?.(), 0)
+      window.setTimeout(() => 属性.on定位消费?.(), 200)
     }
     const 词 = 属性.定位?.词?.trim()
     if (!词) return
@@ -48,6 +48,13 @@ export function 工作台面(属性: {
     const 试 = () => {
       const 根 = document.querySelector<HTMLElement>('.x-工作台')
       if (根) {
+        const 精确 = 根.querySelector<HTMLElement>(`[data-任务id="${CSS.escape(词)}"]`)
+        if (精确) {
+          精确.scrollIntoView({ block: 'center', behavior: 'smooth' })
+          精确.classList.add('x-定位高亮')
+          window.setTimeout(() => 精确.classList.remove('x-定位高亮'), 1800)
+          return
+        }
         const 节点们 = Array.from(根.querySelectorAll<HTMLElement>('*'))
           .filter((项) => !项.closest('.x-全局搜索') && 项.children.length === 0 && (项.textContent || '').trim().includes(词))
         if (节点们.length) {
@@ -89,6 +96,14 @@ export function 工作台面(属性: {
   useEffect(() => {
     void 刷新()
   }, [])
+
+  // 从任务通知“查看”跳转过来时先刷新列表，避免新任务尚未出现在当前快照里。
+  const 定位键 = 属性.定位?.键
+  const 定位页 = 属性.定位?.页
+  useEffect(() => {
+    if (!定位键 || 定位页 !== '运行记录') return
+    void 刷新()
+  }, [定位键, 定位页])
 
   const 消息们 = useMemo(() => {
     const 列表: Array<{ id: string; 类型: string; 标题: string; 说明: string; 时间: number; 任务id?: string; 会话id?: string }> = []
@@ -152,7 +167,7 @@ export function 工作台面(属性: {
       ) : null}
       {提示 ? <div className="x-工作台提示" data-态={提示态} role="status">{提示}</div> : null}
 
-      {页 === '运行记录' ? <任务运行页 on变更={() => void 刷新()} /> : null}
+      {页 === '运行记录' ? <任务运行页 刷新键={定位键} on变更={() => void 刷新()} /> : null}
       {页 === '定时' ? 属性.定时页 : null}
       {页 === '炼神' ? 属性.炼神页 : null}
 

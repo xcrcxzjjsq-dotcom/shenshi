@@ -40,8 +40,10 @@ import type {
   自有网关控制结果,
   自有网关同步结果,
   开放爪网关状态,
-  语音转写状态
+  语音转写状态,
+  任务状态事件
 } from '../共享/类型'
+import type { 推荐反馈输入 } from '../共享/跟进推荐'
 
 function 订阅<T>(频道: string, 回调: (数据: T) => void): () => void {
   const 监听 = (_事件: unknown, 数据: T) => 回调(数据)
@@ -95,6 +97,27 @@ const 接口: 小M接口 = {
   },
   消息: {
     列表: (会话id: string) => ipcRenderer.invoke('消息:列表', 会话id)
+  },
+  交互: {
+    解析: (文本: string) => ipcRenderer.invoke('交互:解析', 文本),
+    复制文本: (文本: string) => ipcRenderer.invoke('交互:复制文本', 文本) as Promise<void>
+  },
+  跟进推荐: {
+    获取: (会话id: string, 刷新轮次?: number) => ipcRenderer.invoke('跟进推荐:获取', 会话id, 刷新轮次),
+    反馈: (输入: 推荐反馈输入) => ipcRenderer.invoke('跟进推荐:反馈', 输入),
+    统计: () => ipcRenderer.invoke('跟进推荐:统计')
+  },
+  提示词: {
+    增强: (文本: string) => ipcRenderer.invoke('提示词:增强', 文本)
+  },
+  浮窗: {
+    打开: (会话id: string) => ipcRenderer.invoke('浮窗:打开', 会话id),
+    切换: (会话id: string) => ipcRenderer.invoke('浮窗:切换', 会话id),
+    关闭: () => ipcRenderer.invoke('浮窗:关闭'),
+    最小化: () => ipcRenderer.invoke('浮窗:最小化'),
+    置顶: (值: boolean) => ipcRenderer.invoke('浮窗:置顶', 值),
+    状态: () => ipcRenderer.invoke('浮窗:状态'),
+    打开主窗口: () => ipcRenderer.invoke('浮窗:打开主窗口')
   },
   聊天: {
     发送: (请求: 发送请求) => ipcRenderer.invoke('聊天:发送', 请求),
@@ -581,6 +604,7 @@ const 接口: 小M接口 = {
     对话队列: (回调: (状态: import('../共享/类型').对话队列状态) => void) =>
       订阅<import('../共享/类型').对话队列状态>('对话:队列', 回调),
     炼神: (回调: (数据: { 新发布: number }) => void) => 订阅<{ 新发布: number }>('炼神:事件', 回调),
+    任务状态: (回调: (数据: 任务状态事件) => void) => 订阅<任务状态事件>('任务:状态', 回调),
     专家团记录: (回调: (数据: { 团队id: string; 记录id: string }) => void) =>
       订阅<{ 团队id: string; 记录id: string }>('专家团:记录变更', 回调),
     连接器更新: (回调: (数据: { id: string; ok: boolean; message: string }) => void) =>

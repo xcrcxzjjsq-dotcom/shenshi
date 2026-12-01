@@ -1,0 +1,361 @@
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+.x-浮窗根 {
+  --f-面: rgba(250, 250, 248, 0.82);
+  --f-面2: rgba(255, 255, 255, 0.68);
+  --f-线: rgba(40, 46, 40, 0.14);
+  --f-字: #1a1c1a;
+  --f-次: #626861;
+  --f-弱: #929a91;
+  --f-主: #3157ff;
+  --f-主浅: rgba(49, 87, 255, 0.1);
+  --f-危: #b4453c;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 20px;
+  background: var(--f-面);
+  box-shadow: 0 26px 70px rgba(10, 14, 10, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  color: var(--f-字);
+  font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+  backdrop-filter: blur(26px) saturate(1.35);
+  -webkit-backdrop-filter: blur(26px) saturate(1.35);
+}
+
+@media (prefers-color-scheme: dark) {
+  .x-浮窗根 {
+    --f-面: rgba(20, 23, 21, 0.84);
+    --f-面2: rgba(31, 36, 32, 0.66);
+    --f-线: rgba(230, 238, 230, 0.14);
+    --f-字: #e9eee9;
+    --f-次: #a7afa7;
+    --f-弱: #7e877f;
+    --f-主: #8494ff;
+    --f-主浅: rgba(132, 148, 255, 0.13);
+    --f-危: #e58b80;
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+}
+
+.x-浮窗头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid var(--f-线);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.04));
+  -webkit-app-region: drag;
+}
+
+.x-浮窗标 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--f-次);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.x-浮窗纹 {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff, var(--f-主) 45%, #0e1740 100%);
+  box-shadow: 0 0 12px rgba(49, 87, 255, 0.45);
+}
+
+.x-浮窗钮组 {
+  display: inline-flex;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+
+.x-浮窗钮 {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--f-次);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.x-浮窗钮:hover,
+.x-浮窗钮:focus-visible {
+  border-color: var(--f-线);
+  background: var(--f-面2);
+  color: var(--f-字);
+  outline: none;
+}
+
+.x-浮窗钮.关:hover {
+  border-color: rgba(180, 69, 60, 0.35);
+  color: var(--f-危);
+}
+
+.x-浮窗滚 {
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 13px 18px;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+
+.x-浮窗滚::-webkit-scrollbar {
+  width: 7px;
+}
+
+.x-浮窗滚::-webkit-scrollbar-thumb {
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--f-弱) 35%, transparent);
+}
+
+.x-浮窗条 {
+  display: flex;
+  margin-bottom: 10px;
+}
+
+.x-浮窗条[data-角色="user"] {
+  justify-content: flex-end;
+}
+
+.x-浮窗气泡 {
+  max-width: 88%;
+  padding: 9px 11px;
+  border: 1px solid var(--f-线);
+  border-radius: 14px;
+  background: var(--f-面2);
+  line-height: 1.65;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.x-浮窗条[data-角色="user"] .x-浮窗气泡 {
+  border-color: color-mix(in srgb, var(--f-主) 26%, transparent);
+  background: var(--f-主浅);
+}
+
+.x-浮窗气泡 p {
+  margin: 0 0 6px;
+}
+
+.x-浮窗气泡 p:last-child {
+  margin-bottom: 0;
+}
+
+.x-浮窗气泡 code {
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: rgba(128, 138, 128, 0.14);
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 12px;
+}
+
+.x-浮窗气泡 pre {
+  max-width: 100%;
+  margin: 6px 0;
+  padding: 8px;
+  overflow: auto;
+  border-radius: 8px;
+  background: rgba(128, 138, 128, 0.1);
+}
+
+.x-浮窗气泡 pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.x-浮窗纯文 {
+  white-space: pre-wrap;
+}
+
+.x-浮窗流 {
+  min-width: 44px;
+}
+
+.x-浮窗光标 {
+  display: inline-block;
+  width: 2px;
+  height: 13px;
+  margin-left: 3px;
+  vertical-align: -2px;
+  background: var(--f-主);
+  animation: x-浮窗闪 1s steps(2, start) infinite;
+}
+
+@keyframes x-浮窗闪 {
+  50% { opacity: 0; }
+}
+
+.x-浮窗空 {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  min-height: 100%;
+  padding: 30px 18px;
+  color: var(--f-弱);
+  text-align: center;
+}
+
+.x-浮窗空纹 {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 20px, color-mix(in srgb, var(--f-主) 18%, transparent) 21px, transparent 24px),
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--f-主) 30%, transparent), transparent 68%);
+}
+
+.x-浮窗空 p {
+  margin: 0;
+  max-width: 240px;
+  line-height: 1.7;
+}
+
+.x-浮窗思考 {
+  padding: 7px 2px 14px;
+  color: var(--f-弱);
+  font-size: 12px;
+}
+
+.x-浮窗错 {
+  margin: 0 12px 8px;
+  padding: 7px 10px;
+  border: 1px solid rgba(180, 69, 60, 0.26);
+  border-radius: 9px;
+  background: rgba(180, 69, 60, 0.08);
+  color: var(--f-危);
+  font-size: 12px;
+}
+
+.x-浮窗脚 {
+  padding: 9px 11px 11px;
+  border-top: 1px solid var(--f-线);
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.12));
+}
+
+.x-浮窗输入 {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  max-height: 150px;
+  padding: 9px 11px;
+  border: 1px solid var(--f-线);
+  border-radius: 12px;
+  background: var(--f-面2);
+  color: var(--f-字);
+  font: inherit;
+  line-height: 1.55;
+  resize: none;
+  outline: none;
+}
+
+.x-浮窗输入:focus {
+  border-color: color-mix(in srgb, var(--f-主) 55%, transparent);
+  box-shadow: 0 0 0 3px var(--f-主浅);
+}
+
+.x-浮窗脚行 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.x-浮窗提示 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--f-弱);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-浮窗停,
+.x-浮窗发 {
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.x-浮窗停 {
+  border: 1px solid var(--f-线);
+  background: transparent;
+  color: var(--f-次);
+}
+
+.x-浮窗发 {
+  border: 1px solid transparent;
+  background: var(--f-主);
+  color: #fff;
+}
+
+.x-浮窗发:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.x-浮窗缺 {
+  grid-template-rows: 1fr;
+  place-content: center;
+  gap: 9px;
+  padding: 24px;
+  color: var(--f-次);
+  text-align: center;
+}
+
+.x-浮窗缺 strong {
+  color: var(--f-字);
+}
+
+.x-浮窗缺 button {
+  justify-self: center;
+  padding: 6px 12px;
+  border: 1px solid var(--f-线);
+  border-radius: 9px;
+  background: var(--f-面2);
+  color: var(--f-字);
+  cursor: pointer;
+}
+
+@media (max-width: 380px) {
+  .x-浮窗标 { font-size: 11px; }
+  .x-浮窗钮 { min-width: 25px; padding: 0 5px; font-size: 10px; }
+  .x-浮窗滚 { padding: 10px 9px 14px; }
+  .x-浮窗气泡 { max-width: 94%; }
+  .x-浮窗提示 { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .x-浮窗滚 { scroll-behavior: auto; }
+  .x-浮窗光标 { animation: none; }
+}

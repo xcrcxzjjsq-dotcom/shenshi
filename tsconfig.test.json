@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "lib": ["ES2022"],
+    "outDir": ".测试输出",
+    "rootDir": ".",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["node"]
+  },
+  "include": [
+    "共享/交互协议.ts",
+    "共享/任务通知.ts",
+    "共享/提示词增强.ts",
+    "共享/跟进推荐.ts",
+    "测试/七项功能/**/*.test.ts"
+  ]
+}
