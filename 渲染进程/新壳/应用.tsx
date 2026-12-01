@@ -310,6 +310,8 @@ function 对话面(属性: {
   const 底 = useRef<HTMLDivElement | null>(null)
   const [录音中, 设录音中] = useState(false)
   const [语音提示, 设语音提示] = useState('')
+  const [回底, 设回底] = useState(false)
+  const [复制了, 设复制了] = useState('')
   const [语音失败, 设语音失败] = useState<{ 音频: string; 时长毫秒: number } | null>(null)
   const [自动朗读, 设自动朗读] = useState(false)
   const [朗读中, 设朗读中] = useState(false)
@@ -1025,6 +1027,20 @@ function 对话面(属性: {
     体.scrollTop = 体.scrollHeight
   }, [消息们, 流, 工具记录.length, 当前, 已载会话])
 
+  useEffect(() => {
+    设回底(false)
+    设复制了('')
+  }, [当前])
+
+  // 识别结果、失败提示这类一次性状态自动退场；朗读/录音中的持续状态保留
+  useEffect(() => {
+    if (!语音提示 || 语音提示.startsWith('正在') || 语音提示.startsWith('录音中')) return
+    const 定时 = window.setTimeout(() => {
+      设语音提示((旧) => (旧 === 语音提示 ? '' : 旧))
+    }, 4500)
+    return () => window.clearTimeout(定时)
+  }, [语音提示])
+
   useEffect(
     () => () => {
       const 会话 = 录音会话.current
@@ -1133,6 +1149,7 @@ function 对话面(属性: {
       if (音频.src.startsWith('blob:')) URL.revokeObjectURL(音频.src)
     }
     设朗读中(false)
+    if (语音提示.startsWith('正在朗读')) 设语音提示('')
   }
 
   const 朗读文本 = async (文本: string) => {
@@ -1168,7 +1185,17 @@ function 对话面(属性: {
     } catch (错误) {
       朗读音频.current = null
       设朗读中(false)
-      设语音提示(`朗读失败：${错误文本(错误)}`)
+      const 名 = 错误 instanceof DOMException ? 错误.name : ''
+      const 文 = 错误文本(错误)
+      if (名 === 'AbortError' || /play\(\) request was interrupted/i.test(文)) {
+        设语音提示('')
+        return
+      }
+      if (名 === 'NotAllowedError') {
+        设语音提示('系统拦截了自动播放，请再点一次“朗读”')
+        return
+      }
+      设语音提示(/[\u4e00-\u9fa5]/.test(文) ? `朗读失败：${文}` : '朗读暂时失败，请稍后再试')
     }
   }
 
@@ -1410,8 +1437,10 @@ function 对话面(属性: {
     const 文本 = 划词.文本
     设划词(null)
     if (类型 === '复制') {
-      void navigator.clipboard.writeText(文本).then(() => 设聊天错误('已复制选中文字')).catch(() => 设聊天错误('复制失败：剪贴板不可用'))
-      window.setTimeout(() => 设聊天错误(''), 1800)
+      void 复制到剪贴板(文本).then((成) => {
+        设聊天错误(成 ? '已复制选中文字' : '复制失败：剪贴板不可用')
+        window.setTimeout(() => 设聊天错误(''), 1800)
+      })
       return
     }
     const 前缀 =
@@ -1420,6 +1449,16 @@ function 对话面(属性: {
       '针对这段话继续分析，指出它的问题、遗漏和可以深入的方向：\n'
     写草稿(`${前缀}“${文本}”`)
     window.setTimeout(() => 输入引用.current?.focus(), 0)
+  }
+
+  const 复制消息 = async (id: string, 文本: string) => {
+    if (await 复制到剪贴板(文本)) {
+      设复制了(id)
+      window.setTimeout(() => 设复制了((旧) => (旧 === id ? '' : 旧)), 1500)
+    } else {
+      设聊天错误('复制失败：剪贴板不可用')
+      window.setTimeout(() => 设聊天错误(''), 1800)
+    }
   }
 
   const 全选任务 = 过滤会话.length > 0 && 过滤会话.every((项) => 选中任务.has(项.id))
@@ -1756,6 +1795,8 @@ function 对话面(属性: {
           onScroll={(事件) => {
             const 体 = 事件.currentTarget
             const 范围 = Math.max(1, 体.scrollHeight - 体.clientHeight)
+            const 离底 = 体.scrollTop < 范围 - 160
+            设回底((旧) => (旧 === 离底 ? 旧 : 离底))
             if (恢复锁.current) return
             跟随底.current = 体.scrollTop >= 范围 - 80
             document.documentElement.style.setProperty('--x-滚动', (体.scrollTop / 范围).toFixed(3))
@@ -1848,6 +1889,16 @@ function 对话面(属性: {
                             }}
                           >
                             {朗读中 ? '停止朗读' : '朗读'}
+                          </button>
+                        ) : null}
+                        {项.消息.role === 'assistant' ? (
+                          <button
+                            type="button"
+                            className="x-气泡复制"
+                            title="复制这条回复的正文"
+                            onClick={() => void 复制消息(项.id, String(项.消息.content || ''))}
+                          >
+                            {复制了 === 项.id ? '已复制' : '复制'}
                           </button>
                         ) : null}
                         {项.消息.role === 'assistant' && String(项.消息.content).includes('4100') ? (
@@ -1945,6 +1996,20 @@ function 对话面(属性: {
               ) : null}
             </div>
           )}
+          {回底 && 消息们.length ? (
+            <button
+              type="button"
+              className="x-回底"
+              onClick={() => {
+                跟随底.current = true
+                设回底(false)
+                const 体 = 底.current
+                体?.scrollTo({ top: 体.scrollHeight, behavior: 'smooth' })
+              }}
+            >
+              回到最新 <span aria-hidden="true">↓</span>
+            </button>
+          ) : null}
         </div>
 
         {划词 ? (
@@ -2796,6 +2861,32 @@ function 悬赏面(属性?: { 嵌入?: boolean }) {
 
 function 错误文本(错误: unknown): string {
   return 错误 instanceof Error ? 错误.message.replace(/^Error invoking remote method '[^']+': /, '') : String(错误)
+}
+
+/** 页面被沙盒剪贴板权限拒绝时，Electron 里 document.execCommand('copy') 仍可用 */
+async function 复制到剪贴板(文本: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(文本)
+    return true
+  } catch {
+    // 继续走选区复制
+  }
+  const 区 = document.createElement('textarea')
+  区.value = 文本
+  区.setAttribute('readonly', '')
+  区.style.position = 'fixed'
+  区.style.left = '-9999px'
+  区.style.top = '0'
+  document.body.appendChild(区)
+  try {
+    区.focus()
+    区.select()
+    return document.execCommand('copy')
+  } catch {
+    return false
+  } finally {
+    区.remove()
+  }
 }
 
 /** 录音只接受 16k 单声道 WAV：按真实采样率线性重采样后写成 PCM16，交给本机 whisper.cpp */

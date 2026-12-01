@@ -5297,7 +5297,8 @@ a:focus-visible,
   cursor: pointer;
 }
 
-.x-气泡朗读 {
+.x-气泡朗读,
+.x-气泡复制 {
   display: inline-flex;
   margin-top: 6px;
   margin-left: 6px;
@@ -5310,7 +5311,8 @@ a:focus-visible,
   cursor: pointer;
 }
 
-.x-气泡朗读:hover {
+.x-气泡朗读:hover,
+.x-气泡复制:hover {
   color: var(--x-主);
   border-color: var(--x-主);
 }
@@ -14032,3 +14034,59 @@ body {
 .x-对话头 { z-index: 30; }
 .x-输入区 { position: relative; z-index: 25; }
 .x-语音弹 { z-index: 45; }
+/* 会话页打磨：滚动条、回到最新与语音状态条 */
+.x-对话体 {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(34, 72, 58, 0.26) transparent;
+}
+.x-对话体::-webkit-scrollbar { width: 10px; }
+.x-对话体::-webkit-scrollbar-track { background: transparent; }
+.x-对话体::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: rgba(34, 72, 58, 0.24);
+  background-clip: padding-box;
+}
+.x-对话体::-webkit-scrollbar-thumb:hover {
+  background: rgba(34, 72, 58, 0.4);
+  background-clip: padding-box;
+}
+:root[data-主题='深色'] .x-对话体 { scrollbar-color: rgba(193, 232, 218, 0.28) transparent; }
+:root[data-主题='深色'] .x-对话体::-webkit-scrollbar-thumb { background: rgba(193, 232, 218, 0.26); background-clip: padding-box; }
+
+.x-回底 {
+  position: sticky;
+  bottom: 10px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: max-content;
+  margin: 4px 26px 0 auto;
+  padding: 7px 12px;
+  border: 1px solid var(--x-玻璃线);
+  border-radius: 999px;
+  background: var(--x-弹窗面);
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1;
+  box-shadow: 0 10px 26px rgba(22, 44, 36, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+.x-回底:hover {
+  border-color: var(--x-主线);
+  color: var(--x-主);
+  transform: translateY(-1px);
+}
+.x-回底 span { font-size: 13px; }
+
+.x-语音行 {
+  margin-top: 8px;
+  padding: 6px 9px;
+  border-top: 0;
+  border-radius: 9px;
+  background: rgba(31, 77, 62, 0.055);
+}
+.x-语音行 .x-小字 { font-size: 12px; color: var(--x-次文); }
+:root[data-主题='深色'] .x-语音行 { background: rgba(154, 210, 190, 0.075); }
