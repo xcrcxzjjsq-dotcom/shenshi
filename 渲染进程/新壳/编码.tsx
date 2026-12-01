@@ -577,7 +577,7 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
       {!概览加载 && !概览?.已选择 && !概览错误 ? (
         <div className="x-编码空">
           <div className="x-编码空题">选择一个本地文件夹开始</div>
-          <p className="x-小字">选择一个本地文件夹后开始；不会自动修改工作区外的文件。全文查找用左上角全局搜索。</p>
+          <p className="x-小字">不会自动修改工作区外的文件；全文查找用左上角全局搜索。</p>
           <button type="button" className="x-资源主钮" onClick={() => void 选择目录()}>
             选择编码工作区
           </button>
