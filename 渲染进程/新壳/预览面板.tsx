@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { 文件预览结果 } from '../../共享/类型'
+import { 错误文本 } from './反馈'
 
 function 大小(值: number): string {
   if (!值) return ''
@@ -49,7 +50,7 @@ export function 预览面板(属性: { 开: boolean; 数据: 文件预览结果 
         }
         if (!取消) 设页图(结果)
       } catch (错) {
-        if (!取消) 设页错(`PDF 渲染失败：${错 instanceof Error ? 错.message : String(错)}`)
+        if (!取消) 设页错(`PDF 渲染失败：${错误文本(错)}`)
       }
     })()
     return () => { 取消 = true }

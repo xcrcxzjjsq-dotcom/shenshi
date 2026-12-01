@@ -8,6 +8,7 @@ import type {
   文件预览结果
 } from '../../共享/类型'
 import { 桥 } from '../接口/桥接'
+import { 错误文本 } from './反馈'
 
 interface 结果区属性 {
   会话id: string
@@ -175,7 +176,7 @@ export function 结果区(属性: 结果区属性) {
       const 值 = await 桥.任务.工作区文件(属性.会话id)
       if (令牌 === 请求号.current) 设文件(值)
     } catch (错误) {
-      if (令牌 === 请求号.current) 设提示(`读取文件失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      if (令牌 === 请求号.current) 设提示(`读取文件失败：${错误文本(错误)}`)
     }
   }
 
@@ -185,7 +186,7 @@ export function 结果区(属性: 结果区属性) {
       const 值 = await 桥.任务.工作区变更(属性.会话id)
       if (令牌 === 请求号.current) 设变更(值)
     } catch (错误) {
-      if (令牌 === 请求号.current) 设提示(`读取变更失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      if (令牌 === 请求号.current) 设提示(`读取变更失败：${错误文本(错误)}`)
     }
   }
 
@@ -240,7 +241,7 @@ export function 结果区(属性: 结果区属性) {
       if (令牌 === 预览号.current) 设预览(值)
     } catch (错误) {
       if (令牌 === 预览号.current) {
-        设预览({ 成功: false, 类型: '不支持', 说明: 错误 instanceof Error ? 错误.message : String(错误) })
+        设预览({ 成功: false, 类型: '不支持', 说明: 错误文本(错误) })
       }
     } finally {
       if (令牌 === 预览号.current) 设载入文件(false)
@@ -330,7 +331,7 @@ export function 结果区(属性: 结果区属性) {
       设回滚确认(false)
       await 刷新全部()
     } catch (错误) {
-      设提示(`回滚失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      设提示(`回滚失败：${错误文本(错误)}`)
     } finally {
       设回滚中(false)
     }
@@ -351,7 +352,7 @@ export function 结果区(属性: 结果区属性) {
       设提示(结果.ok ? `${动作}已提交` : `${动作}失败：${结果.message}`)
       await 刷新全部()
     } catch (错误) {
-      设提示(`${动作}失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      设提示(`${动作}失败：${错误文本(错误)}`)
     } finally {
       设操作中(false)
       window.setTimeout(() => 设提示(''), 2600)
@@ -397,7 +398,7 @@ export function 结果区(属性: 结果区属性) {
                 type="button"
                 className="x-结果次作"
                 title={最新产物.path}
-                onClick={() => void 桥.系统.打开路径(最新产物.path).catch((错误) => 设提示(`打开产物失败：${错误 instanceof Error ? 错误.message : String(错误)}`))}
+                onClick={() => void 桥.系统.打开路径(最新产物.path).catch((错误) => 设提示(`打开产物失败：${错误文本(错误)}`))}
               >
                 打开产物
               </button>

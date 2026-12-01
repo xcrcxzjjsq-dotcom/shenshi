@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { 桥 } from '../接口/桥接'
+import { 错误文本 } from './反馈'
 import type {
   模型库概览,
   模型库条目,
@@ -40,18 +41,6 @@ interface 候选模型 {
   启用: boolean
   参数: 候选参数
   接口命中: boolean
-}
-
-function 错误文本(错误: unknown): string {
-  const 原文 = 错误 instanceof Error ? 错误.message : String(错误 ?? '')
-  if (!原文) return '操作失败，请稍后重试'
-  if (/ECONNREFUSED/i.test(原文)) return '连接被拒绝：请确认服务已启动、端口正确'
-  if (/fetch failed|ENOTFOUND|EAI_AGAIN|timeout/i.test(原文)) return '网络连接失败：请检查接口地址、代理或网络'
-  if (/HTTP\s*401|HTTP\s*403|unauthorized|forbidden/i.test(原文)) return '鉴权失败：请检查 API Key 或请求头'
-  if (/HTTP\s*404/i.test(原文)) return '接口路径不存在：请检查 Base URL 或模型列表路径'
-  if (/HTTP\s*429/i.test(原文)) return '请求过于频繁或额度不足：请稍后再试'
-  if (/HTTP\s*5\d\d/i.test(原文)) return '供应商服务异常：请稍后再试'
-  return 原文
 }
 
 function 格式上下文(值: number): string {

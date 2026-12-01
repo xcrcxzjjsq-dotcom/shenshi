@@ -183,6 +183,7 @@ app.whenReady().then(async () => {
   const 事件总线 = require(path.join(根, 'dist-main', '主进程', '事件总线.js'))
   const 安全 = require(path.join(根, 'dist-main', '主进程', '工具', '安全.js'))
   const 代理循环 = require(path.join(根, 'dist-main', '主进程', '模型', '代理循环.js'))
+  const 对话队列 = require(path.join(根, 'dist-main', '主进程', '任务', '对话队列.js'))
   const 提示词 = require(path.join(根, 'dist-main', '主进程', '模型', '提示词.js'))
   const 任务仓库 = require(path.join(根, 'dist-main', '主进程', '数据层', '任务仓库.js'))
   const 工具清单 = require(path.join(根, 'dist-main', '主进程', '工具', '清单.js'))
@@ -204,6 +205,16 @@ app.whenReady().then(async () => {
     autoMemory: true,
     maxAgentSteps: 6
   })
+  // 超时用例验证命令本身能被终止；AppContainer 会拦截 ping 的 ICMP，测试环境显式关闭系统沙箱
+  const 基础设置 = 设置仓库.读取设置()
+  设置仓库.保存设置({
+    开放爪: {
+      ...基础设置.开放爪,
+      沙盒: { ...基础设置.开放爪.沙盒, 操作系统沙箱: false }
+    }
+  })
+  // 重新生成走真实对话队列；测试进程不会加载 ipc，需要自己注册执行器
+  对话队列.设置对话执行器((请求, 选项) => 代理循环.运行对话(请求, 选项), 代理循环.停止生成)
 
   await new Promise((完成) => 服务.listen(端口, '127.0.0.1', 完成))
   console.log('假模型服务已就绪：http://127.0.0.1:' + 端口)

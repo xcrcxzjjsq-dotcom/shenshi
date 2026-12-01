@@ -6,6 +6,7 @@ import './新壳/新壳.css'
 import './新壳/新壳-对话输入.css'
 import './新壳/新壳-字体.css'
 import './新壳/新壳-分区.css'
+import './新壳/新壳-打磨.css'
 
 const 容器 = document.getElementById('root')
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { 定时任务, 定时重复, 定时能力, 定时运行记录 } from '../../共享/类型'
+import { 错误文本 } from './反馈'
 
 interface 定时任务面板属性 {
   打开: boolean
@@ -86,11 +87,6 @@ function 规则(任务: 定时任务): string {
   return `每天 · ${任务.时间}`
 }
 
-function 错误文本(错误: unknown): string {
-  if (错误 instanceof Error && 错误.message) return 错误.message
-  return String(错误 || '未知错误')
-}
-
 const 状态色: Record<string, '在线' | '离线' | '警告'> = {
   成功: '在线',
   失败: '警告',
@@ -112,6 +108,7 @@ export function 定时任务面板(属性: 定时任务面板属性) {
   const [保存中, 设保存中] = useState(false)
   const [操作中, 设操作中] = useState('')
   const [提示, 设提示] = useState('')
+  const [重读键, 设重读键] = useState(0)
   const [待删除, 设待删除] = useState('')
   const [运行记录, 设运行记录] = useState<定时运行记录[]>([])
 
@@ -172,7 +169,7 @@ export function 定时任务面板(属性: 定时任务面板属性) {
     }
     // 草稿只在打开时初始化，故意不随草稿变化重跑
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [属性.打开])
+  }, [属性.打开, 重读键])
 
   if (!属性.打开) return null
 
@@ -366,7 +363,7 @@ export function 定时任务面板(属性: 定时任务面板属性) {
                   </div>
                 </div>
               ))}
-              {!任务们.length && !载入中 ? <div className="x-小字">还没有定时任务。点右上角「新建」。</div> : null}
+              {!任务们.length && !载入中 && !提示.startsWith('读取任务失败') ? <div className="x-小字">还没有定时任务。点右上角「新建」。</div> : null}
               {载入中 ? <div className="x-小字">读取中…</div> : null}
             </div>
             <div className="x-小字">
@@ -598,8 +595,13 @@ export function 定时任务面板(属性: 定时任务面板属性) {
               </div>
             ) : null}
 
-            <div className="x-定时提示" aria-live="polite">
-              {提示 || '编辑后点保存；保存会尝试登记后台执行。'}
+            <div className="x-定时提示" data-态={/失败|错误|不能为空|必须|不可用|无法/.test(提示) ? '错' : '成'} aria-live="polite">
+              <span>{提示 || '编辑后点保存；保存会尝试登记后台执行。'}</span>
+              {提示.startsWith('读取任务失败') ? (
+                <button type="button" className="x-按钮 x-小钮" onClick={() => 设重读键((旧) => 旧 + 1)}>
+                  重试
+                </button>
+              ) : null}
             </div>
 
             <div className="x-定时脚">

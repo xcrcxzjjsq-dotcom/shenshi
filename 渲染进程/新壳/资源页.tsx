@@ -13,12 +13,10 @@ import { 定时任务面板 } from './定时任务面板'
 import { 预览面板 } from './预览面板'
 import { 成长面 } from './成长'
 import { 能力面 } from './能力面'
+import { 错误文本 } from './反馈'
+import { 加载失败, 载入占位 } from './状态块'
 
 export { 能力面 }
-
-function 错误文本(错误: unknown): string {
-  return 错误 instanceof Error ? 错误.message : String(错误 || '未知错误')
-}
 
 function 短时间(时间: number): string {
   if (!时间) return '未记录'
@@ -52,6 +50,7 @@ export function 资料库面(属性: {
   const 词 = 属性.搜索词 ?? 内部词
   const 设词 = 属性.on搜索词 ?? 设内部词
   const [载入, 设载入] = useState(true)
+  const [载入错误, 设载入错误] = useState('')
   const [导入中, 设导入中] = useState(false)
   const [提示, 设提示] = useState('')
   const [预览, 设预览] = useState<文件预览结果 | null>(null)
@@ -67,37 +66,36 @@ export function 资料库面(属性: {
   const [重建中, 设重建中] = useState(false)
   const 显示筛 = 属性.视图 || 筛
 
-  useEffect(() => {
-    let 有效 = true
-    void (async () => {
-      try {
-        const [产物, 知识, 集合, 设置] = await Promise.all([
-          桥.任务.产物总览(200),
-          桥.知识库.列表(),
-          桥.知识库.集合列表(),
-          桥.设置.读取()
-        ])
-        if (!有效) return
-        设产物们(产物)
-        设知识们(知识)
-        设集合们(集合)
-        设召回集合们(
-          Array.isArray(设置.知识库集合列表)
-            ? 设置.知识库集合列表
-            : String(设置.知识库集合 || '').trim() && String(设置.知识库集合 || '').trim() !== '全部'
-              ? [String(设置.知识库集合 || '').trim()]
-              : []
-        )
-        设知识目录(String(设置.知识库目录 || ''))
-      } catch (错误) {
-        if (有效) 设提示(`读取资料库失败：${错误文本(错误)}`)
-      } finally {
-        if (有效) 设载入(false)
-      }
-    })()
-    return () => {
-      有效 = false
+  const 读取资料库 = async () => {
+    设载入(true)
+    设载入错误('')
+    try {
+      const [产物, 知识, 集合, 设置] = await Promise.all([
+        桥.任务.产物总览(200),
+        桥.知识库.列表(),
+        桥.知识库.集合列表(),
+        桥.设置.读取()
+      ])
+      设产物们(产物)
+      设知识们(知识)
+      设集合们(集合)
+      设召回集合们(
+        Array.isArray(设置.知识库集合列表)
+          ? 设置.知识库集合列表
+          : String(设置.知识库集合 || '').trim() && String(设置.知识库集合 || '').trim() !== '全部'
+            ? [String(设置.知识库集合 || '').trim()]
+            : []
+      )
+      设知识目录(String(设置.知识库目录 || ''))
+    } catch (错误) {
+      设载入错误(错误文本(错误))
+    } finally {
+      设载入(false)
     }
+  }
+
+  useEffect(() => {
+    void 读取资料库()
   }, [])
 
   const 产物过滤 = useMemo(() => {
@@ -324,10 +322,18 @@ export function 资料库面(属性: {
         </div>
       ) : null}
 
-      {提示 ? <div className="x-资源提示">{提示}</div> : null}
-      {载入 ? <div className="x-资源空">正在读取资料库…</div> : null}
+      {提示 ? <div className="x-资源提示" data-态={/失败|错误|不可用|无法|不能|先输入/.test(提示) ? (/^先输入/.test(提示) ? '信' : '错') : '成'} role="status">{提示}</div> : null}
+      {载入 && !载入错误 ? <载入占位 标题="正在读取资料库…" 说明="最近产物、知识文档与集合会一起回来。" /> : null}
+      {!载入 && 载入错误 ? (
+        <加载失败
+          标题="资料库读取失败"
+          详情={载入错误}
+          重试={() => void 读取资料库()}
+          重试中={载入}
+        />
+      ) : null}
 
-      {!载入 && 显示筛 !== '知识库' ? (
+      {!载入 && !载入错误 && 显示筛 !== '知识库' ? (
         <>
           <div className="x-资源段题">最近产物</div>
           {产物过滤.length === 0 ? (
@@ -357,7 +363,7 @@ export function 资料库面(属性: {
         </>
       ) : null}
 
-      {!载入 && 显示筛 !== '产物' ? (
+      {!载入 && !载入错误 && 显示筛 !== '产物' ? (
         <>
           <div className="x-资源段题">知识库 · {集合们.length} 个集合 · {知识们.length} 篇文档</div>
           <div className="x-知识集合管理">
@@ -389,6 +395,7 @@ export function 资料库面(属性: {
               </div>
             </div>
             <div className="x-知识集合条">
+              <span className="x-知识集合标签">筛选文档</span>
               <button
                 type="button"
                 className="x-知识集合片"
@@ -563,15 +570,22 @@ export function 自动化面(属性: { on打开会话: (会话id: string) => voi
   const [概览, 设概览] = useState<定时概览 | null>(null)
   const [面板开, 设面板开] = useState(false)
   const [提示, 设提示] = useState('')
+  const [提示态, 设提示态] = useState<'成' | '信' | '错'>('信')
   const [载入, 设载入] = useState(true)
+  const [载入错误, 设载入错误] = useState('')
+  const [刷新中, 设刷新中] = useState(false)
 
   const 刷新 = async () => {
+    if (刷新中) return
+    设刷新中(true)
+    设载入错误('')
     try {
       设概览(await 桥.定时.概览())
     } catch (错误) {
-      设提示(`读取自动化任务失败：${错误文本(错误)}`)
+      设载入错误(错误文本(错误))
     } finally {
       设载入(false)
+      设刷新中(false)
     }
   }
 
@@ -585,11 +599,14 @@ export function 自动化面(属性: { on打开会话: (会话id: string) => voi
 
   const 立即运行 = async (任务: 定时任务) => {
     设提示(`正在运行「${任务.标题}」…`)
+    设提示态('信')
     try {
       const 结果 = await 桥.定时.立即运行(任务.id)
       设提示(结果.message || (结果.ok ? '已启动' : '启动失败'))
+      设提示态(结果.ok ? '成' : '错')
     } catch (错误) {
       设提示(`立即运行失败：${错误文本(错误)}`)
+      设提示态('错')
     }
     await 刷新()
   }
@@ -618,23 +635,36 @@ export function 自动化面(属性: { on打开会话: (会话id: string) => voi
           {执行器?.运行中 && 执行器?.进程号 ? ` · PID ${执行器.进程号}` : ''}
         </div>
         <div className="x-资源动作">
-          <button type="button" className="x-资源次钮" onClick={() => void 刷新()}>刷新</button>
+          <button type="button" className="x-资源次钮" disabled={刷新中} aria-busy={刷新中} onClick={() => void 刷新()}>
+            {刷新中 ? '刷新中…' : '刷新'}
+          </button>
           <button type="button" className="x-资源主钮" onClick={() => 设面板开(true)}>新建 / 管理</button>
         </div>
       </div>
 
-      {提示 ? <div className="x-资源提示">{提示}</div> : null}
-      {载入 ? <div className="x-资源空">正在读取定时任务…</div> : null}
+      {提示 ? <div className="x-资源提示" data-态={提示态} role={提示态 === '错' ? 'alert' : 'status'}>{提示}</div> : null}
+      {载入 && !载入错误 ? <载入占位 标题="正在读取定时任务…" 说明="后台执行器状态与任务列表会一起回来。" /> : null}
+      {!载入 && 载入错误 ? (
+        <加载失败
+          标题="定时任务读取失败"
+          详情={载入错误}
+          重试={() => {
+            设载入(true)
+            void 刷新()
+          }}
+          重试中={刷新中}
+        />
+      ) : null}
 
-      {!载入 && 任务们.length === 0 ? (
+      {!载入 && !载入错误 && 任务们.length === 0 ? (
         <div className="x-资源空">
           <strong>还没有自动化任务</strong>
-          <span>例如每天 09:00 生成晨间简报，或每周一整理上周的工作记录。点右上角「新建 / 管理」开始。</span>
+          <span>用右上角的「新建 / 管理」开始：每天 09:00 生成晨间简报，或每周一整理上周记录。</span>
           <button type="button" className="x-资源主钮" onClick={() => 设面板开(true)}>创建第一个任务</button>
         </div>
       ) : null}
 
-      {!载入 && 任务们.length > 0 ? (
+      {!载入 && !载入错误 && 任务们.length > 0 ? (
         <div className="x-自动化网格">
           {任务们.map((任务) => (
             <article key={任务.id} className="x-自动化卡" data-态={任务.上次状态}>

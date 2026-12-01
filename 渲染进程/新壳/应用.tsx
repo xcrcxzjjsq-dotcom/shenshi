@@ -38,6 +38,9 @@ import './新壳.css'
 import './新壳-对话输入.css'
 import './新壳-字体.css'
 import './新壳-分区.css'
+import './新壳-打磨.css'
+import { 错误文本 } from './反馈'
+import { 加载失败 } from './状态块'
 import { 画布 } from './画布'
 import { 编码面 } from './编码'
 import { 工作台面, type 任务页 } from './工作台'
@@ -293,6 +296,9 @@ function 对话面(属性: {
   on当前会话?: (id: string) => void
 }) {
   const [会话列表, 设会话列表] = useState<会话[]>([])
+  const [会话载入, 设会话载入] = useState(true)
+  const [会话读取错误, 设会话读取错误] = useState('')
+  const 会话请求序号 = useRef(0)
   const [当前, 设当前] = useState(属性.初会话 || '')
   const [消息们, 设消息们] = useState<消息[]>([])
   const [草稿, 设草稿] = useState('')
@@ -331,6 +337,7 @@ function 对话面(属性: {
   const [高级开, 设高级开] = useState(false)
   const [语音菜单开, 设语音菜单开] = useState(false)
   const [已载会话, 设已载会话] = useState('')
+  const [消息读取错误, 设消息读取错误] = useState('')
   const 任务已打开 = useRef('')
   const 待看新任务 = useRef(false)
   const 跟随底 = useRef(true)
@@ -552,20 +559,32 @@ function 对话面(属性: {
     if (召集团队 && !专家团队.some((项) => 项.id === 召集团队)) 设召集团队('')
   }, [专家团队, 召集团队])
 
-  const 拉会话 = async () => {
-    const 列表 = await 桥.会话.列表()
-    const 活跃 = 列表.filter((项) => !项.archived)
-    设会话列表(活跃)
-    设归档会话(列表.filter((项) => 项.archived))
-    if (!当前引用.current && 活跃.length) 设当前(活跃[0].id)
-    if (当前引用.current && !活跃.some((项) => 项.id === 当前引用.current)) {
-      设当前(活跃[0]?.id || '')
+  const 拉会话 = async (显示载入 = false) => {
+    const 序 = 会话请求序号.current + 1
+    会话请求序号.current = 序
+    if (显示载入) 设会话载入(true)
+    设会话读取错误('')
+    try {
+      const 列表 = await 桥.会话.列表()
+      if (会话请求序号.current !== 序) return
+      const 活跃 = 列表.filter((项) => !项.archived)
+      设会话列表(活跃)
+      设归档会话(列表.filter((项) => 项.archived))
+      if (!当前引用.current && 活跃.length) 设当前(活跃[0].id)
+      if (当前引用.current && !活跃.some((项) => 项.id === 当前引用.current)) {
+        设当前(活跃[0]?.id || '')
+      }
+    } catch (错误) {
+      // 列表刷新失败不应把「置顶/归档/改名」本身判成失败；保留旧列表并给出可重试的错误。
+      if (会话请求序号.current === 序) 设会话读取错误(错误文本(错误))
+    } finally {
+      if (会话请求序号.current === 序) 设会话载入(false)
     }
   }
 
   useEffect(() => {
-    void 拉会话()
-    void 桥.模型库.概览().then(设模型库)
+    void 拉会话(true)
+    void 桥.模型库.概览().then(设模型库).catch(() => undefined)
     void 桥.项目.列表().then(设项目们).catch(() => 设项目们([]))
     void 桥.任务.模板().then(设任务模板们).catch(() => 设任务模板们([]))
     void 桥.任务.列表(120).then(设任务总览).catch(() => 设任务总览([]))
@@ -589,19 +608,35 @@ function 对话面(属性: {
       设模型库(概览)
       设聊天错误('')
     } catch (原因) {
-      设聊天错误(原因 instanceof Error ? 原因.message : String(原因))
+      设聊天错误(错误文本(原因))
+    }
+  }
+
+  const 载入消息 = async (会话id: string) => {
+    设消息读取错误('')
+    设已载会话('')
+    try {
+      const 列表 = await 桥.消息.列表(会话id)
+      if (当前引用.current !== 会话id) return
+      设消息们(列表)
+      设已载会话(会话id)
+    } catch (错误) {
+      if (当前引用.current !== 会话id) return
+      设消息们([])
+      设已载会话(会话id)
+      设消息读取错误(错误文本(错误))
     }
   }
 
   useEffect(() => {
     if (!当前) {
       设消息们([])
+      设消息读取错误('')
       return
     }
-    void 桥.消息.列表(当前).then((列表) => {
-      设消息们(列表)
-      设已载会话(当前)
-    })
+    // 切换会话时先清掉上一条会话的消息，避免在载入期间看到不属于当前会话的内容。
+    设消息们([])
+    void 载入消息(当前)
   }, [当前])
 
   useEffect(() => {
@@ -635,10 +670,16 @@ function 对话面(属性: {
 
   const 切执行模式 = async (模式: '自动' | '规划' | '问答') => {
     if (!当前 || 模式 === 执行模式) return
+    const 原来 = 执行模式
     设执行模式(模式)
-    const 结果 = await 桥.任务.设执行模式(当前, 模式)
-    设任务目录提示(结果.message)
-    window.setTimeout(() => 设任务目录提示(''), 2200)
+    try {
+      const 结果 = await 桥.任务.设执行模式(当前, 模式)
+      设任务目录提示(结果.message)
+    } catch (错误) {
+      设执行模式(原来)
+      设任务目录提示(`执行方式切换失败：${错误文本(错误)}`)
+    }
+    window.setTimeout(() => 设任务目录提示(''), 2400)
   }
 
   const 切权限 = async (权限: AI权限) => {
@@ -650,7 +691,7 @@ function 对话面(属性: {
       设会话列表((旧) => 旧.map((项) => (项.id === 当前 ? { ...项, permission: 权限 } : 项)))
       设任务目录提示(`本会话已切换为${权限}权限`)
     } catch (错误) {
-      设任务目录提示(`权限切换失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      设任务目录提示(`权限切换失败：${错误文本(错误)}`)
       设会话权限(会话列表.find((项) => 项.id === 当前)?.permission || '标准')
     }
     window.setTimeout(() => 设任务目录提示(''), 2400)
@@ -678,7 +719,7 @@ function 对话面(属性: {
       await 拉会话()
       提示任务(归档 ? '任务已归档，可在归档箱恢复' : `已恢复「${项.title || '未命名'}」`)
     } catch (错误) {
-      提示任务(`归档失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      提示任务(`归档失败：${错误文本(错误)}`)
     }
   }
 
@@ -695,7 +736,7 @@ function 对话面(属性: {
       设改名任务(null)
       提示任务('任务已重命名')
     } catch (错误) {
-      提示任务(`重命名失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      提示任务(`重命名失败：${错误文本(错误)}`)
     }
   }
 
@@ -710,7 +751,7 @@ function 对话面(属性: {
       }
       await 桥.系统.打开路径(目录)
     } catch (错误) {
-      提示任务(`打开文件夹失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      提示任务(`打开文件夹失败：${错误文本(错误)}`)
     }
   }
 
@@ -727,7 +768,7 @@ function 对话面(属性: {
       提示任务(结果.message)
       if (结果.ok && id === 当前引用.current) 设任务目录(结果.目录)
     } catch (错误) {
-      提示任务(`保存失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      提示任务(`保存失败：${错误文本(错误)}`)
     } finally {
       设保存中(false)
       window.setTimeout(() => 设任务目录提示((旧) => (旧 === '正在保存任务产物…' ? '' : 旧)), 500)
@@ -804,7 +845,7 @@ function 对话面(属性: {
       await 拉会话()
       提示任务(`已删除 ${名单.length} 个任务`)
     } catch (错误) {
-      提示任务(`删除失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      提示任务(`删除失败：${错误文本(错误)}`)
       设删除任务们([])
     }
   }
@@ -845,7 +886,7 @@ function 对话面(属性: {
       设新空间开(false)
       设任务目录提示(`已新建空间「${名}」`)
     } catch (错误) {
-      设任务目录提示(`新建空间失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      设任务目录提示(`新建空间失败：${错误文本(错误)}`)
     }
     window.setTimeout(() => 设任务目录提示(''), 2400)
   }
@@ -1704,6 +1745,19 @@ function 对话面(属性: {
           </div>
         ) : null}
         <div className="x-会话列 x-滚动">
+          {会话读取错误 ? (
+            <div className="x-任务空搜" data-态="错" role="alert">
+              <span>会话列表读取失败：{会话读取错误}</span>
+              <button type="button" disabled={会话载入} onClick={() => void 拉会话(true)}>
+                {会话载入 ? '重试中…' : '重试'}
+              </button>
+            </div>
+          ) : null}
+          {会话载入 && 会话列表.length === 0 ? (
+            <div className="x-任务空搜" data-态="读" role="status" aria-live="polite">
+              <span>正在读取会话…</span>
+            </div>
+          ) : null}
           {会话分组.map((组) => (
             <div key={组.id} className="x-任务组">
               <div className="x-任务组头">
@@ -1753,7 +1807,7 @@ function 对话面(属性: {
               })}
             </div>
           ))}
-          {会话分组.length === 0 ? (
+          {会话分组.length === 0 && !会话载入 && !会话读取错误 ? (
             <div className="x-任务空搜">
               <span>还没有任务</span>
             </div>
@@ -1988,7 +2042,17 @@ function 对话面(属性: {
             }
           }}
         >
-          {消息们.length === 0 && !流.文本 && 流.推理.length === 0 && 工具记录.length === 0 ? (
+          {载入会话中 ? (
+            <div className="x-会话载入" role="status" aria-live="polite">
+              <span>正在载入会话…</span>
+            </div>
+          ) : 消息读取错误 ? (
+            <加载失败
+              标题="会话内容读取失败"
+              详情={消息读取错误}
+              重试={() => void 载入消息(当前)}
+            />
+          ) : 消息们.length === 0 && !流.文本 && 流.推理.length === 0 && 工具记录.length === 0 ? (
             <div className="x-空态">
               <div className="x-空态徽">本地单机 · 数据不出本机</div>
               <h2 className="x-空态题">今天想交付什么？</h2>
@@ -2045,11 +2109,6 @@ function 对话面(属性: {
             </div>
           ) : (
             <div className="x-消息列">
-              {载入会话中 ? (
-                <div className="x-会话载入" role="status" aria-live="polite">
-                  正在载入会话…
-                </div>
-              ) : null}
               {渲染项们.map((项) =>
                 项.类型 === '消息' ? (
                   <div key={项.id} className="x-消息" data-角色={项.消息.role === 'user' ? 'user' : 'assistant'}>
@@ -2385,7 +2444,7 @@ function 对话面(属性: {
               </div>
             </div>
           ) : null}
-          {任务目录提示 ? <div className="x-任务栏提示">{任务目录提示}</div> : null}
+          {任务目录提示 ? <div className="x-任务栏提示" data-态={/失败|错误|不可用|无法|不能/.test(任务目录提示) ? '错' : '成'} role="status">{任务目录提示}</div> : null}
           <div
             className="x-输入卡"
             data-高级={高级开 ? '开' : '合'}
@@ -3117,10 +3176,6 @@ function 悬赏面(属性?: { 嵌入?: boolean }) {
 
 /* ============================== 通用工具 ============================== */
 
-function 错误文本(错误: unknown): string {
-  return 错误 instanceof Error ? 错误.message.replace(/^Error invoking remote method '[^']+': /, '') : String(错误)
-}
-
 /** 页面被沙盒剪贴板权限拒绝时，Electron 里 document.execCommand('copy') 仍可用 */
 async function 复制到剪贴板(文本: string): Promise<boolean> {
   try {
@@ -3335,9 +3390,11 @@ function 浏览面(属性: { on关闭: () => void }) {
   const 前往 = async () => {
     const 边界 = 取边界()
     if (!边界) return 设提示('浏览器区域还没准备好，请稍等')
+    const 目标 = 地址.trim()
+    if (!目标) return 设提示('先输入网址，再点访问')
     设提示('')
     try {
-      设状态(await window.小M.浏览器.打开(地址.trim(), 边界))
+      设状态(await window.小M.浏览器.打开(目标, 边界))
     } catch (错误) {
       设提示(`打开失败：${错误文本(错误)}`)
     }
@@ -3467,7 +3524,7 @@ function 浏览面(属性: { on关闭: () => void }) {
             </button>
           </span>
         ))}
-        <button type="button" className="x-按钮 x-浏览加签" onClick={() => void 执行状态(() => window.小M.浏览器.新建标签(''), '')}>
+        <button type="button" className="x-按钮 x-浏览加签" aria-label="新建标签" title="新建标签页" onClick={() => void 执行状态(() => window.小M.浏览器.新建标签(''), '')}>
           ＋
         </button>
       </div>
@@ -3735,11 +3792,11 @@ function 浏览面(属性: { on关闭: () => void }) {
           ) : (
             (侧栏 === '书签' ? 书签们 : 历史们).slice(0, 40).map((项) => (
               <div key={项.id} className="x-浏览抽屉行">
-                <button type="button" className="x-浏览抽屉链" title={`${项.标题} ${项.地址}`} onClick={() => { 设地址(项.地址); 设侧栏(''); void window.小M.浏览器.打开(项.地址, 取边界() ?? undefined).then(设状态) }}>
+                <button type="button" className="x-浏览抽屉链" title={`${项.标题} ${项.地址}`} onClick={() => { 设地址(项.地址); 设侧栏(''); void 执行状态(() => window.小M.浏览器.打开(项.地址, 取边界() ?? undefined), '') }}>
                   {项.标题 || 项.地址}
                 </button>
                 {侧栏 === '书签' ? (
-                  <button type="button" className="x-浏览标签关" aria-label="删除书签" onClick={() => void window.小M.浏览器.删书签(项.id).then(设书签们)}>×</button>
+                  <button type="button" className="x-浏览标签关" aria-label="删除书签" onClick={() => void window.小M.浏览器.删书签(项.id).then(设书签们).catch((错误) => 设提示(`删除书签失败：${错误文本(错误)}`))}>×</button>
                 ) : null}
               </div>
             ))
@@ -3747,7 +3804,7 @@ function 浏览面(属性: { on关闭: () => void }) {
         </div>
       ) : null}
       {提示 ? (
-        <div className="x-浏览提示" role="status">
+        <div className="x-浏览提示" data-态={/失败|错误|不可用|打不开|不能/.test(提示) ? '错' : '成'} role="status">
           <span>{提示}</span>
           <button type="button" className="x-图标钮" aria-label="关闭提示" onClick={() => 设提示('')}>×</button>
         </div>
@@ -3793,7 +3850,7 @@ function 浏览面(属性: { on关闭: () => void }) {
                 {项.文件名}
                 <small>{项.状态}{项.总字节 ? ` ${Math.min(100, Math.round((项.已收字节 / 项.总字节) * 100))}%` : ''}</small>
                 {项.状态 === '下载中' ? (
-                  <button type="button" className="x-浏览标签关" aria-label="取消下载" onClick={() => void window.小M.浏览器.取消下载(项.id)}>×</button>
+                  <button type="button" className="x-浏览标签关" aria-label="取消下载" onClick={() => void 执行(() => window.小M.浏览器.取消下载(项.id), '已取消下载')}>×</button>
                 ) : null}
               </span>
             ))}

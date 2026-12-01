@@ -13,10 +13,8 @@ import type {
   连接器测试结果,
   连接器动作结果
 } from '../../共享/类型'
-
-function 错误文本(错误: unknown): string {
-  return 错误 instanceof Error ? 错误.message : String(错误 || '未知错误')
-}
+import { 错误文本 } from './反馈'
+import { 加载失败 } from './状态块'
 
 function 页面头(属性: { 标题: string; 副题: string }) {
   return (
@@ -152,6 +150,7 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
   const [测试结果, 设测试结果] = useState<连接器测试结果 | null>(null)
   const [提示, 设提示] = useState('')
   const [载入, 设载入] = useState(true)
+  const [载入错误, 设载入错误] = useState('')
   const [动作中, 设动作中] = useState(false)
   const [动作结果, 设动作结果] = useState<连接器动作结果 | null>(null)
   const [上传文件, 设上传文件] = useState('')
@@ -161,7 +160,9 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
   const 选中id参考 = useRef('')
   const 同步中参考 = useRef('')
 
-  const 刷新 = async (保留 = 选中id) => {
+  const 刷新 = async (保留 = 选中id, 显示载入 = false) => {
+    if (显示载入) 设载入(true)
+    设载入错误('')
     try {
       const 数据 = await 桥.连接器.列表()
       设列表(数据)
@@ -177,7 +178,7 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
         设条目([])
       }
     } catch (错误) {
-      设提示(`读取连接器失败：${错误文本(错误)}`)
+      设载入错误(错误文本(错误))
     } finally {
       设载入(false)
     }
@@ -396,13 +397,21 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
         说明="连接器只读拉取外部数据；同步后的条目可以用「检索连接器」工具查找，专家团也把它当作只读查证来源。"
         右={
           <div className="x-行组">
-            <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新()} disabled={载入}>刷新</button>
+            <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新(选中id, true)} disabled={载入}>{载入 ? '读取中…' : '刷新'}</button>
             <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建}>新建连接器</button>
           </div>
         }
       >
-        {载入 ? (
+        {载入 && !载入错误 ? (
           <div className="x-设置空">正在读取连接器…</div>
+        ) : 载入错误 ? (
+          <加载失败
+            标题="连接器读取失败"
+            详情={载入错误}
+            重试={() => void 刷新(选中id, true)}
+            重试中={载入}
+            紧凑
+          />
         ) : 列表.length === 0 ? (
           <div className="x-设置空">
             <span>还没有连接器。先添加一个 RSS 订阅，或填写网盘、日历、邮箱的服务器地址。</span>
@@ -438,7 +447,7 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
             ))}
           </div>
         )}
-        {提示 ? <div className="x-连接器提示">{提示}</div> : null}
+        {提示 ? <div className="x-连接器提示" data-态={/失败|错误|不可用|无法|不能|为空/.test(提示) ? '错' : '成'} role="status">{提示}</div> : null}
       </卡>
 
       <卡

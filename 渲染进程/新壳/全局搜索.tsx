@@ -10,6 +10,7 @@ import { 桥 } from '../接口/桥接'
 import type { 能力页签 } from './能力面'
 import type { 知识页签 } from './资源页'
 import { 设置索引 } from './设置窗口'
+import { 错误文本 } from './反馈'
 
 export type 全局搜索目标 =
   | { 类: '页面'; 页: '对话' | '工作台' | '能力' | '知识' | '编码' | '浏览器' }
@@ -505,7 +506,7 @@ export function 全局搜索(属性: { on打开: (目标: 全局搜索目标) =>
       设结果(收集)
       设选中(0)
     } catch (错误值) {
-      if (序 === 请求号.current) 设错误(错误值 instanceof Error ? 错误值.message : String(错误值 || '搜索失败'))
+      if (序 === 请求号.current) 设错误(错误文本(错误值))
     } finally {
       if (序 === 请求号.current) 设搜索中(false)
     }

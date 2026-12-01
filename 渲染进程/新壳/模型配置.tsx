@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { 桥 } from '../接口/桥接'
 import type { 连接测试结果, 模型库保存输入, 模型库条目, 模型库概览 } from '../../共享/类型'
+import { 错误文本 } from './反馈'
 
 interface 预设 {
   id: string
@@ -276,7 +277,7 @@ export function 模型配置弹窗(属性: {
       }
       属性.on关闭()
     } catch (原因) {
-      设错误(原因 instanceof Error ? 原因.message : String(原因))
+      设错误(错误文本(原因))
     } finally {
       设保存中(false)
     }
@@ -292,7 +293,7 @@ export function 模型配置弹窗(属性: {
       属性.on保存(概览)
       属性.on关闭()
     } catch (原因) {
-      设错误(原因 instanceof Error ? 原因.message : String(原因))
+      设错误(错误文本(原因))
     } finally {
       设保存中(false)
     }
@@ -315,7 +316,7 @@ export function 模型配置弹窗(属性: {
       const 结果 = await 桥.模型库.测试(表单)
       设测试结果(结果)
     } catch (原因) {
-      设测试结果({ ok: false, message: 原因 instanceof Error ? 原因.message : String(原因) })
+      设测试结果({ ok: false, message: 错误文本(原因) })
     } finally {
       设测试中(false)
     }

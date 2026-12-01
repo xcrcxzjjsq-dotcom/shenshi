@@ -13,6 +13,8 @@ import type {
   编码Git提交详情,
   编码批量变更集
 } from '../../共享/类型'
+import { 错误文本 } from './反馈'
+import { 加载失败, 载入占位 } from './状态块'
 
 interface 文件树属性 {
   条目们: 编码文件条目[]
@@ -61,7 +63,7 @@ function 单节点({
     try {
       设子们(await 桥.编码.列目录(条目.相对路径))
     } catch (错误) {
-      on错误(错误 instanceof Error ? 错误.message : String(错误))
+      on错误(错误文本(错误))
     } finally {
       设加载(false)
     }
@@ -123,6 +125,7 @@ function 状态类(状态: string): string {
 export function 编码面(属性?: { 定位文件?: { 路径: string; 键: number } }) {
   const [概览, 设概览] = useState<编码工作区概览 | null>(null)
   const [概览加载, 设概览加载] = useState(true)
+  const [概览错误, 设概览错误] = useState('')
   const [当前文件, 设当前文件] = useState<编码文件内容 | null>(null)
   const [草稿, 设草稿] = useState('')
   const [已保存内容, 设已保存内容] = useState('')
@@ -157,7 +160,7 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
   const 未暂存 = Git ? Git.变更.filter((项) => 项.暂存 === ' ' || 项.暂存 === '?') : []
 
   function 报错(错误值: unknown) {
-    设错误(错误值 instanceof Error ? 错误值.message : String(错误值))
+    设错误(错误文本(错误值))
     设提示('')
   }
 
@@ -168,6 +171,7 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
 
   async function 刷新概览() {
     设概览加载(true)
+    设概览错误('')
     try {
       const 新概览 = await 桥.编码.概览()
       设概览(新概览)
@@ -182,7 +186,12 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
         设历史开(false)
       }
     } catch (错误值) {
-      报错(错误值)
+      if (概览?.已选择) 报错(错误值)
+      else {
+        设概览错误(错误文本(错误值))
+        设错误('')
+        设提示('')
+      }
     } finally {
       设概览加载(false)
     }
@@ -207,7 +216,7 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
     } catch (错误值) {
       设Git(null)
       设分支们(null)
-      设Git错误(错误值 instanceof Error ? 错误值.message : String(错误值))
+      设Git错误(错误文本(错误值))
     }
   }
 
@@ -533,14 +542,14 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
               ? '正在读取编码工作区…'
               : 概览?.已选择
                 ? `${概览.名称} · ${概览.根目录}`
-                : 概览?.提示 || '尚未选择编码工作区'}
+                : '在本地文件夹里浏览、编辑和提交代码'}
           </p>
         </div>
         <div className="x-页头操作">
-          <button type="button" className="x-按钮" onClick={() => void 选择目录()} disabled={概览加载 || Boolean(忙)}>
+          <button type="button" className="x-资源次钮" onClick={() => void 选择目录()} disabled={概览加载 || Boolean(忙)}>
             选择文件夹
           </button>
-          <button type="button" className="x-按钮" onClick={() => void 刷新概览()} disabled={概览加载 || Boolean(忙)}>
+          <button type="button" className="x-资源次钮" onClick={() => void 刷新概览()} disabled={概览加载 || Boolean(忙)}>
             刷新
           </button>
         </div>
@@ -552,15 +561,30 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
         </div>
       ) : null}
 
-      {!概览?.已选择 ? (
+      {概览加载 && !概览?.已选择 ? (
+        <载入占位 标题="正在读取编码工作区…" 说明="工作区路径、Git 状态与最近变更会一起回来。" />
+      ) : null}
+
+      {!概览加载 && !概览?.已选择 && 概览错误 ? (
+        <加载失败
+          标题="编码工作区读取失败"
+          详情={概览错误}
+          重试={() => void 刷新概览()}
+          重试中={概览加载}
+        />
+      ) : null}
+
+      {!概览加载 && !概览?.已选择 && !概览错误 ? (
         <div className="x-编码空">
           <div className="x-编码空题">选择一个本地文件夹开始</div>
-          <p className="x-小字">文件树、文本编辑和 Git 暂存/提交都在这个工作区完成；全文查找用左上角全局搜索。不会自动修改工作区外的文件。</p>
-          <button type="button" className="x-按钮" data-主="是" onClick={() => void 选择目录()}>
+          <p className="x-小字">选择一个本地文件夹后开始；不会自动修改工作区外的文件。全文查找用左上角全局搜索。</p>
+          <button type="button" className="x-资源主钮" onClick={() => void 选择目录()}>
             选择编码工作区
           </button>
         </div>
-      ) : (
+      ) : null}
+
+      {概览?.已选择 ? (
         <div className="x-编码体">
           <aside className="x-编码树">
             <div className="x-编码面板头">
@@ -857,7 +881,7 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
             ) : null}
           </aside>
         </div>
-      )}
+      ) : null}
 
       {确认 ? createPortal(
         <div className="x-编码遮罩" role="presentation" onClick={() => 设确认(null)}>

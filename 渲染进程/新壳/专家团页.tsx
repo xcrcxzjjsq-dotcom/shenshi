@@ -9,6 +9,8 @@ import type {
   专家工具项,
   专家团累计用量
 } from '../../共享/类型'
+import { 错误文本 } from './反馈'
+import { 加载失败, 载入占位 } from './状态块'
 
 type 状态筛 = '全部' | '完成' | '部分失败' | '失败' | '中止'
 
@@ -127,6 +129,8 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   const [选中id, 设选中id] = useState('')
   const [状态筛, 设状态筛] = useState<状态筛>('全部')
   const [载入, 设载入] = useState(true)
+  const [载入错误, 设载入错误] = useState('')
+  const [刷新中, 设刷新中] = useState(false)
   const [提示, 设提示] = useState('')
   const [发起文, 设发起文] = useState('')
   const [发起中, 设发起中] = useState(false)
@@ -142,6 +146,10 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   const [编辑错误, 设编辑错误] = useState('')
 
   const 刷新 = async () => {
+    if (刷新中) return
+    设刷新中(true)
+    设载入错误('')
+    if (团队们.length === 0) 设载入(true)
     try {
       const [团列表, 专家列表, 记录列表, 工具列表, 用量列表] = await Promise.all([
         桥.专家团.列表(),
@@ -157,9 +165,10 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
       设累计们(用量列表)
       设提示('')
     } catch (错误) {
-      设提示(`读取专家团失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      设载入错误(错误文本(错误))
     } finally {
       设载入(false)
+      设刷新中(false)
     }
   }
 
@@ -347,7 +356,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
       设实况(结果.状态 === '排队' ? `已排队，前面还有 ${Math.max(0, (结果.排队位 ?? 1) - 1)} 个任务` : '已提交，等待专家团开始…')
     } catch (错误) {
       设实况('')
-      设提示(`发起失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      设提示(`发起失败：${错误文本(错误)}`)
     } finally {
       设发起中(false)
     }
@@ -368,7 +377,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
       设导出路径(结果.路径 || '')
       设提示(结果.message)
     } catch (错误) {
-      设提示(`导出失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      设提示(`导出失败：${错误文本(错误)}`)
     } finally {
       设导出中(false)
     }
@@ -385,7 +394,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
       设记录们(剩余)
       设提示('该团运行记录已清空')
     } catch (错误) {
-      设提示(`清空失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      设提示(`清空失败：${错误文本(错误)}`)
     } finally {
       设清空中(false)
     }
@@ -399,7 +408,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
       设累计们(列表)
       设提示('累计 Token 已归零')
     } catch (错误) {
-      设提示(`重置失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      设提示(`重置失败：${错误文本(错误)}`)
     }
   }
 
@@ -505,7 +514,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
       设团队编辑(null)
       设提示(`已保存「${结果.名称}」`)
     } catch (错误) {
-      设编辑错误(`保存失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      设编辑错误(`保存失败：${错误文本(错误)}`)
     } finally {
       设编辑保存中(false)
     }
@@ -520,7 +529,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
       设团队编辑(null)
       设提示(`已删除「${选中团队.名称}」`)
     } catch (错误) {
-      设提示(`删除失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+      设提示(`删除失败：${错误文本(错误)}`)
     }
   }
 
@@ -541,7 +550,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
 
       <div className="x-ExpertHubBar">
         <span className="x-ExpertHubBarNote">团队、Token 与只读工具都在本页编辑；保存后可直接发起一轮。</span>
-        <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新()}>刷新</button>
+        <button type="button" className="x-按钮 x-小钮" disabled={刷新中} aria-busy={刷新中} onClick={() => void 刷新()}>{刷新中 ? '刷新中…' : '刷新'}</button>
         <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建团队</button>
       </div>
 
@@ -554,7 +563,9 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
       ) : null}
 
       {载入 ? (
-        <div className="x-ExpertHubEmpty">正在读取专家团…</div>
+        <载入占位 标题="正在读取专家团…" 说明="正在读取团队配置、运行记录与累计用量。" />
+      ) : 载入错误 ? (
+        <加载失败 标题="专家团读取失败" 详情={载入错误} 重试={() => void 刷新()} 重试中={刷新中} />
       ) : 团队们.length === 0 ? (
         <div className="x-ExpertHubEmpty">
           <span>还没有专家团。点「新建团队」，选团长和成员；保存后就能直接发起一轮。</span>

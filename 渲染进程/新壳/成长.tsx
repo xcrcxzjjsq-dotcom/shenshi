@@ -5,8 +5,10 @@
  * 数据仍由 记忆仓库、提醒仓库、进化引擎提供，页面只负责展示与触发。
  * 历史任务运行记录统一由任务页承载，不再在这里维护第二份列表。
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { 记忆条目, 提醒条目, 进化记录, 任务运行记录, 任务统计 } from '../../共享/类型'
+import { 错误文本 } from './反馈'
+import { 加载失败, 载入占位 } from './状态块'
 
 type 页签 = '记忆' | '进化' | '待办'
 
@@ -25,10 +27,6 @@ function 多久前(时间戳: number): string {
   if (差 < 3_600_000) return `${Math.round(差 / 60_000)} 分钟前`
   if (差 < 86_400_000) return `${Math.round(差 / 3_600_000)} 小时前`
   return `${Math.round(差 / 86_400_000)} 天前`
-}
-
-function 错误文本(错误: unknown): string {
-  return 错误 instanceof Error ? 错误.message.replace(/^Error invoking remote method '[^']+': /, '') : String(错误)
 }
 
 function 本地输入值(时间: number): string {
@@ -73,16 +71,28 @@ function 记忆页(属性: { on变更: () => void }) {
   const [标签, 设标签] = useState('')
   const [提示, 设提示] = useState('')
   const [忙, 设忙] = useState(false)
+  const [载入, 设载入] = useState(true)
+  const [载入错误, 设载入错误] = useState('')
+  const 请求序号 = useRef(0)
 
-  const 刷新 = async (词 = 搜索词) => {
+  const 刷新 = async (词 = 搜索词, 显示载入 = false) => {
+    const 序 = 请求序号.current + 1
+    请求序号.current = 序
+    if (显示载入) 设载入(true)
     设忙(true)
+    设载入错误('')
     try {
-      设列表(词.trim() ? await window.小M.记忆.检索(词.trim()) : await window.小M.记忆.列表())
+      const 新列表 = 词.trim() ? await window.小M.记忆.检索(词.trim()) : await window.小M.记忆.列表()
+      if (请求序号.current !== 序) return
+      设列表(新列表)
       设提示('')
     } catch (错误) {
-      设提示(`读取失败：${错误文本(错误)}`)
+      if (请求序号.current === 序) 设载入错误(错误文本(错误))
     } finally {
-      设忙(false)
+      if (请求序号.current === 序) {
+        设忙(false)
+        设载入(false)
+      }
     }
   }
 
@@ -148,7 +158,7 @@ function 记忆页(属性: { on变更: () => void }) {
             清除
           </button>
         ) : null}
-        <span className="x-小字">{列表.length} 条长期记忆</span>
+        <span className="x-小字">{载入 ? '正在读取记忆…' : `${列表.length} 条长期记忆`}</span>
       </div>
 
       <div className="x-成长卡 x-成长表单">
@@ -166,11 +176,22 @@ function 记忆页(属性: { on变更: () => void }) {
             记住
           </button>
         </div>
-        {提示 ? <div className="x-成长提示">{提示}</div> : null}
+        {提示 ? <div className="x-成长提示" data-态={/失败|错误|不可用|无法|不能/.test(提示) ? '错' : '成'} role="status">{提示}</div> : null}
       </div>
 
+      {载入 && !载入错误 ? <载入占位 标题="正在读取记忆…" 说明="长期事实、偏好与约定会在这里汇总。" 紧凑 /> : null}
+      {!载入 && 载入错误 ? (
+        <加载失败
+          标题="记忆读取失败"
+          详情={载入错误}
+          重试={() => void 刷新(搜索词, true)}
+          重试中={忙}
+          紧凑
+        />
+      ) : null}
+
       <div className="x-成长列">
-        {列表.length === 0 ? <div className="x-成长空">还没有记忆。可以从对话里自动提取，也可以在这里手动新增。</div> : null}
+        {!载入 && !载入错误 && 列表.length === 0 ? <div className="x-成长空">还没有记忆。可以从对话里自动提取，也可以在这里手动新增。</div> : null}
         {列表.map((条目) => (
           <div key={条目.id} className="x-成长卡">
             <div className="x-成长卡头">
@@ -206,19 +227,29 @@ function 进化页() {
   const [进度, 设进度] = useState('')
   const [展开, 设展开] = useState(0)
   const [忙, 设忙] = useState('')
+  const [载入, 设载入] = useState(true)
+  const [载入错误, 设载入错误] = useState('')
+  const 请求序号 = useRef(0)
 
-  const 刷新 = async () => {
+  const 刷新 = async (显示载入 = false) => {
+    const 序 = 请求序号.current + 1
+    请求序号.current = 序
+    if (显示载入) 设载入(true)
+    设载入错误('')
     try {
       const [日志, 心跳状态, 后台状态] = await Promise.all([
         window.小M.进化.列表(),
         window.小M.进化.心跳状态(),
         window.小M.进化.后台心跳状态()
       ])
+      if (请求序号.current !== 序) return
       设记录们(日志)
       设心跳(心跳状态)
       设后台(后台状态)
     } catch (错误) {
-      设提示(`读取进化状态失败：${错误文本(错误)}`)
+      if (请求序号.current === 序) 设载入错误(错误文本(错误))
+    } finally {
+      if (请求序号.current === 序) 设载入(false)
     }
   }
 
@@ -246,6 +277,15 @@ function 进化页() {
     }
   }
 
+  const 打开日志目录 = async () => {
+    try {
+      await window.小M.进化.打开日志目录()
+      设提示('已打开日志目录')
+    } catch (错误) {
+      设提示(`打开日志目录失败：${错误文本(错误)}`)
+    }
+  }
+
   const 日志们 = 记录们.slice(0, 30)
 
   return (
@@ -269,16 +309,29 @@ function 进化页() {
             {后台.已安装 ? '卸载后台心跳' : '安装后台心跳'}
           </button>
         ) : null}
-        <button type="button" className="x-按钮" disabled={Boolean(忙)} onClick={() => void window.小M.进化.打开日志目录()}>
+        <button type="button" className="x-按钮" disabled={Boolean(忙)} onClick={() => void 打开日志目录()}>
           打开日志目录
         </button>
-        <span className="x-小字">{心跳 ? `进化版本 v${心跳.进化版本}` : '读取中'}</span>
+        <span className="x-小字">{心跳 ? `进化版本 v${心跳.进化版本}` : 载入错误 ? '读取失败' : 载入 ? '读取中' : '暂无心跳数据'}</span>
       </div>
 
-      {进度 ? <div className="x-成长提示">{进度}</div> : null}
-      {提示 ? <div className="x-成长提示">{提示}</div> : null}
+      {进度 ? <div className="x-成长提示" role="status">{进度}</div> : null}
+      {提示 ? <div className="x-成长提示" data-态={/失败|错误|不可用|无法|不能/.test(提示) ? '错' : '成'} role="status">{提示}</div> : null}
 
-      <div className="x-成长统计">
+      {载入 && !载入错误 ? <载入占位 标题="正在读取进化状态…" 说明="复盘记录、心跳与运行状态会一起回来。" 紧凑 /> : null}
+      {!载入 && 载入错误 ? (
+        <加载失败
+          标题="进化状态读取失败"
+          详情={载入错误}
+          重试={() => void 刷新(true)}
+          重试中={载入}
+          紧凑
+        />
+      ) : null}
+
+      {!载入 && !载入错误 ? (
+        <>
+          <div className="x-成长统计">
         <div className="x-成长统计卡">
           <span className="x-成长统计数">{心跳?.次数 ?? 0}</span>
           <span className="x-小字">心跳次数</span>
@@ -323,6 +376,8 @@ function 进化页() {
           )
         })}
       </div>
+        </>
+      ) : null}
     </div>
   )
 }
@@ -336,13 +391,24 @@ function 待办页(属性: { on变更: () => void }) {
   const [到期, 设到期] = useState(默认到期())
   const [提示, 设提示] = useState('')
   const [忙, 设忙] = useState(false)
+  const [载入, 设载入] = useState(true)
+  const [载入错误, 设载入错误] = useState('')
+  const 请求序号 = useRef(0)
 
-  const 刷新 = async () => {
+  const 刷新 = async (显示载入 = false) => {
+    const 序 = 请求序号.current + 1
+    请求序号.current = 序
+    if (显示载入) 设载入(true)
+    设载入错误('')
     try {
-      设列表(await window.小M.提醒.列表())
+      const 新列表 = await window.小M.提醒.列表()
+      if (请求序号.current !== 序) return
+      设列表(新列表)
       设提示('')
     } catch (错误) {
-      设提示(`读取待办失败：${错误文本(错误)}`)
+      if (请求序号.current === 序) 设载入错误(错误文本(错误))
+    } finally {
+      if (请求序号.current === 序) 设载入(false)
     }
   }
 
@@ -405,7 +471,7 @@ function 待办页(属性: { on变更: () => void }) {
     <div className="x-成长页">
       <div className="x-成长工具条">
         <span className="x-小字">
-          {未完成} 条未完成 · {列表.length} 条总计
+          {载入 ? '正在读取待办…' : 载入错误 ? '待办读取失败' : `${未完成} 条未完成 · ${列表.length} 条总计`}
         </span>
       </div>
 
@@ -427,11 +493,22 @@ function 待办页(属性: { on变更: () => void }) {
           </button>
         </div>
         <input className="x-输入小" placeholder="备注（可选）" value={备注} onChange={(事件) => 设备注(事件.target.value)} />
-        {提示 ? <div className="x-成长提示">{提示}</div> : null}
+        {提示 ? <div className="x-成长提示" data-态={/失败|错误|不可用|无法|不能/.test(提示) ? '错' : '成'} role="status">{提示}</div> : null}
       </div>
 
+      {载入 && !载入错误 ? <载入占位 标题="正在读取待办…" 说明="复盘生成的待办和手动添加的提醒会一起回来。" 紧凑 /> : null}
+      {!载入 && 载入错误 ? (
+        <加载失败
+          标题="待办读取失败"
+          详情={载入错误}
+          重试={() => void 刷新(true)}
+          重试中={载入}
+          紧凑
+        />
+      ) : null}
+
       <div className="x-成长列">
-        {列表.length === 0 ? <div className="x-成长空">还没有待办。复盘生成的待办会自动出现在这里。</div> : null}
+        {!载入 && !载入错误 && 列表.length === 0 ? <div className="x-成长空">还没有待办。复盘生成的待办会自动出现在这里。</div> : null}
         {列表.map((条目) => (
           <div key={条目.id} className="x-成长卡" data-完成={条目.done ? '是' : '否'}>
             <div className="x-成长卡头">
@@ -471,20 +548,33 @@ export function 任务运行页(属性: { on变更?: () => void }) {
   const [提示, 设提示] = useState('')
   const [忙, 设忙] = useState('')
   const [筛选, 设筛选] = useState<'全部' | '成功' | '失败' | '运行中'>('全部')
+  const [载入, 设载入] = useState(true)
+  const [载入错误, 设载入错误] = useState('')
+  const [刷新中, 设刷新中] = useState(false)
+  const 刷新锁 = useRef(false)
 
-  const 刷新 = async () => {
+  const 刷新 = async (通知 = true, 显示载入 = false) => {
+    if (刷新锁.current) return
+    刷新锁.current = true
+    设刷新中(true)
+    if (显示载入) 设载入(true)
+    设载入错误('')
     try {
       const [列表, 统计值] = await Promise.all([window.小M.任务.列表(50), window.小M.任务.统计()])
       设任务们(列表)
       设统计(统计值)
-      属性.on变更?.()
+      if (通知) 属性.on变更?.()
     } catch (错误) {
-      设提示(`读取任务失败：${错误文本(错误)}`)
+      设载入错误(错误文本(错误))
+    } finally {
+      刷新锁.current = false
+      设刷新中(false)
+      设载入(false)
     }
   }
 
   useEffect(() => {
-    void 刷新()
+    void 刷新(false, true)
   }, [])
 
   const 打开详情 = async (任务: 任务运行记录) => {
@@ -493,12 +583,21 @@ export function 任务运行页(属性: { on变更?: () => void }) {
       return
     }
     设忙(任务.id)
+    设详情(null)
     try {
       设详情(await window.小M.任务.详情(任务.id))
     } catch (错误) {
       设提示(`读取任务详情失败：${错误文本(错误)}`)
     } finally {
       设忙('')
+    }
+  }
+
+  const 打开产物 = async (路径: string) => {
+    try {
+      await window.小M.系统.打开路径(路径)
+    } catch (错误) {
+      设提示(`打开产物失败：${错误文本(错误)}`)
     }
   }
 
@@ -533,10 +632,21 @@ export function 任务运行页(属性: { on变更?: () => void }) {
             {项}
           </button>
         ))}
-        <span className="x-小字">最近 {任务们.length} 条</span>
+        <span className="x-小字">{刷新中 ? '正在刷新…' : 载入 ? '正在读取…' : `最近 ${任务们.length} 条`}</span>
       </div>
 
-      {提示 ? <div className="x-成长提示">{提示}</div> : null}
+      {提示 ? <div className="x-成长提示" data-态={/失败|错误|不可用|无法|不能/.test(提示) ? '错' : '成'} role="status">{提示}</div> : null}
+
+      {载入 && !载入错误 && !统计 ? <载入占位 标题="正在读取任务记录…" 说明="运行结果、步骤与统计会一起回来。" 紧凑 /> : null}
+      {!载入 && 载入错误 ? (
+        <加载失败
+          标题="任务记录读取失败"
+          详情={载入错误}
+          重试={() => void 刷新(false, true)}
+          重试中={刷新中}
+          紧凑
+        />
+      ) : null}
 
       {统计 ? (
         <div className="x-成长统计">
@@ -560,7 +670,7 @@ export function 任务运行页(属性: { on变更?: () => void }) {
       ) : null}
 
       <div className="x-成长列">
-        {显示.length === 0 ? <div className="x-成长空">这个筛选下没有任务。对话里触发工具调用后，任务会记录在这里。</div> : null}
+        {!载入 && !载入错误 && 显示.length === 0 ? <div className="x-成长空">这个筛选下没有任务。对话里触发工具调用后，任务会记录在这里。</div> : null}
         {显示.map((任务) => {
           const 开 = 详情?.id === 任务.id
           return (
@@ -577,7 +687,7 @@ export function 任务运行页(属性: { on变更?: () => void }) {
                   {任务.stepsCount} 步 · 失败 {任务.failedSteps} · 产物 {任务.artifactsCount}
                   {任务.endedAt ? ` · 耗时 ${Math.max(1, Math.round((任务.endedAt - 任务.startedAt) / 1000))} 秒` : ''}
                 </span>
-                <button type="button" className="x-按钮 x-小钮" disabled={忙 === 任务.id} onClick={() => void 打开详情(任务)}>
+                <button type="button" className="x-按钮 x-小钮" aria-expanded={开} disabled={忙 === 任务.id} onClick={() => void 打开详情(任务)}>
                   {开 ? '收起' : 忙 === 任务.id ? '读取中…' : '详情'}
                 </button>
               </div>
@@ -617,7 +727,7 @@ export function 任务运行页(属性: { on变更?: () => void }) {
                             <span className="x-成长产物名" title={产物.path}>{产物.kind} · {产物.path.split(/[\\/]/).pop() || 产物.path}</span>
                             <span className="x-小字">{产物.size ? `${Math.max(1, Math.round(产物.size / 1024))} KB` : ''}</span>
                             {产物.path ? (
-                              <button type="button" className="x-按钮 x-小钮" onClick={() => void window.小M.系统.打开路径(产物.path)}>
+                              <button type="button" className="x-按钮 x-小钮" onClick={() => void 打开产物(产物.path)}>
                                 打开
                               </button>
                             ) : null}

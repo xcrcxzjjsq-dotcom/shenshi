@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { 桥 } from '../接口/桥接'
 import type { 任务运行记录, 提醒条目 } from '../../共享/类型'
 import { 任务运行页 } from './成长'
+import { 错误文本 } from './反馈'
+import { 加载失败, 载入占位 } from './状态块'
 
 export type 任务页 = '运行记录' | '定时' | '炼神' | '消息'
 type 顶页 = '运行记录' | '自动化' | '通知'
@@ -26,6 +28,12 @@ export function 工作台面(属性: {
   const [任务们, 设任务们] = useState<任务运行记录[]>([])
   const [提醒, 设提醒] = useState<提醒条目[]>([])
   const [提示, 设提示] = useState('')
+  const [提示态, 设提示态] = useState<'成' | '错'>('成')
+  const [载入, 设载入] = useState(true)
+  const [读取错误, 设读取错误] = useState('')
+  const [刷新中, 设刷新中] = useState(false)
+  const [重试中, 设重试中] = useState('')
+  const 刷新锁 = useRef(false)
 
   useEffect(() => {
     if (属性.定位) {
@@ -58,6 +66,10 @@ export function 工作台面(属性: {
   }, [属性.定位?.键])
 
   const 刷新 = async () => {
+    if (刷新锁.current) return
+    刷新锁.current = true
+    设刷新中(true)
+    设读取错误('')
     try {
       const [任务列表, 提醒列表] = await Promise.all([
         桥.任务.列表(80),
@@ -66,7 +78,11 @@ export function 工作台面(属性: {
       设任务们(任务列表)
       设提醒(提醒列表)
     } catch (错误) {
-      设提示(String(错误 instanceof Error ? 错误.message : 错误))
+      设读取错误(错误文本(错误))
+    } finally {
+      刷新锁.current = false
+      设刷新中(false)
+      设载入(false)
     }
   }
 
@@ -113,7 +129,9 @@ export function 工作台面(属性: {
             {项 === '通知' ? ` · ${消息们.length}` : ''}
           </button>
         ))}
-        <button type="button" className="x-工作台刷新" onClick={() => void 刷新()}>刷新</button>
+        <button type="button" className="x-工作台刷新" disabled={刷新中} aria-busy={刷新中} onClick={() => void 刷新()}>
+          {刷新中 ? '刷新中…' : '刷新'}
+        </button>
       </nav>
       {顶页 === '自动化' ? (
         <nav className="x-工作台子签" aria-label="自动化类型">
@@ -132,7 +150,7 @@ export function 工作台面(属性: {
           ))}
         </nav>
       ) : null}
-      {提示 ? <div className="x-工作台提示">{提示}</div> : null}
+      {提示 ? <div className="x-工作台提示" data-态={提示态} role="status">{提示}</div> : null}
 
       {页 === '运行记录' ? <任务运行页 on变更={() => void 刷新()} /> : null}
       {页 === '定时' ? 属性.定时页 : null}
@@ -141,9 +159,23 @@ export function 工作台面(属性: {
       {页 === '消息' ? (
         <>
           <div className="x-工作台筛选"><span className="x-小字">最近 7 天的完成、失败、已停止任务与到期提醒；个人本机单用户，不做团队消息。</span></div>
-          {消息们.length === 0 ? (
+          {读取错误 ? (            <加载失败
+              标题="通知读取失败"
+              详情={读取错误}
+              重试={() => void 刷新()}
+              重试中={刷新中}
+            />
+          ) : null}
+          {载入 && !读取错误 && 消息们.length === 0 ? (
+            <载入占位 标题="正在读取通知…" 说明="汇总最近 7 天的任务结果与到期提醒。" />
+          ) : null}
+          {刷新中 && !读取错误 && 消息们.length === 0 && !载入 ? (
+            <载入占位 标题="正在重新读取通知…" 说明="正在同步最近的任务结果与提醒。" />
+          ) : null}
+          {!载入 && !读取错误 && !刷新中 && 消息们.length === 0 ? (
             <div className="x-工作台空">没有待处理通知。任务完成、失败、停止与到期提醒会汇总在这里。</div>
-          ) : (
+          ) : null}
+          {消息们.length > 0 ? (
             <div className="x-工作台消息列">
               {消息们.map((项) => (
                 <div key={项.id} className="x-工作台消息" data-类型={项.类型}>
@@ -157,16 +189,26 @@ export function 工作台面(属性: {
                     <button type="button" className="x-按钮 x-小钮" onClick={() => 属性.on打开会话(项.会话id!)}>打开会话</button>
                   ) : null}
                   {项.任务id ? (
-                    <button type="button" className="x-按钮 x-小钮" onClick={async () => {
-                      const 结果 = await 桥.任务.重试(项.任务id!)
-                      设提示(结果.message || (结果.ok ? '已重新发送' : '重试失败'))
-                      void 刷新()
-                    }}>重试</button>
+                    <button type="button" className="x-按钮 x-小钮" disabled={Boolean(重试中)} onClick={async () => {
+                      if (重试中) return
+                      设重试中(项.任务id!)
+                      try {
+                        const 结果 = await 桥.任务.重试(项.任务id!)
+                        设提示(结果.message || (结果.ok ? '已重新发送' : '重试失败'))
+                        设提示态(结果.ok ? '成' : '错')
+                        await 刷新()
+                      } catch (错误) {
+                        设提示(`重试失败：${错误文本(错误)}`)
+                        设提示态('错')
+                      } finally {
+                        设重试中('')
+                      }
+                    }}>{重试中 === 项.任务id ? '重试中…' : '重试'}</button>
                   ) : null}
                 </div>
               ))}
             </div>
-          )}
+          ) : null}
         </>
       ) : null}
     </section>
