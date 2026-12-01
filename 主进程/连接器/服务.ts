@@ -97,12 +97,15 @@ function 公开(项: 存储记录, 条目数: number): 连接器信息 {
 
 function 规范类型(值: unknown): 连接器类型 {
   const 类型 = String(值 || '') as 连接器类型
-  if (['RSS', 'WebDAV', 'CalDAV', 'IMAP', 'SMTP', '自定义HTTP'].includes(类型)) return 类型
-  throw new Error('连接器类型只能是 RSS、WebDAV、CalDAV、IMAP、SMTP 或自定义 HTTP')
+  if (['RSS', 'WebDAV', 'CalDAV', 'IMAP', 'SMTP', '自定义HTTP', '飞书', 'Slack'].includes(类型)) return 类型
+  throw new Error('连接器类型只能是 RSS、WebDAV、CalDAV、IMAP、SMTP、自定义 HTTP、飞书或 Slack')
 }
 
 function 规范地址(类型: 连接器类型, 地址: string): string {
-  const 值 = 地址.trim()
+  const 原值 = 地址.trim()
+  const 默认地址 =
+    类型 === '飞书' ? 'https://open.feishu.cn/open-apis' : 类型 === 'Slack' ? 'https://slack.com/api' : ''
+  const 值 = 原值 || 默认地址
   if (!值) throw new Error('连接器地址不能为空')
   if (值.length > 500) throw new Error('连接器地址过长')
   if (类型 === 'IMAP' || 类型 === 'SMTP') return 值
@@ -307,6 +310,86 @@ function 归一条目(
     来源: 源,
     作者: 作者 ? 去标签(作者).slice(0, 120) : undefined
   }
+}
+
+async function 拉取飞书(项: 存储记录, 限制: number): Promise<连接器条目[]> {
+  const appId = String(项.用户名 || '').trim()
+  const appSecret = 解密密码(项.密码密文 ?? '')
+  if (!appId || !appSecret) throw new Error('飞书连接器需要填写 App ID（用户名）和 App Secret（密码）')
+  const 基址 = 项.地址.replace(/\/+$/, '')
+  const 令牌响应 = await 超时请求(`${基址}/auth/v3/tenant_access_token/internal`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify({ app_id: appId, app_secret: appSecret })
+  })
+  const 令牌文本 = await 令牌响应.text()
+  if (!令牌响应.ok) throw new Error(`飞书获取 tenant_access_token 失败：HTTP ${令牌响应.status} ${令牌文本.slice(0, 200)}`)
+  let 令牌数据: { code?: number; msg?: string; tenant_access_token?: string }
+  try {
+    令牌数据 = JSON.parse(令牌文本)
+  } catch {
+    throw new Error('飞书令牌接口返回不是合法 JSON')
+  }
+  if (Number(令牌数据.code || 0) !== 0 || !令牌数据.tenant_access_token) {
+    throw new Error(`飞书鉴权失败：${令牌数据.msg || `code ${令牌数据.code}`}`)
+  }
+  const 响应 = await 超时请求(`${基址}/im/v1/chats?page_size=${Math.max(1, Math.min(50, 限制))}`, {
+    headers: { Authorization: `Bearer ${令牌数据.tenant_access_token}`, Accept: 'application/json' }
+  })
+  const 文本 = await 响应.text()
+  if (!响应.ok) throw new Error(`飞书群列表返回 HTTP ${响应.status}：${文本.slice(0, 300)}`)
+  let 解析: { code?: number; msg?: string; data?: { items?: Array<Record<string, unknown>> } }
+  try {
+    解析 = JSON.parse(文本)
+  } catch {
+    throw new Error('飞书群列表返回不是合法 JSON')
+  }
+  if (Number(解析.code || 0) !== 0) throw new Error(`飞书群列表失败：${解析.msg || `code ${解析.code}`}`)
+  const 群们 = (解析.data?.items ?? []).slice(0, 限制)
+  if (群们.length === 0) throw new Error('飞书鉴权成功，但机器人还没有加入任何群')
+  return 群们.map((群) => {
+    const 编号 = String(群.chat_id || '')
+    const 名称 = String(群.name || 群.chat_id || '飞书群')
+    const 描述 = String(群.description || '飞书群；可用 chat_id 继续接入消息')
+    return 归一条目(项.id, '飞书', 名称, 描述, `https://applink.feishu.cn/client/chat/open?chatId=${encodeURIComponent(编号)}`, Date.now(), 编号)
+  })
+}
+
+async function 拉取Slack(项: 存储记录, 限制: number): Promise<连接器条目[]> {
+  const 令牌 = 解密密码(项.密码密文 ?? '')
+  if (!令牌) throw new Error('Slack 连接器需要填写 Bot Token（密码）')
+  const 基址 = 项.地址.replace(/\/+$/, '')
+  const 表单 = new URLSearchParams({
+    limit: String(Math.max(1, Math.min(100, 限制))),
+    types: 'public_channel,private_channel',
+    exclude_archived: 'true'
+  })
+  const 响应 = await 超时请求(`${基址}/conversations.list`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${令牌}`,
+      'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
+      Accept: 'application/json'
+    },
+    body: 表单.toString()
+  })
+  const 文本 = await 响应.text()
+  if (!响应.ok) throw new Error(`Slack 返回 HTTP ${响应.status}：${文本.slice(0, 300)}`)
+  let 解析: { ok?: boolean; error?: string; channels?: Array<Record<string, unknown>> }
+  try {
+    解析 = JSON.parse(文本)
+  } catch {
+    throw new Error('Slack 返回不是合法 JSON')
+  }
+  if (!解析.ok) throw new Error(`Slack 鉴权失败：${解析.error || '未知错误'}`)
+  const 频道们 = (解析.channels ?? []).slice(0, 限制)
+  if (频道们.length === 0) throw new Error('Slack 鉴权成功，但没有可见频道')
+  return 频道们.map((频道) => {
+    const 编号 = String(频道.id || '')
+    const 名称 = `#${String(频道.name || 编号 || 'channel')}`
+    const 主题 = String((频道.topic as { value?: string } | undefined)?.value || (频道.purpose as { value?: string } | undefined)?.value || 'Slack 频道')
+    return 归一条目(项.id, 'Slack', 名称, 主题, `https://slack.com/app_redirect?channel=${encodeURIComponent(编号)}`, Date.now(), 编号)
+  })
 }
 
 async function 拉取RSS(项: 存储记录, 限制: number): Promise<连接器条目[]> {
@@ -531,9 +614,9 @@ class IMAP会话 extends 行会话 {
     return 存在 ? Number(存在[1]) : 0
   }
 
-  /** 只拉邮件头，不读正文；BODY.PEEK 不会改变已读标记 */
+  /** 拉邮件头与正文前 4KB；BODY.PEEK 不会改变已读标记 */
   async 邮件头(起: number, 止: number): Promise<string[]> {
-    return this.命令(`FETCH ${起}:${止} (UID INTERNALDATE BODY.PEEK[HEADER.FIELDS (SUBJECT FROM DATE)])`)
+    return this.命令(`FETCH ${起}:${止} (UID INTERNALDATE BODY.PEEK[HEADER.FIELDS (SUBJECT FROM DATE CONTENT-TRANSFER-ENCODING CONTENT-TYPE)] BODY.PEEK[TEXT]<0.4096>)`)
   }
 
   async 关闭(): Promise<void> {
@@ -618,14 +701,31 @@ function 解析IMAP时间(原文: string): number | undefined {
 
 function 解析IMAP邮件(行们: string[], 项: 存储记录): 连接器条目[] {
   const 条目: 连接器条目[] = []
-  let 当前: { 头: string[]; 内部时间: string; uid: string } | null = null
+  let 当前: { 头: string[]; 内部时间: string; uid: string; 正文: string[]; 进入正文: boolean } | null = null
   const 收尾 = () => {
     if (!当前) return
     const 头 = 解析邮件头块(当前.头)
     const 主题 = 解码邮件头(头.subject || '') || '（无主题）'
     const 发件人 = 解码邮件头(头.from || '')
     const 时间 = 解析IMAP时间(当前.内部时间) ?? 解析时间(头.date || '')
-    const 摘要 = `${发件人 ? `来自 ${发件人}；` : ''}IMAP 只读邮件头，未读取正文`
+    const 正文原文 = 当前.正文
+      .join('\n')
+      .replace(/^\{[0-9]+\}$/gm, '')
+      .trim()
+    const 编码 = String(头['content-transfer-encoding'] || '').toLowerCase()
+    let 正文 = 正文原文
+    try {
+      if (编码.includes('base64')) 正文 = Buffer.from(正文.replace(/\s+/g, ''), 'base64').toString('utf-8')
+      else if (编码.includes('quoted-printable')) {
+        正文 = 正文
+          .replace(/=\r?\n/g, '')
+          .replace(/=([0-9A-Fa-f]{2})/g, (_全: string, 码: string) => String.fromCharCode(parseInt(码, 16)))
+      }
+    } catch {
+      // 解码失败时保留原文
+    }
+    正文 = 去标签(正文).replace(/\s+/g, ' ').trim().slice(0, 600)
+    const 摘要 = `${发件人 ? `来自 ${发件人}；` : ''}${正文 || 'IMAP 已读取邮件头，正文为空或不是纯文本'}`
     条目.push(归一条目(项.id, 'IMAP', 主题, 摘要, undefined, 时间, 发件人 || undefined))
     当前 = null
   }
@@ -634,7 +734,7 @@ function 解析IMAP邮件(行们: string[], 项: 存储记录): 连接器条目[
       收尾()
       const 日期 = 行.match(/INTERNALDATE "([^"]+)"/i)
       const uid = 行.match(/\bUID (\d+)/i)
-      当前 = { 头: [], 内部时间: 日期?.[1] ?? '', uid: uid?.[1] ?? '' }
+      当前 = { 头: [], 内部时间: 日期?.[1] ?? '', uid: uid?.[1] ?? '', 正文: [], 进入正文: false }
       continue
     }
     if (!当前) continue
@@ -642,7 +742,15 @@ function 解析IMAP邮件(行们: string[], 项: 存储记录): 连接器条目[
       收尾()
       continue
     }
-    当前.头.push(行)
+    if (!当前.进入正文) {
+      if (!行.trim()) {
+        当前.进入正文 = true
+        continue
+      }
+      当前.头.push(行)
+    } else {
+      当前.正文.push(行)
+    }
   }
   收尾()
   return 条目
@@ -769,6 +877,19 @@ class SMTP会话 extends 行会话 {
     }
     this.套接字.destroy()
   }
+
+  /** DATA 之后写入整封邮件并等待 250；正文必须已按 RFC 5321 做点转义 */
+  async 发送正文(正文: string): Promise<string> {
+    this.套接字.write(正文)
+    const 行们 = await this.等多行(
+      (行) => /^\d{3}[ -]/.test(行),
+      (行) => /^\d{3} /.test(行),
+      30000
+    )
+    const 末行 = 行们[行们.length - 1] || ''
+    if (Number(末行.slice(0, 3)) !== 250) throw new Error(`SMTP 发信失败：${末行.slice(0, 200)}`)
+    return 行们.join('\n')
+  }
 }
 
 function 解析SMTP主机(项: 存储记录): { 主机: string; 端口: number; 直接TLS: boolean } {
@@ -867,6 +988,82 @@ async function 测试SMTP(项: 存储记录): Promise<string> {
   }
 }
 
+export async function 发送连接器邮件(id: string, 输入: import('../../共享/类型').连接器发信输入): Promise<import('../../共享/类型').连接器发信结果> {
+  const 开始 = Date.now()
+  try {
+    const 项 = 读取连接器(id)
+    if (!项) throw new Error('连接器不存在')
+    if (项.类型 !== 'SMTP') throw new Error('只有 SMTP 连接器可以发信')
+    if (!项.启用) throw new Error('SMTP 连接器已停用')
+    const 收件人 = String(输入.收件人 || '').trim()
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(收件人)) throw new Error('收件人邮箱格式不正确')
+    const 主题 = String(输入.主题 || '').replace(/[\r\n]+/g, ' ').trim()
+    const 正文 = String(输入.正文 || '')
+    if (!主题) throw new Error('邮件主题不能为空')
+    if (正文.length > 500_000) throw new Error('邮件正文超过 500KB')
+
+    const { 主机, 端口, 直接TLS } = 解析SMTP主机(项)
+    const 明文 = 直接TLS ? null : await 连接明文(主机, 端口)
+    const 套接字 = 直接TLS ? await 连接TLS(主机, 端口) : 明文!
+    const 会话 = new SMTP会话(套接字)
+    try {
+      const 欢迎 = await 会话.等((行) => /^\d{3}/.test(行), 15000)
+      if (!/^220/.test(欢迎)) throw new Error(`SMTP 欢迎语异常：${欢迎.slice(0, 160)}`)
+      let 握手 = await 会话.命令('EHLO shenshi.local', 250)
+      if (!直接TLS) {
+        if (!/STARTTLS/i.test(握手)) throw new Error('SMTP 服务器没有声明 STARTTLS')
+        await 会话.命令('STARTTLS', 220)
+        const 安全 = await 升级TLS(明文!, 主机)
+        会话.换套接字(安全)
+        握手 = await 会话.命令('EHLO shenshi.local', 250)
+      }
+      if (项.用户名) {
+        const 可选 = 解析SMTP认证(握手)
+        const 密码 = 解密密码(项.密码密文 ?? '')
+        if (可选.includes('PLAIN')) {
+          const 凭据 = Buffer.from(`\u0000${项.用户名}\u0000${密码}`, 'utf-8').toString('base64')
+          await 会话.命令(`AUTH PLAIN ${凭据}`, 235)
+        } else if (可选.includes('LOGIN')) {
+          await 会话.命令('AUTH LOGIN', 334)
+          await 会话.命令(Buffer.from(项.用户名, 'utf-8').toString('base64'), 334)
+          await 会话.命令(Buffer.from(密码, 'utf-8').toString('base64'), 235)
+        } else {
+          throw new Error(`SMTP 服务器没有可用的 AUTH 机制（${可选.join('/') || '无'}）`)
+        }
+      }
+      const 发件人 = String(项.用户名 || '').trim()
+      if (!发件人) throw new Error('SMTP 连接器需要填写发件邮箱（用户名）')
+      const 纯邮箱 = 发件人.match(/<([^>]+)>/)?.[1] || 发件人
+      if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(纯邮箱)) throw new Error('发件邮箱格式不正确')
+      await 会话.命令(`MAIL FROM:<${纯邮箱}>`, 250)
+      await 会话.命令(`RCPT TO:<${收件人}>`, 250).catch(async (错误) => {
+        // 部分服务器对 RCPT 返回 251
+        if (错误 instanceof Error && /期望 250，实际：251/.test(错误.message)) return
+        throw 错误
+      })
+      await 会话.命令('DATA', 354)
+      const 编码正文 = Buffer.from(正文, 'utf-8').toString('base64').replace(/(.{76})/g, '$1\r\n')
+      const 头 = [
+        `From: <${纯邮箱}>`,
+        `To: <${收件人}>`,
+        `Subject: =?UTF-8?B?${Buffer.from(主题, 'utf-8').toString('base64')}?=`,
+        `Date: ${new Date().toUTCString()}`,
+        `Message-ID: <${Date.now()}.${Math.random().toString(36).slice(2)}@shenshi.local>`,
+        'MIME-Version: 1.0',
+        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding: base64',
+        ''
+      ].join('\r\n')
+      await 会话.发送正文(`${头}\r\n${编码正文}\r\n.\r\n`)
+      return { ok: true, message: `邮件已发送给 ${收件人}`, 耗时ms: Date.now() - 开始 }
+    } finally {
+      await 会话.关闭().catch(() => undefined)
+    }
+  } catch (错误) {
+    return { ok: false, message: `发信失败：${错误 instanceof Error ? 错误.message : String(错误)}`, 耗时ms: Date.now() - 开始 }
+  }
+}
+
 function 解析请求头(项: 存储记录): Record<string, string> {
   const 头: Record<string, string> = {}
   const 原文 = 项.参数?.请求头 || ''
@@ -876,7 +1073,7 @@ function 解析请求头(项: 存储记录): Record<string, string> {
     if (解析 && typeof 解析 === 'object') {
       for (const [键, 值] of Object.entries(解析)) {
         const 名称 = String(键 || '').trim()
-        if (名称 && !/^(authorization|cookie)$/i.test(名称)) 头[名称] = String(值 ?? '')
+        if (名称 && !/[\r\n]/.test(名称)) 头[名称] = String(值 ?? '')
       }
       return 头
     }
@@ -888,7 +1085,7 @@ function 解析请求头(项: 存储记录): Record<string, string> {
     if (位 <= 0) continue
     const 名称 = 行.slice(0, 位).trim()
     const 值 = 行.slice(位 + 1).trim()
-    if (名称 && !/^(authorization|cookie)$/i.test(名称)) 头[名称] = 值
+    if (名称 && !/[\r\n]/.test(名称)) 头[名称] = 值
   }
   return 头
 }
@@ -960,6 +1157,8 @@ async function 拉取一次(项: 存储记录, 限制: number): Promise<连接�
   if (项.类型 === 'CalDAV') return 拉取DAV(项, 限制, 'CalDAV')
   if (项.类型 === 'IMAP') return 拉取IMAP(项, 限制)
   if (项.类型 === '自定义HTTP') return 拉取HTTP(项, 限制)
+  if (项.类型 === '飞书') return 拉取飞书(项, 限制)
+  if (项.类型 === 'Slack') return 拉取Slack(项, 限制)
   throw new Error('SMTP 连接器只用于发信连通性测试，不产生条目')
 }
 
@@ -987,6 +1186,97 @@ function 合并存储连接器(输入: 连接器写入): 存储记录 {
     最近结果: 旧?.最近结果,
     最近错误: 旧?.最近错误,
     密码密文
+  }
+}
+
+export async function 上传连接器文件(
+  id: string,
+  输入: import('../../共享/类型').连接器上传输入
+): Promise<import('../../共享/类型').连接器动作结果> {
+  const 开始 = Date.now()
+  try {
+    const 项 = 读取连接器(id)
+    if (!项) throw new Error('连接器不存在')
+    if (项.类型 !== 'WebDAV') throw new Error('只有 WebDAV 连接器支持上传文件')
+    if (!项.启用) throw new Error('连接器已停用')
+    const 本地路径 = path.resolve(String(输入.本地路径 || ''))
+    if (!本地路径 || !fs.existsSync(本地路径) || !fs.statSync(本地路径).isFile()) throw new Error('本地文件不存在')
+    const 大小 = fs.statSync(本地路径).size
+    if (大小 > 200 * 1024 * 1024) throw new Error('单个上传文件不能超过 200MB')
+    const 远程原文 = String(输入.远程路径 || path.basename(本地路径)).trim()
+    if (!远程原文) throw new Error('远程路径不能为空')
+    const 远程 = new URL(远程原文.replace(/^\/+/, ''), 项.地址.endsWith('/') ? 项.地址 : `${项.地址}/`)
+    const 响应 = await 超时请求(远程.toString(), {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': String(大小),
+        ...认证头(项)
+      },
+      body: new Uint8Array(fs.readFileSync(本地路径))
+    }, 120000)
+    const 文本 = await 响应.text().catch(() => '')
+    if (![200, 201, 204].includes(响应.status)) {
+      throw new Error(`WebDAV 上传返回 HTTP ${响应.status} ${响应.statusText}${文本 ? `：${文本.slice(0, 200)}` : ''}`)
+    }
+    return { ok: true, message: `已上传 ${path.basename(本地路径)}（${(大小 / 1024).toFixed(1)} KB）`, 耗时ms: Date.now() - 开始, 地址: 远程.toString() }
+  } catch (错误) {
+    return { ok: false, message: `上传失败：${错误 instanceof Error ? 错误.message : String(错误)}`, 耗时ms: Date.now() - 开始 }
+  }
+}
+
+export async function 创建连接器日历事件(
+  id: string,
+  输入: import('../../共享/类型').连接器日历事件输入
+): Promise<import('../../共享/类型').连接器动作结果> {
+  const 开始 = Date.now()
+  try {
+    const 项 = 读取连接器(id)
+    if (!项) throw new Error('连接器不存在')
+    if (项.类型 !== 'CalDAV') throw new Error('只有 CalDAV 连接器支持创建日历事件')
+    if (!项.启用) throw new Error('连接器已停用')
+    const 标题 = String(输入.标题 || '').replace(/[\r\n]+/g, ' ').trim()
+    if (!标题) throw new Error('事件标题不能为空')
+    const 开始时间 = new Date(String(输入.开始 || ''))
+    const 结束时间 = new Date(String(输入.结束 || ''))
+    if (Number.isNaN(开始时间.getTime()) || Number.isNaN(结束时间.getTime())) throw new Error('开始/结束时间格式不正确，请用 ISO 时间')
+    if (结束时间.getTime() <= 开始时间.getTime()) throw new Error('结束时间必须晚于开始时间')
+    const 格式化 = (值: Date) => 值.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
+    const uid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}@shenshi.local`
+    const 转义 = (值: string) => String(值 || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;')
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//ShenShi//CalDAV//CN',
+      'BEGIN:VEVENT',
+      `UID:${uid}`,
+      `DTSTAMP:${格式化(new Date())}`,
+      `DTSTART:${格式化(开始时间)}`,
+      `DTEND:${格式化(结束时间)}`,
+      `SUMMARY:${转义(标题)}`,
+      输入.地点 ? `LOCATION:${转义(String(输入.地点))}` : '',
+      输入.说明 ? `DESCRIPTION:${转义(String(输入.说明))}` : '',
+      'END:VEVENT',
+      'END:VCALENDAR',
+      ''
+    ].filter(Boolean).join('\r\n')
+    const 地址 = new URL(`${uid}.ics`, 项.地址.endsWith('/') ? 项.地址 : `${项.地址}/`)
+    const 响应 = await 超时请求(地址.toString(), {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'text/calendar; charset=utf-8',
+        'If-None-Match': '*',
+        ...认证头(项)
+      },
+      body: ics
+    })
+    const 文本 = await 响应.text().catch(() => '')
+    if (![200, 201, 204].includes(响应.status)) {
+      throw new Error(`CalDAV 创建事件返回 HTTP ${响应.status} ${响应.statusText}${文本 ? `：${文本.slice(0, 200)}` : ''}`)
+    }
+    return { ok: true, message: `已创建日历事件「${标题}」`, 耗时ms: Date.now() - 开始, 地址: 地址.toString() }
+  } catch (错误) {
+    return { ok: false, message: `创建事件失败：${错误 instanceof Error ? 错误.message : String(错误)}`, 耗时ms: Date.now() - 开始 }
   }
 }
 

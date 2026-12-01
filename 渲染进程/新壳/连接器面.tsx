@@ -10,7 +10,8 @@ import type {
   连接器写入,
   连接器类型,
   连接器条目,
-  连接器测试结果
+  连接器测试结果,
+  连接器动作结果
 } from '../../共享/类型'
 
 function 错误文本(错误: unknown): string {
@@ -65,23 +66,37 @@ const 连接器类型表: Array<{ 值: 连接器类型; 标签: string; 说明: 
   {
     值: 'IMAP',
     标签: 'IMAP 邮箱',
-    说明: '读取 INBOX 最近 5 封邮件头（主题/发件人/时间）；只支持 TLS 993。',
+    说明: '读取 INBOX 最近 5 封邮件的主题、发件人、时间与正文前 4KB；只支持 TLS 993。',
     地址: 'imap.example.com:993',
     账号: '邮箱地址'
   },
   {
     值: 'SMTP',
     标签: 'SMTP 发信',
-    说明: '支持 465 隐式 TLS，或 587/25 STARTTLS；按服务器声明用 AUTH PLAIN/LOGIN 登录，不发送邮件、不产生条目。',
+    说明: '支持 465 隐式 TLS 或 587/25 STARTTLS；可真实发送纯文本邮件，不再只测连通。',
     地址: 'smtp.example.com:587',
     账号: '邮箱地址'
   },
   {
     值: '自定义HTTP',
     标签: '自定义 HTTP',
-    说明: '读取返回 JSON 或 RSS 的接口；可在参数里加请求头。',
+    说明: '读取返回 JSON 或 RSS 的接口；参数里的请求头支持 Authorization、Cookie 等任意头。',
     地址: 'https://api.example.com/items',
     账号: '可选用户名'
+  },
+  {
+    值: '飞书',
+    标签: '飞书机器人',
+    说明: '用自建应用 App ID / App Secret 换 tenant_access_token，读取机器人所在群；不需要开发者审核回调。',
+    地址: 'https://open.feishu.cn/open-apis',
+    账号: 'App ID'
+  },
+  {
+    值: 'Slack',
+    标签: 'Slack 机器人',
+    说明: '用 Bot Token 读取可见频道与主题；Token 只保存在本机。',
+    地址: 'https://slack.com/api',
+    账号: '可留空'
   }
 ]
 
@@ -137,6 +152,12 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
   const [测试结果, 设测试结果] = useState<连接器测试结果 | null>(null)
   const [提示, 设提示] = useState('')
   const [载入, 设载入] = useState(true)
+  const [动作中, 设动作中] = useState(false)
+  const [动作结果, 设动作结果] = useState<连接器动作结果 | null>(null)
+  const [上传文件, 设上传文件] = useState('')
+  const [上传远程名, 设上传远程名] = useState('')
+  const [邮件, 设邮件] = useState({ 收件人: '', 主题: '', 正文: '' })
+  const [日历, 设日历] = useState({ 标题: '', 开始: '', 结束: '', 地点: '', 说明: '' })
   const 选中id参考 = useRef('')
   const 同步中参考 = useRef('')
 
@@ -303,6 +324,70 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
     }
   }
 
+  const 选择上传文件 = async () => {
+    try {
+      const 路径 = await 桥.连接器.选择上传文件()
+      if (路径) {
+        设上传文件(路径)
+        if (!上传远程名) 设上传远程名(路径.split(/[\\/]/).pop() || '')
+      }
+    } catch (错误) {
+      设提示(`选择文件失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 上传 = async () => {
+    if (!选中 || 动作中) return
+    if (!上传文件) return 设提示('先选择要上传的本地文件')
+    设动作中(true)
+    设动作结果(null)
+    try {
+      const 结果 = await 桥.连接器.上传(选中.id, { 本地路径: 上传文件, 远程路径: 上传远程名 })
+      设动作结果(结果)
+      设提示(结果.message)
+    } catch (错误) {
+      设提示(`上传失败：${错误文本(错误)}`)
+    } finally {
+      设动作中(false)
+    }
+  }
+
+  const 发信 = async () => {
+    if (!选中 || 动作中) return
+    设动作中(true)
+    设动作结果(null)
+    try {
+      const 结果 = await 桥.连接器.发信(选中.id, 邮件)
+      设动作结果(结果)
+      设提示(结果.message)
+    } catch (错误) {
+      设提示(`发信失败：${错误文本(错误)}`)
+    } finally {
+      设动作中(false)
+    }
+  }
+
+  const 建日历 = async () => {
+    if (!选中 || 动作中) return
+    设动作中(true)
+    设动作结果(null)
+    try {
+      const 结果 = await 桥.连接器.建日历(选中.id, {
+        标题: 日历.标题,
+        开始: 日历.开始 ? new Date(日历.开始).toISOString() : '',
+        结束: 日历.结束 ? new Date(日历.结束).toISOString() : '',
+        地点: 日历.地点,
+        说明: 日历.说明
+      })
+      设动作结果(结果)
+      设提示(结果.message)
+    } catch (错误) {
+      设提示(`创建事件失败：${错误文本(错误)}`)
+    } finally {
+      设动作中(false)
+    }
+  }
+
   return (
     <>
       {属性.嵌入 ? null : <页面头 标题="连接器" 副题="把 RSS、网盘、日历、邮箱和自定义 HTTP 的数据同步到本机；账号密码只保存系统加密后的密文。" />}
@@ -387,12 +472,61 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
         )}
       </卡>
 
+      {选中 && ['SMTP', 'WebDAV', 'CalDAV'].includes(选中.类型) ? (
+        <卡
+          标题={选中.类型 === 'SMTP' ? '真实发信' : 选中.类型 === 'WebDAV' ? '上传文件' : '创建日历事件'}
+          说明={
+            选中.类型 === 'SMTP'
+              ? '通过已保存的 SMTP 账号真实投递纯文本邮件；成功后不保留正文缓存。'
+              : 选中.类型 === 'WebDAV'
+                ? '把本机文件 PUT 到连接器根地址下的相对路径；同名会覆盖。'
+                : '向 CalDAV 日历根地址写入 .ics 事件；时间使用本机时区。'
+          }
+        >
+          {选中.类型 === 'SMTP' ? (
+            <div className="x-连接器动作表">
+              <label><span>收件人</span><input className="x-输入小" value={邮件.收件人} placeholder="name@example.com" onChange={(事件) => 设邮件((旧) => ({ ...旧, 收件人: 事件.target.value }))} /></label>
+              <label><span>主题</span><input className="x-输入小" value={邮件.主题} placeholder="邮件主题" onChange={(事件) => 设邮件((旧) => ({ ...旧, 主题: 事件.target.value }))} /></label>
+              <label><span>正文</span><textarea className="x-输入小 x-连接器正文" value={邮件.正文} placeholder="纯文本正文" onChange={(事件) => 设邮件((旧) => ({ ...旧, 正文: 事件.target.value }))} /></label>
+              <div className="x-行组">
+                <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={动作中} onClick={() => void 发信()}>{动作中 ? '发送中…' : '发送邮件'}</button>
+              </div>
+            </div>
+          ) : null}
+          {选中.类型 === 'WebDAV' ? (
+            <div className="x-连接器动作表">
+              <label><span>本地文件</span><div className="x-行组"><input className="x-输入小" value={上传文件} readOnly placeholder="尚未选择" /><button type="button" className="x-按钮 x-小钮" onClick={() => void 选择上传文件()}>选择</button></div></label>
+              <label><span>远程文件名</span><input className="x-输入小" value={上传远程名} placeholder="例如 报告.pdf" onChange={(事件) => 设上传远程名(事件.target.value)} /></label>
+              <div className="x-行组">
+                <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={动作中} onClick={() => void 上传()}>{动作中 ? '上传中…' : '上传'}</button>
+              </div>
+            </div>
+          ) : null}
+          {选中.类型 === 'CalDAV' ? (
+            <div className="x-连接器动作表">
+              <label><span>标题</span><input className="x-输入小" value={日历.标题} placeholder="事件标题" onChange={(事件) => 设日历((旧) => ({ ...旧, 标题: 事件.target.value }))} /></label>
+              <div className="x-连接器双列">
+                <label><span>开始</span><input className="x-输入小" type="datetime-local" value={日历.开始} onChange={(事件) => 设日历((旧) => ({ ...旧, 开始: 事件.target.value }))} /></label>
+                <label><span>结束</span><input className="x-输入小" type="datetime-local" value={日历.结束} onChange={(事件) => 设日历((旧) => ({ ...旧, 结束: 事件.target.value }))} /></label>
+              </div>
+              <label><span>地点</span><input className="x-输入小" value={日历.地点} placeholder="可选" onChange={(事件) => 设日历((旧) => ({ ...旧, 地点: 事件.target.value }))} /></label>
+              <label><span>说明</span><textarea className="x-输入小 x-连接器正文" value={日历.说明} placeholder="可选" onChange={(事件) => 设日历((旧) => ({ ...旧, 说明: 事件.target.value }))} /></label>
+              <div className="x-行组">
+                <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={动作中} onClick={() => void 建日历()}>{动作中 ? '创建中…' : '创建事件'}</button>
+              </div>
+            </div>
+          ) : null}
+          {动作结果 ? <div className="x-连接器提示" data-错={动作结果.ok ? '否' : '是'}>{动作结果.ok ? '成功' : '失败'}：{动作结果.message}{动作结果.地址 ? `（${动作结果.地址}）` : ''}</div> : null}
+        </卡>
+      ) : null}
+
       <卡 标题="怎么用" 说明="连接器是账号中心的最小可用版本；不会代替你登录，也不会在后台改外部数据。">
         <div className="x-连接器说明">
           <p>RSS 与自定义 HTTP 适合公开信息；WebDAV、CalDAV、IMAP、SMTP 需要服务器地址和账号密码。</p>
           <p>密码经 Windows 凭据加密后写入数据根的「连接器」目录，设置页面和 IPC 都不会返回明文。</p>
           <p>同步后，对话里的「检索连接器」工具和专家团只读工具可以直接检索缓存条目。</p>
-          <p>IMAP 读取 INBOX 最近 5 封邮件头（主题、发件人、时间），不读正文；SMTP 支持 465 隐式 TLS 与 587/25 STARTTLS，按服务器声明用 AUTH PLAIN/LOGIN 登录，不发送测试邮件。飞书、Slack 等 OAuth 连接器仍未接入。</p>
+          <p>IMAP 读取 INBOX 最近 5 封邮件头与正文前 4KB；SMTP 支持 465 隐式 TLS 与 587/25 STARTTLS，并可真实发送纯文本邮件。</p>
+          <p>WebDAV 可上传本机文件；CalDAV 可创建 .ics 事件；自定义 HTTP 的请求头支持 Authorization / Cookie。飞书与 Slack 用 App 凭据或 Bot Token 接入，不依赖 OAuth 回调地址。</p>
         </div>
       </卡>
 

@@ -21,6 +21,8 @@ import type {
   工具授权值,
   内置网页状态,
   浏览器边界,
+  浏览器记录,
+  浏览器权限项,
   模型库概览,
   专家团信息,
   任务产物总览项,
@@ -45,6 +47,77 @@ import { 设置窗口 } from './设置窗口'
 import { 全局搜索, type 全局搜索目标 } from './全局搜索'
 
 type 面 = '对话' | '工作台' | '专家团' | '能力' | '知识' | '编码'
+
+const 本地键 = {
+  面: '神识.壳.上次面',
+  浏览开: '神识.壳.浏览开',
+  会话: '神识.壳.上次会话',
+  会话栏: '神识.对话.会话栏',
+  草稿: '神识.对话.草稿.',
+  滚动: '神识.对话.滚动.',
+  浏览会话: '神识.浏览器.会话'
+}
+
+function 读本地(键: string): string {
+  try {
+    return window.localStorage.getItem(键) || ''
+  } catch {
+    return ''
+  }
+}
+
+function 写本地(键: string, 值: string): void {
+  try {
+    if (值) window.localStorage.setItem(键, 值)
+    else window.localStorage.removeItem(键)
+  } catch {
+    // 隐私模式或磁盘写满时不影响主流程
+  }
+}
+
+function 读本地对象<T>(键: string): T | null {
+  try {
+    const 原文 = window.localStorage.getItem(键)
+    return 原文 ? (JSON.parse(原文) as T) : null
+  } catch {
+    return null
+  }
+}
+
+function 写本地对象(键: string, 值: unknown): void {
+  try {
+    window.localStorage.setItem(键, JSON.stringify(值))
+  } catch {
+    // 同上
+  }
+}
+
+function 站点名(地址: string): string {
+  try {
+    const 对象 = new URL(地址)
+    if (对象.protocol === 'file:') return '本地文件'
+    if (!/^https?:/.test(对象.protocol)) return 对象.protocol.replace(':', '') || '页面'
+    return 对象.hostname || 对象.protocol.replace(':', '')
+  } catch {
+    return ''
+  }
+}
+
+function 站点来源(地址: string): string {
+  try {
+    const 对象 = new URL(地址)
+    return /^(https?|file):/.test(对象.protocol) ? `${对象.protocol}//${对象.host}` : ''
+  } catch {
+    return ''
+  }
+}
+
+function 短路径(路径: string, 上限 = 34): string {
+  if (!路径) return ''
+  const 文 = 路径.replace(/\\/g, '/')
+  if (文.length <= 上限) return 文
+  return `…/${文.split('/').filter(Boolean).slice(-2).join('/')}`
+}
 
 interface 工具项 {
   id: string
@@ -146,7 +219,14 @@ function 附件署名(附件: 附件内容[]): string {
 
 /* ============================== 对话 ============================== */
 
-function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷新键: number; 初会话?: string }) {
+function 对话面(属性: {
+  on去设置模型: (id?: string) => void
+  模型刷新键: number
+  初会话?: string
+  自动朗读?: boolean
+  on去任务页?: () => void
+  on当前会话?: (id: string) => void
+}) {
   const [会话列表, 设会话列表] = useState<会话[]>([])
   const [当前, 设当前] = useState(属性.初会话 || '')
   const [消息们, 设消息们] = useState<消息[]>([])
@@ -177,7 +257,16 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   const [任务步, 设任务步] = useState<任务运行记录 | null>(null)
   const [任务总览, 设任务总览] = useState<任务运行记录[]>([])
   const [任务产物, 设任务产物] = useState<任务产物总览项[]>([])
-  const [结果开, 设结果开] = useState(() => window.innerWidth >= 1160)
+  const [结果开, 设结果开] = useState(false)
+  const [窄窗, 设窄窗] = useState(() => window.innerWidth < 1440)
+  const [会话栏开, 设会话栏开] = useState(() => 读本地(本地键.会话栏) !== '收')
+  const [高级开, 设高级开] = useState(false)
+  const [已载会话, 设已载会话] = useState('')
+  const 任务已打开 = useRef('')
+  const 待看新任务 = useRef(false)
+  const 跟随底 = useRef(true)
+  const 待恢复滚动 = useRef<number | null>(null)
+  const 滚动保存器 = useRef<number | null>(null)
   const [任务展开, 设任务展开] = useState(false)
   const [归档会话, 设归档会话] = useState<会话[]>([])
   const [归档开, 设归档开] = useState(false)
@@ -187,7 +276,6 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   const [改名任务, 设改名任务] = useState<{ id: string; 值: string } | null>(null)
   const [删除任务们, 设删除任务们] = useState<string[]>([])
   const [保存中, 设保存中] = useState(false)
-  const [窄窗, 设窄窗] = useState(() => window.innerWidth < 1160)
   const [任务模板们, 设任务模板们] = useState<任务模板[]>([])
   const [场景, 设场景] = useState('全部')
   const [项目们, 设项目们] = useState<项目[]>([])
@@ -213,6 +301,10 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   const [录音中, 设录音中] = useState(false)
   const [语音提示, 设语音提示] = useState('')
   const [语音失败, 设语音失败] = useState<{ 音频: string; 时长毫秒: number } | null>(null)
+  const [自动朗读, 设自动朗读] = useState(false)
+  const [朗读中, 设朗读中] = useState(false)
+  const 朗读音频 = useRef<HTMLAudioElement | null>(null)
+  const 自动朗读参考 = useRef(false)
   const 录音会话 = useRef<{
     上下文: AudioContext
     流: MediaStream
@@ -224,7 +316,57 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
 
   useEffect(() => {
     当前引用.current = 当前
+    属性.on当前会话?.(当前)
+    if (!当前) {
+      设已载会话('')
+      return
+    }
+    设草稿(读本地(`${本地键.草稿}${当前}`))
+    设聊天错误('')
+    设已载会话('')
+    设结果开(false)
+    const 存滚动 = 读本地(`${本地键.滚动}${当前}`)
+    待恢复滚动.current = 存滚动 ? Number(存滚动) : null
+    跟随底.current = !存滚动
+    待看新任务.current = false
+    任务已打开.current = ''
   }, [当前])
+
+  useEffect(() => {
+    const 框 = 输入引用.current
+    if (!框) return
+    框.style.height = 'auto'
+    框.style.height = `${Math.min(180, Math.max(38, 框.scrollHeight))}px`
+  }, [草稿])
+
+  useEffect(() => {
+    const 处理宽度 = () => {
+      const 窄 = window.innerWidth < 1440
+      设窄窗(窄)
+      if (窄) 设结果开(false)
+    }
+    处理宽度()
+    window.addEventListener('resize', 处理宽度)
+    return () => window.removeEventListener('resize', 处理宽度)
+  }, [])
+
+  useEffect(() => {
+    写本地(本地键.会话栏, 会话栏开 ? '开' : '收')
+  }, [会话栏开])
+
+  useEffect(() => {
+    const 任务id = 任务步?.id || ''
+    if (!任务id) return
+    if (!待看新任务.current) {
+      任务已打开.current = 任务id
+      return
+    }
+    if (任务id !== 任务已打开.current) {
+      任务已打开.current = 任务id
+      待看新任务.current = false
+      设结果开(true)
+    }
+  }, [任务步])
 
   useEffect(() => {
     if (!窄窗 || !结果开) return
@@ -234,17 +376,6 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     window.addEventListener('keydown', 按键)
     return () => window.removeEventListener('keydown', 按键)
   }, [窄窗, 结果开])
-
-  useEffect(() => {
-    const 处理宽度 = () => {
-      const 窄 = window.innerWidth < 1160
-      设窄窗(窄)
-      if (窄) 设结果开(false)
-    }
-    处理宽度()
-    window.addEventListener('resize', 处理宽度)
-    return () => window.removeEventListener('resize', 处理宽度)
-  }, [])
 
   useEffect(() => {
     let 取消 = false
@@ -275,11 +406,19 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   }, [])
 
   useEffect(() => {
+    if (typeof 属性.自动朗读 !== 'boolean') return
+    设自动朗读(属性.自动朗读)
+    自动朗读参考.current = 属性.自动朗读
+  }, [属性.自动朗读])
+
+  useEffect(() => {
     void 桥.设置.读取()
       .then((值) => {
         设划词开(Boolean(值.开放爪?.常规?.AI划词工具栏))
         设跟进方式(值.开放爪?.常规?.多条消息跟进 === '引导' ? '引导' : '队列')
-      })
+        const 开 = Boolean(值.开放爪?.语音?.朗读响应)
+        设自动朗读(开)
+        自动朗读参考.current = 开      })
       .catch(() => {})
   }, [])
 
@@ -344,7 +483,10 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
       设消息们([])
       return
     }
-    void 桥.消息.列表(当前).then(设消息们)
+    void 桥.消息.列表(当前).then((列表) => {
+      设消息们(列表)
+      设已载会话(当前)
+    })
   }, [当前])
 
   useEffect(() => {
@@ -582,13 +724,13 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   }
 
   const 插入技能 = (名: string) => {
-    设草稿((旧) => `${旧}${旧 && !旧.endsWith(' ') ? ' ' : ''}@${名} `)
+    写草稿((旧) => `${旧}${旧 && !旧.endsWith(' ') ? ' ' : ''}@${名} `)
     设能力开(false)
     window.setTimeout(() => 输入引用.current?.focus(), 0)
   }
 
   const 插入连接器 = (名: string) => {
-    设草稿((旧) => `${旧}${旧 && !旧.endsWith(' ') ? ' ' : ''}请优先用 search_connectors 检索连接器「${名}」的条目。`)
+    写草稿((旧) => `${旧}${旧 && !旧.endsWith(' ') ? ' ' : ''}请优先用 search_connectors 检索连接器「${名}」的条目。`)
     设能力开(false)
     window.setTimeout(() => 输入引用.current?.focus(), 0)
   }
@@ -792,6 +934,10 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
           if (事件.type === '错误' && 列表.some((项) => 项.role === 'assistant' && String(项.content || '').includes(事件.message))) {
             设聊天错误('')
           }
+          if (事件.type === '完成' && 自动朗读参考.current) {
+            const 最后 = [...列表].reverse().find((项) => 项.role === 'assistant' && String(项.content || '').trim())
+            if (最后) window.setTimeout(() => { void 朗读文本(String(最后.content || '')) }, 60)
+          }
         })
         void 刷新任务步()
         void 桥.任务.产物总览(200).then(设任务产物).catch(() => {})
@@ -807,13 +953,23 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
   }, [])
 
   useEffect(() => {
-    if (!底.current) return
-    if (消息们.length === 0 && !流.文本 && 流.推理.length === 0 && 工具记录.length === 0) {
-      底.current.scrollTop = 0
+    const 体 = 底.current
+    if (!体 || 已载会话 !== 当前) return
+    const 待恢复 = 待恢复滚动.current
+    if (待恢复 !== null) {
+      待恢复滚动.current = null
+      window.requestAnimationFrame(() => {
+        if (底.current === 体) 体.scrollTop = Math.min(待恢复, 体.scrollHeight)
+      })
       return
     }
-    底.current.scrollTop = 底.current.scrollHeight
-  }, [消息们, 流, 工具记录.length])
+    if (!跟随底.current) return
+    if (消息们.length === 0 && !流.文本 && 流.推理.length === 0 && 工具记录.length === 0) {
+      体.scrollTop = 0
+      return
+    }
+    体.scrollTop = 体.scrollHeight
+  }, [消息们, 流, 工具记录.length, 当前, 已载会话])
 
   useEffect(
     () => () => {
@@ -895,7 +1051,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     try {
       const 结果 = await window.小M.开放爪.识别语音(音频, 'audio/wav', 'zh', 时长毫秒)
       if (结果.ok && 结果.文本) {
-        设草稿((旧) => `${旧}${旧.trim() ? ' ' : ''}${String(结果.文本).trim()}`)
+        写草稿((旧) => `${旧}${旧.trim() ? ' ' : ''}${String(结果.文本).trim()}`)
         设语音提示(`已识别 ${结果.文本.length} 字`)
       } else {
         设语音失败({ 音频, 时长毫秒 })
@@ -904,6 +1060,53 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     } catch (错误) {
       设语音失败({ 音频, 时长毫秒 })
       设语音提示(`语音转写失败：${错误文本(错误)}。可点重试`)
+    }
+  }
+
+  const 停止朗读 = () => {
+    const 音频 = 朗读音频.current
+    朗读音频.current = null
+    if (音频) {
+      音频.pause()
+      if (音频.src.startsWith('blob:')) URL.revokeObjectURL(音频.src)
+    }
+    设朗读中(false)
+  }
+
+  const 朗读文本 = async (文本: string) => {
+    const 原文 = String(文本 || '').trim()
+    if (!原文) return
+    停止朗读()
+    设朗读中(true)
+    设语音提示('正在本机合成朗读音频…')
+    try {
+      const 结果 = await 桥.开放爪.语音合成(原文)
+      if (!结果.ok || !结果.音频) throw new Error(结果.message || '没有生成朗读音频')
+      // 优先用主进程写回的 file:// 音频；file:// 页面会拒绝 data:/blob: 媒体地址。
+      const 地址 = 结果.音频地址 || 音频对象地址(结果.音频, 结果.mimeType || 'audio/wav')
+      const 音频 = new Audio(地址)
+      const 收尾 = () => {
+        if (地址.startsWith('blob:')) URL.revokeObjectURL(地址)
+        if (朗读音频.current === 音频) {
+          朗读音频.current = null
+          设朗读中(false)
+        }
+      }
+      音频.onended = () => {
+        收尾()
+        if (!朗读音频.current) 设语音提示('')
+      }
+      音频.onerror = () => {
+        收尾()
+        设语音提示('朗读音频播放失败')
+      }
+      朗读音频.current = 音频
+      await 音频.play()
+      设语音提示(`正在朗读 · ${结果.音色 || '系统默认音色'}`)
+    } catch (错误) {
+      朗读音频.current = null
+      设朗读中(false)
+      设语音提示(`朗读失败：${错误文本(错误)}`)
     }
   }
 
@@ -960,6 +1163,24 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
     }
   }
 
+
+  const 写草稿 = (值: string | ((旧: string) => string)) => {
+    if (typeof 值 === 'function') {
+      设草稿((旧) => {
+        const 新 = 值(旧)
+        if (当前) 写本地(`${本地键.草稿}${当前}`, 新)
+        return 新
+      })
+      return
+    }
+    设草稿(值)
+    if (当前) 写本地(`${本地键.草稿}${当前}`, 值)
+  }
+
+  const 清草稿 = (会话id: string) => {
+    设草稿('')
+    if (会话id) 写本地(`${本地键.草稿}${会话id}`, '')
+  }
 
   const 新建 = async () => {
     const 新 = await 桥.会话.新建('新对话')
@@ -1021,7 +1242,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
         const 队 = 待发队列.current[会话id] || (待发队列.current[会话id] = [])
         队.push({ 会话id, 文本, 附件: 本轮附件, 团队id: 本轮团队 })
         设队列数(Object.values(待发队列.current).reduce((总, 条) => 总 + 条.length, 0))
-        设草稿('')
+        清草稿(会话id)
         设附件们([])
         return
       }
@@ -1035,10 +1256,12 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
       会话id = 新.id
     }
     if (!传入) {
-      设草稿('')
+      清草稿(会话id)
       设附件们([])
     }
     设聊天错误('')
+    待看新任务.current = true
+    跟随底.current = true
     设忙集合((旧) => new Set(旧).add(会话id))
     设流({ 文本: '', 思考: '', 工具: [], 推理: [] }); 设工具记录([])
     设团队进度([])
@@ -1109,18 +1332,22 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
       类型 === '解释' ? '请解释这段话的意思、背景和关键概念：\n' :
       类型 === '翻译' ? '请把这段话翻译成中文；如果原文已经是中文，就翻译成英文：\n' :
       '针对这段话继续分析，指出它的问题、遗漏和可以深入的方向：\n'
-    设草稿(`${前缀}“${文本}”`)
+    写草稿(`${前缀}“${文本}”`)
     window.setTimeout(() => 输入引用.current?.focus(), 0)
   }
 
   const 全选任务 = 过滤会话.length > 0 && 过滤会话.every((项) => 选中任务.has(项.id))
   const 菜单任务 = 任务菜单 ? 会话列表.find((项) => 项.id === 任务菜单.id) || null : null
   const 归档显示 = 归档会话
+  const 当前会话项 = 会话列表.find((项) => 项.id === 当前)
+  const 当前标题 = 当前会话项?.title || (当前 ? '当前任务' : '新任务')
+  const 当前上下文 = 任务步?.goal || 当前会话项?.preview || '输入一句话开始，结果会进右侧抽屉'
 
   return (
-    <div className="x-对话">
+    <div className="x-对话" data-会话栏={会话栏开 ? '开' : '收'}>
       <div className="x-会话栏">
         <div className="x-会话头">
+          <strong className="x-会话题">任务</strong>
           <div className="x-会话头钮">
             {会话列表.length ? (
               <button
@@ -1302,6 +1529,32 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
       </div>
 
       <div className="x-主区">
+        <div className="x-对话头">
+          <button
+            type="button"
+            className="x-会话开关"
+            aria-label={会话栏开 ? '收起任务栏' : '展开任务栏'}
+            aria-pressed={会话栏开}
+            title={会话栏开 ? '收起任务栏，给对话更多空间' : '展开任务栏'}
+            onClick={() => 设会话栏开((旧) => !旧)}
+          >
+            <svg className="x-导航图形" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h16M4 12h10M4 18h16" />
+            </svg>
+            <span>{会话栏开 ? '收起' : '任务'}</span>
+          </button>
+          <div className="x-对话头文">
+            <strong title={当前标题}>{当前标题}</strong>
+            <span title={当前上下文}>{当前上下文}</span>
+          </div>
+          <div className="x-上下文片组">
+            <span className="x-上下文片" title={任务目录 || '跟随设置里的全局工作目录'}>
+              <span className="x-上下文点" data-态={任务目录 ? 'yes' : 'no'} />
+              {任务目录 ? 短路径(任务目录) : '跟随全局目录'}
+            </span>
+            <span className="x-上下文片" title="当前会话允许的工具权限">{会话权限}</span>
+          </div>
+        </div>
         {忙 && !确认可见 ? (
           <div className="x-后台态" role="status" aria-live="polite">
             <span className="x-后台脉冲" aria-hidden="true" />
@@ -1337,7 +1590,16 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
           onScroll={(事件) => {
             const 体 = 事件.currentTarget
             const 范围 = Math.max(1, 体.scrollHeight - 体.clientHeight)
+            跟随底.current = 体.scrollTop >= 范围 - 80
             document.documentElement.style.setProperty('--x-滚动', (体.scrollTop / 范围).toFixed(3))
+            if (当前) {
+              if (滚动保存器.current === null) {
+                滚动保存器.current = window.setTimeout(() => {
+                  写本地(`${本地键.滚动}${当前}`, String(体.scrollTop))
+                  滚动保存器.current = null
+                }, 180)
+              }
+            }
           }}
         >
           {消息们.length === 0 && !流.文本 && 流.推理.length === 0 && 工具记录.length === 0 ? (
@@ -1371,7 +1633,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
                     type="button"
                     className="x-模板卡"
                     onClick={() => {
-                      设草稿(项.提示词)
+                      写草稿(项.提示词)
                       window.setTimeout(() => 输入引用.current?.focus(), 0)
                     }}
                   >
@@ -1396,6 +1658,19 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
                         ) : (
                           <span className="x-用户原文">{项.消息.content}</span>
                         )}
+                        {项.消息.role === 'assistant' ? (
+                          <button
+                            type="button"
+                            className="x-气泡朗读"
+                            title={朗读中 ? '停止当前朗读' : '用本机系统语音朗读这条回复'}
+                            onClick={() => {
+                              if (朗读中) 停止朗读()
+                              else void 朗读文本(String(项.消息.content || ''))
+                            }}
+                          >
+                            {朗读中 ? '停止朗读' : '朗读'}
+                          </button>
+                        ) : null}
                         {项.消息.role === 'assistant' && String(项.消息.content).includes('4100') ? (
                           <button
                             type="button"
@@ -1624,6 +1899,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
               ) : null}
             </div>
           ) : null}
+          {高级开 ? (
           <div className="x-任务栏">
             <div className="x-模式组" role="group" aria-label="任务执行模式">
               {(['自动', '规划', '问答'] as const).map((模式) => (
@@ -1694,6 +1970,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
               </button>
             </div>
           </div>
+          ) : null}
           {能力开 ? (
             <div className="x-能力弹" role="dialog" aria-label="引用技能或连接器">
               <div className="x-能力弹头">
@@ -1734,6 +2011,7 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
           {任务目录提示 ? <div className="x-任务栏提示">{任务目录提示}</div> : null}
           <div
             className="x-输入卡"
+            data-高级={高级开 ? '开' : '合'}
             onDragOver={(事件) => {
               事件.preventDefault()
               事件.dataTransfer.dropEffect = 'copy'
@@ -1761,9 +2039,10 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
             <textarea
               className="x-输入框"
               ref={输入引用}
+              rows={1}
               placeholder="输入要交给神识的任务，可拖入或粘贴文件；回车发送"
               value={草稿}
-              onChange={(事件) => 设草稿(事件.target.value)}
+              onChange={(事件) => 写草稿(事件.target.value)}
               onPaste={(事件) => void 粘贴附件(事件)}
               onKeyDown={(事件) => {
                 if (事件.key === 'Enter' && !事件.shiftKey) {
@@ -1778,8 +2057,9 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
               </div>
             ) : null}
             {聊天错误 ? (
-              <div className="x-聊天错">
-                <span>{聊天错误}</span>
+              <div className="x-聊天错" role="alert">
+                <span className="x-聊天错标" aria-hidden="true">!</span>
+                <span className="x-聊天错文">{聊天错误}</span>
                 {聊天错误.includes('4100') && 模型库?.当前模型id ? (
                   <button
                     type="button"
@@ -1789,8 +2069,18 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
                     前往配置
                   </button>
                 ) : null}
-                <button type="button" className="x-按钮 x-小钮" onClick={() => 设聊天错误('')}>
-                  收起
+                <button
+                  type="button"
+                  className="x-按钮 x-小钮"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(聊天错误).then(() => 设聊天错误('错误详情已复制')).catch(() => undefined)
+                    window.setTimeout(() => 设聊天错误(''), 1600)
+                  }}
+                >
+                  复制详情
+                </button>
+                <button type="button" className="x-图标钮 x-聊天错关" aria-label="收起提示" onClick={() => 设聊天错误('')}>
+                  ×
                 </button>
               </div>
             ) : null}
@@ -1826,6 +2116,15 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
               <button type="button" className="x-产物入口" onClick={() => void 选择附件()}>
                 + 附件
               </button>
+              <button
+                type="button"
+                className="x-产物入口 x-更多入口"
+                aria-expanded={高级开}
+                title="执行模式、专家团、权限和工作目录"
+                onClick={() => 设高级开((旧) => !旧)}
+              >
+                更多 {高级开 ? '▴' : '▾'}
+              </button>
               <span className="x-小字 x-快捷键">Shift + 回车换行</span>
               <button
                 type="button"
@@ -1859,6 +2158,8 @@ function 对话面(属性: { on去设置模型: (id?: string) => void; 模型刷
           任务={任务步}
           产物={任务产物}
           工作区={任务目录}
+          on新建任务={() => void 新建()}
+          on打开任务页={属性.on去任务页}
           on收起={() => 设结果开(false)}
         />
       ) : (
@@ -2386,12 +2687,38 @@ function 编码录音Wav(块们: Float32Array[], 采样率: number): { 音频: s
   }
 }
 
+function 音频对象地址(基64: string, 类型: string): string {
+  const 原始 = atob(String(基64 || ''))
+  const 字节 = new Uint8Array(原始.length)
+  for (let i = 0; i < 原始.length; i += 1) 字节[i] = 原始.charCodeAt(i)
+  return URL.createObjectURL(new Blob([字节], { type: 类型 || 'audio/wav' }))
+}
+
 function 浏览面(属性: { on关闭: () => void }) {
   const 视口 = useRef<HTMLDivElement | null>(null)
+  const 恢复会话 = useRef(读本地对象<{ 标签们?: string[]; 活动?: string }>(本地键.浏览会话))
   const [地址, 设地址] = useState('https://cn.bing.com')
   const [状态, 设状态] = useState<内置网页状态 | null>(null)
   const [提示, 设提示] = useState('')
   const [输入聚焦, 设输入聚焦] = useState(false)
+  const [查找词, 设查找词] = useState('')
+  const [缩放值, 设缩放值] = useState(100)
+  const [书签们, 设书签们] = useState<浏览器记录[]>([])
+  const [历史们, 设历史们] = useState<浏览器记录[]>([])
+  const [权限们, 设权限们] = useState<浏览器权限项[]>([])
+  const [下载目录, 设下载目录] = useState('')
+  const [更多开, 设更多开] = useState(false)
+  const [查找开, 设查找开] = useState(false)
+  const [侧栏, 设侧栏] = useState<'' | '书签' | '历史' | '下载' | '权限'>('')
+  const 会话签名 = useRef('')
+
+  const 刷新权限 = async () => {
+    try {
+      设权限们(await window.小M.浏览器.权限们())
+    } catch (错误) {
+      设提示(`读取站点权限失败：${错误文本(错误)}`)
+    }
+  }
 
   const 取边界 = (): 浏览器边界 | null => {
     const 矩形 = 视口.current?.getBoundingClientRect()
@@ -2411,8 +2738,21 @@ function 浏览面(属性: { on关闭: () => void }) {
       if (!边界) return
       try {
         if (首次) {
-          const 新状态 = await window.小M.浏览器.打开('', 边界)
+          const 保存 = 恢复会话.current
+          const 标签们 = (保存?.标签们 || []).filter((项) => typeof 项 === 'string' && 项.trim()).slice(0, 8)
+          const 活动 = String(保存?.活动 || '')
+          let 新状态 = await window.小M.浏览器.打开(标签们[0] || 活动 || '', 边界)
+          for (const 标签地址 of 标签们.slice(1)) {
+            await window.小M.浏览器.新建标签(标签地址)
+          }
+          if (标签们.length > 1) {
+            const 全 = await window.小M.浏览器.状态()
+            const 目标 = 标签们.indexOf(活动)
+            if (目标 > 0 && 全.标签们[目标]) 新状态 = await window.小M.浏览器.切换标签(全.标签们[目标].id)
+            else 新状态 = 全
+          }
           if (活) 设状态(新状态)
+          if (活 && 新状态.地址) 设地址(新状态.地址)
         } else {
           await window.小M.浏览器.设置边界(边界)
         }
@@ -2421,6 +2761,10 @@ function 浏览面(属性: { on关闭: () => void }) {
       }
     }
     const 启动 = window.setTimeout(() => void 同步边界(true), 60)
+    void window.小M.浏览器.书签们().then((值) => { if (活) 设书签们(值) }).catch(() => undefined)
+    void window.小M.浏览器.历史().then((值) => { if (活) 设历史们(值) }).catch(() => undefined)
+    void window.小M.浏览器.权限们().then((值) => { if (活) 设权限们(值) }).catch(() => undefined)
+    void window.小M.浏览器.下载目录().then((值) => { if (活) 设下载目录(值) }).catch(() => undefined)
     const 轮询 = window.setInterval(() => {
       void window.小M.浏览器
         .状态()
@@ -2442,6 +2786,38 @@ function 浏览面(属性: { on关闭: () => void }) {
       void window.小M.浏览器.关闭().catch(() => undefined)
     }
   }, [])
+
+  useEffect(() => {
+    if (!状态) return
+    const 保存 = {
+      标签们: 状态.标签们.map((项) => 项.地址).filter((项) => 项 && /^(https?|file):/i.test(项)),
+      活动: /^(https?|file):/i.test(状态.地址) ? 状态.地址 : ''
+    }
+    const 签名 = JSON.stringify(保存)
+    if (签名 !== 会话签名.current) {
+      会话签名.current = 签名
+      写本地对象(本地键.浏览会话, 保存)
+    }
+  }, [状态])
+
+  useEffect(() => {
+    if (!更多开 && !查找开) return
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key === 'Escape') {
+        设更多开(false)
+        设查找开(false)
+        设侧栏('')
+      }
+    }
+    window.addEventListener('keydown', 按键)
+    return () => window.removeEventListener('keydown', 按键)
+  }, [更多开, 查找开, 侧栏])
+
+  useEffect(() => {
+    if (!提示) return
+    const 计时 = window.setTimeout(() => 设提示(''), 6500)
+    return () => window.clearTimeout(计时)
+  }, [提示])
 
   useEffect(() => {
     if (状态?.地址 && !输入聚焦) 设地址(状态.地址)
@@ -2469,6 +2845,29 @@ function 浏览面(属性: { on关闭: () => void }) {
     }
   }
 
+  const 执行状态 = async (动作: () => Promise<内置网页状态>, 文案: string) => {
+    设提示('')
+    try {
+      设状态(await 动作())
+      if (文案) 设提示(文案)
+    } catch (错误) {
+      设提示(`操作失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 刷新书签 = async () => {
+    try {
+      设书签们(await window.小M.浏览器.书签们())
+    } catch (错误) {
+      设提示(`读取书签失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 缩放 = async (倍数: number) => {
+    await 执行状态(() => window.小M.浏览器.设缩放(倍数), '')
+    设缩放值(Math.round(倍数 * 100))
+  }
+
   const 关闭 = () => {
     void window.小M.浏览器
       .关闭()
@@ -2477,68 +2876,355 @@ function 浏览面(属性: { on关闭: () => void }) {
   }
 
   const 脚注 = 状态?.错误 || 提示 || (状态?.加载中 ? '加载中…' : 状态?.标题 || '等待网址')
+  const 当前站点 = 站点来源(状态?.地址 || 地址)
+  const 本站权限 = 权限们.filter((项) => 项.来源 === 当前站点)
+  const 下载数 = 状态?.下载们?.length || 0
+  const 下载中数 = (状态?.下载们 || []).filter((项) => 项.状态 === '下载中').length
+
+  const 答复权限 = async (允许: boolean, 记住: boolean, 文案: string) => {
+    try {
+      await window.小M.浏览器.答复权限(允许, 记住)
+      设提示(文案)
+      await 刷新权限()
+    } catch (错误) {
+      设提示(`权限答复失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 撤销站点权限 = async (来源: string, 键?: string) => {
+    try {
+      设权限们(await window.小M.浏览器.撤销权限(来源, 键))
+      设提示(键 ? `已撤销「${键}」权限` : `已撤销 ${来源} 的全部权限`)
+    } catch (错误) {
+      设提示(`撤销权限失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 选择下载目录 = async () => {
+    try {
+      const 目录 = await window.小M.浏览器.选择下载目录()
+      设下载目录(目录)
+      设提示(`下载将保存到：${目录}`)
+    } catch (错误) {
+      设提示(`选择下载目录失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 开关侧栏 = (目标: '书签' | '历史' | '下载' | '权限') => {
+    设更多开(false)
+    设侧栏((旧) => (旧 === 目标 ? '' : 目标))
+    if (目标 === '书签') void 刷新书签()
+    if (目标 === '历史') void window.小M.浏览器.历史().then(设历史们).catch((错误) => 设提示(`读取历史失败：${错误文本(错误)}`))
+    if (目标 === '下载') void window.小M.浏览器.状态().then(设状态).catch(() => undefined)
+    if (目标 === '权限') void 刷新权限()
+  }
+
 
   return (
     <section className="x-浏览面" aria-label="内置浏览器">
-      <div className="x-浏览头">
-        <button
-          type="button"
-          className="x-按钮 x-浏览钮"
-          aria-label="后退"
-          disabled={!状态?.可后退}
-          onClick={() => void 执行(() => window.小M.浏览器.后退(), '')}
-        >
-          ←
-        </button>
-        <button
-          type="button"
-          className="x-按钮 x-浏览钮"
-          aria-label="前进"
-          disabled={!状态?.可前进}
-          onClick={() => void 执行(() => window.小M.浏览器.前进(), '')}
-        >
-          →
-        </button>
-        <button
-          type="button"
-          className="x-按钮 x-浏览钮"
-          aria-label="刷新"
-          onClick={() => void 执行(() => window.小M.浏览器.刷新(), '')}
-        >
-          刷新
-        </button>
-        <input
-          className="x-输入小 x-浏览地址"
-          aria-label="网页地址"
-          placeholder="输入网址，回车访问"
-          value={地址}
-          autoFocus
-          onFocus={() => 设输入聚焦(true)}
-          onBlur={() => 设输入聚焦(false)}
-          onChange={(事件) => 设地址(事件.target.value)}
-          onKeyDown={(事件) => {
-            if (事件.key === 'Enter') void 前往()
-          }}
-        />
-        <button type="button" className="x-按钮" data-主="是" onClick={() => void 前往()}>
-          前往
-        </button>
-        <button type="button" className="x-按钮" onClick={() => void 执行(() => window.小M.浏览器.打开外部(), '已交给系统浏览器')}>
-          外部打开
-        </button>
-        <button type="button" className="x-按钮" onClick={关闭}>
-          关闭
+      <div className="x-浏览标签条">
+        {(状态?.标签们 || []).map((标签) => (
+          <span key={标签.id} className="x-浏览标签" data-活={标签.id === 状态?.活动标签 ? '是' : '否'}>
+            <button type="button" className="x-浏览标签名" onClick={() => void 执行状态(() => window.小M.浏览器.切换标签(标签.id), '')}>
+              {标签.标题 || '新标签页'}
+            </button>
+            <button
+              type="button"
+              className="x-浏览标签关"
+              aria-label="关闭标签"
+              onClick={() => void 执行状态(() => window.小M.浏览器.关闭标签(标签.id), '')}
+            >
+              ×
+            </button>
+          </span>
+        ))}
+        <button type="button" className="x-按钮 x-浏览加签" onClick={() => void 执行状态(() => window.小M.浏览器.新建标签(''), '')}>
+          ＋
         </button>
       </div>
+      <div className="x-浏览头">
+        <div className="x-浏览导航" role="group" aria-label="网页导航">
+          <button
+            type="button"
+            className="x-浏览圆钮"
+            aria-label="后退"
+            title="后退"
+            disabled={!状态?.可后退}
+            onClick={() => void 执行(() => window.小M.浏览器.后退(), '')}
+          >
+            ←
+          </button>
+          <button
+            type="button"
+            className="x-浏览圆钮"
+            aria-label="前进"
+            title="前进"
+            disabled={!状态?.可前进}
+            onClick={() => void 执行(() => window.小M.浏览器.前进(), '')}
+          >
+            →
+          </button>
+          {状态?.加载中 ? (
+            <button type="button" className="x-浏览圆钮" aria-label="停止加载" title="停止加载" onClick={() => void 执行(() => window.小M.浏览器.停止(), '已停止加载')}>
+              ✕
+            </button>
+          ) : (
+            <button type="button" className="x-浏览圆钮" aria-label="刷新" title="刷新" onClick={() => void 执行(() => window.小M.浏览器.刷新(), '')}>
+              ↻
+            </button>
+          )}
+        </div>
+        <div className="x-浏览地址栏">
+          <span className="x-站点标识" title={状态?.标题 || 状态?.地址 || '当前站点'}>
+            <span className="x-站点锁" aria-hidden="true">{/^https:/.test(状态?.地址 || 地址) ? '●' : '○'}</span>
+            <span className="x-站点名">{站点名(状态?.地址 || 地址) || '还没有打开网页'}</span>
+          </span>
+          <input
+            className="x-输入小 x-浏览地址"
+            aria-label="网页地址"
+            placeholder="输入网址，回车访问"
+            value={地址}
+            autoFocus
+            onFocus={() => 设输入聚焦(true)}
+            onBlur={() => 设输入聚焦(false)}
+            onChange={(事件) => 设地址(事件.target.value)}
+            onKeyDown={(事件) => {
+              if (事件.key === 'Enter') void 前往()
+              if (事件.key === 'Escape') 事件.currentTarget.blur()
+            }}
+          />
+          {本站权限.length ? (
+            <button
+              type="button"
+              className="x-站点权限"
+              title={`${当前站点} 已记住 ${本站权限.length} 项权限，点击查看或撤销`}
+              onClick={() => 开关侧栏('权限')}
+            >
+              权限 {本站权限.length}
+            </button>
+          ) : null}
+          {下载数 ? (
+            <button
+              type="button"
+              className="x-站点下载"
+              data-进行={下载中数 ? '是' : '否'}
+              title={`${下载数} 个下载任务，点击查看`}
+              onClick={() => 开关侧栏('下载')}
+            >
+              下载 {下载数}
+            </button>
+          ) : null}
+          <button type="button" className="x-浏览前往" aria-label="访问地址" title="访问地址" onClick={() => void 前往()}>
+            ↵
+          </button>
+        </div>
+        <button
+          type="button"
+          className="x-浏览圆钮 x-浏览更多钮"
+          aria-label="更多浏览工具"
+          aria-haspopup="menu"
+          aria-expanded={更多开}
+          title="更多工具：查找、缩放、书签、历史、打印"
+          onClick={() => 设更多开((旧) => !旧)}
+        >
+          ⋯
+        </button>
+        <button type="button" className="x-浏览圆钮 x-浏览关闭钮" aria-label="关闭浏览器" title="关闭浏览器" onClick={关闭}>
+          ×
+        </button>
+      </div>
+      {更多开 ? (
+        <div className="x-浏览更多" role="menu" aria-label="更多浏览工具">
+          <button type="button" role="menuitem" onClick={() => { 设查找开(true); 设更多开(false) }}>
+            页内查找
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              设更多开(false)
+              void window.小M.浏览器.加书签().then((值) => { 设书签们(值); 设提示('已加入书签') }).catch((错误) => 设提示(`收藏失败：${错误文本(错误)}`))
+            }}
+          >
+            收藏当前页
+          </button>
+          <button type="button" role="menuitem" onClick={() => 开关侧栏('书签')}>书签 {书签们.length}</button>
+          <button type="button" role="menuitem" onClick={() => 开关侧栏('历史')}>历史</button>
+          <button type="button" role="menuitem" onClick={() => 开关侧栏('下载')}>下载 {下载数}</button>
+          <button type="button" role="menuitem" onClick={() => { 设更多开(false); void 执行(() => window.小M.浏览器.打印(), '已打开打印') }}>打印</button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              设更多开(false)
+              void window.小M.浏览器
+                .导出PDF()
+                .then((路径) => 设提示(`已存为 PDF：${路径}`))
+                .catch((错误) => 设提示(`导出 PDF 失败：${错误文本(错误)}`))
+            }}
+          >
+            存为 PDF
+          </button>
+          <button type="button" role="menuitem" onClick={() => { 设更多开(false); void 执行(() => window.小M.浏览器.打开外部(), '已交给系统浏览器') }}>
+            外部浏览器打开
+          </button>
+          <div className="x-浏览缩放" role="group" aria-label="网页缩放">
+            <button type="button" aria-label="缩小网页" onClick={() => void 缩放((状态?.缩放 || 1) - 0.1)}>－</button>
+            <span>{状态?.缩放 ? `${Math.round(状态.缩放 * 100)}%` : `${缩放值}%`}</span>
+            <button type="button" aria-label="放大网页" onClick={() => void 缩放((状态?.缩放 || 1) + 0.1)}>＋</button>
+          </div>
+        </div>
+      ) : null}
+      {查找开 ? (
+        <div className="x-浏览查找条" role="search">
+          <input
+            className="x-输入小 x-浏览查找"
+            autoFocus
+            aria-label="页内查找关键词"
+            placeholder="在当前页面查找"
+            value={查找词}
+            onChange={(事件) => 设查找词(事件.target.value)}
+            onKeyDown={(事件) => {
+              if (事件.key === 'Enter') void 执行状态(() => window.小M.浏览器.查找(查找词), '')
+              if (事件.key === 'Escape') 设查找开(false)
+            }}
+          />
+          <span className="x-小字">{状态?.查找?.总数 ? `${状态.查找.当前}/${状态.查找.总数}` : '没有匹配'}</span>
+          <button type="button" className="x-按钮 x-小钮" onClick={() => void 执行状态(() => window.小M.浏览器.查找(查找词), '')}>查找下一个</button>
+          <button type="button" className="x-按钮 x-小钮" onClick={() => void 执行(() => window.小M.浏览器.停止查找(), '')}>清除</button>
+          <button type="button" className="x-图标钮" aria-label="关闭查找" onClick={() => { 设查找开(false); void window.小M.浏览器.停止查找().catch(() => undefined) }}>
+            ×
+          </button>
+        </div>
+      ) : null}
+      {状态?.待授权 ? (
+        <div className="x-浏览权限" role="alert">
+          <span>{状态.待授权.来源} 请求「{状态.待授权.权限}」权限</span>
+          <button type="button" className="x-按钮 x-小钮" onClick={() => void 答复权限(true, true, '已允许并记住')}>允许并记住</button>
+          <button type="button" className="x-按钮 x-小钮" onClick={() => void 答复权限(true, false, '已允许本次')}>仅本次</button>
+          <button type="button" className="x-按钮 x-小钮" onClick={() => void 答复权限(false, false, '已拒绝')}>拒绝</button>
+        </div>
+      ) : null}
+      {侧栏 ? (
+        <div className="x-浏览抽屉">
+          {侧栏 === '权限' ? (
+            <>
+              <div className="x-浏览抽屉行">
+                <span className="x-小字">已记住 {权限们.length} 项站点权限；撤销后网页会重新询问。</span>
+                {当前站点 && 权限们.length ? (
+                  <button type="button" className="x-按钮 x-小钮" onClick={() => void 撤销站点权限(当前站点)}>
+                    撤销本站全部
+                  </button>
+                ) : null}
+              </div>
+              {权限们.length === 0 ? (
+                <span className="x-小字">还没有记住的权限。网页请求定位、麦克风、剪贴板等权限时，选择“允许并记住”会出现在这里。</span>
+              ) : (
+                权限们.slice(0, 60).map((项) => (
+                  <div key={`${项.来源}_${项.键}`} className="x-浏览抽屉行" data-当前={项.来源 === 当前站点 ? '是' : '否'}>
+                    <span className="x-浏览权限站" title={项.来源}>
+                      <strong>{项.来源.replace(/^https?:\/\//, '')}</strong>
+                      <span className="x-小字">{项.名称}</span>
+                    </span>
+                    <button type="button" className="x-按钮 x-小钮" onClick={() => void 撤销站点权限(项.来源, 项.键)}>
+                      撤销
+                    </button>
+                  </div>
+                ))
+              )}
+            </>
+          ) : 侧栏 === '下载' ? (
+            <>
+              <div className="x-浏览抽屉行">
+                <span className="x-浏览抽屉链" title={下载目录 || '下载/神识下载'}>
+                  保存到
+                  <span className="x-小字">{下载目录 || '下载/神识下载'}</span>
+                </span>
+                <button type="button" className="x-按钮 x-小钮" onClick={() => void 选择下载目录()}>
+                  更改目录
+                </button>
+              </div>
+              {下载数 === 0 ? (
+                <span className="x-小字">还没有下载任务。网页触发的下载会按上面的目录保存。</span>
+              ) : (
+                <>
+                  <div className="x-浏览抽屉行">
+                    <span className="x-小字">共 {下载数} 项</span>
+                    <button type="button" className="x-按钮 x-小钮" onClick={() => void 执行(() => window.小M.浏览器.清空下载(), '已清空下载列表')}>
+                      清空列表
+                    </button>
+                  </div>
+                  {(状态?.下载们 || []).slice(0, 40).map((项) => (
+                    <div key={项.id} className="x-浏览抽屉行">
+                      <span className="x-浏览抽屉链" title={`${项.文件名} ${项.保存路径}`}>
+                        {项.文件名}
+                        <span className="x-小字">
+                          {` · ${项.状态}${项.总字节 ? ` ${Math.min(100, Math.round((项.已收字节 / 项.总字节) * 100))}%` : ''}`}
+                        </span>
+                      </span>
+                      {项.状态 === '下载中' ? (
+                        <button type="button" className="x-按钮 x-小钮" onClick={() => void 执行(() => window.小M.浏览器.取消下载(项.id), '已取消下载')}>
+                          取消
+                        </button>
+                      ) : null}
+                      {项.状态 === '已完成' ? (
+                        <button type="button" className="x-按钮 x-小钮" onClick={() => void 执行(() => window.小M.浏览器.打开下载文件(项.id), '已打开下载文件')}>
+                          打开
+                        </button>
+                      ) : null}
+                      {项.状态 !== '下载中' ? (
+                        <button type="button" className="x-按钮 x-小钮" onClick={() => void 执行(() => window.小M.浏览器.打开下载位置(项.id), '已在资源管理器中定位')}>
+                          位置
+                        </button>
+                      ) : null}
+                    </div>
+                  ))}
+                </>
+              )}
+            </>
+          ) : (侧栏 === '书签' ? 书签们 : 历史们).length === 0 ? (
+            <span className="x-小字">{侧栏 === '书签' ? '还没有书签，点“收藏”加一条' : '还没有浏览记录'}</span>
+          ) : (
+            (侧栏 === '书签' ? 书签们 : 历史们).slice(0, 40).map((项) => (
+              <div key={项.id} className="x-浏览抽屉行">
+                <button type="button" className="x-浏览抽屉链" title={`${项.标题} ${项.地址}`} onClick={() => { 设地址(项.地址); 设侧栏(''); void window.小M.浏览器.打开(项.地址, 取边界() ?? undefined).then(设状态) }}>
+                  {项.标题 || 项.地址}
+                </button>
+                {侧栏 === '书签' ? (
+                  <button type="button" className="x-浏览标签关" aria-label="删除书签" onClick={() => void window.小M.浏览器.删书签(项.id).then(设书签们)}>×</button>
+                ) : null}
+              </div>
+            ))
+          )}
+        </div>
+      ) : null}
+      {提示 ? (
+        <div className="x-浏览提示" role="status">
+          <span>{提示}</span>
+          <button type="button" className="x-图标钮" aria-label="关闭提示" onClick={() => 设提示('')}>×</button>
+        </div>
+      ) : null}
       <div className="x-浏览视口" ref={视口}>
         {状态?.错误 ? (
           <div className="x-浏览错位" role="alert">
             <div className="x-浏览占位题">网页打不开</div>
             <div className="x-浏览错文">{状态.错误}</div>
             <div className="x-小字">{状态.地址 || 地址}</div>
-            <button type="button" className="x-按钮" data-主="是" onClick={() => void 前往()}>
-              重试
-            </button>
+            <div className="x-浏览错作">
+              <button type="button" className="x-按钮" data-主="是" onClick={() => void 前往()}>
+                重试
+              </button>
+              <button type="button" className="x-按钮" onClick={() => void 执行(() => window.小M.浏览器.打开外部(), '已交给系统浏览器')}>
+                外部打开
+              </button>
+              <button
+                type="button"
+                className="x-按钮"
+                onClick={() => void navigator.clipboard.writeText(状态.地址 || 地址).then(() => 设提示('地址已复制')).catch(() => 设提示('复制失败：剪贴板不可用'))}
+              >
+                复制地址
+              </button>
+            </div>
           </div>
         ) : (
           <div className="x-浏览占位">
@@ -2552,6 +3238,19 @@ function 浏览面(属性: { on关闭: () => void }) {
           {脚注}
         </span>
         <span className="x-浏览地址文">{状态?.地址 || '未加载'}</span>
+        {(状态?.下载们 || []).length > 0 ? (
+          <span className="x-浏览下载们">
+            {状态?.下载们.slice(0, 3).map((项) => (
+              <span key={项.id} className="x-浏览下载">
+                {项.文件名}
+                <small>{项.状态}{项.总字节 ? ` ${Math.min(100, Math.round((项.已收字节 / 项.总字节) * 100))}%` : ''}</small>
+                {项.状态 === '下载中' ? (
+                  <button type="button" className="x-浏览标签关" aria-label="取消下载" onClick={() => void window.小M.浏览器.取消下载(项.id)}>×</button>
+                ) : null}
+              </span>
+            ))}
+          </span>
+        ) : null}
       </div>
     </section>
   )
@@ -2605,7 +3304,10 @@ function 播放提示音(声音: string): void {
 
 export function 新壳应用() {
   启用液态光景()
-  const [面, 设面] = useState<面>('对话')
+  const [面, 设面] = useState<面>(() => {
+    const 保存 = 读本地(本地键.面)
+    return 保存 === '工作台' || 保存 === '专家团' || 保存 === '能力' || 保存 === '知识' || 保存 === '编码' ? 保存 : '对话'
+  })
   const [版本, 设版本] = useState('1.6.1')
   useEffect(() => {
     void window.小M.系统.版本().then((值) => 设版本(String(值 || '1.6.1')))
@@ -2615,8 +3317,8 @@ export function 新壳应用() {
     return 停
   }, [])
   const [模型刷新键, 设模型刷新键] = useState(0)
-  const [初会话, 设初会话] = useState('')
-  const [浏览开, 设浏览开] = useState(false)
+  const [初会话, 设初会话] = useState(() => 读本地(本地键.会话))
+  const [浏览开, 设浏览开] = useState(() => 读本地(本地键.浏览开) === '1')
   const [设置开, 设设置开] = useState(false)
   const [设置页, 设设置页] = useState('通用')
   const [设置模型id, 设设置模型id] = useState('')
@@ -2629,6 +3331,19 @@ export function 新壳应用() {
   const [队列开, 设队列开] = useState(false)
   const [队列会话名, 设队列会话名] = useState<Record<string, string>>({})
   const [系统深色, 设系统深色] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
+  const [朗读响应, 设朗读响应] = useState(false)
+
+  useEffect(() => {
+    写本地(本地键.面, 面)
+  }, [面])
+
+  useEffect(() => {
+    写本地(本地键.浏览开, 浏览开 ? '1' : '0')
+  }, [浏览开])
+
+  useEffect(() => {
+    if (初会话) 写本地(本地键.会话, 初会话)
+  }, [初会话])
 
   useEffect(() => {
     let 取消 = false
@@ -2714,6 +3429,8 @@ export function 新壳应用() {
         const 字号比例 = 设置.界面字号 === '小' ? 0.9 : 设置.界面字号 === '大' ? 1.1 : 1
         document.body.style.zoom = String(字号比例)
         document.body.style.setProperty('--x-反缩放', String(1 / 字号比例))
+        const 开 = Boolean(设置.开放爪?.语音?.朗读响应)
+        设朗读响应(开)
         void 桥.系统.设置标题栏主题(主题 === '深色').catch(() => {})
       } catch {
         // 设置库未就绪时保持默认明暗
@@ -3012,7 +3729,16 @@ export function 新壳应用() {
       {浏览开 ? (
         <浏览面 on关闭={() => 设浏览开(false)} />
       ) : 面 === '对话' ? (
-        <对话面 on去设置模型={(id) => 打开设置(id)} 模型刷新键={模型刷新键} 初会话={初会话} />
+        <对话面
+          on去设置模型={(id) => 打开设置(id)}
+          模型刷新键={模型刷新键}
+          初会话={初会话}
+          自动朗读={朗读响应}
+          on去任务页={() => 切面('工作台')}
+          on当前会话={(id) => {
+            if (id && id !== 初会话) 设初会话(id)
+          }}
+        />
       ) : 面 === '工作台' ? (
         <工作台面
           定位={任务定位}

@@ -356,6 +356,29 @@ function 建主表(连接: 数据库连接): void {
       last_test_message TEXT NOT NULL DEFAULT ''
     );
 
+    CREATE TABLE IF NOT EXISTS 供应商表 (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL DEFAULT '',
+      base_url TEXT NOT NULL UNIQUE,
+      model_path TEXT NOT NULL DEFAULT '',
+      models_path TEXT NOT NULL DEFAULT '',
+      model_headers TEXT NOT NULL DEFAULT '',
+      provider_preset TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS 供应商凭据表 (
+      id TEXT PRIMARY KEY,
+      provider_id TEXT NOT NULL,
+      name TEXT NOT NULL DEFAULT '',
+      enabled INTEGER NOT NULL DEFAULT 1,
+      is_current INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS 供应商凭据索引 ON 供应商凭据表(provider_id, is_current);
+
     CREATE TABLE IF NOT EXISTS 网关用量表 (
       key_id TEXT NOT NULL,
       day TEXT NOT NULL,
@@ -586,6 +609,8 @@ function 升级旧列(连接: 数据库连接): void {
   补列(连接, 'main', '模型配置表', 'context_input', 'INTEGER NOT NULL DEFAULT 0')
   补列(连接, 'main', '模型配置表', 'context_output', 'INTEGER NOT NULL DEFAULT 0')
   补列(连接, 'main', '模型配置表', 'provider_preset', "TEXT NOT NULL DEFAULT ''")
+  补列(连接, 'main', '模型配置表', 'provider_id', "TEXT NOT NULL DEFAULT ''")
+  补列(连接, 'main', '模型配置表', 'credential_id', "TEXT NOT NULL DEFAULT ''")
 
   补列(连接, 'main', '技能统计表', 'success_count', 'INTEGER NOT NULL DEFAULT 0')
   补列(连接, 'main', '技能统计表', 'fail_count', 'INTEGER NOT NULL DEFAULT 0')

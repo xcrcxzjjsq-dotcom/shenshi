@@ -59,7 +59,7 @@ export function 资料库面(属性: {
   const [预览路径, 设预览路径] = useState('')
   const [集合筛选, 设集合筛选] = useState('全部')
   const [新集合名, 设新集合名] = useState('')
-  const [召回范围, 设召回范围] = useState('全部')
+  const [召回集合们, 设召回集合们] = useState<string[]>([])
   const [知识目录, 设知识目录] = useState('')
   const [召回词, 设召回词] = useState('')
   const [召回果, 设召回果] = useState<知识片段[] | null>(null)
@@ -81,7 +81,13 @@ export function 资料库面(属性: {
         设产物们(产物)
         设知识们(知识)
         设集合们(集合)
-        设召回范围(String(设置.知识库集合 || '全部'))
+        设召回集合们(
+          Array.isArray(设置.知识库集合列表)
+            ? 设置.知识库集合列表
+            : String(设置.知识库集合 || '').trim() && String(设置.知识库集合 || '').trim() !== '全部'
+              ? [String(设置.知识库集合 || '').trim()]
+              : []
+        )
         设知识目录(String(设置.知识库目录 || ''))
       } catch (错误) {
         if (有效) 设提示(`读取资料库失败：${错误文本(错误)}`)
@@ -186,9 +192,8 @@ export function 资料库面(属性: {
     if (!window.confirm(`删除集合「${集合筛选}」？其中的文档会移动到「默认」集合。`)) return
     try {
       const 移动 = await 桥.知识库.删除集合(集合筛选)
-      if (召回范围 === 集合筛选) {
-        await 桥.设置.保存({ 知识库集合: '全部' })
-        设召回范围('全部')
+      if (召回集合们.includes(集合筛选)) {
+        await 保存召回集合们(召回集合们.filter((项) => 项 !== 集合筛选))
       }
       设集合筛选('全部')
       await 刷新知识()
@@ -198,14 +203,23 @@ export function 资料库面(属性: {
     }
   }
 
-  const 保存召回范围 = async (值: string) => {
+  const 保存召回集合们 = async (列表: string[]) => {
     try {
-      await 桥.设置.保存({ 知识库集合: 值 })
-      设召回范围(值)
-      设提示(值 === '全部' ? '对话将跨全部集合召回资料。' : `对话只召回「${值}」集合的资料。`)
+      const 去重 = Array.from(new Set(列表.map((项) => String(项 || '').trim()).filter(Boolean)))
+      await 桥.设置.保存({
+        知识库集合列表: 去重,
+        知识库集合: 去重.length === 1 ? 去重[0] : '全部'
+      })
+      设召回集合们(去重)
+      设提示(去重.length === 0 ? '对话将跨全部集合召回资料。' : `对话只召回 ${去重.map((项) => `「${项}」`).join('、')} 的资料。`)
     } catch (错误) {
       设提示(`保存召回范围失败：${错误文本(错误)}`)
     }
+  }
+
+  const 切换召回集合 = (名: string) => {
+    const 已选 = 召回集合们.includes(名)
+    void 保存召回集合们(已选 ? 召回集合们.filter((项) => 项 !== 名) : [...召回集合们, 名])
   }
 
   const 改知识目录 = async () => {
@@ -255,8 +269,8 @@ export function 资料库面(属性: {
     }
     设召回中(true)
     try {
-      const 集合 = 召回范围.trim()
-      设召回果(await 桥.知识库.检索(词, 8, 集合 === '全部' ? undefined : 集合))
+      const 集合 = 召回集合们.length ? 召回集合们 : undefined
+      设召回果(await 桥.知识库.检索(词, 8, 集合))
     } catch (错误) {
       设提示(`召回测试失败：${错误文本(错误)}`)
     } finally {
@@ -350,21 +364,29 @@ export function 资料库面(属性: {
             <div className="x-知识召回">
               <div className="x-知识召回说明">
                 <span className="x-设置行标题">对话召回范围</span>
-                <span className="x-设置行说明">只限定对话自动召回的知识片段，不改变下方文档列表和索引。</span>
+                <span className="x-设置行说明">{召回集合们.length ? `只召回 ${召回集合们.map((项) => `「${项}」`).join('、')}；支持多选。` : '跨全部集合召回；点下方集合可多选限定。'}</span>
               </div>
-              <select
-                className="x-输入小 x-知识召回选择"
-                value={召回范围 || '全部'}
-                onChange={(事件) => void 保存召回范围(事件.target.value)}
-              >
-                <option value="全部">全部集合</option>
+              <div className="x-知识召回范围">
+                <button
+                  type="button"
+                  className="x-知识集合片"
+                  data-选={召回集合们.length === 0 ? '是' : '否'}
+                  onClick={() => void 保存召回集合们([])}
+                >
+                  全部集合
+                </button>
                 {集合们.map((项) => (
-                  <option key={项.name} value={项.name}>{项.name}（{项.文档数} 篇）</option>
+                  <button
+                    key={`召回_${项.name}`}
+                    type="button"
+                    className="x-知识集合片"
+                    data-选={召回集合们.includes(项.name) ? '是' : '否'}
+                    onClick={() => 切换召回集合(项.name)}
+                  >
+                    {项.name} <span>{项.文档数}</span>
+                  </button>
                 ))}
-                {召回范围 && 召回范围 !== '全部' && !集合们.some((项) => 项.name === 召回范围) ? (
-                  <option value={召回范围}>{召回范围}（已删除，暂不召回）</option>
-                ) : null}
-              </select>
+              </div>
             </div>
             <div className="x-知识集合条">
               <button

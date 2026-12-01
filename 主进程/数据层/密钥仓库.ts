@@ -5,11 +5,16 @@ import { 获取数据库 } from './数据库'
 export const 密钥键 = {
   模型: '设置.apiKey',
   搜索: '设置.searchApiKey',
-  图像: '设置.图像ApiKey'
+  图像: '设置.图像ApiKey',
+  视频: '设置.视频ApiKey'
 } as const
 
 export function 模型密钥键(id: string): string {
   return `模型.${id}`
+}
+
+export function 凭据密钥键(id: string): string {
+  return `供应商凭据.${id}`
 }
 
 interface 密钥行 {

@@ -431,6 +431,43 @@ export interface 语音转写状态 {
   说明: string
 }
 
+/** 本机语音合成的真实状态 */
+export interface 语音合成状态 {
+  可用: boolean
+  引擎: string
+  音色: string[]
+  默认音色: string
+  说明: string
+}
+
+/** 一次朗读返回的临时 WAV；音频只在本次调用内有效 */
+export interface 语音合成结果 {
+  ok: boolean
+  message: string
+  音频?: string
+  /** file:// 地址；渲染层优先用它播放，避免 file:// 页面拒绝 data:/blob: 媒体 */
+  音频地址?: string
+  mimeType?: string
+  音色?: string
+  字节?: number
+  引擎?: string
+}
+
+/** 可自定义的系统级快捷键；Electron accelerator 语法 */
+export interface 快捷键设置 {
+  主窗口: string
+  语音输入: string
+  打开设置: string
+  快速提问: string
+}
+
+export interface 快捷键注册项 {
+  名称: keyof 快捷键设置
+  键: string
+  成功: boolean
+  错误: string
+}
+
 
 export interface 工具评测结果 {
   id: string
@@ -501,6 +538,49 @@ export interface 浏览器边界 {
   height: number
 }
 
+/** 内置浏览器的一个标签页 */
+export interface 浏览器标签 {
+  id: string
+  地址: string
+  标题: string
+  加载中: boolean
+  错误: string
+}
+
+/** 内置浏览器的一条历史或书签 */
+export interface 浏览器记录 {
+  id: string
+  地址: string
+  标题: string
+  时间: number
+}
+
+/** 内置浏览器下载任务 */
+export interface 浏览器下载项 {
+  id: string
+  文件名: string
+  地址: string
+  状态: '下载中' | '已完成' | '已取消' | '失败'
+  已收字节: number
+  总字节: number
+  保存路径: string
+  错误?: string
+}
+
+/** 已记住的一个站点权限 */
+export interface 浏览器权限项 {
+  来源: string
+  键: string
+  名称: string
+}
+
+/** 网页向内置浏览器申请的权限 */
+export interface 浏览器权限询问 {
+  id: string
+  来源: string
+  权限: string
+}
+
 /** 内置浏览器当前页面状态 */
 export interface 内置网页状态 {
   地址: string
@@ -509,6 +589,12 @@ export interface 内置网页状态 {
   可后退: boolean
   可前进: boolean
   错误: string
+  标签们: 浏览器标签[]
+  活动标签: string
+  缩放: number
+  查找: { 关键词: string; 当前: number; 总数: number }
+  下载们: 浏览器下载项[]
+  待授权: 浏览器权限询问 | null
 }
 
 /** 从内置浏览器当前页提取的正文 */
@@ -875,6 +961,12 @@ export interface 开放爪设置 {
     音频反馈: boolean
     使用网关语音: boolean
     提供商: 'kokoro' | 'piper' | 'windows' | 'minimax'
+    /** Windows 系统语音音色；空表示用系统默认中文音色 */
+    朗读音色: string
+    /** -10 到 10，0 为系统默认语速 */
+    朗读语速: number
+    /** 0 到 100 */
+    朗读音量: number
     Kokoro语音: string
     MiniMax模型: string
     MiniMax区域: string
@@ -962,6 +1054,9 @@ export const 默认开放爪设置: 开放爪设置 = {
     音频反馈: true,
     使用网关语音: false,
     提供商: 'windows',
+    朗读音色: 'Microsoft Huihui Desktop',
+    朗读语速: 0,
+    朗读音量: 100,
     Kokoro语音: 'af_maple',
     MiniMax模型: 'speech-2.8-hd',
     MiniMax区域: 'global_en',
@@ -1097,6 +1192,8 @@ export interface 应用设置 {
   defaultPermission: AI权限
   /** AI 工具操作的确认策略 */
   操作询问级别: AI操作询问级别
+  /** 用户自定义的系统级快捷键 */
+  快捷键: 快捷键设置
   /** 按类别放行的工具能力；与三层权限叠加生效 */
   工具权限: 工具权限开关
   /** 按工具名的单点授权；未设置的按只读=允许、其余=询问 */
@@ -1198,6 +1295,20 @@ export interface 应用设置 {
   图像模型: string
   /** 默认图片尺寸，例如 1024x1024 */
   图像尺寸: string
+  /** 视频生成协议：openai = /videos；ark = 火山方舟 /contents/generations/tasks */
+  视频协议: 'openai' | 'ark'
+  /** 视频生成端点（baseUrl，留空则视频生成不可用） */
+  视频端点: string
+  /** 视频生成接口 Key（Bearer），留空则不携带鉴权头 */
+  视频ApiKey: string
+  /** 视频生成模型名，例如 doubao-seedance-1-0-pro-250528 */
+  视频模型: string
+  /** 默认视频尺寸，例如 1280x720；方舟协议会换算成画幅比例 */
+  视频尺寸: string
+  /** 默认视频秒数 */
+  视频秒数: number
+  /** 轮询任务最长等待分钟 */
+  视频等待分钟: number
   evolutionEnabled: boolean
   evolutionTime: string
   manifestUrl: string
@@ -1257,6 +1368,8 @@ export interface 应用设置 {
   知识召回条数?: number
   /** 对话自动召回限定的知识库集合；空或“全部”表示跨集合召回 */
   知识库集合?: string
+  /** 多集合召回范围；空数组表示全部集合；与旧字段同时保存以兼容旧数据 */
+  知识库集合列表?: string[]
   /** 当前进化版本号，成功应用一次进化后递增 */
   evolutionVersion: number
   主题: 界面主题
@@ -1353,6 +1466,8 @@ export interface 外部插件配置 {
   参数: string[]
   地址: string
   环境变量: Record<string, string>
+  /** 远程 MCP 的自定义请求头，例如 Authorization */
+  请求头?: Record<string, string>
   启用: boolean
 }
 
@@ -1490,7 +1605,7 @@ export type 专家团编排 = '串行' | '并行'
 /* ------------------------------ 连接器 ------------------------------ */
 
 /** 本机连接器类型；全部不依赖第三方应用审核，凭据只保存在本机 */
-export type 连接器类型 = 'RSS' | 'WebDAV' | 'CalDAV' | 'IMAP' | 'SMTP' | '自定义HTTP'
+export type 连接器类型 = 'RSS' | 'WebDAV' | 'CalDAV' | 'IMAP' | 'SMTP' | '自定义HTTP' | '飞书' | 'Slack'
 
 export interface 连接器信息 {
   id: string
@@ -1548,6 +1663,41 @@ export interface 连接器测试结果 {
   条目数?: number
 }
 
+/** SMTP 连接器真实发信；正文按 UTF-8 纯文本编码 */
+export interface 连接器发信输入 {
+  收件人: string
+  主题: string
+  正文: string
+}
+
+export interface 连接器发信结果 {
+  ok: boolean
+  message: string
+  耗时ms: number
+}
+
+export interface 连接器上传输入 {
+  /** 本地文件绝对路径；CalDAV 创建事件时忽略 */
+  本地路径?: string
+  /** WebDAV 远程文件名或相对路径 */
+  远程路径?: string
+}
+
+export interface 连接器日历事件输入 {
+  标题: string
+  开始: string
+  结束: string
+  地点?: string
+  说明?: string
+}
+
+export interface 连接器动作结果 {
+  ok: boolean
+  message: string
+  耗时ms: number
+  地址?: string
+}
+
 export interface 连接器同步结果 {
   ok: boolean
   message: string
@@ -1561,6 +1711,8 @@ export interface 专家工具项 {
   名称: string
   标签: string
   说明: string
+  /** 只读 / 写入 / MCP；写入与 MCP 需要对应开关 */
+  类别?: '只读' | '写入' | 'MCP'
 }
 
 /** 专家团：团长 + 成员，按串行或并行先给出各自意见，再由团长汇总 */
@@ -1582,6 +1734,10 @@ export interface 专家团信息 {
   成员Token预算?: Record<string, number>
   /** 允许成员在只读影子会话里调用只读工具查证；默认关闭，不能写文件或执行命令 */
   允许只读工具: boolean
+  /** 允许成员调用文件写入、文档生成、记忆/技能等写工具；默认关闭 */
+  允许写入工具?: boolean
+  /** 允许成员调用外部 MCP 工具；默认关闭，MCP 来源不可判定为只读 */
+  允许MCP工具?: boolean
   /** 允许查证的专家 id；未填表示全部成员和团长都可用，空数组表示一个都不给 */
   工具成员ids?: string[]
   /** 允许查证的只读工具名；未填表示全部只读工具，空数组表示一项都不给 */
@@ -1606,6 +1762,8 @@ export interface 专家团写入 {
   团队Token预算?: number
   成员Token预算?: Record<string, number>
   允许只读工具?: boolean
+  允许写入工具?: boolean
+  允许MCP工具?: boolean
   工具成员ids?: string[]
   允许工具ids?: string[]
   工具分配?: Record<string, string[]>
@@ -1656,6 +1814,8 @@ export interface 专家团运行记录 {
   /** token用量 是否来自估算（服务商未返回精确 usage） */
   token估算?: boolean
   允许只读工具?: boolean
+  允许写入工具?: boolean
+  允许MCP工具?: boolean
   /** 本轮实际可查证的专家 id；省略表示当时全部成员和团长都可用 */
   工具成员ids?: string[]
   /** 本轮允许的只读工具名；省略表示当时全部只读工具 */
@@ -2356,6 +2516,11 @@ export interface 模型库条目 {
   上下文输入: number
   上下文输出: number
   供应商预设: string
+  /** 独立供应商实体；同一 baseUrl 的模型共享供应商与凭据 */
+  供应商id: string
+  凭据id: string
+  凭据名称: string
+  凭据数量: number
   今日tokens: number
   今日请求: number
   最后使用: number
@@ -2379,11 +2544,49 @@ export interface 供应商模型选择 {
   上下文输出?: number
 }
 
+/** 供应商下的一条独立凭据；密钥明文永不出主进程 */
+export interface 供应商凭据信息 {
+  id: string
+  名称: string
+  启用: boolean
+  当前: boolean
+  密钥掩码: string
+  创建时间: number
+}
+
+/** 独立供应商实体，不再是按 baseUrl 临时聚合 */
+export interface 供应商信息 {
+  id: string
+  名称: string
+  baseUrl: string
+  模型数: number
+  供应商预设: string
+  凭据们: 供应商凭据信息[]
+  当前凭据id: string
+}
+
+/** 新增一条供应商凭据；providerId 或 baseUrl 二选一定位供应商 */
+export interface 供应商凭据保存输入 {
+  providerId?: string
+  baseUrl?: string
+  名称: string
+  apiKey: string
+  设为当前?: boolean
+}
+
+/** 切换供应商当前凭据 */
+export interface 供应商凭据切换输入 {
+  providerId: string
+  credentialId: string
+}
+
 /** 添加/更新一个供应商：同一 baseUrl 下的模型按 model 去重写入模型库 */
 export interface 供应商保存输入 {
   服务商: string
   baseUrl: string
   apiKey?: string
+  /** 新 Key 写入哪条凭据；留空写入当前凭据 */
+  凭据名称?: string
   /** 供应商级共用配置；留空保留已有值 */
   modelPath?: string
   modelsPath?: string
@@ -2470,6 +2673,8 @@ export interface 模型库概览 {
   当前模型id: string
   当前模型: 模型库条目 | null
   模型列表: 模型库条目[]
+  /** 独立供应商实体；空数组表示只有本地模型或尚未迁移 */
+  供应商列表: 供应商信息[]
 }
 
 /** 预加载脚本暴露给渲染进程的完整接口 */
@@ -2490,7 +2695,7 @@ export interface 任务产物总览项 {
 /** 文件内联预览结果：kind=图片/PDF 时带 dataUrl，kind=文本 时带 text */
 export interface 文件预览结果 {
   成功: boolean
-  类型: '图片' | 'PDF' | '文本' | 'Word' | '表格' | '幻灯片' | '不支持'
+  类型: '图片' | '视频' | 'PDF' | '文本' | 'Word' | '表格' | '幻灯片' | '不支持'
   名称?: string
   大小?: number
   数据?: string
@@ -2586,6 +2791,9 @@ export interface 小M接口 {
     /** 只改传入的工具，其余保持不变 */
     保存(授权: Record<string, 工具授权值>): Promise<工具权限项[]>
   }
+  快捷键: {
+    状态(): Promise<{ 结果: 快捷键注册项[]; 说明: string }>
+  }
   MCP: {
     状态(): Promise<MCP状态>
     /** 按当前设置里的 推理MCP配置 重新拉起全部服务器 */
@@ -2641,6 +2849,10 @@ export interface 小M接口 {
     拉取供应商(输入: 供应商拉取输入): Promise<模型列表结果>
     /** 删除同一 baseUrl 下的全部云端模型及其 Key */
     删除供应商(baseUrl: string): Promise<模型库概览>
+    /** 给供应商新增独立凭据；可立刻设为当前 */
+    新增凭据(输入: 供应商凭据保存输入): Promise<模型库概览>
+    切换凭据(输入: 供应商凭据切换输入): Promise<模型库概览>
+    删除凭据(providerId: string, credentialId: string): Promise<模型库概览>
     删除(id: string): Promise<模型库概览>
     /** 从模型仓库移除条目，但保留本地权重文件与投影文件 */
     移除(id: string): Promise<模型库概览>
@@ -2791,6 +3003,36 @@ export interface 小M接口 {
     关闭(): Promise<void>
     提取正文(): Promise<内置网页正文>
     打开外部(): Promise<void>
+    新建标签(地址?: string): Promise<内置网页状态>
+    切换标签(id: string): Promise<内置网页状态>
+    关闭标签(id: string): Promise<内置网页状态>
+    查找(关键词: string): Promise<内置网页状态>
+    停止查找(): Promise<void>
+    设缩放(倍数: number): Promise<内置网页状态>
+    打印(): Promise<void>
+    导出PDF(): Promise<string>
+    历史(): Promise<浏览器记录[]>
+    清空历史(): Promise<void>
+    书签们(): Promise<浏览器记录[]>
+    加书签(): Promise<浏览器记录[]>
+    删书签(id: string): Promise<浏览器记录[]>
+    答复权限(允许: boolean, 记住: boolean): Promise<void>
+    /** 已记住的站点权限，按站点分组展开 */
+    权限们(): Promise<浏览器权限项[]>
+    /** 撤销某个站点的单个权限；键为空时撤销该站点全部权限 */
+    撤销权限(来源: string, 键?: string): Promise<浏览器权限项[]>
+    /** 当前下载保存目录 */
+    下载目录(): Promise<string>
+    /** 选择下载保存目录；取消时返回原目录 */
+    选择下载目录(): Promise<string>
+    取消下载(id: string): Promise<void>
+    打开下载位置(id: string): Promise<void>
+    打开下载文件(id: string): Promise<void>
+    清空下载(): Promise<void>
+  }
+  办公: {
+    打开窗口(路径: string): Promise<void>
+    系统打开(路径: string): Promise<string>
   }
   编码: {
     概览(): Promise<编码工作区概览>
@@ -2826,7 +3068,7 @@ export interface 小M接口 {
     添加(标题: string, 来源: string, 全文: string, 集合?: string): Promise<number>
     删除(标题: string): Promise<void>
     清空(): Promise<void>
-    检索(查询: string, 上限?: number, 集合?: string): Promise<知识片段[]>
+    检索(查询: string, 上限?: number, 集合?: string | string[]): Promise<知识片段[]>
     /** 按现有文档全文重建概念索引，返回写入的片段数 */
     重建概念索引(): Promise<number>
     /** 选文件夹并自动扫描入库；传路径时直接索引该目录（自检用），不弹系统选择框 */
@@ -2911,6 +3153,13 @@ export interface 小M接口 {
     测试(输入: 连接器写入): Promise<连接器测试结果>
     同步(id: string): Promise<连接器同步结果>
     条目(id?: string): Promise<连接器条目[]>
+    /** SMTP 连接器真实发信 */
+    发信(id: string, 输入: 连接器发信输入): Promise<连接器发信结果>
+    /** WebDAV 上传本地文件 */
+    上传(id: string, 输入: 连接器上传输入): Promise<连接器动作结果>
+    /** CalDAV 创建日历事件 */
+    建日历(id: string, 输入: 连接器日历事件输入): Promise<连接器动作结果>
+    选择上传文件(): Promise<string | null>
   }
   自改造: {
     状态(会话id?: string): Promise<自改造状态>
@@ -3014,7 +3263,9 @@ export interface 小M接口 {
     配置保存(原始: string, 基准: string, 替换路径?: string[]): Promise<{ ok: boolean; message: string; 结果?: unknown }>
     节点调用(命令: string, 参数?: Record<string, unknown>): Promise<unknown>
     语音状态(): Promise<Record<string, unknown>>
-    语音合成(文本: string, 提供商?: string): Promise<Record<string, unknown>>
+    语音合成(文本: string, 提供商?: string): Promise<语音合成结果>
+    /** Windows 系统语音的可用状态与音色清单 */
+    语音合成状态(强制刷新?: boolean): Promise<语音合成状态>
     语音识别(音频: string, mimeType?: string, 语言?: string, 时长毫秒?: number): Promise<Record<string, unknown>>
     语音听写(超时毫秒?: number, 语言?: string): Promise<Record<string, unknown>>
     语音模型状态(): Promise<{ ok: boolean; 已下载: boolean; 路径: string; 字节: number; 说明: string }>

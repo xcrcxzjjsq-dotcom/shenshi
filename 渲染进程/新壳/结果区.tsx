@@ -14,6 +14,8 @@ interface 结果区属性 {
   任务: 任务运行记录 | null
   产物: 任务产物总览项[]
   工作区: string
+  on新建任务?: () => void
+  on打开任务页?: () => void
   on收起: () => void
 }
 
@@ -72,11 +74,13 @@ function 内联预览({
   数据,
   on全屏,
   on系统打开,
+  on办公打开,
   on复制
 }: {
   数据: 文件预览结果 | null
   on全屏: () => void
   on系统打开: () => void
+  on办公打开: () => void
   on复制: () => void
 }) {
   if (!数据) return <div className="x-结果空">选择一个产物或文件开始预览</div>
@@ -100,10 +104,14 @@ function 内联预览({
             <button type="button" className="x-按钮 x-小钮" onClick={on复制}>复制内容</button>
           ) : null}
           <button type="button" className="x-按钮 x-小钮" onClick={on全屏}>全屏</button>
+          {['Word', '表格', '幻灯片'].includes(数据.类型) ? (
+            <button type="button" className="x-按钮 x-小钮" onClick={on办公打开}>办公窗口</button>
+          ) : null}
           <button type="button" className="x-按钮 x-小钮" onClick={on系统打开}>系统打开</button>
         </div>
       </div>
       {数据.类型 === '图片' && 数据.数据 ? <img className="x-结果预览图" src={数据.数据} alt={数据.名称 || '产物'} /> : null}
+      {数据.类型 === '视频' && 数据.数据 ? <video className="x-结果预览视频" src={数据.数据} controls preload="metadata" /> : null}
       {数据.类型 === 'PDF' && 数据.数据 ? <iframe className="x-结果预览pdf" src={数据.数据} title={数据.名称 || 'PDF'} /> : null}
       {数据.类型 === '文本' || 数据.类型 === 'Word' ? <pre className="x-结果预览文本">{预览文字(数据)}</pre> : null}
       {数据.类型 === '表格' && 数据.表格 ? (
@@ -494,7 +502,24 @@ export function 结果区(属性: 结果区属性) {
                 {属性.任务.summary ? <p className="x-结果摘要">{属性.任务.summary}</p> : null}
               </div>
             ) : (
-              <div className="x-结果空">当前会话还没有任务记录。发送一条需要执行的指令后，这里会出现计划、产物和变更。</div>
+              <div className="x-结果空">
+                <span>当前会话还没有任务记录。发送一条需要执行的指令后，这里会出现计划、产物和变更。</span>
+                <div className="x-结果空作">
+                  {属性.on新建任务 ? (
+                    <button type="button" className="x-按钮" data-主="是" onClick={属性.on新建任务}>
+                      新建任务
+                    </button>
+                  ) : null}
+                  {属性.on打开任务页 ? (
+                    <button type="button" className="x-按钮" onClick={属性.on打开任务页}>
+                      打开任务页与模板
+                    </button>
+                  ) : null}
+                  <button type="button" className="x-按钮" onClick={() => void 刷新全部()}>
+                    刷新结果
+                  </button>
+                </div>
+              </div>
             )}
 
             <div className="x-结果卡">
@@ -503,7 +528,12 @@ export function 结果区(属性: 结果区属性) {
                 <span className="x-小字">{本会话产物.length} 个</span>
               </div>
               {本会话产物.length === 0 ? (
-                <div className="x-结果小空">还没有产物。生成的文档、表格、图片会归到这里。</div>
+                <div className="x-结果小空">
+                  还没有产物。生成的文档、表格、图片会归到这里。
+                  {属性.on打开任务页 ? (
+                    <button type="button" className="x-结果空链" onClick={属性.on打开任务页}>查看最近产物</button>
+                  ) : null}
+                </div>
               ) : (
                 <div className="x-结果产物列表">
                   {本会话产物.map((项) => (
@@ -609,6 +639,7 @@ export function 结果区(属性: 结果区属性) {
               <内联预览
                 数据={预览}
                 on全屏={() => 设预览全屏(true)}
+                on办公打开={() => { if (预览路径) void 桥.办公.打开窗口(预览路径).catch(() => undefined) }}
                 on系统打开={() => { if (预览路径) void 桥.系统.打开路径(预览路径) }}
                 on复制={() => void 复制(预览纯文本(预览), '预览内容')}
               />
@@ -634,6 +665,7 @@ export function 结果区(属性: 结果区属性) {
               <内联预览
                 数据={预览}
                 on全屏={() => 设预览全屏(false)}
+                on办公打开={() => { if (预览路径) void 桥.办公.打开窗口(预览路径).catch(() => undefined) }}
                 on系统打开={() => { if (预览路径) void 桥.系统.打开路径(预览路径) }}
                 on复制={() => void 复制(预览纯文本(预览), '预览内容')}
               />

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { 获取数据库 } from './数据库'
-import { 读取密钥, 保存密钥, 删除密钥, 模型密钥键 } from './密钥仓库'
+import { 读取密钥, 保存密钥, 删除密钥, 模型密钥键, 凭据密钥键 } from './密钥仓库'
 import { 读取设置, 保存设置, 合法运行器 } from './设置仓库'
 import { 解析生效运行器 } from '../模型/运行器选择'
 import { 本地日期 } from '../本地日期'
@@ -20,6 +20,9 @@ import type {
   模型库概览,
   模型库条目,
   模型库状态,
+  供应商信息,
+  供应商凭据保存输入,
+  供应商凭据切换输入,
   模型来源,
   运行模式,
   连接测试结果
@@ -49,6 +52,8 @@ interface 模型行 {
   context_input: number
   context_output: number
   provider_preset: string
+  provider_id: string
+  credential_id: string
   created_at: number
   updated_at: number
   last_used_at: number
@@ -62,7 +67,135 @@ export interface 模型配置私密 extends 模型库条目 {
   apiKey: string
 }
 
+interface 供应商行 {
+  id: string
+  name: string
+  base_url: string
+  model_path: string
+  models_path: string
+  model_headers: string
+  provider_preset: string
+  created_at: number
+  updated_at: number
+}
+
+interface 凭据行 {
+  id: string
+  provider_id: string
+  name: string
+  enabled: number
+  is_current: number
+  created_at: number
+  updated_at: number
+}
+
+function 读供应商(baseUrl: string): 供应商行 | null {
+  return (获取数据库()
+    .prepare('SELECT * FROM 供应商表 WHERE base_url = ?')
+    .get(String(baseUrl || '').trim()) as 供应商行 | undefined) || null
+}
+
+function 读凭据(providerId: string): 凭据行[] {
+  return 获取数据库()
+    .prepare('SELECT * FROM 供应商凭据表 WHERE provider_id = ? ORDER BY is_current DESC, created_at ASC')
+    .all(providerId) as 凭据行[]
+}
+
+function 当前凭据(providerId: string): 凭据行 | null {
+  return (获取数据库()
+    .prepare('SELECT * FROM 供应商凭据表 WHERE provider_id = ? AND is_current = 1 ORDER BY created_at ASC LIMIT 1')
+    .get(providerId) as 凭据行 | undefined) || null
+}
+
+function 凭据密钥(id: string): string {
+  return id ? 读取密钥(凭据密钥键(id)) : ''
+}
+
+/** 为一个 baseUrl 建立供应商实体；老库只有模型行时自动迁移。 */
+function 确保供应商(baseUrl: string, 服务商: string, 预设 = ''): 供应商行 {
+  const 地址 = String(baseUrl || '').trim()
+  const 现有 = 读供应商(地址)
+  if (现有) return 现有
+  const 现在 = Date.now()
+  const id = `p-${randomUUID().slice(0, 8)}`
+  获取数据库()
+    .prepare(
+      'INSERT INTO 供应商表 (id, name, base_url, model_path, models_path, model_headers, provider_preset, created_at, updated_at) VALUES (?, ?, ?, \'\', \'\', \'\', ?, ?, ?)'
+    )
+    .run(id, 服务商 || '自定义供应商', 地址, 预设, 现在, 现在)
+  return 读供应商(地址)!
+}
+
+/** 保证供应商至少有一条凭据；优先沿用旧模型 Key。 */
+function 确保凭据(providerId: string, 名称: string, 明文: string): 凭据行 {
+  const 现有 = 读凭据(providerId)
+  if (现有.length > 0) return 当前凭据(providerId) || 现有[0]
+  return 建立凭据(providerId, 名称, 明文, true)
+}
+
+/** 新建一条独立凭据；密钥只写入加密密钥表，不落在供应商行里。 */
+function 建立凭据(providerId: string, 名称: string, 明文: string, 设为当前: boolean): 凭据行 {
+  const id = `c-${randomUUID().slice(0, 8)}`
+  const 现在 = Date.now()
+  const 数据库 = 获取数据库()
+  if (设为当前) 数据库.prepare('UPDATE 供应商凭据表 SET is_current = 0 WHERE provider_id = ?').run(providerId)
+  数据库
+    .prepare('INSERT INTO 供应商凭据表 (id, provider_id, name, enabled, is_current, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?)')
+    .run(id, providerId, 名称 || '默认凭据', 设为当前 ? 1 : 0, 现在, 现在)
+  if (明文) 保存密钥(凭据密钥键(id), 明文)
+  return 读凭据(providerId).find((项) => 项.id === id)!
+}
+
+function 迁移供应商实体(): void {
+  const 行们 = 全部行().filter((行) => 行.source_kind !== '本地' && 行.base_url)
+  const 按地址 = new Map<string, 模型行[]>()
+  for (const 行 of 行们) {
+    const 列表 = 按地址.get(行.base_url) || []
+    列表.push(行)
+    按地址.set(行.base_url, 列表)
+  }
+  for (const [地址, 列表] of 按地址) {
+    const 供应商 = 确保供应商(地址, 列表[0].provider || 从地址推断服务商(地址), 列表[0].provider_preset)
+    let 凭据们 = 读凭据(供应商.id)
+    if (凭据们.length === 0) {
+      const 按密钥 = new Map<string, 模型行[]>()
+      for (const 行 of 列表) {
+        const 密钥 = 读取密钥(模型密钥键(行.id))
+        const 同密钥 = 按密钥.get(密钥) || []
+        同密钥.push(行)
+        按密钥.set(密钥, 同密钥)
+      }
+      let 序号 = 1
+      for (const [密钥, 同密钥行] of 按密钥) {
+        const 凭据 = 建立凭据(供应商.id, 序号 === 1 ? '默认凭据' : `旧凭据 ${序号}`, 密钥, 序号 === 1)
+        for (const 行 of 同密钥行) {
+          获取数据库()
+            .prepare('UPDATE 模型配置表 SET provider_id = ?, credential_id = ? WHERE id = ?')
+            .run(供应商.id, 凭据.id, 行.id)
+        }
+        序号 += 1
+      }
+      凭据们 = 读凭据(供应商.id)
+    }
+    const 当前 = 当前凭据(供应商.id) || 凭据们[0]
+    for (const 行 of 列表) {
+      if (!行.provider_id) {
+        获取数据库()
+          .prepare('UPDATE 模型配置表 SET provider_id = ? WHERE id = ?')
+          .run(供应商.id, 行.id)
+      }
+      if (!行.credential_id && 当前) {
+        获取数据库()
+          .prepare('UPDATE 模型配置表 SET credential_id = ? WHERE id = ?')
+          .run(当前.id, 行.id)
+      }
+    }
+  }
+}
+
 function 解密密钥(行: 模型行): string {
+  const 凭据 = 凭据密钥(行.credential_id)
+  if (凭据) return 凭据
   return 读取密钥(模型密钥键(行.id))
 }
 
@@ -170,6 +303,10 @@ function 映射条目(行: 模型行, 当前id: string, 明文: string): 模型�
     上下文输入: Math.max(0, Number(行.context_input) || 0),
     上下文输出: Math.max(0, Number(行.context_output) || 0),
     供应商预设: 行.provider_preset || '',
+    供应商id: 行.provider_id || '',
+    凭据id: 行.credential_id || '',
+    凭据名称: (行.credential_id ? 读凭据(行.provider_id).find((项) => 项.id === 行.credential_id)?.name : '') || '',
+    凭据数量: 行.provider_id ? 读凭据(行.provider_id).length : 0,
     今日tokens: 网关用量.tokens || 直连.tokens,
     今日请求: 网关用量.requests || 直连.requests,
     最后使用: Math.max(行.last_used_at, 网关用量.lastAt, 直连.lastAt),
@@ -248,6 +385,7 @@ export function 确保模型库(): string {
   if (全部行().length === 0) {
     当前id = 插入种子(设置)
     保存设置({ 当前模型配置id: 当前id })
+    迁移供应商实体()
     return 当前id
   }
   const 当前行 = 当前id ? 找行(当前id) : null
@@ -276,7 +414,37 @@ export function 确保模型库(): string {
     const 应模式: 运行模式 = 行.source_kind === '本地' ? '本地' : '云端'
     if (设置.运行模式 !== 应模式) 保存设置({ 运行模式: 应模式 })
   }
+  迁移供应商实体()
   return 当前id
+}
+
+export function 读取供应商列表(): 供应商信息[] {
+  const 行们 = 全部行().filter((行) => 行.source_kind !== '本地' && 行.base_url)
+  const 地址们 = Array.from(new Set(行们.map((行) => 行.base_url)))
+  return 地址们
+    .map((地址) => {
+      const 供应商 = 读供应商(地址)
+      if (!供应商) return null
+      const 凭据们 = 读凭据(供应商.id)
+      const 当前 = 当前凭据(供应商.id)
+      return {
+        id: 供应商.id,
+        名称: 供应商.name,
+        baseUrl: 供应商.base_url,
+        模型数: 行们.filter((行) => 行.base_url === 地址).length,
+        供应商预设: 供应商.provider_preset,
+        当前凭据id: 当前?.id || '',
+        凭据们: 凭据们.map((项) => ({
+          id: 项.id,
+          名称: 项.name,
+          启用: Boolean(项.enabled),
+          当前: Boolean(项.is_current),
+          密钥掩码: 掩码(凭据密钥(项.id)),
+          创建时间: 项.created_at
+        }))
+      }
+    })
+    .filter((项): 项 is 供应商信息 => Boolean(项))
 }
 
 /** 读取模型库（界面用；不含任何 API Key 明文） */
@@ -288,7 +456,8 @@ export function 读取模型库(): 模型库概览 {
   return {
     当前模型id: id,
     当前模型: 列表.find((项) => 项.id === id) ?? null,
-    模型列表: 列表
+    模型列表: 列表,
+    供应商列表: 读取供应商列表()
   }
 }
 
@@ -434,6 +603,14 @@ export function 保存模型配置(输入: 模型库保存输入): 模型库概�
       )
   }
   保存密钥(模型密钥键(id), 明文密钥)
+  if (模型来源 === '云端' && baseUrl) {
+    const 供应商 = 确保供应商(baseUrl, String(输入.服务商 || 从地址推断服务商(baseUrl)), 供应商预设)
+    const 凭据 = 当前凭据(供应商.id) || 确保凭据(供应商.id, '默认凭据', 明文密钥)
+    if (新密钥) 保存密钥(凭据密钥键(凭据.id), 新密钥)
+    获取数据库()
+      .prepare('UPDATE 模型配置表 SET provider_id = ?, credential_id = ? WHERE id = ?')
+      .run(供应商.id, 凭据.id, id)
+  }
 
   const 设置 = 读取设置()
   const 当前id = 设置.当前模型配置id || id
@@ -473,10 +650,28 @@ export function 保存供应商(输入: 供应商保存输入): 模型库概览 
   const 模型路径 = String(输入.modelPath ?? '').trim()
   const 模型列表路径 = String(输入.modelsPath ?? '').trim()
   const 供应商预设 = String(输入.供应商预设 || '').trim().slice(0, 64)
-  const 旧行 = 全部行().filter((行) => 行.source_kind !== '本地' && 行.base_url === baseUrl)
+  const 供应商 = 确保供应商(baseUrl, 服务商, 供应商预设)
   const 密钥 = String(输入.apiKey || '').trim()
+  const 凭据名 = String(输入.凭据名称 || '').trim()
+  let 凭据 = 当前凭据(供应商.id)
+  if (密钥 && 凭据名 && (!凭据 || 凭据.name !== 凭据名)) {
+    凭据 = 建立凭据(供应商.id, 凭据名, 密钥, true)
+  } else if (密钥 && 凭据) {
+    保存密钥(凭据密钥键(凭据.id), 密钥)
+  } else if (!凭据) {
+    凭据 = 确保凭据(供应商.id, 凭据名 || '默认凭据', 密钥)
+  }
+  const 旧行 = 全部行().filter((行) => 行.source_kind !== '本地' && 行.base_url === baseUrl)
   const 现在 = Date.now()
-  const 已有密钥 = 密钥 || (旧行[0] ? 解密密钥(旧行[0]) : '')
+  const 已有密钥 = 密钥 || (凭据 ? 凭据密钥(凭据.id) : (旧行[0] ? 解密密钥(旧行[0]) : ''))
+  获取数据库()
+    .prepare('UPDATE 供应商表 SET name = ?, model_path = ?, models_path = ?, model_headers = ?, provider_preset = ?, updated_at = ? WHERE id = ?')
+    .run(服务商, 模型路径, 模型列表路径, 请求头, 供应商预设, 现在, 供应商.id)
+  for (const 行 of 旧行) {
+    获取数据库()
+      .prepare('UPDATE 模型配置表 SET provider_id = ?, credential_id = ? WHERE id = ?')
+      .run(供应商.id, 凭据?.id || '', 行.id)
+  }
 
   for (const 项 of 待保存) {
     const 已有 = 旧行.find((行) => 行.model === 项.model)
@@ -514,7 +709,7 @@ export function 保存供应商(输入: 供应商保存输入): 模型库概览 
           现在,
           已有.id
         )
-      if (密钥) 保存密钥(模型密钥键(已有.id), 密钥)
+      if (密钥 && 凭据) 保存密钥(凭据密钥键(凭据.id), 密钥)
       continue
     }
 
@@ -551,6 +746,9 @@ export function 保存供应商(输入: 供应商保存输入): 模型库概览 
         现在
       )
     保存密钥(模型密钥键(id), 已有密钥)
+    获取数据库()
+      .prepare('UPDATE 模型配置表 SET provider_id = ?, credential_id = ? WHERE id = ?')
+      .run(供应商.id, 凭据?.id || '', id)
   }
 
   const 设置 = 读取设置()
@@ -597,6 +795,12 @@ export function 删除供应商(baseUrl: string): 模型库概览 {
     获取数据库().prepare('DELETE FROM 模型配置表 WHERE id = ?').run(行.id)
     删除密钥(模型密钥键(行.id))
   }
+  const 供应商 = 读供应商(地址)
+  if (供应商) {
+    for (const 凭据 of 读凭据(供应商.id)) 删除密钥(凭据密钥键(凭据.id))
+    获取数据库().prepare('DELETE FROM 供应商凭据表 WHERE provider_id = ?').run(供应商.id)
+    获取数据库().prepare('DELETE FROM 供应商表 WHERE id = ?').run(供应商.id)
+  }
   if (当前被删) {
     const 下一条 = 全部行().find((项) => 项.enabled)
     if (下一条) {
@@ -616,6 +820,73 @@ export function 删除供应商(baseUrl: string): 模型库概览 {
     }
   }
   return 读取模型库()
+}
+
+/** 给供应商新增一条凭据；同一供应商可同时保留多组 Key，并切换当前使用哪一组。 */
+export function 新增供应商凭据(输入: 供应商凭据保存输入): 模型库概览 {
+  const 名称 = String(输入.名称 || '').trim()
+  const 密钥 = String(输入.apiKey || '').trim()
+  const providerId = String(输入.providerId || '').trim()
+  const baseUrl = String(输入.baseUrl || '').trim()
+  if (!名称) throw new Error('凭据名称不能为空')
+  if (!密钥) throw new Error('API Key 不能为空')
+  const 供应商 = providerId
+    ? (获取数据库().prepare('SELECT * FROM 供应商表 WHERE id = ?').get(providerId) as 供应商行 | undefined) || null
+    : 读供应商(baseUrl)
+  if (!供应商) throw new Error('供应商不存在')
+  const 现有 = 读凭据(供应商.id)
+  if (现有.some((项) => 项.name === 名称)) throw new Error('同一供应商下凭据名称不能重复')
+  建立凭据(供应商.id, 名称, 密钥, Boolean(输入.设为当前) || 现有.length === 0)
+  if (输入.设为当前 || 现有.length === 0) 应用当前凭据(供应商.id)
+  return 读取模型库()
+}
+
+/** 切换供应商当前凭据：同一供应商下所有云端模型立即改用这组 Key。 */
+export function 切换供应商凭据(输入: 供应商凭据切换输入): 模型库概览 {
+  const providerId = String(输入.providerId || '').trim()
+  const credentialId = String(输入.credentialId || '').trim()
+  const 供应商 = (获取数据库().prepare('SELECT * FROM 供应商表 WHERE id = ?').get(providerId) as 供应商行 | undefined) || null
+  if (!供应商) throw new Error('供应商不存在')
+  const 凭据 = 读凭据(providerId).find((项) => 项.id === credentialId)
+  if (!凭据) throw new Error('凭据不存在')
+  获取数据库().prepare('UPDATE 供应商凭据表 SET is_current = 0 WHERE provider_id = ?').run(providerId)
+  获取数据库().prepare('UPDATE 供应商凭据表 SET is_current = 1, updated_at = ? WHERE id = ?').run(Date.now(), credentialId)
+  应用当前凭据(providerId)
+  const 设置 = 读取设置()
+  if (设置.当前模型配置id) 同步到设置(设置.当前模型配置id)
+  return 读取模型库()
+}
+
+/** 删除一条非最后凭据；删除当前凭据时自动切到最早保留的一条。 */
+export function 删除供应商凭据(providerId: string, credentialId: string): 模型库概览 {
+  const 凭据们 = 读凭据(providerId)
+  if (凭据们.length <= 1) throw new Error('供应商至少要保留一条凭据')
+  const 目标 = 凭据们.find((项) => 项.id === credentialId)
+  if (!目标) throw new Error('凭据不存在')
+  获取数据库().prepare('DELETE FROM 供应商凭据表 WHERE id = ?').run(credentialId)
+  删除密钥(凭据密钥键(credentialId))
+  let 新当前 = 当前凭据(providerId)
+  if (!新当前) {
+    const 剩余 = 读凭据(providerId)
+    新当前 = 剩余[0] || null
+    if (新当前) {
+      获取数据库().prepare('UPDATE 供应商凭据表 SET is_current = 0 WHERE provider_id = ?').run(providerId)
+      获取数据库().prepare('UPDATE 供应商凭据表 SET is_current = 1 WHERE id = ?').run(新当前.id)
+    }
+  }
+  应用当前凭据(providerId)
+  const 设置 = 读取设置()
+  if (设置.当前模型配置id) 同步到设置(设置.当前模型配置id)
+  return 读取模型库()
+}
+
+/** 把供应商下所有模型指向当前凭据，模型行不保存任何密钥明文。 */
+function 应用当前凭据(providerId: string): void {
+  const 当前 = 当前凭据(providerId)
+  if (!当前) return
+  获取数据库()
+    .prepare('UPDATE 模型配置表 SET credential_id = ?, updated_at = ? WHERE provider_id = ?')
+    .run(当前.id, Date.now(), providerId)
 }
 
 /** 供应商详情里的模型开关；停用当前模型时自动切到另一条启用模型 */

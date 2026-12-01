@@ -3,6 +3,7 @@ import { 执行命令 } from './命令工具'
 import { 编码列目录工具, 编码读取工具, 编码搜索工具, 编码写入工具, 编码补丁工具, 编码多文件补丁工具, 编码执行工具, 编码Git工具, 编码移动工具, 编码删除工具 } from './编码工具'
 import { 网页搜索工具, 抓取网页工具 } from './联网工具'
 import { 文生图工具 } from './图像工具'
+import { 文生视频工具 } from './视频工具'
 import { 生成Word, 生成Excel, 生成PPT, 生成PDF } from './文档工具'
 import { 列出技能工具, 调用技能工具, 创建技能工具, 运行技能脚本工具 } from './技能工具'
 import { 保存记忆工具, 检索记忆工具 } from './记忆工具'
@@ -457,6 +458,24 @@ export const 工具定义: 工具定义项[] = [
   {
     type: 'function',
     function: {
+      name: 'generate_video',
+      description:
+        '按文字描述生成视频，可选传参考图做图生视频。支持 OpenAI `/videos` 与火山方舟 `/contents/generations/tasks` 两种协议；任务会轮询到完成并把 MP4 保存到工作目录的「生成视频」文件夹。未配置视频端点/模型时明确提示去设置，不伪造结果。',
+      parameters: {
+        type: 'object',
+        properties: {
+          prompt: 字符串('视频画面描述，写清主体、动作、镜头、风格、光线与节奏'),
+          image: 字符串('可选：参考图，支持 http(s) 图片地址，或工作目录内的图片相对路径'),
+          size: 字符串('可选：尺寸，例如 1280x720 / 720x1280 / 1024x1024，留空用设置默认'),
+          seconds: 整数('视频秒数，1-30，默认用设置', 5)
+        },
+        required: ['prompt']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'write_docx',
       description:
         '生成 Word 文档（.docx）。content 用普通文本与 Markdown 风格行：以 # / ## / ### 开头是标题，- 或 * 开头是项目符号，其余按正文。输出到工作目录或允许写入的目录。',
@@ -865,6 +884,88 @@ export function 取专家只读工具名(): string[] {
   return 取专家只读工具().map((项) => 项.名称)
 }
 
+/** 专家团可用的写工具：只开放文件写入、文档生成、编码写回、记忆与技能，不开放删文件/执行命令/桌面接管/自改造 */
+const 专家写入工具 = new Set([
+  'write_file',
+  'append_file',
+  'create_directory',
+  'copy_file',
+  'move_file',
+  'write_docx',
+  'write_xlsx',
+  'write_pptx',
+  'write_pdf',
+  'generate_image',
+  'generate_video',
+  'coding_write',
+  'coding_patch',
+  'coding_patch_many',
+  'coding_move',
+  'coding_git',
+  'save_memory',
+  'create_skill',
+  'run_skill_script'
+])
+
+const 专家写工具文案: Record<string, { 标签: string; 说明: string }> = {
+  write_file: { 标签: '写文件', 说明: '在工作目录创建或覆盖文本文件' },
+  append_file: { 标签: '追加文件', 说明: '在工作目录文件末尾追加内容' },
+  create_directory: { 标签: '建目录', 说明: '在工作目录创建文件夹' },
+  copy_file: { 标签: '复制文件', 说明: '复制工作目录内的文件' },
+  move_file: { 标签: '移动文件', 说明: '移动或重命名工作目录内的文件' },
+  write_docx: { 标签: '写 Word', 说明: '生成 .docx 文档' },
+  write_xlsx: { 标签: '写 Excel', 说明: '生成 .xlsx 工作簿' },
+  write_pptx: { 标签: '写 PPT', 说明: '生成 .pptx 幻灯片' },
+  write_pdf: { 标签: '写 PDF', 说明: '生成 PDF 文件' },
+  generate_image: { 标签: '生成图片', 说明: '调用已配置的图像端点生成图片' },
+  generate_video: { 标签: '生成视频', 说明: '调用已配置的视频端点生成视频' },
+  coding_write: { 标签: '编码写入', 说明: '在编码工作区写入文件' },
+  coding_patch: { 标签: '编码替换', 说明: '在编码工作区做精确替换' },
+  coding_patch_many: { 标签: '编码批量替换', 说明: '在编码工作区批量替换' },
+  coding_move: { 标签: '编码移动', 说明: '在编码工作区移动文件' },
+  coding_git: { 标签: '编码 Git', 说明: '读取或执行编码工作区的 Git 操作' },
+  save_memory: { 标签: '写记忆', 说明: '保存一条长期记忆' },
+  create_skill: { 标签: '建技能', 说明: '创建本机技能' },
+  run_skill_script: { 标签: '跑技能脚本', 说明: '运行技能自带脚本' }
+}
+
+/** 专家团工具清单：只读、写入、MCP 三类；由团队开关决定实际下发哪些 */
+export function 取专家工具清单(允许写入 = true, 允许MCP = true): 专家工具项[] {
+  const 结果: 专家工具项[] = 取专家只读工具().map((项) => ({ ...项, 类别: '只读' as const }))
+  if (允许写入) {
+    for (const 名称 of 专家写入工具) {
+      const 定义 = 工具定义.find((项) => 项.function.name === 名称)
+      if (!定义) continue
+      const 文案 = 专家写工具文案[名称]
+      结果.push({
+        名称,
+        标签: 文案?.标签 || 名称,
+        说明: 文案?.说明 || 定义.function.description.slice(0, 90),
+        类别: '写入'
+      })
+    }
+  }
+  if (允许MCP) {
+    for (const 项 of 取MCP工具定义() as 工具定义项[]) {
+      const 名称 = 项.function?.name
+      if (!名称) continue
+      结果.push({
+        名称,
+        标签: 名称,
+        说明: String(项.function.description || '').slice(0, 90) || '外部 MCP 工具',
+        类别: 'MCP'
+      })
+    }
+  }
+  return 结果
+}
+
+/** 团队实际可用工具名；只读总开关关闭时全部为空 */
+export function 取专家工具名(允许只读: boolean, 允许写入: boolean, 允许MCP: boolean): string[] {
+  if (!允许只读) return []
+  return 取专家工具清单(允许写入, 允许MCP).map((项) => 项.名称)
+}
+
 /** 是否为无副作用的只读工具：可在同一轮工具调用中并发执行 */
 export function 是只读工具(名称: string): boolean {
   return 只读工具.has(名称)
@@ -899,6 +1000,7 @@ export function 是只读工具(名称: string): boolean {
   collect_intelligence: '联网访问',
   fetch_url: '联网访问',
   generate_image: '联网访问',
+  generate_video: '联网访问',
   list_skills: '技能管理',
   use_skill: '技能管理',
   create_skill: '技能管理',
@@ -918,7 +1020,7 @@ export function 取工具能力类别(名称: string): string {
 }
 
 /** 需要外网的工具；受「安全边界 → 允许互联网」总开关约束 */
-const 联网工具 = new Set(['web_search', 'fetch_url', 'generate_image', 'collect_intelligence'])
+const 联网工具 = new Set(['web_search', 'fetch_url', 'generate_image', 'generate_video', 'collect_intelligence'])
 
 /** 关闭某项能力后给模型和用户的明确原因；不泄露内部实现细节 */
 const 能力说明: Record<keyof 工具权限开关, string> = {
@@ -1218,6 +1320,8 @@ export async function 执行工具(
         return await 抓取网页工具(参数, 运行上下文)
       case 'generate_image':
         return await 文生图工具(参数, 运行上下文)
+      case 'generate_video':
+        return await 文生视频工具(参数, 运行上下文)
       case 'write_docx':
         return await 生成Word(参数, 运行上下文)
       case 'write_xlsx':

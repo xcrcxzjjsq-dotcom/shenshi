@@ -20,6 +20,7 @@ import { 启动提醒调度, 停止提醒调度 } from './提醒/提醒调度'
 import { 确保技能目录 } from './技能/技能库'
 import { 启动进化调度, 停止进化调度, 启动检查更新 } from './进化/调度器'
 import { 执行心跳 } from './进化/进化引擎'
+import { 初始化快捷键 } from './界面/快捷键'
 import { 同步原生主题 } from './界面/原生主题'
 import { 安装崩溃日志, 写崩溃日志 } from './诊断/诊断'
 import { 修复后台心跳路径 } from './进化/后台心跳'
@@ -99,29 +100,22 @@ function 切换主窗口(): void {
 
 /** 注册全局呼出热键；重复注册前先清空，避免热键残留 */
 function 注册全局热键(): void {
-  globalShortcut.unregisterAll()
-  let 开启 = true
-  try {
-    开启 = Boolean(读取设置().开放爪.常规.全局热键)
-  } catch {
-    // 设置还未建库时保持默认呼出能力
-  }
-  if (!开启) return
-  const 注册 = globalShortcut.register('Ctrl+Alt+Space', () => 切换主窗口())
-  if (!注册) 写崩溃日志('全局热键注册失败', 'Ctrl+Alt+Space 可能被其他程序占用')
-  // OpenClaw 兼容快捷键：语音入口和设置入口
-  globalShortcut.register('Ctrl+Alt+Shift+V', () => {
-    显示主窗口()
-    const 窗口 = 主窗口
-    if (!窗口 || 窗口.isDestroyed()) return
-    setTimeout(() => {
-      if (窗口.isDestroyed()) return
-      void 窗口.webContents
-        .executeJavaScript("window.dispatchEvent(new Event('神识:语音快捷键')); true", true)
-        .catch(() => {})
-    }, 320)
+  初始化快捷键({
+    切换主窗口: () => 切换主窗口(),
+    语音输入: () => {
+      显示主窗口()
+      const 窗口 = 主窗口
+      if (!窗口 || 窗口.isDestroyed()) return
+      setTimeout(() => {
+        if (窗口.isDestroyed()) return
+        void 窗口.webContents
+          .executeJavaScript("window.dispatchEvent(new Event('神识:语音快捷键')); true", true)
+          .catch(() => {})
+      }, 320)
+    },
+    打开设置: () => 打开设置界面(),
+    快速提问: () => 显示快速窗()
   })
-  globalShortcut.register('Ctrl+Alt+;', () => 打开设置界面())
 }
 
 function 创建托盘(): void {

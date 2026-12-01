@@ -538,9 +538,15 @@ function 生成MCP插件条目(
   let 不可添加原因 = ''
   let 环境变量: string[] = []
 
-  const 可用远程 = 远程组.find((项) => 文本(项.type) === 'streamable-http' && 文本(项.url))
-  const 有标头 = Boolean(可用远程 && Array.isArray(可用远程.headers) && 可用远程.headers.length > 0)
-  if (可用远程 && !有标头) {
+  const 可用远程 = 远程组.find((项) => ['streamable-http', 'sse', 'http'].includes(文本(项.type).toLowerCase()) && 文本(项.url))
+  const 远程头: Record<string, string> = {}
+  if (可用远程 && Array.isArray(可用远程.headers)) {
+    for (const 项 of 可用远程.headers as Record<string, unknown>[]) {
+      const 名 = 文本(项.name)
+      if (名) 远程头[名] = 文本(项.value)
+    }
+  }
+  if (可用远程) {
     传输 = 'http'
     包类型 = 'remote'
     插件配置 = {
@@ -550,6 +556,7 @@ function 生成MCP插件条目(
       参数: [],
       地址: 文本(可用远程.url),
       环境变量: {},
+      请求头: Object.keys(远程头).length > 0 ? 远程头 : undefined,
       启用: false
     }
   }
@@ -588,7 +595,17 @@ function 生成MCP插件条目(
       if (!参数.includes('-i')) 参数.push('-i')
       参数.push(标识, ...参数值组(包.packageArguments))
       插件配置 = { 名称, 传输: 'stdio', 命令: 'docker', 参数, 地址: '', 环境变量: {}, 启用: false }
-    } else if (包传输类型 === 'streamable-http' && 包地址) {
+    } else if (类型 === 'nuget' && 标识) {
+      插件配置 = {
+        名称,
+        传输: 'stdio',
+        命令: 'dnx',
+        参数: [标识, ...参数值组(包.packageArguments)],
+        地址: '',
+        环境变量: {},
+        启用: false
+      }
+    } else if (['streamable-http', 'sse', 'http'].includes(包传输类型) && 包地址) {
       传输 = 'http'
       插件配置 = { 名称, 传输: 'http', 命令: '', 参数: [], 地址: 包地址, 环境变量: {}, 启用: false }
     } else {
@@ -605,22 +622,6 @@ function 生成MCP插件条目(
       for (const 名 of 环境变量) 初始环境[名] = ''
       插件配置.环境变量 = 初始环境
     }
-  }
-
-  if (!插件配置 && 可用远程 && 有标头) {
-    传输 = 'http'
-    包类型 = 'remote'
-    插件配置 = {
-      名称,
-      传输: 'http',
-      命令: '',
-      参数: [],
-      地址: 文本(可用远程.url),
-      环境变量: {},
-      启用: false
-    }
-    可添加 = false
-    不可添加原因 = '该服务要求 Authorization 等请求头，当前外部插件通道暂不支持自定义请求头'
   }
 
   if (!插件配置 && !可用远程) {
@@ -648,11 +649,7 @@ function 生成MCP插件条目(
   }
 
   if (插件配置 && 传输 === 'http') {
-    const 远程项 = 远程组.find((项) => 文本(项.url) === 插件配置?.地址)
-    if (远程项 && Array.isArray(远程项.headers) && 远程项.headers.length > 0) {
-      可添加 = false
-      不可添加原因 = '该服务要求自定义请求头，当前外部插件通道暂不支持'
-    }
+    // 请求头已写入插件配置，不再拦截
   }
 
   const 条目: 插件市场条目 = {
@@ -889,6 +886,17 @@ function 生成标准插件(名称: string, 原始: Record<string, unknown>): �
   )
   const 环境变量 = Object.keys(环境)
   const 头部 = 配置源.headers || 原始.headers
+  const 请求头: Record<string, string> = {}
+  if (Array.isArray(头部)) {
+    for (const 项 of 头部 as Record<string, unknown>[]) {
+      const 名 = 文本(项.name)
+      if (名) 请求头[名] = 文本(项.value)
+    }
+  } else if (头部 && typeof 头部 === 'object') {
+    for (const [键, 值] of Object.entries(头部 as Record<string, unknown>)) {
+      if (typeof 值 === 'string') 请求头[键] = 值
+    }
+  }
   const npm = 文本(原始.npmPackage || 原始.npm)
   const pypi = 文本(原始.pypiPackage || 原始.pypi)
   const oci = 文本(原始.ociImage || 原始.oci || 原始.image)
@@ -901,17 +909,11 @@ function 生成标准插件(名称: string, 原始: Record<string, unknown>): �
   let 地址 = 远程
 
   if (明确传输 === 'sse') {
-    return {
-      配置: null,
-      可添加: false,
-      不可添加原因: '该工具使用 SSE 传输，当前外部插件通道仅支持 streamable HTTP',
-      包类型: 'remote',
-      传输: 'http',
-      环境变量
-    }
+    传输 = 'http'
+    包类型 = 'remote'
   }
 
-  if (远程 || 明确传输 === 'http') {
+  if (远程 || 明确传输 === 'http' || 明确传输 === 'sse' || 明确传输 === 'streamable-http') {
     传输 = 'http'
     包类型 = 原始.type === 'plugin' || 原始.type === '插件' ? 'remote' : '工具'
     最终命令 = ''
@@ -939,10 +941,6 @@ function 生成标准插件(名称: string, 原始: Record<string, unknown>): �
     不可添加原因 = '标准 JSON 条目没有给出远程地址、启动命令或包名'
   }
 
-  if (头部 && ((Array.isArray(头部) && 头部.length > 0) || (typeof 头部 === 'object' && Object.keys(头部).length > 0))) {
-    可添加 = false
-    不可添加原因 = '该远程服务要求自定义请求头，当前外部插件通道暂不支持'
-  }
   if (传输 === 'http' && !地址) {
     可添加 = false
     不可添加原因 = '远程服务缺少地址'
@@ -961,6 +959,7 @@ function 生成标准插件(名称: string, 原始: Record<string, unknown>): �
           参数: 最终参数,
           地址,
           环境变量: 环境,
+          请求头: Object.keys(请求头).length > 0 ? 请求头 : undefined,
           启用: false
         }
       : null,

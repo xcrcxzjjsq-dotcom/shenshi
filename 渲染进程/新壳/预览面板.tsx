@@ -72,6 +72,9 @@ export function 预览面板(属性: { 开: boolean; 数据: 文件预览结果 
           {值?.成功 && 值.类型 === '图片' && 值.数据 ? (
             <img className="x-预览图" src={值.数据} alt={值.名称 || '任务产物'} />
           ) : null}
+          {值?.成功 && 值.类型 === '视频' && 值.数据 ? (
+            <video className="x-预览视频" src={值.数据} controls preload="metadata" />
+          ) : null}
           {值?.成功 && 值.类型 === 'PDF' ? (
             <div className="x-预览-pdf页">
               {页图.length > 0 ? 页图.map((图, 序) => (

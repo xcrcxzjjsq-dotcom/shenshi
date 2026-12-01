@@ -1,25 +1,268 @@
-import { BrowserWindow, WebContentsView, session, shell, type Session } from 'electron'
-import type { 浏览器边界, 内置网页正文, 内置网页状态 } from '../../共享/类型'
+import { app, BrowserWindow, WebContentsView, dialog, session, shell, type DownloadItem, type Session } from 'electron'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { basename, isAbsolute, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { randomUUID } from 'node:crypto'
+import type {
+  浏览器下载项,
+  浏览器权限询问,
+  浏览器标签,
+  浏览器记录,
+  浏览器边界,
+  浏览器权限项,
+  内置网页正文,
+  内置网页状态
+} from '../../共享/类型'
+
+interface 标签项 {
+  id: string
+  视图: WebContentsView
+  错误: string
+  加载中: boolean
+}
+
+interface 存储结构 {
+  历史: 浏览器记录[]
+  书签: 浏览器记录[]
+  权限: Record<string, string[]>
+  /** 用户自定义的下载目录；空时用“下载/神识下载” */
+  下载目录?: string
+}
 
 let 宿主窗口: BrowserWindow | null = null
-let 网页视图: WebContentsView | null = null
+let 标签们: 标签项[] = []
+let 活动id = ''
 let 独立会话: Session | null = null
-let 当前错误 = ''
+let 当前边界: 浏览器边界 | null = null
+let 待授权: (浏览器权限询问 & { 键: string; 标签id: string; 回调: (允许: boolean) => void }) | null = null
+let 下载们: 浏览器下载项[] = []
+let 下载对象 = new Map<string, DownloadItem>()
+const 下载导航 = new Set<number>()
+const 下载中地址 = new Set<string>()
+let 最近下载时刻 = 0
+let 查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
+let 存储: 存储结构 | null = null
+
+const 权限中文: Record<string, string> = {
+  media: '摄像头/麦克风',
+  geolocation: '定位',
+  notifications: '通知',
+  midi: 'MIDI 设备',
+  midiSysex: 'MIDI 系统独占',
+  'midi-sysex': 'MIDI 系统独占',
+  clipboardRead: '读取剪贴板',
+  clipboardSanitizedWrite: '写入剪贴板',
+  'clipboard-read': '读取剪贴板',
+  'clipboard-sanitized-write': '写入剪贴板',
+  fullscreen: '全屏',
+  openExternal: '打开外部应用',
+  pointerLock: '锁定鼠标',
+  displayCapture: '屏幕录制',
+  'display-capture': '屏幕录制',
+  idleDetection: '空闲检测',
+  'idle-detection': '空闲检测',
+  speakerSelection: '选择扬声器',
+  'speaker-selection': '选择扬声器',
+  storageAccess: '跨站存储',
+  'storage-access': '跨站存储',
+  'top-level-storage-access': '顶层跨站存储',
+  'window-management': '窗口管理',
+  mediaKeySystem: '受保护内容',
+  'media-key-system': '受保护内容'
+}
+
+function 权限名称(权限: string): string {
+  return 权限中文[权限] || String(权限 || '未知权限')
+}
+
+function 数据文件(): string {
+  const 目录 = join(app.getPath('userData'), '浏览器')
+  if (!existsSync(目录)) mkdirSync(目录, { recursive: true })
+  return join(目录, '数据.json')
+}
+
+function 读存储(): 存储结构 {
+  if (存储) return 存储
+  const 空: 存储结构 = { 历史: [], 书签: [], 权限: {} }
+  try {
+    const 文件 = 数据文件()
+    if (!existsSync(文件)) {
+      存储 = 空
+      return 存储
+    }
+    const 原文 = JSON.parse(readFileSync(文件, 'utf8')) as Partial<存储结构>
+    存储 = {
+      历史: Array.isArray(原文.历史) ? 原文.历史.filter((项) => typeof 项?.地址 === 'string').slice(0, 5000) : [],
+      书签: Array.isArray(原文.书签) ? 原文.书签.filter((项) => typeof 项?.地址 === 'string').slice(0, 1000) : [],
+      权限: 原文.权限 && typeof 原文.权限 === 'object' ? 原文.权限 : {},
+      下载目录: typeof 原文.下载目录 === 'string' && 原文.下载目录.trim() ? 原文.下载目录 : undefined
+    }
+  } catch {
+    存储 = 空
+  }
+  return 存储
+}
+
+function 写存储(): void {
+  if (!存储) return
+  try {
+    writeFileSync(数据文件(), JSON.stringify(存储, null, 2), 'utf8')
+  } catch {
+    // 浏览器数据写盘失败不阻断浏览
+  }
+}
+
+function 下载目录(): string {
+  const 自定义 = 读存储().下载目录
+  if (自定义 && isAbsolute(自定义)) return 自定义
+  return join(app.getPath('downloads'), '神识下载')
+}
+
+function 确保目录(目录: string): string {
+  if (!existsSync(目录)) mkdirSync(目录, { recursive: true })
+  return 目录
+}
+
+function 来源(地址: string): string {
+  try {
+    const 对象 = new URL(地址)
+    return `${对象.protocol}//${对象.host}`
+  } catch {
+    return ''
+  }
+}
+
+function 已允许(来源地址: string, 权限: string): boolean {
+  const 站 = 来源(来源地址)
+  return Boolean(站 && 读存储().权限[站]?.includes(权限))
+}
+
+function 记入历史(地址: string, 标题: string): void {
+  if (!/^(https?|file):\/\//i.test(地址)) return
+  const 库 = 读存储()
+  const 上一条 = 库.历史[0]
+  if (上一条 && 上一条.地址 === 地址 && 上一条.标题 === (标题 || '未命名页面')) return
+  库.历史.unshift({ id: randomUUID(), 地址, 标题: 标题 || '未命名页面', 时间: Date.now() })
+  if (库.历史.length > 5000) 库.历史.length = 5000
+  写存储()
+}
 
 function 空白状态(): 内置网页状态 {
-  return { 地址: '', 标题: '', 加载中: false, 可后退: false, 可前进: false, 错误: 当前错误 }
+  return {
+    地址: '',
+    标题: '',
+    加载中: false,
+    可后退: false,
+    可前进: false,
+    错误: '',
+    标签们: [],
+    活动标签: '',
+    缩放: 1,
+    查找: { ...查找状态 },
+    下载们: [...下载们].slice(0, 20),
+    待授权: 待授权 ? { id: 待授权.id, 来源: 待授权.来源, 权限: 待授权.权限 } : null
+  }
 }
 
 function 网页会话(): Session {
   if (独立会话) return 独立会话
   独立会话 = session.fromPartition('persist:神识内置浏览器')
-  // 内置网页不继承桌面应用的摄像头、麦克风、定位等权限，一律拒绝。
-  独立会话.setPermissionRequestHandler((_内容, _权限, 回调) => 回调(false))
-  独立会话.setPermissionCheckHandler(() => false)
+  独立会话.setPermissionRequestHandler((内容, 权限, 回调, 详情) => {
+    const 地址 = String(详情?.requestingUrl || 内容?.getURL() || '')
+    if (已允许(地址, 权限)) {
+      回调(true)
+      return
+    }
+    if (待授权) {
+      回调(false)
+      return
+    }
+    const 请求: 浏览器权限询问 & { 键: string; 标签id: string; 回调: (允许: boolean) => void } = {
+      id: randomUUID(),
+      来源: 来源(地址) || '未知站点',
+      权限: 权限名称(权限),
+      键: String(权限 || ''),
+      标签id: 标签们.find((项) => 项.视图.webContents === 内容)?.id || 活动id,
+      回调
+    }
+    待授权 = 请求
+  })
+  独立会话.setPermissionCheckHandler((_内容, 权限, 来源地址) => 已允许(String(来源地址 || ''), 权限))
+
+  独立会话.on('will-download', (_事件, 项, 来源内容) => {
+    const id = randomUUID()
+    const 来源id = Number(来源内容?.id)
+    if (来源id) 下载导航.add(来源id)
+    const 目录 = 确保目录(下载目录())
+    const 原名 = basename(String(项.getFilename() || '下载文件')).replace(/[\\/:*?"<>|]/g, '_')
+    const 下载地址 = String(项.getURL() || '')
+    下载中地址.add(下载地址)
+    最近下载时刻 = Date.now()
+    const 清下载误报 = () => {
+      const 来源标签 =
+        标签们.find((标签项) => 来源id && 标签项.视图.webContents.id === 来源id) ||
+        标签们.find((标签项) => 标签项.id === 活动id)
+      if (来源标签 && 来源标签.错误 === '网页加载失败，请检查网址或网络') 来源标签.错误 = ''
+    }
+    清下载误报()
+    setTimeout(清下载误报, 600)
+    setTimeout(清下载误报, 1600)
+    let 目标 = join(目录, 原名)
+    if (existsSync(目标)) 目标 = join(目录, `${Date.now()}_${原名}`)
+    项.setSavePath(目标)
+    const 记录: 浏览器下载项 = {
+      id,
+      文件名: 原名,
+      地址: 下载地址,
+      状态: '下载中',
+      已收字节: 0,
+      总字节: Math.max(0, Number(项.getTotalBytes()) || 0),
+      保存路径: 目标
+    }
+    下载们.unshift(记录)
+    下载对象.set(id, 项)
+    const 更新 = () => {
+      const 位置 = 下载们.findIndex((项2) => 项2.id === id)
+      if (位置 < 0) return
+      下载们[位置] = {
+        ...下载们[位置],
+        已收字节: Math.max(0, Number(项.getReceivedBytes()) || 0),
+        总字节: Math.max(0, Number(项.getTotalBytes()) || 0)
+      }
+    }
+    项.on('updated', 更新)
+    项.once('done', (_事件2, 状态) => {
+      const 位置 = 下载们.findIndex((项2) => 项2.id === id)
+      if (位置 >= 0) {
+        下载们[位置] = {
+          ...下载们[位置],
+          已收字节: Math.max(0, Number(项.getReceivedBytes()) || 0),
+          状态: 状态 === 'completed' ? '已完成' : 状态 === 'cancelled' ? '已取消' : '失败',
+          错误: 状态 === 'completed' || 状态 === 'cancelled' ? undefined : '下载未完成'
+        }
+      }
+      下载对象.delete(id)
+      if (来源id) 下载导航.delete(来源id)
+      下载中地址.delete(下载地址)
+    })
+  })
   return 独立会话
 }
 
-function 中文加载错误(错误码: number, 描述: string): string {
+function 导航被取消(错误: unknown): boolean {
+  const 文本 = 错误 instanceof Error ? 错误.message : String(错误 || '')
+  return /ERR_ABORTED|ERR_BLOCKED_BY_CLIENT|ERR_BLOCKED_BY_RESPONSE|\(-3\)/i.test(文本)
+}
+
+function 是下载导航(地址: string): boolean {
+  return Boolean(地址) && 下载中地址.has(地址)
+}
+
+function 刚触发下载(): boolean {
+  return 最近下载时刻 > 0 && Date.now() - 最近下载时刻 < 8000
+}
+
+function 中文加载错误(错误码: number): string {
   if (错误码 === -106) return '网络未连接，请检查本机网络'
   if (错误码 === -105) return '域名无法解析，请检查网址或网络代理'
   if (错误码 === -102) return '目标服务器拒绝连接'
@@ -31,9 +274,40 @@ function 中文加载错误(错误码: number, 描述: string): string {
   return `网页加载失败（错误码 ${错误码}）`
 }
 
+function 规范数据地址(原文: string): string {
+  const 逗号 = 原文.indexOf(',')
+  if (逗号 < 0) throw new Error('data: 地址格式不正确')
+  let 头 = 原文.slice(0, 逗号)
+  const 数据 = 原文.slice(逗号 + 1)
+  if (/^data:(text\/html|text\/plain)(;|,)?/i.test(头) && !/;charset=/i.test(头) && !/;base64(;|$)/i.test(头)) {
+    头 += ';charset=utf-8'
+  }
+  const 编码 = /;base64(;|$)/i.test(头) ? 数据 : 数据.replace(/[^\x00-\x7F]+/g, (字符) => encodeURIComponent(字符))
+  return `${头},${编码}`
+}
+
 function 规范地址(输入: string): string {
   const 原文 = String(输入 ?? '').trim()
   if (!原文) return 'https://cn.bing.com'
+  if (/^about:/i.test(原文)) {
+    if (!/^about:(blank|srcdoc|newtab)(?:[#?].*)?$/i.test(原文)) throw new Error('只支持 about:blank 这类空白页地址')
+    return 原文
+  }
+  if (/^data:/i.test(原文)) {
+    if (!/^data:(text\/html|text\/plain|image\/[a-z0-9.+-]+)(;[^,]*)?,/i.test(原文)) {
+      throw new Error('只支持文本或图片类型的 data: 地址')
+    }
+    return 规范数据地址(原文)
+  }
+  if (/^file:/i.test(原文)) {
+    let 对象: URL
+    try {
+      对象 = new URL(原文)
+    } catch {
+      throw new Error('本地文件地址格式不正确')
+    }
+    return 对象.href
+  }
   if (/^https?:\/\//i.test(原文)) {
     let 对象: URL
     try {
@@ -44,59 +318,83 @@ function 规范地址(输入: string): string {
     if (对象.protocol !== 'http:' && 对象.protocol !== 'https:') throw new Error('只支持 http 或 https 网页地址')
     return 对象.href
   }
+  if (isAbsolute(原文) || /^[a-z]:[\\/]/i.test(原文) || /^\\\\[^\\]+\\/i.test(原文)) return pathToFileURL(原文).href
   if (/^[\w.-]+\.\w{2,}(?::\d+)?(?:\/.*)?$/.test(原文) || /^localhost(?::\d+)?(?:\/.*)?$/i.test(原文)) {
     return `${/^localhost/i.test(原文) ? 'http' : 'https'}://${原文}`
   }
   return `https://cn.bing.com/search?q=${encodeURIComponent(原文)}`
 }
 
-function 清理视图(): void {
-  if (!网页视图) return
-  const 视图 = 网页视图
-  网页视图 = null
-  try {
-    宿主窗口?.contentView.removeChildView(视图)
-  } catch {
-    // 窗口销毁过程中移除失败无需处理
-  }
-  try {
-    视图.webContents.close()
-  } catch {
-    // 已销毁
-  }
-  宿主窗口 = null
+function 活动标签(): 标签项 | null {
+  return 标签们.find((项) => 项.id === 活动id) || null
 }
 
-function 绑定事件(视图: WebContentsView): void {
-  const 内容 = 视图.webContents
+function 隐藏全部(): void {
+  for (const 项 of 标签们) {
+    try {
+      项.视图.setVisible(false)
+    } catch {
+      // 已销毁
+    }
+  }
+}
+
+function 应用边界(视图: WebContentsView, 窗口: BrowserWindow, 边界: 浏览器边界): void {
+  const [宽, 高] = 窗口.getContentSize()
+  const x = Math.max(0, Math.round(Number(边界.x) || 0))
+  const y = Math.max(0, Math.round(Number(边界.y) || 0))
+  const width = Math.max(1, Math.min(Math.round(Number(边界.width) || 1), 宽 - x))
+  const height = Math.max(1, Math.min(Math.round(Number(边界.height) || 1), 高 - y))
+  视图.setBounds({ x, y, width, height })
+}
+
+function 绑定事件(项: 标签项): void {
+  const 内容 = 项.视图.webContents
   内容.on('did-start-loading', () => {
-    当前错误 = ''
-    视图.setVisible(true)
+    项.加载中 = true
+    项.错误 = ''
+    查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
   })
   内容.on('did-stop-loading', () => {
-    // 状态由渲染进程轮询读取，这里不需要额外推送
+    项.加载中 = false
   })
-  内容.on('did-fail-load', (_事件, 错误码, 描述, _地址, 主框架) => {
+  内容.on('did-fail-load', (_事件, 错误码, _描述, _地址, 主框架) => {
     if (!主框架 || 错误码 === -3) return
-    当前错误 = 中文加载错误(错误码, 描述)
-    视图.setVisible(false)
+    if (下载导航.has(内容.id) || 是下载导航(String(_地址 || '')) || 刚触发下载()) {
+      项.错误 = ''
+      项.加载中 = false
+      return
+    }
+    项.错误 = 中文加载错误(错误码)
+    项.视图.setVisible(false)
   })
-  内容.on('did-navigate', () => {
-    当前错误 = ''
+  内容.on('did-navigate', (_事件, 地址) => {
+    项.错误 = ''
+    if (项.id === 活动id) 记入历史(地址, 内容.getTitle())
   })
-  内容.on('did-navigate-in-page', () => {
-    当前错误 = ''
+  内容.on('did-navigate-in-page', (_事件, 地址, 主框架) => {
+    项.错误 = ''
+    if (主框架 && 项.id === 活动id) 记入历史(地址, 内容.getTitle())
+  })
+  内容.on('page-title-updated', (_事件, 标题) => {
+    if (项.id === 活动id) 记入历史(内容.getURL(), 标题)
+  })
+  内容.on('found-in-page', (_事件, 结果) => {
+    查找状态 = {
+      ...查找状态,
+      当前: Math.max(0, Number(结果?.activeMatchOrdinal) || 0),
+      总数: Math.max(0, Number(结果?.matches) || 0)
+    }
   })
   内容.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) void 内容.loadURL(url)
+    if (/^https?:\/\//i.test(url)) void 新建标签(宿主窗口, url, 当前边界 ?? undefined)
     return { action: 'deny' }
   })
 }
 
-function 确保视图(窗口: BrowserWindow, 边界?: 浏览器边界): WebContentsView {
-  if (网页视图 && 宿主窗口 === 窗口 && !网页视图.webContents.isDestroyed()) return 网页视图
-  清理视图()
+function 创建标签(窗口: BrowserWindow, 地址: string, 边界?: 浏览器边界): 标签项 {
   宿主窗口 = 窗口
+  if (边界) 当前边界 = 边界
   const 视图 = new WebContentsView({
     webPreferences: {
       session: 网页会话(),
@@ -110,78 +408,475 @@ function 确保视图(窗口: BrowserWindow, 边界?: 浏览器边界): WebConte
   })
   视图.setBackgroundColor('#ffffff')
   视图.setBorderRadius(10)
-  网页视图 = 视图
-  绑定事件(视图)
+  const 项: 标签项 = { id: randomUUID(), 视图, 错误: '', 加载中: true }
+  标签们.push(项)
+  活动id = 项.id
+  绑定事件(项)
   窗口.contentView.addChildView(视图)
-  if (边界) 应用边界(视图, 窗口, 边界)
-  return 视图
+  隐藏全部()
+  视图.setVisible(true)
+  if (当前边界) 应用边界(视图, 窗口, 当前边界)
+  void 视图.webContents.loadURL(地址).catch((错误) => {
+    if (导航被取消(错误) || 下载导航.has(项.视图.webContents.id) || 是下载导航(地址) || 刚触发下载()) return
+    if (!项.错误) 项.错误 = '网页加载失败，请检查网址或网络'
+  })
+  return 项
 }
 
-function 应用边界(视图: WebContentsView, 窗口: BrowserWindow, 边界: 浏览器边界): void {
-  const [宽, 高] = 窗口.getContentSize()
-  const x = Math.max(0, Math.round(Number(边界.x) || 0))
-  const y = Math.max(0, Math.round(Number(边界.y) || 0))
-  const width = Math.max(1, Math.min(Math.round(Number(边界.width) || 1), 宽 - x))
-  const height = Math.max(1, Math.min(Math.round(Number(边界.height) || 1), 高 - y))
-  视图.setBounds({ x, y, width, height })
+function 清理标签(项: 标签项): void {
+  const 位置 = 标签们.findIndex((标签) => 标签.id === 项.id)
+  if (位置 >= 0) 标签们.splice(位置, 1)
+  try {
+    宿主窗口?.contentView.removeChildView(项.视图)
+  } catch {
+    // 窗口销毁过程中移除失败无需处理
+  }
+  try {
+    项.视图.webContents.close()
+  } catch {
+    // 已销毁
+  }
 }
 
 export function 打开内置浏览器(窗口: BrowserWindow, 地址?: string, 边界?: 浏览器边界): 内置网页状态 {
   const 目标 = 规范地址(地址 ?? '')
-  const 视图 = 确保视图(窗口, 边界)
-  视图.setVisible(true)
-  当前错误 = ''
-  void 视图.webContents.loadURL(目标).catch(() => {
-    if (!当前错误) 当前错误 = '网页加载失败，请检查网址或网络'
-  })
+  const 现有 = 活动标签()
+  if (!现有) {
+    const 新项 = 创建标签(窗口, 目标, 边界)
+    活动id = 新项.id
+  } else {
+    宿主窗口 = 窗口
+    if (边界) 当前边界 = 边界
+    现有.视图.setVisible(true)
+    现有.错误 = ''
+    查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
+    void 现有.视图.webContents.loadURL(目标).catch((错误) => {
+      if (导航被取消(错误) || 下载导航.has(现有.视图.webContents.id) || 是下载导航(目标) || 刚触发下载()) return
+      if (!现有.错误) 现有.错误 = '网页加载失败，请检查网址或网络'
+    })
+  }
+  return 读取内置浏览器状态()
+}
+
+export function 新建标签(窗口: BrowserWindow | null, 地址?: string, 边界?: 浏览器边界): 内置网页状态 {
+  if (!窗口) throw new Error('浏览器宿主窗口不可用')
+  const 目标 = 规范地址(地址 ?? '')
+  const 项 = 创建标签(窗口, 目标, 边界)
+  活动id = 项.id
+  return 读取内置浏览器状态()
+}
+
+export function 切换标签(id: string): 内置网页状态 {
+  const 目标 = 标签们.find((项) => 项.id === id)
+  if (!目标) throw new Error('标签页不存在')
+  活动id = 目标.id
+  隐藏全部()
+  目标.视图.setVisible(!目标.错误)
+  if (宿主窗口 && 当前边界) 应用边界(目标.视图, 宿主窗口, 当前边界)
+  return 读取内置浏览器状态()
+}
+
+export function 关闭标签(id?: string): 内置网页状态 {
+  const 项 = 标签们.find((标签) => 标签.id === (id || 活动id))
+  if (!项) return 读取内置浏览器状态()
+  if (待授权?.标签id === 项.id) {
+    try {
+      待授权.回调(false)
+    } catch {
+      // 页面已销毁
+    }
+    待授权 = null
+  }
+  const 位置 = 标签们.findIndex((标签) => 标签.id === 项.id)
+  清理标签(项)
+  if (标签们.length === 0) {
+    活动id = ''
+    return 读取内置浏览器状态()
+  }
+  const 下一个 = 标签们[Math.min(位置, 标签们.length - 1)]
+  活动id = 下一个.id
+  隐藏全部()
+  下一个.视图.setVisible(!下一个.错误)
+  if (宿主窗口 && 当前边界) 应用边界(下一个.视图, 宿主窗口, 当前边界)
   return 读取内置浏览器状态()
 }
 
 export function 设置内置浏览器边界(窗口: BrowserWindow, 边界: 浏览器边界): void {
-  if (!网页视图 || 宿主窗口 !== 窗口) return
-  应用边界(网页视图, 窗口, 边界)
-  if (!当前错误) 网页视图.setVisible(true)
+  if (宿主窗口 !== 窗口) return
+  当前边界 = 边界
+  const 项 = 活动标签()
+  if (!项) return
+  应用边界(项.视图, 窗口, 边界)
+  if (!项.错误) 项.视图.setVisible(true)
 }
 
 export function 读取内置浏览器状态(): 内置网页状态 {
-  if (!网页视图 || 网页视图.webContents.isDestroyed()) return 空白状态()
-  const 内容 = 网页视图.webContents
+  const 项 = 活动标签()
+  if (!项 || 项.视图.webContents.isDestroyed()) {
+    return {
+      ...空白状态(),
+      标签们: 标签们.map((标签) => ({
+        id: 标签.id,
+        地址: '',
+        标题: 标签.视图.webContents.getTitle() || '新标签页',
+        加载中: false,
+        错误: 标签.错误
+      }))
+    }
+  }
+  const 内容 = 项.视图.webContents
   return {
     地址: 内容.getURL(),
     标题: 内容.getTitle() || '新标签页',
-    加载中: 内容.isLoading(),
+    加载中: 项.加载中,
     可后退: 内容.navigationHistory.canGoBack(),
     可前进: 内容.navigationHistory.canGoForward(),
-    错误: 当前错误
+    错误: 项.错误,
+    标签们: 标签们.map((标签) => ({
+      id: 标签.id,
+      地址: 标签.视图.webContents.getURL(),
+      标题: 标签.视图.webContents.getTitle() || '新标签页',
+      加载中: 标签.加载中,
+      错误: 标签.错误
+    })),
+    活动标签: 项.id,
+    缩放: Number(内容.getZoomFactor()) || 1,
+    查找: { ...查找状态 },
+    下载们: [...下载们].slice(0, 20),
+    待授权: 待授权 ? { id: 待授权.id, 来源: 待授权.来源, 权限: 待授权.权限 } : null
   }
 }
 
 export function 内置浏览器后退(): void {
-  if (!网页视图 || !网页视图.webContents.navigationHistory.canGoBack()) return
-  网页视图.webContents.navigationHistory.goBack()
+  const 项 = 活动标签()
+  if (!项 || !项.视图.webContents.navigationHistory.canGoBack()) return
+  项.视图.webContents.navigationHistory.goBack()
 }
 
 export function 内置浏览器前进(): void {
-  if (!网页视图 || !网页视图.webContents.navigationHistory.canGoForward()) return
-  网页视图.webContents.navigationHistory.goForward()
+  const 项 = 活动标签()
+  if (!项 || !项.视图.webContents.navigationHistory.canGoForward()) return
+  项.视图.webContents.navigationHistory.goForward()
 }
 
 export function 刷新内置浏览器(): void {
-  网页视图?.webContents.reload()
+  活动标签()?.视图.webContents.reload()
 }
 
 export function 停止内置浏览器(): void {
-  网页视图?.webContents.stop()
+  活动标签()?.视图.webContents.stop()
 }
 
 export function 关闭内置浏览器(): void {
-  清理视图()
-  当前错误 = ''
+  for (const 项 of [...标签们]) 清理标签(项)
+  标签们 = []
+  活动id = ''
+  当前边界 = null
+  查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
+  if (待授权) {
+    try {
+      待授权.回调(false)
+    } catch {
+      // 页面已销毁
+    }
+  }
+  待授权 = null
+  下载们 = []
+  下载对象.clear()
+}
+
+export async function 查找内置网页(关键词: string): Promise<内置网页状态> {
+  const 项 = 活动标签()
+  if (!项) throw new Error('内置浏览器尚未打开')
+  const 词 = String(关键词 ?? '')
+  if (!词.trim()) {
+    try {
+      await 项.视图.webContents.executeJavaScript(
+        "(()=>{window.__shenshiFind=null;try{CSS.highlights.delete('shenshi-find')}catch{};return true})()"
+      )
+    } catch {
+      // 页面已销毁或禁止脚本时只清空本地状态
+    }
+    查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
+    return 读取内置浏览器状态()
+  }
+  const 翻下一个 = 查找状态.关键词 === 词 && 查找状态.总数 > 0
+  const 脚本 = `(() => {
+    const term = ${JSON.stringify(词)};
+    try {
+      const body = document.body;
+      if (!body) return { total: 0, active: 0 };
+      let state = window.__shenshiFind;
+      if (!state || state.term !== term) {
+        try { CSS.highlights.delete('shenshi-find'); } catch {}
+        const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+        const ranges = [];
+        let node = null;
+        while ((node = walker.nextNode()) && ranges.length < 5000) {
+          const text = node.nodeValue || '';
+          if (!text.trim()) continue;
+          const tag = node.parentElement ? node.parentElement.tagName : '';
+          if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || tag === 'INPUT') continue;
+          const lower = text.toLocaleLowerCase();
+          const target = term.toLocaleLowerCase();
+          let pos = 0;
+          while ((pos = lower.indexOf(target, pos)) >= 0) {
+            const range = document.createRange();
+            range.setStart(node, pos);
+            range.setEnd(node, Math.min(node.nodeValue.length, pos + term.length));
+            ranges.push(range);
+            pos += Math.max(1, term.length);
+          }
+        }
+        state = { term, ranges, index: 0 };
+        window.__shenshiFind = state;
+        try {
+          CSS.highlights.set('shenshi-find', new Highlight(...ranges.slice(0, 2000)));
+          if (!document.getElementById('shenshi-find-style')) {
+            const style = document.createElement('style');
+            style.id = 'shenshi-find-style';
+            style.textContent = '::highlight(shenshi-find){background:rgba(255,196,0,.55);color:inherit;}';
+            document.head ? document.head.appendChild(style) : document.documentElement.appendChild(style);
+          }
+        } catch {}
+      } else if (${翻下一个 ? 'true' : 'false'} && state.ranges.length) {
+        state.index = (state.index + 1) % state.ranges.length;
+      } else {
+        state.index = 0;
+      }
+      const range = state.ranges[state.index];
+      if (range) {
+        const el = range.startContainer.parentElement;
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', inline: 'nearest' });
+      }
+      return { total: state.ranges.length, active: state.ranges.length ? state.index + 1 : 0 };
+    } catch (e) {
+      return { total: 0, active: 0, error: String(e) };
+    }
+  })()`
+  try {
+    const 结果 = (await 项.视图.webContents.executeJavaScript(脚本, true)) as {
+      总数?: number
+      当前?: number
+      total?: number
+      active?: number
+    }
+    查找状态 = {
+      关键词: 词,
+      当前: Math.max(0, Number(结果?.active ?? 结果?.当前) || 0),
+      总数: Math.max(0, Number(结果?.total ?? 结果?.总数) || 0)
+    }
+  } catch (错误) {
+    查找状态 = { 关键词: 词, 当前: 0, 总数: 0 }
+    throw new Error(`查找失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+  }
+  return 读取内置浏览器状态()
+}
+
+export function 停止查找内置网页(): void {
+  活动标签()?.视图.webContents.stopFindInPage('clearSelection')
+  查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
+}
+
+export function 设置内置网页缩放(倍数: number): 内置网页状态 {
+  const 项 = 活动标签()
+  if (!项) throw new Error('内置浏览器尚未打开')
+  const 值 = Math.min(3, Math.max(0.25, Number(倍数) || 1))
+  项.视图.webContents.setZoomFactor(值)
+  return 读取内置浏览器状态()
+}
+
+export async function 打印内置网页(): Promise<void> {
+  const 项 = 活动标签()
+  if (!项) throw new Error('内置浏览器尚未打开')
+  await new Promise<void>((完成, 失败) => {
+    项.视图.webContents.print({ silent: false, printBackground: true }, (成功, 原因) => {
+      if (成功) 完成()
+      else if (String(原因 || '').includes('cancel')) 完成()
+      else 失败(new Error(原因 ? `打印失败：${原因}` : '打印失败'))
+    })
+  })
+}
+
+export async function 导出内置网页PDF(): Promise<string> {
+  const 项 = 活动标签()
+  if (!项) throw new Error('内置浏览器尚未打开')
+  const 目录 = 确保目录(下载目录())
+  const 标题 = String(项.视图.webContents.getTitle() || '网页')
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60) || '网页'
+  const 时间 = new Date()
+  const 标记 = [
+    时间.getFullYear(),
+    String(时间.getMonth() + 1).padStart(2, '0'),
+    String(时间.getDate()).padStart(2, '0'),
+    '-',
+    String(时间.getHours()).padStart(2, '0'),
+    String(时间.getMinutes()).padStart(2, '0'),
+    String(时间.getSeconds()).padStart(2, '0')
+  ].join('')
+  let 文件 = join(目录, `${标记}-${标题}.pdf`)
+  if (existsSync(文件)) 文件 = join(目录, `${标记}-${Date.now()}-${标题}.pdf`)
+  const 数据 = await 项.视图.webContents.printToPDF({ printBackground: true, pageSize: 'A4' })
+  writeFileSync(文件, 数据)
+  return 文件
+}
+
+export function 读取浏览历史(): 浏览器记录[] {
+  return [...读存储().历史]
+}
+
+export function 清空浏览历史(): void {
+  读存储().历史 = []
+  写存储()
+}
+
+export function 读取书签(): 浏览器记录[] {
+  return [...读存储().书签]
+}
+
+export function 添加书签(): 浏览器记录[] {
+  const 项 = 活动标签()
+  if (!项) throw new Error('内置浏览器尚未打开')
+  const 地址 = 项.视图.webContents.getURL()
+  const 可收藏 =
+    /^(https?|file):\/\//i.test(地址) ||
+    (/^data:(text\/html|text\/plain|image\/[a-z0-9.+-]+)(;[^,]*)?,/i.test(地址) && 地址.length <= 4096)
+  if (!可收藏) throw new Error('当前页面不能收藏')
+  const 库 = 读存储()
+  if (!库.书签.some((书) => 书.地址 === 地址)) {
+    库.书签.unshift({
+      id: randomUUID(),
+      地址,
+      标题: 项.视图.webContents.getTitle() || '未命名页面',
+      时间: Date.now()
+    })
+    if (库.书签.length > 1000) 库.书签.length = 1000
+    写存储()
+  }
+  return [...库.书签]
+}
+
+export function 删除书签(id: string): 浏览器记录[] {
+  const 库 = 读存储()
+  库.书签 = 库.书签.filter((书) => 书.id !== id)
+  写存储()
+  return [...库.书签]
+}
+
+export function 读取浏览器权限(): 浏览器权限项[] {
+  const 库 = 读存储().权限
+  const 列表: 浏览器权限项[] = []
+  for (const [站点, 键们] of Object.entries(库)) {
+    if (!Array.isArray(键们)) continue
+    for (const 键 of 键们) {
+      if (!键) continue
+      列表.push({ 来源: 站点, 键, 名称: 权限名称(键) })
+    }
+  }
+  return 列表.sort((甲, 乙) => 甲.来源.localeCompare(乙.来源) || 甲.名称.localeCompare(乙.名称))
+}
+
+export function 撤销浏览器权限(来源地址: string, 键?: string): 浏览器权限项[] {
+  const 站 = String(来源地址 || '').trim()
+  if (!站) throw new Error('缺少要撤销的站点')
+  const 库 = 读存储()
+   if (键) {
+    库.权限[站] = (库.权限[站] || []).filter((项) => 项 !== 键)
+    if (!库.权限[站].length) delete 库.权限[站]
+  } else {
+    delete 库.权限[站]
+  }
+  写存储()
+  return 读取浏览器权限()
+}
+
+export function 读取浏览器下载目录(): string {
+  return 下载目录()
+}
+
+export async function 选择浏览器下载目录(): Promise<string> {
+  const 当前 = 下载目录()
+  const 选项 = {
+    title: '选择浏览器下载保存目录',
+    defaultPath: 当前,
+    properties: ['openDirectory', 'createDirectory'] as const
+  }
+  const 结果 = 宿主窗口 && !宿主窗口.isDestroyed()
+    ? await dialog.showOpenDialog(宿主窗口, { ...选项, properties: [...选项.properties] })
+    : await dialog.showOpenDialog({ ...选项, properties: [...选项.properties] })
+  if (结果.canceled || !结果.filePaths[0]) return 当前
+  const 目录 = 确保目录(结果.filePaths[0])
+  读存储().下载目录 = 目录
+  写存储()
+  return 目录
+}
+
+export function 答复浏览器权限(允许: boolean, 记住: boolean): void {
+  const 请求 = 待授权
+  if (!请求) return
+  待授权 = null
+  if (允许 && 记住 && 请求.键) {
+    const 库 = 读存储()
+    const 权限 = 库.权限[请求.来源] || []
+    if (!权限.includes(请求.键)) 权限.push(请求.键)
+    库.权限[请求.来源] = 权限
+    写存储()
+  }
+  try {
+    请求.回调(Boolean(允许))
+  } catch {
+    // 页面在询问期间已销毁
+  }
+}
+
+export function 取消浏览器下载(id: string): void {
+  const 项 = 下载对象.get(String(id))
+  if (!项) return
+  try {
+    项.cancel()
+  } catch {
+    // 下载已结束
+  }
+}
+
+export function 打开下载位置(id: string): void {
+  const 记录 = 下载们.find((项) => 项.id === String(id))
+  if (!记录) throw new Error('下载记录不存在')
+  if (!existsSync(记录.保存路径)) throw new Error('下载文件已不存在')
+  shell.showItemInFolder(记录.保存路径)
+}
+
+export async function 打开下载文件(id: string): Promise<void> {
+  const 记录 = 下载们.find((项) => 项.id === String(id))
+  if (!记录) throw new Error('下载记录不存在')
+  if (记录.状态 !== '已完成') throw new Error('下载尚未完成')
+  if (!existsSync(记录.保存路径)) throw new Error('下载文件已不存在')
+  const 原因 = await shell.openPath(记录.保存路径)
+  if (原因) throw new Error(`打开下载文件失败：${原因}`)
+}
+
+export function 清空浏览器下载(): void {
+  for (const 记录 of [...下载们]) {
+    const 项 = 下载对象.get(记录.id)
+    if (项) {
+      try {
+        项.cancel()
+      } catch {
+        // 已结束
+      }
+    }
+  }
+  下载对象.clear()
+  下载们 = []
 }
 
 export async function 提取内置网页正文(): Promise<内置网页正文> {
-  if (!网页视图 || 网页视图.webContents.isDestroyed()) throw new Error('内置浏览器尚未打开')
-  const 结果 = (await 网页视图.webContents.executeJavaScript(
+  const 项 = 活动标签()
+  if (!项 || 项.视图.webContents.isDestroyed()) throw new Error('内置浏览器尚未打开')
+  const 结果 = (await 项.视图.webContents.executeJavaScript(
     `(() => {
       const 正文 = (document.body?.innerText || '').replace(/\\n{3,}/g, '\\n\\n').trim()
       return { 标题: document.title || '', 地址: location.href, 正文: 正文.slice(0, 12000) }
@@ -196,7 +891,7 @@ export async function 提取内置网页正文(): Promise<内置网页正文> {
 }
 
 export async function 在内置浏览器外打开(): Promise<void> {
-  const 地址 = 网页视图?.webContents.getURL() ?? ''
+  const 地址 = 活动标签()?.视图.webContents.getURL() ?? ''
   if (!/^https?:\/\//i.test(地址)) throw new Error('当前没有可打开的网页地址')
   await shell.openExternal(地址)
 }

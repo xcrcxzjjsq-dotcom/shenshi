@@ -1,5 +1,10 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import WordExtractor from 'word-extractor'
+import * as XLSX from 'xlsx'
+import { path7za } from '7zip-bin'
 import type { 附件内容 } from '../../共享/类型'
 
 /** 直接按文本读取的扩展名 */
@@ -370,6 +375,165 @@ async function 解析图片缓冲(名称: string, 缓冲: Buffer, 大小: number
   }
 }
 
+/** 解析旧版 .doc（OLE 二进制），word-extractor 读取正文、页眉页脚与脚注 */
+async function 解析旧版Word(名称: string, 缓冲: Buffer, 大小: number): Promise<附件内容> {
+  try {
+    const 提取器 = new WordExtractor()
+    const 文档 = await 提取器.extract(缓冲)
+    const 段 = [
+      文档.getBody(),
+      文档.getHeaders?.(),
+      文档.getFooters?.(),
+      文档.getFootnotes?.(),
+      文档.getEndnotes?.()
+    ]
+      .filter((文) => typeof 文 === 'string' && 文.trim())
+      .map((文) => String(文).replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim())
+    if (段.length === 0) {
+      return { name: 名称, content: '（这个旧版 Word 没有抽取到正文，可能是纯图片或加密文档）', size: 大小 }
+    }
+    return { name: 名称, content: 截断文本(段.join('\n\n')), size: 大小 }
+  } catch (错误) {
+    return {
+      name: 名称,
+      content: `（旧版 Word 解析失败：${错误 instanceof Error ? 错误.message : String(错误)}）`,
+      size: 大小
+    }
+  }
+}
+
+/** 解析旧版 .xls（BIFF），按工作表输出前若干行 */
+function 解析旧版Excel(名称: string, 缓冲: Buffer, 大小: number): 附件内容 {
+  try {
+    const 工作簿 = XLSX.read(缓冲, { type: 'buffer', cellDates: true })
+    const 段: string[] = []
+    for (const 表名 of 工作簿.SheetNames.slice(0, 12)) {
+      const 表 = 工作簿.Sheets[表名]
+      if (!表) continue
+      const 行们 = XLSX.utils.sheet_to_json<string[]>(表, { header: 1, blankrows: false, raw: false }) as string[][]
+      const 文本行 = 行们.slice(0, 80).map((行) => 行.map((格) => String(格 ?? '').replace(/\s+/g, ' ').trim()).join(' | '))
+      段.push(`## 工作表：${表名}\n${文本行.join('\n')}`)
+      if (总字符超限(段)) break
+    }
+    if (段.length === 0) return { name: 名称, content: '（这个旧版 Excel 没有可读取的工作表）', size: 大小 }
+    return { name: 名称, content: 截断文本(段.join('\n\n')), size: 大小 }
+  } catch (错误) {
+    return {
+      name: 名称,
+      content: `（旧版 Excel 解析失败：${错误 instanceof Error ? 错误.message : String(错误)}）`,
+      size: 大小
+    }
+  }
+}
+
+function 总字符超限(段: string[]): boolean {
+  return 段.reduce((合计, 项) => 合计 + 项.length, 0) > 文本最大字符
+}
+
+/** 旧版 .ppt 是 OLE 二进制，含 TextCharsAtom 的 UTF-16LE 文本。逐段扫描并过滤控制字符。 */
+function 解析旧版PPT(名称: string, 缓冲: Buffer, 大小: number): 附件内容 {
+  try {
+    const 片段: string[] = []
+    let 当前 = ''
+    for (let 位置 = 0; 位置 + 1 < 缓冲.length; 位置 += 2) {
+      const 码 = 缓冲.readUInt16LE(位置)
+      const 可读 =
+        (码 >= 0x20 && 码 <= 0x7e) ||
+        (码 >= 0x4e00 && 码 <= 0x9fff) ||
+        (码 >= 0x3000 && 码 <= 0x303f) ||
+        (码 >= 0xff00 && 码 <= 0xffef) ||
+        码 === 0x0a ||
+        码 === 0x0d ||
+        码 === 0x09
+      if (可读) {
+        当前 += String.fromCharCode(码)
+      } else {
+        if (当前.trim().length >= 4) 片段.push(当前.replace(/\s+/g, ' ').trim())
+        当前 = ''
+      }
+    }
+    if (当前.trim().length >= 4) 片段.push(当前.replace(/\s+/g, ' ').trim())
+    const 去重 = [...new Set(片段)].filter((文) => 文.length <= 400)
+    if (去重.length === 0) {
+      return { name: 名称, content: '（旧版 PPT 没有抽取到文字，可能全是图片；可另存为 .pptx 后再试）', size: 大小 }
+    }
+    const 正文 = 截断文本(去重.join('\n'))
+    return {
+      name: 名称,
+      content: `（旧版 PPT 自动抽取文字 ${去重.length} 段，版式信息已丢失）\n\n${正文}`,
+      size: 大小
+    }
+  } catch (错误) {
+    return {
+      name: 名称,
+      content: `（旧版 PPT 解析失败：${错误 instanceof Error ? 错误.message : String(错误)}）`,
+      size: 大小
+    }
+  }
+}
+
+/** 用随包的 7za 解压 .rar/.7z，再对其中可解析的文档逐个抽取文本 */
+async function 解析外部压缩包(名称: string, 缓冲: Buffer, 大小: number): Promise<附件内容> {
+  const 临时 = fs.mkdtempSync(path.join(os.tmpdir(), 'shenshi-arc-'))
+  try {
+    const 文件 = path.join(临时, `包${path.extname(名称).toLowerCase() || '.bin'}`)
+    fs.writeFileSync(文件, 缓冲)
+    const 目录 = path.join(临时, '解出')
+    fs.mkdirSync(目录)
+    execFileSync(path7za, ['x', '-y', '-bd', '-o' + 目录, 文件], {
+      timeout: 60_000,
+      maxBuffer: 2 * 1024 * 1024,
+      windowsHide: true
+    })
+    const 可解析 = new Set([
+      '.txt', '.md', '.csv', '.tsv', '.json', '.log', '.docx', '.doc', '.xlsx', '.xls', '.pptx', '.ppt', '.pdf', '.epub'
+    ])
+    const 条目: string[] = []
+    const 遍历 = (当前: string, 深度: number) => {
+      if (深度 > 3 || 条目.length >= 200) return
+      for (const 名 of fs.readdirSync(当前)) {
+        const 全 = path.join(当前, 名)
+        const 相对 = path.relative(目录, 全)
+        if (相对.startsWith('..')) continue
+        const 信息 = fs.statSync(全)
+        if (信息.isDirectory()) 遍历(全, 深度 + 1)
+        else 条目.push(全)
+      }
+    }
+    遍历(目录, 0)
+    const 清单 = 条目.slice(0, 200).map((全) => `- ${path.relative(目录, 全)}`)
+    const 段 = [`## 压缩包清单（${条目.length} 个文件${条目.length > 200 ? '，只列前 200 个' : ''}）`, 清单.join('\n')]
+    let 已读 = 0
+    for (const 全 of 条目) {
+      if (已读 >= 15 || 总字符超限(段)) break
+      const 扩展 = path.extname(全).toLowerCase()
+      if (!可解析.has(扩展)) continue
+      const 信息 = fs.statSync(全)
+      if (信息.size > 文档体积上限) continue
+      const 数据 = fs.readFileSync(全)
+      const 结果 = await 解析缓冲(path.basename(全), 数据, 信息.size)
+      if (结果.content.startsWith('（') && 结果.content.includes('失败')) continue
+      段.push(`\n## 文件：${path.relative(目录, 全)}\n${结果.content.slice(0, 20000)}`)
+      已读 += 1
+    }
+    if (已读 === 0) 段.push('\n（压缩包里没有可解析的文本或文档）')
+    段.push(`\n（压缩包共 ${条目.length} 个文件，已抽取 ${已读} 个）`)
+    return { name: 名称, content: 截断文本(段.join('\n')), size: 大小 }
+  } catch (错误) {
+    return {
+      name: 名称,
+      content: `（${path.extname(名称) || '压缩包'} 解压失败：${错误 instanceof Error ? 错误.message : String(错误)}）`,
+      size: 大小
+    }
+  } finally {
+    try {
+      fs.rmSync(临时, { recursive: true, force: true })
+    } catch {
+      // 临时目录清理失败不影响结果
+    }
+  }
+}
+
 /** 按扩展名解析一段文件内容（拖拽和磁盘读取共用同一条链路） */
 async function 解析缓冲(名称: string, 缓冲: Buffer, 大小: number): Promise<附件内容> {
   const 扩展 = path.extname(名称).toLowerCase()
@@ -389,11 +553,31 @@ async function 解析缓冲(名称: string, 缓冲: Buffer, 大小: number): Pro
   }
 
   if (扩展 === '.xls') {
-    return {
-      name: 名称,
-      content: `（旧版 Excel .xls 暂不支持，请在 Excel 或 WPS 中另存为 .xlsx 后重新添加）`,
-      size: 大小
+    if (大小 > 文档体积上限) {
+      return { name: 名称, content: `（旧版表格 ${显示大小(大小)}，超过 30MB 解析上限）`, size: 大小 }
     }
+    return 解析旧版Excel(名称, 缓冲, 大小)
+  }
+
+  if (扩展 === '.doc') {
+    if (大小 > 文档体积上限) {
+      return { name: 名称, content: `（旧版 Word ${显示大小(大小)}，超过 30MB 解析上限）`, size: 大小 }
+    }
+    return 解析旧版Word(名称, 缓冲, 大小)
+  }
+
+  if (扩展 === '.ppt') {
+    if (大小 > 文档体积上限) {
+      return { name: 名称, content: `（旧版 PPT ${显示大小(大小)}，超过 30MB 解析上限）`, size: 大小 }
+    }
+    return 解析旧版PPT(名称, 缓冲, 大小)
+  }
+
+  if (扩展 === '.rar' || 扩展 === '.7z') {
+    if (大小 > 文档体积上限) {
+      return { name: 名称, content: `（压缩包 ${显示大小(大小)}，超过 30MB 解析上限）`, size: 大小 }
+    }
+    return 解析外部压缩包(名称, 缓冲, 大小)
   }
 
   if (扩展 === '.xlsx') {
@@ -427,7 +611,7 @@ async function 解析缓冲(名称: string, 缓冲: Buffer, 大小: number): Pro
   if (扩展 === '.doc' || 扩展 === '.ppt' || 扩展 === '.rar' || 扩展 === '.7z') {
     return {
       name: 名称,
-      content: `（旧版 ${扩展} 暂不支持解析：.doc/.ppt 请在 Office 里另存为 .docx/.pptx；.rar/.7z 请先解压或转成 .zip）`,
+      content: `（旧版 ${扩展} 没有走上解析分支，请重试或另存为新格式）`,
       size: 大小
     }
   }

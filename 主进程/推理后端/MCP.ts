@@ -13,18 +13,43 @@ function 引用命令行参数(文本: string): string {
 }
 
 /**
- * MCP stdio 走受限令牌而不是 AppContainer：AppContainer 拒绝按完整路径启动用户目录 exe，
- * 而 MCP 配置里的 node/python 往往是绝对路径。受限令牌能正常执行，stdio 也不依赖句柄继承表。
+ * MCP stdio 使用 AppContainer；配置里的 node/python 常是绝对路径，因此把
+ * 可执行文件及其所在目录显式授权给沙箱 SID。无法解析的 .cmd/.bat 或 shell
+ * 脚本退回受限令牌，避免把整个 cmd.exe 暴露给沙箱。
  */
-/** MCP stdio 必须保留双向管道；启动器负责受限令牌/Job，并把 stdio 句柄交给子进程。 */
+function 解析可执行文件(命令: string): string | null {
+  const 原文 = String(命令 || '').trim()
+  if (!原文) return null
+  if (path.isAbsolute(原文)) return fs.existsSync(原文) ? 原文 : null
+  const 路径们 = String(process.env.PATH || '')
+    .split(path.delimiter)
+    .filter(Boolean)
+  const 扩展们 = String(process.env.PATHEXT || '.EXE;.CMD;.BAT;.COM')
+    .split(';')
+    .filter(Boolean)
+  for (const 目录 of 路径们) {
+    for (const 扩展 of 扩展们) {
+      const 文件 = path.join(目录, 原文.toLowerCase().endsWith(扩展.toLowerCase()) ? 原文 : 原文 + 扩展)
+      if (fs.existsSync(文件)) return 文件
+    }
+  }
+  return null
+}
+
+/** MCP stdio 必须保留双向管道；启动器负责 AppContainer/受限令牌与 Job，并把 stdio 句柄交给子进程。 */
 function 沙箱MCP参数(
   条目: MCP服务器条目,
   允许互联网: boolean,
   工作目录: string
 ): string[] {
-  const 命令行 = [条目.命令, ...(条目.参数 || [])].map(引用命令行参数).join(' ')
-  const 参数 = [
-    '--restricted',
+  const 可执行 = 解析可执行文件(条目.命令)
+  const 可AppContainer = Boolean(可执行 && /\.exe$/i.test(可执行))
+  // AppContainer 拒绝按完整路径启动用户目录 exe（实测 cmd 返回「拒绝访问」），
+  // 但按文件名 + PATH 可以启动。因此把可执行目录放进 PATH，命令行只写文件名。
+  const 命令名 = 可AppContainer && 可执行 ? path.basename(可执行) : 条目.命令
+  const 命令行 = [命令名, ...(条目.参数 || [])].map(引用命令行参数).join(' ')
+  const 参数 = 可AppContainer ? [] : ['--restricted']
+  参数.push(
     '--stdio',
     '--cwd',
     工作目录,
@@ -32,7 +57,27 @@ function 沙箱MCP参数(
     '0',
     '--allow-internet',
     允许互联网 ? '1' : '0'
-  ]
+  )
+  if (可AppContainer && 可执行) {
+    参数.push('--grant-file', 可执行, '--grant-dir', path.dirname(可执行))
+    // MCP 服务器脚本/数据常放在参数里；把真实存在的绝对路径所在目录一并授权，
+    // 否则 AppContainer 内的 node/python 读不到脚本。相对路径按工作目录解析。
+    const 已授目录 = new Set([path.resolve(path.dirname(可执行))])
+    for (const 原始 of 条目.参数 || []) {
+      const 候选 = path.isAbsolute(原始) ? 原始 : path.resolve(工作目录, 原始)
+      try {
+        if (!fs.existsSync(候选)) continue
+        const 目录 = fs.statSync(候选).isDirectory() ? 候选 : path.dirname(候选)
+        const 规范 = path.resolve(目录)
+        if (已授目录.has(规范)) continue
+        if (规范 === path.parse(规范).root) continue
+        已授目录.add(规范)
+        参数.push('--grant-dir', 规范)
+      } catch {
+        // 单个参数无法解析不影响其他授权
+      }
+    }
+  }
   参数.push('--', 命令行)
   return 参数
 }
@@ -78,10 +123,14 @@ class 进程客户端 {
       }
     }
     try {
+      const 沙箱可执行 = 沙盒.操作系统沙箱 ? 解析可执行文件(条目.命令) : null
       const 选项 = {
         windowsHide: true,
         env: {
           ...process.env,
+          ...(沙箱可执行
+            ? { PATH: [path.dirname(沙箱可执行), process.env.PATH].filter(Boolean).join(path.delimiter) }
+            : {}),
           ...(条目.环境变量 || {}),
           ...(沙盒.操作系统沙箱
             ? {
@@ -223,6 +272,9 @@ class HTTP客户端 {
   名称: string
   传输: 'http' = 'http'
   地址: string
+  请求头: Record<string, string> = {}
+  协议版本 = ''
+  会话id = ''
   序号 = 1
   工具: MCP工具条目[] = []
   错误 = ''
@@ -230,35 +282,87 @@ class HTTP客户端 {
   constructor(条目: MCP服务器条目) {
     this.名称 = 条目.名称
     this.地址 = 条目.地址
+    const 头 = (条目 as MCP服务器条目 & { 请求头?: Record<string, string> }).请求头
+    if (头 && typeof 头 === 'object') {
+      for (const [键, 值] of Object.entries(头)) {
+        if (typeof 值 === 'string' && !/[\r\n]/.test(键 + 值)) this.请求头[键] = 值
+      }
+    }
   }
 
  private async 请求(方法: string, 参数: Record<string, unknown>, 超时 = 20_000): Promise<unknown> {
     const 响应 = await fetch(this.地址, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        ...this.请求头,
+        ...(this.协议版本 ? { 'MCP-Protocol-Version': this.协议版本 } : {}),
+        ...(this.会话id ? { 'Mcp-Session-Id': this.会话id } : {})
+      },
       body: JSON.stringify({ jsonrpc: '2.0', id: this.序号++, method: 方法, params: 参数 }),
       signal: AbortSignal.timeout(超时)
     })
+    const 新会话 = String(响应.headers.get('mcp-session-id') || '').trim()
+    if (新会话) this.会话id = 新会话
     const 类型 = String(响应.headers.get('content-type') || '')
     const 原文 = await 响应.text()
+    if (!响应.ok) throw new Error(`${this.名称} 返回 HTTP ${响应.status}：${原文.slice(0, 160) || '无响应内容'}`)
     if (类型.includes('text/event-stream')) {
-      const 行 = 原文.split(/\r?\n/).find((项) => 项.startsWith('data:'))
-      if (!行) throw new Error(`${this.名称} 的 SSE 响应没有 data 行`)
-      return JSON.parse(行.slice(5).trim())
+      const 数据 = 原文
+        .split(/\r?\n/)
+        .filter((项) => 项.startsWith('data:'))
+        .map((项) => 项.slice(5).trim())
+        .filter(Boolean)
+      if (数据.length === 0) throw new Error(`${this.名称} 的 SSE 响应没有 data 行`)
+      let 最后: { result?: unknown; error?: { message?: string } } | null = null
+      for (const 行 of 数据) {
+        try {
+          const 消息 = JSON.parse(行) as { result?: unknown; error?: { message?: string } }
+          if (消息.error) throw new Error(消息.error.message || `${this.名称} 返回错误`)
+          最后 = 消息
+        } catch (错误) {
+          if (错误 instanceof Error && 错误.message.includes(this.名称)) throw 错误
+        }
+      }
+      return 最后?.result
     }
+    if (!原文.trim()) return undefined
     const 消息 = JSON.parse(原文) as { result?: unknown; error?: { message?: string } }
     if (消息.error) throw new Error(消息.error.message || `${this.名称} 返回错误`)
     return 消息.result
   }
 
+  /** MCP 通知没有 id，也不等待 JSON-RPC 结果；HTTP 服务通常返回 202 空响应。 */
+  private async 通知(方法: string, 参数: Record<string, unknown>): Promise<void> {
+    const 响应 = await fetch(this.地址, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        ...this.请求头,
+        ...(this.协议版本 ? { 'MCP-Protocol-Version': this.协议版本 } : {}),
+        ...(this.会话id ? { 'Mcp-Session-Id': this.会话id } : {})
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', method: 方法, params: 参数 }),
+      signal: AbortSignal.timeout(10_000)
+    })
+    const 新会话 = String(响应.headers.get('mcp-session-id') || '').trim()
+    if (新会话) this.会话id = 新会话
+    const 原文 = await 响应.text()
+    if (!响应.ok) throw new Error(`${this.名称} 返回 HTTP ${响应.status}：${原文.slice(0, 160) || '无响应内容'}`)
+  }
+
   async 初始化(): Promise<void> {
-    await this.请求('initialize', {
-      protocolVersion: '2024-11-05',
+    const 结果 = (await this.请求('initialize', {
+      protocolVersion: '2025-06-18',
       capabilities: { tools: {} },
       clientInfo: { name: 'xiaom', version: '1.0.0' }
-    })
-    const 结果 = (await this.请求('tools/list', {})) as { tools?: Array<{ name: string; description?: string; inputSchema?: Record<string, unknown> }> }
-    this.工具 = (结果?.tools || []).map((项) => ({
+    })) as { protocolVersion?: string } | undefined
+    if (结果?.protocolVersion && typeof 结果.protocolVersion === 'string') this.协议版本 = 结果.protocolVersion
+    await this.通知('notifications/initialized', {})
+    const 列表 = (await this.请求('tools/list', {})) as { tools?: Array<{ name: string; description?: string; inputSchema?: Record<string, unknown> }> }
+    this.工具 = (列表?.tools || []).map((项) => ({
       服务器: this.名称,
       名称: 安全名(this.名称, 项.name),
       原始名称: 项.name,
@@ -361,6 +465,7 @@ function 解析配置(文本: string): MCP服务器条目[] {
           参数: Array.isArray(记录.参数 || 记录.args) ? (记录.参数 || 记录.args) as string[] : [],
           地址,
           环境变量: (记录.环境变量 || 记录.env || {}) as Record<string, string>,
+          请求头: (记录.请求头 || 记录.headers || {}) as Record<string, string>,
           启用: 记录.启用 === undefined ? true : Boolean(记录.启用)
         }
       })

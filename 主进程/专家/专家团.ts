@@ -4,7 +4,7 @@ import { 创建影子会话, 销毁影子会话 } from '../智能体/子智能�
 import { 列出专家个性 } from './专家个性库'
 import { 追加专家团运行记录 } from './专家团运行库'
 import { 读取团队累计, 追加累计用量 } from './专家团用量库'
-import { 取专家只读工具名 } from '../工具/注册'
+import { 取专家工具名 } from '../工具/注册'
 import type { 专家个性信息, 专家团信息, 专家团成员记录, 专家团运行记录 } from '../../共享/类型'
 
 export interface 专家团预审结果 {
@@ -203,7 +203,7 @@ function 可查证(团队: 专家团信息, 专家id: string): boolean {
  */
 function 可工具名单(团队: 专家团信息, 专家id: string): string[] {
   if (!团队.允许只读工具) return []
-  const 全部 = 取专家只读工具名()
+  const 全部 = 取专家工具名(团队.允许只读工具, Boolean(团队.允许写入工具), Boolean(团队.允许MCP工具))
   const 分配 = 团队.工具分配
   if (分配) {
     const 名单 = 分配[专家id]
@@ -225,13 +225,14 @@ function 工具范围文本(团队: 专家团信息, 专家们: Map<string, 专�
     const 有工具 = 团队ids.filter((id) => 可工具名单(团队, id).length > 0).length
     return `逐成员 ${有工具}/${团队ids.length} 位`
   }
-  const 数量 = 团队.允许工具ids ? 团队.允许工具ids.length : 取专家只读工具名().length
+  const 数量 = 团队.允许工具ids ? 团队.允许工具ids.length : 取专家工具名(团队.允许只读工具, Boolean(团队.允许写入工具), Boolean(团队.允许MCP工具)).length
   const 成员 = !团队.工具成员ids
     ? '全部'
     : 团队.工具成员ids.length === 0
       ? '未指定成员'
       : 团队.工具成员ids.map((id) => 专家们.get(id)?.名称 || id).join('、')
-  return `只读 ${数量} 项（${成员}）`
+  const 类别 = ['只读', 团队.允许写入工具 ? '写入' : '', 团队.允许MCP工具 ? 'MCP' : ''].filter(Boolean).join('+')
+  return `${类别} ${数量} 项（${成员}）`
 }
 
 async function 问一位(
@@ -267,10 +268,10 @@ async function 问一位(
       错误: '团队预算已耗尽'
     }
   }
-  const 会话 = 创建影子会话(`专家团:${专家.名称}`.slice(0, 60), '只读')
   const 允许工具 = 工具白名单.length > 0
+  const 会话 = 创建影子会话(`专家团:${专家.名称}`.slice(0, 60), 允许工具 ? '标准' : '只读')
   const 工具说明 = 允许工具
-    ? `本轮只能调用这些只读工具：${工具白名单.join('、')}；不得写文件、改配置、执行命令，也不得声称做过未做的操作。`
+    ? `本轮只能调用这些工具：${工具白名单.join('、')}；工具没做过的写入、发送或修改，不能在回答里声称做过。写入前先确认路径与内容，失败要如实说明。`
     : '本轮只给专业意见，不执行工具、不改文件、不编造事实。'
   const 提示 = [
     `你是专家团${角色 === '团长' ? '团长' : '成员'}「${专家.名称}」。${工具说明}`,
@@ -728,6 +729,8 @@ export async function 运行专家团(
         token用量: 团队用量.已用,
         token估算: 团队用量.估算,
         允许只读工具: 允许工具,
+        允许写入工具: Boolean(团队.允许写入工具),
+        允许MCP工具: Boolean(团队.允许MCP工具),
         ...(团队.工具分配
           ? { 工具分配: 团队.工具分配 }
           : { 工具成员ids: 团队.工具成员ids, 允许工具ids: 团队.允许工具ids })

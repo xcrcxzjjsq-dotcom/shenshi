@@ -54,6 +54,7 @@ const 工具短名: Record<string, string> = {
 
 function 工具文本(团队: 专家团信息): string {
   if (!团队.允许只读工具) return '仅给意见'
+  const 类别 = ['只读', 团队.允许写入工具 ? '写入' : '', 团队.允许MCP工具 ? 'MCP' : ''].filter(Boolean).join('+')
   if (团队.工具分配 !== undefined) {
     const 成员 = [...new Set([团队.团长id, ...团队.成员ids, ...团队.替补ids].filter(Boolean))]
     const 人数 = 成员.filter((id) => {
@@ -63,9 +64,9 @@ function 工具文本(团队: 专家团信息): string {
       const 基线 = 团队.允许工具ids
       return 基线 ? 基线.length > 0 : true
     }).length
-    return 人数 > 0 ? `只读工具 · 逐成员 ${人数} 位` : '只读工具 · 全员未授权'
+    return 人数 > 0 ? `${类别}工具 · 逐成员 ${人数} 位` : `${类别}工具 · 全员未授权`
   }
-  return '只读工具 · 团队名单'
+  return `${类别}工具 · 团队名单`
 }
 
 function 新建团队草稿(): 专家团写入 {
@@ -80,6 +81,8 @@ function 新建团队草稿(): 专家团写入 {
     团队Token预算: 0,
     成员Token预算: undefined,
     允许只读工具: false,
+    允许写入工具: false,
+    允许MCP工具: false,
     工具成员ids: undefined,
     允许工具ids: undefined,
     工具分配: undefined,
@@ -103,6 +106,8 @@ function 团队转草稿(团队: 专家团信息): 专家团写入 {
       ? Object.fromEntries(Object.entries(团队.成员Token预算).map(([id, 值]) => [id, Number(值) || 0]))
       : undefined,
     允许只读工具: Boolean(团队.允许只读工具),
+    允许写入工具: Boolean(团队.允许写入工具),
+    允许MCP工具: Boolean(团队.允许MCP工具),
     工具成员ids: 团队.工具成员ids === undefined ? undefined : [...团队.工具成员ids],
     允许工具ids: 团队.允许工具ids === undefined ? undefined : [...团队.允许工具ids],
     工具分配: 团队.工具分配
@@ -990,7 +995,23 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                   />
                   <span>允许只读工具查证</span>
                 </label>
-                <span className="x-设置行说明">只读查证，不能写文件或执行命令；打开后可在下方按团长、成员、替补逐格分配。</span>
+                <label className="x-团队开关">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(团队编辑.允许写入工具)}
+                    onChange={(事件) => 设团队编辑((旧) => (旧 ? { ...旧, 允许写入工具: 事件.target.checked } : 旧))}
+                  />
+                  <span>允许写工具（文件/文档/编码/记忆）</span>
+                </label>
+                <label className="x-团队开关">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(团队编辑.允许MCP工具)}
+                    onChange={(事件) => 设团队编辑((旧) => (旧 ? { ...旧, 允许MCP工具: 事件.target.checked } : 旧))}
+                  />
+                  <span>允许外部 MCP 工具</span>
+                </label>
+                <span className="x-设置行说明">只读查证不能写文件或执行命令；写入与 MCP 需要单独开启，开启后成员会真实改动磁盘或调用外部服务。打开后可逐格分配。</span>
               </div>
 
               {团队编辑.允许只读工具 ? (
@@ -1008,7 +1029,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                     <div className="x-团队工具矩阵">
                       <div className="x-团队工具头行">
                         <span className="x-团队工具姓名">专家</span>
-                        {工具们.map((工具) => (
+                        {工具们.filter((项) => 项.类别 !== '写入' && 项.类别 !== 'MCP' || (项.类别 === '写入' && 团队编辑.允许写入工具) || (项.类别 === 'MCP' && 团队编辑.允许MCP工具)).map((工具) => (
                           <span key={工具.名称} className="x-团队工具格" title={`${工具.标签}：${工具.说明}`}>
                             {工具短标签(工具.名称)}
                           </span>
@@ -1024,7 +1045,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                               <button type="button" className="x-团队工具微钮" onClick={() => 设单人工具(id, true)} title="这位专家全选">全</button>
                               <button type="button" className="x-团队工具微钮" onClick={() => 设单人工具(id, false)} title="这位专家清空">空</button>
                             </div>
-                            {工具们.map((工具) => {
+                            {工具们.filter((项) => 项.类别 !== '写入' && 项.类别 !== 'MCP' || (项.类别 === '写入' && 团队编辑.允许写入工具) || (项.类别 === 'MCP' && 团队编辑.允许MCP工具)).map((工具) => {
                               const 已选 = 团队工具白名单(团队编辑, id).includes(工具.名称)
                               return (
                                 <label

@@ -58,6 +58,12 @@ export function 默认设置(): 应用设置 {
     编码工作区目录: '',
     defaultPermission: '标准',
     操作询问级别: '按需',
+    快捷键: {
+      主窗口: 'Ctrl+Alt+Space',
+      语音输入: 'Ctrl+Alt+Shift+V',
+      打开设置: 'Ctrl+Alt+;',
+      快速提问: ''
+    },
     工具权限: { ...默认工具权限 },
     当前模型配置id: '',
     运行模式: '混合',
@@ -113,6 +119,13 @@ export function 默认设置(): 应用设置 {
     图像ApiKey: '',
     图像模型: '',
     图像尺寸: '1024x1024',
+    视频协议: 'ark',
+    视频端点: '',
+    视频ApiKey: '',
+    视频模型: '',
+    视频尺寸: '1280x720',
+    视频秒数: 5,
+    视频等待分钟: 15,
     evolutionEnabled: true,
     evolutionTime: '03:30',
     manifestUrl: '',
@@ -157,6 +170,7 @@ export function 默认设置(): 应用设置 {
     memoryInjectLimit: 8,
     知识召回条数: 4,
     知识库集合: '全部',
+    知识库集合列表: [],
     evolutionVersion: 1,
     主题: '跟随系统',
     锁屏运行: false,
@@ -300,6 +314,9 @@ export function 归一化开放爪设置(值: unknown): 开放爪设置 {
       提供商: ['kokoro', 'piper', 'windows', 'minimax'].includes(String(语音.提供商))
         ? (语音.提供商 as 开放爪设置['语音']['提供商'])
         : 默认.语音.提供商,
+      朗读音色: String(语音.朗读音色 || 默认.语音.朗读音色).trim().slice(0, 120),
+      朗读语速: 数字(语音.朗读语速, 默认.语音.朗读语速, -10, 10),
+      朗读音量: 数字(语音.朗读音量, 默认.语音.朗读音量, 0, 100),
       Kokoro语音: String(语音.Kokoro语音 || 默认.语音.Kokoro语音).trim().slice(0, 80),
       MiniMax模型: String(语音.MiniMax模型 || 默认.语音.MiniMax模型).trim().slice(0, 80),
       MiniMax区域: String(语音.MiniMax区域 || 默认.语音.MiniMax区域).trim().slice(0, 40),
@@ -386,6 +403,14 @@ function 归一化模型(值: unknown): string {
 export function 归一化设置(原始: Partial<应用设置> | null | undefined): 应用设置 {
   const 默认 = 默认设置()
   const 合并 = { ...默认, ...(原始 || {}) }
+  const 旧知识集合 = String(合并.知识库集合 ?? 默认.知识库集合 ?? '全部').trim()
+  const 知识库集合列表 = Array.from(
+    new Set(
+      (Array.isArray(合并.知识库集合列表) ? 合并.知识库集合列表 : 旧知识集合 && 旧知识集合 !== '全部' ? [旧知识集合] : [])
+        .map((项) => String(项 || '').trim().slice(0, 80))
+        .filter(Boolean)
+    )
+  )
   return {
     baseUrl: String(合并.baseUrl || 默认.baseUrl).trim(),
     apiKey: String(合并.apiKey ?? '').trim(),
@@ -404,6 +429,12 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
       : '',
     defaultPermission: 合法权限(合并.defaultPermission),
     操作询问级别: 合法操作询问级别(合并.操作询问级别),
+    快捷键: {
+      主窗口: String(合并.快捷键?.主窗口 || 默认.快捷键.主窗口).trim().slice(0, 80) || 默认.快捷键.主窗口,
+      语音输入: String(合并.快捷键?.语音输入 || 默认.快捷键.语音输入).trim().slice(0, 80) || 默认.快捷键.语音输入,
+      打开设置: String(合并.快捷键?.打开设置 || 默认.快捷键.打开设置).trim().slice(0, 80) || 默认.快捷键.打开设置,
+      快速提问: String(合并.快捷键?.快速提问 ?? '').trim().slice(0, 80)
+    },
     工具权限: 合法工具权限(合并.工具权限),
     工具授权: 合法工具授权(合并.工具授权),
     当前模型配置id: String(合并.当前模型配置id ?? '').trim(),
@@ -468,6 +499,13 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     图像ApiKey: String(合并.图像ApiKey ?? '').trim(),
     图像模型: String(合并.图像模型 ?? '').trim(),
     图像尺寸: /^\d+x\d+$/.test(String(合并.图像尺寸 ?? '')) ? String(合并.图像尺寸).trim() : 默认.图像尺寸,
+    视频协议: 合并.视频协议 === 'openai' ? 'openai' : 'ark',
+    视频端点: String(合并.视频端点 ?? '').trim().replace(/\/+$/, ''),
+    视频ApiKey: String(合并.视频ApiKey ?? '').trim(),
+    视频模型: String(合并.视频模型 ?? '').trim(),
+    视频尺寸: /^\d+x\d+$/.test(String(合并.视频尺寸 ?? '')) ? String(合并.视频尺寸).trim() : 默认.视频尺寸,
+    视频秒数: Math.max(1, Math.min(30, Math.round(Number(合并.视频秒数) || 默认.视频秒数))),
+    视频等待分钟: Math.max(1, Math.min(60, Math.round(Number(合并.视频等待分钟) || 默认.视频等待分钟))),
     evolutionEnabled: 布尔(合并.evolutionEnabled, 默认.evolutionEnabled),
     evolutionTime: /^\d{1,2}:\d{2}$/.test(String(合并.evolutionTime)) ? String(合并.evolutionTime) : 默认.evolutionTime,
     manifestUrl: String(合并.manifestUrl ?? '').trim(),
@@ -504,7 +542,8 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     额度提醒阈值: 数字(合并.额度提醒阈值, 默认.额度提醒阈值, 1, 100),
     memoryInjectLimit: 数字(合并.memoryInjectLimit, 默认.memoryInjectLimit, 1, 20),
     知识召回条数: 数字(合并.知识召回条数, 默认.知识召回条数 || 4, 1, 12),
-    知识库集合: String(合并.知识库集合 ?? 默认.知识库集合 ?? '全部').trim().slice(0, 80) || '全部',
+    知识库集合: 知识库集合列表.length === 1 ? 知识库集合列表[0] : '全部',
+    知识库集合列表,
     evolutionVersion: 数字(合并.evolutionVersion, 默认.evolutionVersion, 1, 100000),
     主题: 合并.主题 === '浅色' || 合并.主题 === '深色' || 合并.主题 === '跟随系统' || 合并.主题 === '动态' || 合并.主题 === '数码风' || 合并.主题 === '漫画风' || 合并.主题 === '极简风' ? 合并.主题 : 默认.主题,
     网络代理模式: 合并.网络代理模式 === '跟随系统' || 合并.网络代理模式 === '手动' ? 合并.网络代理模式 : 默认.网络代理模式,
@@ -553,14 +592,16 @@ export function 读取设置(): 应用设置 {
   const 搜索密钥 =
     读取密钥(密钥键.搜索) || 解密密钥材料(String(原始.searchApiKey密文 ?? ''), String(原始.searchApiKey ?? ''))
   const 图像密钥 = 读取密钥(密钥键.图像) || String(原始.图像ApiKey ?? '').trim()
+  const 视频密钥 = 读取密钥(密钥键.视频) || String(原始.视频ApiKey ?? '').trim()
 
-  const 有旧密钥字段 = ['apiKey', 'apiKey密文', 'searchApiKey', 'searchApiKey密文', '图像ApiKey'].some((键) => 键 in 原始)
+  const 有旧密钥字段 = ['apiKey', 'apiKey密文', 'searchApiKey', 'searchApiKey密文', '图像ApiKey', '视频ApiKey'].some((键) => 键 in 原始)
   if (有旧密钥字段) {
     const 结果 = 归一化设置({
       ...原始,
       apiKey: 模型密钥,
       searchApiKey: 搜索密钥,
-      图像ApiKey: 图像密钥
+      图像ApiKey: 图像密钥,
+      视频ApiKey: 视频密钥
     })
     写入设置(结果)
     return 结果
@@ -570,7 +611,8 @@ export function 读取设置(): 应用设置 {
     ...原始,
     apiKey: 模型密钥,
     searchApiKey: 搜索密钥,
-    图像ApiKey: 图像密钥
+    图像ApiKey: 图像密钥,
+    视频ApiKey: 视频密钥
   })
   // 已下线字段：旧聚合网关、参与聚合与全局默认运行器。首次读取即落库清除，避免历史键继续留存。
   const 有下线字段 = [
@@ -615,13 +657,15 @@ function 写入设置(设置: 应用设置): void {
   保存密钥(密钥键.模型, 设置.apiKey)
   保存密钥(密钥键.搜索, 设置.searchApiKey)
   保存密钥(密钥键.图像, 设置.图像ApiKey)
+  保存密钥(密钥键.视频, 设置.视频ApiKey)
 
-  const 存储: 存储结构 = { ...设置, apiKey: '', searchApiKey: '', 图像ApiKey: '' }
+  const 存储: 存储结构 = { ...设置, apiKey: '', searchApiKey: '', 图像ApiKey: '', 视频ApiKey: '' }
   delete 存储.apiKey密文
   delete 存储.searchApiKey密文
   delete 存储.apiKey
   delete 存储.searchApiKey
   delete 存储.图像ApiKey
+  delete 存储.视频ApiKey
 
   获取数据库()
     .prepare('INSERT INTO 设置表 (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')

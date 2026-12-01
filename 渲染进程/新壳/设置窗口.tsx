@@ -18,6 +18,9 @@ import type {
   启动状态,
   自有网关状态,
   语音转写状态,
+  语音合成状态,
+  快捷键设置,
+  快捷键注册项,
   定时概览,
   沙箱可观测
 } from '../../共享/类型'
@@ -26,6 +29,13 @@ import { 供应商模型库 } from './供应商配置'
 import type { MCP连接日志项 } from '../../共享/推理'
 import { 定时任务面板 } from './定时任务面板'
 import { 液态光景 } from './液态玻璃'
+
+function 音频对象地址(基64: string, 类型: string): string {
+  const 原始 = atob(String(基64 || ''))
+  const 字节 = new Uint8Array(原始.length)
+  for (let i = 0; i < 原始.length; i += 1) 字节[i] = 原始.charCodeAt(i)
+  return URL.createObjectURL(new Blob([字节], { type: 类型 || 'audio/wav' }))
+}
 
 type 设置页 =
   | '通用'
@@ -545,19 +555,68 @@ function 外观页(属性: 页面属性 & { 系统深色: boolean }) {
 
 function 快捷键页(属性: 页面属性) {
   const 常 = 属性.设.开放爪.常规
-  const 快捷键们 = [
-    { 名称: '呼出 / 隐藏主窗口', 键: 'Ctrl + Alt + Space', 说明: '系统级热键，主窗口隐藏时也能唤出。' },
-    { 名称: '语音输入', 键: 'Ctrl + Alt + Shift + V', 说明: '呼出主窗口并进入语音输入。' },
-    { 名称: '打开设置', 键: 'Ctrl + Alt + ;', 说明: '从主窗口右侧打开设置抽屉。' },
-    { 名称: '发送消息', 键: 'Enter', 说明: '对话输入框内发送当前消息。' },
-    { 名称: '输入换行', 键: 'Shift + Enter', 说明: '在对话输入框内换行，不发送。' }
+  const 快捷键 = 属性.设.快捷键
+  const [注册态, 设注册态] = useState<{ 结果: 快捷键注册项[]; 说明: string } | null>(null)
+  const [录制中, 设录制中] = useState<keyof 快捷键设置 | ''>('')
+
+  const 刷新注册态 = async () => {
+    try {
+      设注册态(await 桥.快捷键.状态())
+    } catch {
+      设注册态(null)
+    }
+  }
+
+  useEffect(() => {
+    void 刷新注册态()
+  }, [])
+
+  const 改热键 = async (名称: keyof 快捷键设置, 键: string) => {
+    await 属性.保存({ 快捷键: { ...快捷键, [名称]: 键 } })
+    window.setTimeout(() => void 刷新注册态(), 500)
+  }
+
+  const 必填项: Array<{ 名称: keyof 快捷键设置; 标题: string; 说明: string }> = [
+    { 名称: '主窗口', 标题: '呼出 / 隐藏主窗口', 说明: '主窗口隐藏时也能从系统级唤出。' },
+    { 名称: '语音输入', 标题: '语音输入', 说明: '呼出主窗口并直接开始录音。' },
+    { 名称: '打开设置', 标题: '打开设置', 说明: '从主窗口右侧打开设置抽屉。' },
+    { 名称: '快速提问', 标题: '快速提问', 说明: '不打开主窗口，直接弹出轻量提问框；留空表示不注册。' }
   ]
+
+  const 捕获 = (事件: React.KeyboardEvent<HTMLInputElement>, 名称: keyof 快捷键设置) => {
+    事件.preventDefault()
+    事件.stopPropagation()
+    if (事件.key === 'Escape') {
+      设录制中('')
+      return
+    }
+    const 修饰: string[] = []
+    if (事件.ctrlKey) 修饰.push('Ctrl')
+    if (事件.altKey) 修饰.push('Alt')
+    if (事件.shiftKey) 修饰.push('Shift')
+    if (事件.metaKey) 修饰.push('Super')
+    const 主键 = 键位名(事件.code)
+    if (!主键) return
+    if (!事件.ctrlKey && !事件.altKey && !事件.metaKey) {
+      属性.提示('错误', '系统级快捷键至少需要 Ctrl、Alt 或 Win 键之一，避免占用普通打字键')
+      return
+    }
+    const 加速键 = [...修饰, 主键].join('+')
+    const 重复 = Object.entries(快捷键).find(([项, 值]) => 项 !== 名称 && String(值 || '').trim().toLowerCase() === 加速键.toLowerCase())
+    if (重复) {
+      属性.提示('错误', `快捷键与「${重复[0]}」重复，请换一个组合`)
+      return
+    }
+    void 改热键(名称, 加速键)
+    设录制中('')
+  }
+
   return (
     <>
-      <卡 标题="全局热键" 说明="关闭后 Ctrl+Alt+Space、Ctrl+Alt+Shift+V 与 Ctrl+Alt+; 都不再响应。">
+      <卡 标题="全局热键" 说明="关闭后所有系统级快捷键立即注销；窗口内 Enter / Shift+Enter 不受影响。">
         <行
           标题="启用全局热键"
-          说明="由主进程注册，关闭后立即注销，不影响窗口内快捷键。"
+          说明="由主进程注册，保存后立即生效；冲突会显示在下方状态里。"
           控件={
             <开关钮
               开={Boolean(常.全局热键)}
@@ -565,21 +624,117 @@ function 快捷键页(属性: 页面属性) {
             />
           }
         />
-      </卡>
-      <卡 标题="快捷键一览" 说明="系统级热键固定注册；对话内快捷键随输入框焦点生效。">
-        {快捷键们.map((项) => (
-          <div key={项.名称} className="x-快捷键行">
-            <div>
-              <span className="x-设置行标题">{项.名称}</span>
-              <span className="x-设置行说明">{项.说明}</span>
-            </div>
-            <kbd className="x-键帽">{项.键}</kbd>
-          </div>
+        {必填项.map((项) => (
+          <行
+            key={项.名称}
+            标题={项.标题}
+            说明={项.说明}
+            控件={
+              <div className="x-热键编辑">
+                <input
+                  className="x-键帽 x-改键输入"
+                  readOnly
+                  value={String(快捷键[项.名称] || '')}
+                  placeholder="点击后按组合键"
+                  onFocus={() => 设录制中(项.名称)}
+                  onBlur={() => 设录制中('')}
+                  onKeyDown={(事件) => 捕获(事件, 项.名称)}
+                />
+                <button type="button" className="x-按钮 x-小钮" onClick={() => void 改热键(项.名称, '')}>
+                  清除
+                </button>
+              </div>
+            }
+          />
         ))}
+        <行
+          标题="恢复默认"
+          说明="恢复 Ctrl+Alt+Space、Ctrl+Alt+Shift+V 与 Ctrl+Alt+;；快速提问仍留空。"
+          控件={
+            <button
+              type="button"
+              className="x-按钮 x-小钮"
+              onClick={() =>
+                void 属性.保存({
+                  快捷键: {
+                    主窗口: 'Ctrl+Alt+Space',
+                    语音输入: 'Ctrl+Alt+Shift+V',
+                    打开设置: 'Ctrl+Alt+;',
+                    快速提问: ''
+                  }
+                }).then(() => window.setTimeout(() => void 刷新注册态(), 500))
+              }
+            >
+              恢复默认
+            </button>
+          }
+        />
       </卡>
-      <div className="x-设置注释">自定义改键暂未开放；当前只支持系统热键总开关，避免与全局软件冲突。</div>
+      <卡 标题="注册状态" 说明={注册态?.说明 || '保存后由主进程重新注册全部系统快捷键。'}>
+        {注册态?.结果.length ? (
+          注册态.结果.map((项) => (
+            <div key={项.名称} className="x-快捷键行">
+              <div>
+                <span className="x-设置行标题">{必填项.find((行) => 行.名称 === 项.名称)?.标题 || 项.名称}</span>
+                <span className="x-设置行说明">{项.成功 ? '已注册' : 项.错误}</span>
+              </div>
+              <kbd className="x-键帽">{项.键 || '未设置'}</kbd>
+            </div>
+          ))
+        ) : (
+          <div className="x-设置空">{录制中 ? `正在录制「${必填项.find((项) => 项.名称 === 录制中)?.标题 || 录制中}」…` : '全局热键关闭或尚未注册，点上方键帽修改。'}</div>
+        )}
+      </卡>
+      <卡 标题="对话内快捷键" 说明="这些按键随输入框焦点生效，不注册到系统。">
+        <div className="x-快捷键行">
+          <div>
+            <span className="x-设置行标题">发送消息</span>
+            <span className="x-设置行说明">在对话输入框内发送当前消息。</span>
+          </div>
+          <kbd className="x-键帽">Enter</kbd>
+        </div>
+        <div className="x-快捷键行">
+          <div>
+            <span className="x-设置行标题">输入换行</span>
+            <span className="x-设置行说明">在对话输入框内换行，不发送。</span>
+          </div>
+          <kbd className="x-键帽">Shift + Enter</kbd>
+        </div>
+      </卡>
     </>
   )
+}
+
+function 键位名(代码: string): string {
+  if (/^Key[A-Z]$/.test(代码)) return 代码.slice(3)
+  if (/^Digit[0-9]$/.test(代码)) return 代码.slice(5)
+  if (/^F[1-9]|^F1[0-9]|^F2[0-9]$/.test(代码)) return 代码
+  const 映射: Record<string, string> = {
+    Space: 'Space',
+    Semicolon: ';',
+    Comma: ',',
+    Period: '.',
+    Slash: '/',
+    Backquote: '`',
+    BracketLeft: '[',
+    BracketRight: ']',
+    Minus: '-',
+    Equal: '=',
+    Backslash: '\\',
+    Quote: "'",
+    ArrowUp: 'Up',
+    ArrowDown: 'Down',
+    ArrowLeft: 'Left',
+    ArrowRight: 'Right',
+    Home: 'Home',
+    End: 'End',
+    PageUp: 'PageUp',
+    PageDown: 'PageDown',
+    Insert: 'Insert',
+    Delete: 'Delete',
+    Tab: 'Tab'
+  }
+  return 映射[代码] || ''
 }
 
 /* ------------------------------ 个性化 ------------------------------ */
@@ -1270,6 +1425,52 @@ function 模型页(属性: 页面属性 & { 概览: 模型库概览 | null; 本�
           控件={<文本设置 值={String(设.图像尺寸 || '')} 占位="1024x1024" 宽={180} 保存={(值) => void 属性.保存({ 图像尺寸: 值.trim() })} />}
         />
       </卡>
+      <卡 标题="视频生成" 说明="支持 OpenAI /videos 与火山方舟 /contents/generations/tasks；配置后对话里的视频生成工具才可用。">
+        <行
+          标题="接口协议"
+          说明="按所接入的服务选择；不同协议的任务创建与轮询地址不同。"
+          控件={
+            <选择框
+              值={设.视频协议 === 'openai' ? 'openai' : 'ark'}
+              选项={[
+                { 值: 'ark', 名: '火山方舟 Seedance' },
+                { 值: 'openai', 名: 'OpenAI Videos（Sora）' }
+              ]}
+              改={(值) => void 属性.保存({ 视频协议: 值 === 'openai' ? 'openai' : 'ark' })}
+            />
+          }
+        />
+        <行
+          标题="视频端点"
+          说明="例如 https://ark.cn-beijing.volces.com/api/v3；留空则视频生成不可用。"
+          控件={<文本设置 值={String(设.视频端点 || '')} 占位="https://…/api/v3" 宽={300} 保存={(值) => void 属性.保存({ 视频端点: 值.trim() })} />}
+        />
+        <行
+          标题="接口 Key"
+          说明="只保存在本机；留空则不发送鉴权头。"
+          控件={<文本设置 值={String(设.视频ApiKey || '')} 占位="Bearer Key" 宽={300} 保存={(值) => void 属性.保存({ 视频ApiKey: 值.trim() })} />}
+        />
+        <行
+          标题="视频模型"
+          说明="例如 doubao-seedance-1-0-pro-250528 或 sora-2。"
+          控件={<文本设置 值={String(设.视频模型 || '')} 占位="模型名" 宽={260} 保存={(值) => void 属性.保存({ 视频模型: 值.trim() })} />}
+        />
+        <行
+          标题="默认尺寸"
+          说明="例如 1280x720；方舟协议会按比例换算成画幅。"
+          控件={<文本设置 值={String(设.视频尺寸 || '')} 占位="1280x720" 宽={180} 保存={(值) => void 属性.保存({ 视频尺寸: 值.trim() })} />}
+        />
+        <行
+          标题="默认时长"
+          说明="1–30 秒；实际支持范围以服务商为准。"
+          控件={<数字设置 值={Number(设.视频秒数)} 最小={1} 最大={30} 保存={(值) => void 属性.保存({ 视频秒数: 值 })} />}
+        />
+        <行
+          标题="最长等待"
+          说明="任务轮询上限；超时后返回任务号，不假装完成。"
+          控件={<数字设置 值={Number(设.视频等待分钟)} 最小={1} 最大={60} 宽={100} 保存={(值) => void 属性.保存({ 视频等待分钟: 值 })} />}
+        />
+      </卡>
       <模型配置弹窗
         open={弹窗开}
         初始={编辑项}
@@ -1619,6 +1820,9 @@ function 运行环境页(属性: 页面属性) {
   const [启动, 设启动] = useState<启动状态 | null>(null)
   const [网关, 设网关] = useState<自有网关状态 | null>(null)
   const [语音, 设语音] = useState<语音转写状态 | null>(null)
+  const [朗读状态, 设朗读状态] = useState<语音合成状态 | null>(null)
+  const [朗读中, 设朗读中] = useState(false)
+  const 朗读音频 = useRef<HTMLAudioElement | null>(null)
   const [定时, 设定时] = useState<定时概览 | null>(null)
   const [沙箱, 设沙箱] = useState<沙箱可观测 | null>(null)
   const [刷新中, 设刷新中] = useState(false)
@@ -1628,10 +1832,11 @@ function 运行环境页(属性: 页面属性) {
   const 刷新 = async (静默 = false) => {
     const 序号 = ++刷新号.current
     if (!静默) 设刷新中(true)
-    const [启动果, 网关果, 语音果, 定时果, 沙箱果] = await Promise.allSettled([
+    const [启动果, 网关果, 语音果, 朗读果, 定时果, 沙箱果] = await Promise.allSettled([
       桥.启动.状态(),
       桥.自有网关.状态(),
       桥.开放爪.语音转写状态(),
+      桥.开放爪.语音合成状态(),
       桥.定时.概览(),
       桥.沙箱.状态()
     ])
@@ -1639,6 +1844,7 @@ function 运行环境页(属性: 页面属性) {
     设启动(启动果.status === 'fulfilled' ? 启动果.value : null)
     设网关(网关果.status === 'fulfilled' ? 网关果.value : null)
     设语音(语音果.status === 'fulfilled' ? 语音果.value : null)
+    设朗读状态(朗读果.status === 'fulfilled' ? 朗读果.value : null)
     设定时(定时果.status === 'fulfilled' ? 定时果.value : null)
     设沙箱(沙箱果.status === 'fulfilled' ? 沙箱果.value : null)
     设刷新中(false)
@@ -1649,6 +1855,12 @@ function 运行环境页(属性: 页面属性) {
     void 刷新()
     return () => {
       活.current = false
+      const 音频 = 朗读音频.current
+      朗读音频.current = null
+      if (音频) {
+        音频.pause()
+        if (音频.src.startsWith('blob:')) URL.revokeObjectURL(音频.src)
+      }
     }
   }, [])
 
@@ -1721,6 +1933,55 @@ function 运行环境页(属性: 页面属性) {
       },
       '停止常驻执行器失败'
     )
+
+  const 改语音设置 = (补丁: Partial<应用设置['开放爪']['语音']>) =>
+    属性.保存({
+      开放爪: {
+        ...属性.设.开放爪,
+        语音: { ...属性.设.开放爪.语音, ...补丁 }
+      }
+    })
+
+  const 试听朗读 = async () => {
+    if (朗读中) {
+      const 音频 = 朗读音频.current
+      朗读音频.current = null
+      if (音频) {
+        音频.pause()
+        if (音频.src.startsWith('blob:')) URL.revokeObjectURL(音频.src)
+      }
+      设朗读中(false)
+      return
+    }
+    设朗读中(true)
+    属性.提示('成功', '正在合成试听音频…')
+    try {
+      const 结果 = await 桥.开放爪.语音合成('这是神识的本机朗读试听。朗读只使用 Windows 系统语音，不会上传文本。')
+      if (!结果.ok || !结果.音频) throw new Error(结果.message || '没有生成试听音频')
+      const 地址 = 结果.音频地址 || 音频对象地址(结果.音频, 结果.mimeType || 'audio/wav')
+      const 音频 = new Audio(地址)
+      const 收尾 = () => {
+        if (地址.startsWith('blob:')) URL.revokeObjectURL(地址)
+        if (朗读音频.current === 音频) {
+          朗读音频.current = null
+          设朗读中(false)
+        }
+      }
+      音频.onended = 收尾
+      音频.onerror = () => {
+        收尾()
+        属性.提示('错误', '试听音频播放失败')
+      }
+      朗读音频.current = 音频
+      await 音频.play()
+      属性.提示('成功', 结果.message)
+      设朗读状态(await 桥.开放爪.语音合成状态())
+    } catch (错误) {
+      朗读音频.current = null
+      设朗读中(false)
+      属性.提示('错误', `试听失败：${错误文本(错误)}`)
+    }
+  }
 
   const 语音就绪 = Boolean(语音?.二进制已就绪 && 语音?.模型已就绪)
   const 网关态: '在线' | '离线' | '警告' = 网关?.运行中 ? '在线' : 网关?.启动中 ? '警告' : '离线'
@@ -1825,6 +2086,78 @@ function 运行环境页(属性: 页面属性) {
           }
         />
         {语音?.安装中 ? <行 标题="安装进度" 控件={<span className="x-设置行说明">{语音.进度}%</span>} /> : null}
+      </卡>
+
+      <卡
+        标题="朗读响应"
+        说明="回复完成后用 Windows 本机语音朗读；音色、语速和音量都在本机生效，不上传文本。"
+        右={
+          <button type="button" className="x-按钮 x-小钮" disabled={!朗读状态?.可用} onClick={() => void 试听朗读()}>
+            {朗读中 ? '停止试听' : '试听'}
+          </button>
+        }
+      >
+        <行
+          标题="系统语音"
+          说明={朗读状态?.说明 || '正在检查 Windows 系统语音'}
+          控件={<环境态 态={朗读状态?.可用 ? '在线' : '警告'} 文本={朗读状态?.可用 ? `可用 · ${朗读状态.音色.length} 个音色` : '不可用'} />}
+        />
+        <行
+          标题="自动朗读回复"
+          说明="开启后每轮回答结束自动朗读正文；代码块、链接和 Markdown 标记会被跳过。"
+          控件={
+            <开关钮
+              开={Boolean(属性.设.开放爪.语音.朗读响应)}
+              改={(值) => void 改语音设置({ 朗读响应: 值 })}
+            />
+          }
+        />
+        <行
+          标题="音色"
+          说明="选择 Windows 已安装的系统音色；下拉为空时会回退到系统默认中文音色。"
+          控件={
+            <select
+              className="x-输入小"
+              value={属性.设.开放爪.语音.朗读音色}
+              onChange={(事件) => void 改语音设置({ 朗读音色: 事件.target.value })}
+            >
+              <option value="">系统默认</option>
+              {(朗读状态?.音色 || []).map((音色) => (
+                <option key={音色} value={音色}>{音色}</option>
+              ))}
+            </select>
+          }
+        />
+        <行
+          标题="语速"
+          说明="-10 最慢，0 为系统默认，10 最快。"
+          控件={
+            <input
+              className="x-输入小 x-朗读数值"
+              type="number"
+              min={-10}
+              max={10}
+              step={1}
+              value={属性.设.开放爪.语音.朗读语速}
+              onChange={(事件) => void 改语音设置({ 朗读语速: Math.max(-10, Math.min(10, Math.round(Number(事件.target.value) || 0))) })}
+            />
+          }
+        />
+        <行
+          标题="音量"
+          说明="0 到 100；只影响朗读，不改系统音量。"
+          控件={
+            <input
+              className="x-输入小 x-朗读数值"
+              type="number"
+              min={0}
+              max={100}
+              step={5}
+              value={属性.设.开放爪.语音.朗读音量}
+              onChange={(事件) => void 改语音设置({ 朗读音量: Math.max(0, Math.min(100, Math.round(Number(事件.target.value) || 0))) })}
+            />
+          }
+        />
       </卡>
 
       <卡

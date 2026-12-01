@@ -258,19 +258,20 @@ function 构造Match(查询: string): string {
 }
 
 interface 集合限定 {
-  集合: string
+  集合们: Set<string>
   ids: Set<number>
 }
 
-/** 解析对话召回限定；未指定或“全部”返回 null，不限定集合 */
-function 解析集合限定(集合?: string): 集合限定 | null {
-  const 规范 = String(集合 || '').trim()
-  if (!规范 || 规范 === '全部') return null
+/** 解析对话召回限定；未指定、空数组或“全部”返回 null，不限定集合 */
+function 解析集合限定(集合?: string | string[]): 集合限定 | null {
+  const 原始 = Array.isArray(集合) ? 集合 : [集合]
+  const 规范们 = Array.from(new Set(原始.map((项) => String(项 || '').trim()).filter(Boolean)))
+  if (规范们.length === 0 || 规范们.includes('全部')) return null
   const 库 = 连接()
-  const 集合存在 = 库.prepare('SELECT name FROM 知识集合表 WHERE name = ?').get(规范) as { name: string } | undefined
-  if (!集合存在) return { 集合: 规范, ids: new Set() }
-  const 行 = 库.prepare('SELECT id FROM 知识库表 WHERE collection = ?').all(规范) as { id: number }[]
-  return { 集合: 规范, ids: new Set(行.map((项) => Number(项.id))) }
+  const 行 = 库
+    .prepare(`SELECT id FROM 知识库表 WHERE collection IN (${规范们.map(() => '?').join(',')})`)
+    .all(...规范们) as { id: number }[]
+  return { 集合们: new Set(规范们), ids: new Set(行.map((项) => Number(项.id))) }
 }
 
 /** 读取一批块并合并 FTS / 概念倒排候选 */
@@ -295,10 +296,10 @@ function 候选块(
           .prepare(
             `SELECT 知识库检索.rowid AS id
              FROM 知识库检索 JOIN 知识库表 b ON b.id = 知识库检索.rowid
-             WHERE 知识库检索 MATCH ? AND b.collection = ?
+             WHERE 知识库检索 MATCH ? AND b.collection IN (${Array.from(限定.集合们).map(() => '?').join(',')})
              ORDER BY bm25(知识库检索) LIMIT ?`
           )
-          .all(match, 限定.集合, 条数) as { id: number }[])
+          .all(match, ...Array.from(限定.集合们), 条数) as { id: number }[])
       : (库
           .prepare('SELECT rowid AS id FROM 知识库检索 WHERE 知识库检索 MATCH ? ORDER BY bm25(知识库检索) LIMIT ?')
           .all(match, 条数) as { id: number }[])
@@ -321,8 +322,8 @@ function 候选块(
   try {
     const 模糊 = 限定
       ? (库
-          .prepare('SELECT id FROM 知识库表 WHERE (content LIKE ? OR title LIKE ?) AND collection = ? LIMIT ?')
-          .all(`%${查询}%`, `%${查询}%`, 限定.集合, 上限 * 倍数) as { id: number }[])
+          .prepare(`SELECT id FROM 知识库表 WHERE (content LIKE ? OR title LIKE ?) AND collection IN (${Array.from(限定.集合们).map(() => '?').join(',')}) LIMIT ?`)
+          .all(`%${查询}%`, `%${查询}%`, ...Array.from(限定.集合们), 上限 * 倍数) as { id: number }[])
       : (库
           .prepare('SELECT id FROM 知识库表 WHERE content LIKE ? OR title LIKE ? LIMIT ?')
           .all(`%${查询}%`, `%${查询}%`, 上限 * 倍数) as { id: number }[])
@@ -358,8 +359,8 @@ function 候选块(
       if (总量 <= 2000) {
         const 全部 = 限定
           ? (库
-              .prepare('SELECT id FROM 知识库表 WHERE collection = ? ORDER BY created_at DESC LIMIT 2000')
-              .all(限定.集合) as { id: number }[])
+              .prepare(`SELECT id FROM 知识库表 WHERE collection IN (${Array.from(限定.集合们).map(() => '?').join(',')}) ORDER BY created_at DESC LIMIT 2000`)
+              .all(...Array.from(限定.集合们)) as { id: number }[])
           : (库.prepare('SELECT id FROM 知识库表 ORDER BY created_at DESC LIMIT 2000').all() as { id: number }[])
         for (const { id } of 全部) 加入(Number(id), 'like')
       }
@@ -372,7 +373,7 @@ function 候选块(
 }
 
 /** 混合检索：概念语义向量 + 字符相似 + FTS 命中 + 标题/来源加权；集合参数只限定召回范围 */
-export function 检索知识库(查询: string, 上限 = 4, 集合?: string): 知识片段[] {
+export function 检索知识库(查询: string, 上限 = 4, 集合?: string | string[]): 知识片段[] {
   const 词 = String(查询 || '').trim()
   if (!词) return []
   const 条数 = Math.max(1, Math.min(50, Math.floor(上限 || 4)))
@@ -391,7 +392,7 @@ export function 检索知识库(查询: string, 上限 = 4, 集合?: string): �
       | { id: number; title: string; source: string; collection: string; content: string }
       | undefined
     if (!行) continue
-    if (限定 && 行.collection !== 限定.集合) continue
+    if (限定 && !限定.ids.has(行.id)) continue
 
     const 全文 = `${行.title}\n${行.source}\n${行.content}`
     const 语义 = 向量余弦(查询向量, 概念向量(全文))

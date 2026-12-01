@@ -149,6 +149,8 @@ export interface MCP服务器条目 {
   参数: string[]
   地址: string
   环境变量: Record<string, string>
+  /** HTTP 传输的附加请求头；stdio 条目忽略 */
+  请求头?: Record<string, string>
   启用: boolean
 }
 

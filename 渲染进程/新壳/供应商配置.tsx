@@ -4,6 +4,7 @@ import { 桥 } from '../接口/桥接'
 import type {
   模型库概览,
   模型库条目,
+  供应商信息,
   供应商模型,
   供应商模型选择,
   供应商保存输入
@@ -13,10 +14,13 @@ import { 模型配置完整, 模型预设, 是本机模型地址, 供应商标�
 interface 供应商组 {
   baseUrl: string
   服务商: string
+  供应商id: string
   模型: 模型库条目[]
   当前模型: 模型库条目 | null
   启用数: number
   完整数: number
+  凭据们: 供应商信息['凭据们']
+  当前凭据id: string
   Key状态: '已配置' | '部分缺失' | '未配置' | '免鉴权'
 }
 
@@ -57,7 +61,7 @@ function 格式上下文(值: number): string {
   return `${值}`
 }
 
-function 解析供应商组(模型: 模型库条目[]): 供应商组[] {
+function 解析供应商组(模型: 模型库条目[], 供应商列表: 供应商信息[] = []): 供应商组[] {
   const 分组 = new Map<string, 模型库条目[]>()
   for (const 项 of 模型) {
     if (项.模型来源 === '本地') continue
@@ -68,28 +72,35 @@ function 解析供应商组(模型: 模型库条目[]): 供应商组[] {
     分组.set(地址, 列表)
   }
   return Array.from(分组.entries()).map(([baseUrl, 列表]) => {
+    const 供应商 = 供应商列表.find((项) => 项.baseUrl === baseUrl)
     const 名称统计 = new Map<string, number>()
     for (const 项 of 列表) {
       const 名 = String(项.服务商 || '').trim() || '自定义供应商'
       名称统计.set(名, (名称统计.get(名) || 0) + 1)
     }
-    const 服务商 = Array.from(名称统计.entries()).sort((甲, 乙) => 乙[1] - 甲[1])[0]?.[0] || '自定义供应商'
-    const 有Key数 = 列表.filter((项) => Boolean(项.apiKey掩码 && 项.apiKey掩码 !== '未设置')).length
+    const 服务商 = 供应商?.名称 || Array.from(名称统计.entries()).sort((甲, 乙) => 乙[1] - 甲[1])[0]?.[0] || '自定义供应商'
+    const 凭据们 = 供应商?.凭据们 || []
+    const 有Key数 = 凭据们.length > 0
+      ? 凭据们.filter((项) => Boolean(项.密钥掩码 && 项.密钥掩码 !== '未设置')).length
+      : 列表.filter((项) => Boolean(项.apiKey掩码 && 项.apiKey掩码 !== '未设置')).length
     const 本机 = 是本机模型地址(baseUrl)
     const Key状态: 供应商组['Key状态'] = 本机
       ? '免鉴权'
       : 有Key数 === 0
         ? '未配置'
-        : 有Key数 < 列表.length
+        : 有Key数 < Math.max(1, 凭据们.length || 列表.length)
           ? '部分缺失'
           : '已配置'
     return {
       baseUrl,
       服务商,
+      供应商id: 供应商?.id || 列表[0]?.供应商id || '',
       模型: 列表,
       当前模型: 列表.find((项) => 项.状态 === '使用中') || null,
       启用数: 列表.filter((项) => 项.启用).length,
       完整数: 列表.filter((项) => 模型配置完整(项)).length,
+      凭据们,
+      当前凭据id: 供应商?.当前凭据id || '',
       Key状态
     }
   }).sort((甲, 乙) => {
@@ -161,6 +172,101 @@ function 新候选(项: 供应商模型, 预设: (typeof 模型预设)[number] |
 
 /* ------------------------------ 供应商库 ------------------------------ */
 
+function 供应商凭据区(属性: {
+  组: 供应商组
+  刷新: () => Promise<void>
+  提示: (类型: '成功' | '错误', 消息: string) => void
+}) {
+  const [名称, 设名称] = useState('')
+  const [密钥, 设密钥] = useState('')
+  const [添加中, 设添加中] = useState(false)
+  const [切换中, 设切换中] = useState('')
+
+  const 切换 = async (id: string) => {
+    if (!属性.组.供应商id || id === 属性.组.当前凭据id || 切换中) return
+    设切换中(id)
+    try {
+      await 桥.模型库.切换凭据({ providerId: 属性.组.供应商id, credentialId: id })
+      await 属性.刷新()
+      属性.提示('成功', '已切换供应商凭据')
+    } catch (错误) {
+      属性.提示('错误', 错误文本(错误))
+    } finally {
+      设切换中('')
+    }
+  }
+
+  const 删除 = async (id: string, 名称: string) => {
+    if (!window.confirm(`确定删除凭据「${名称}」吗？使用它的模型会切到当前凭据。`)) return
+    try {
+      await 桥.模型库.删除凭据(属性.组.供应商id, id)
+      await 属性.刷新()
+      属性.提示('成功', `已删除凭据「${名称}」`)
+    } catch (错误) {
+      属性.提示('错误', 错误文本(错误))
+    }
+  }
+
+  const 添加 = async () => {
+    if (添加中) return
+    if (!名称.trim() || !密钥.trim()) {
+      属性.提示('错误', '凭据名称和 API Key 都不能为空')
+      return
+    }
+    设添加中(true)
+    try {
+      await 桥.模型库.新增凭据({
+        providerId: 属性.组.供应商id,
+        名称: 名称.trim(),
+        apiKey: 密钥.trim(),
+        设为当前: true
+      })
+      设名称('')
+      设密钥('')
+      await 属性.刷新()
+      属性.提示('成功', '已新增凭据并设为当前')
+    } catch (错误) {
+      属性.提示('错误', 错误文本(错误))
+    } finally {
+      设添加中(false)
+    }
+  }
+
+  return (
+    <div className="x-供应商凭据区" onClick={(事件) => 事件.stopPropagation()}>
+      <div className="x-供应商凭据头">
+        <b>凭据</b>
+        <span>同一供应商可保存多组 Key，切换后该供应商下所有模型立即生效。</span>
+      </div>
+      {属性.组.凭据们.length === 0 ? (
+        <div className="x-供应商无模型">旧数据尚未迁移出凭据；保存一次供应商即可生成默认凭据。</div>
+      ) : (
+        <div className="x-供应商凭据列表">
+          {属性.组.凭据们.map((项) => (
+            <div className="x-供应商凭据条" data-当前={项.当前 ? '是' : '否'} key={项.id}>
+              <span className="x-凭据单选" aria-hidden="true">{项.当前 ? '●' : '○'}</span>
+              <span className="x-凭据名">{项.名称}</span>
+              <span className="x-凭据掩码">{项.密钥掩码}</span>
+              {项.当前 ? <span className="x-模型库当前">当前</span> : null}
+              <button type="button" className="x-小钮" disabled={项.当前 || Boolean(切换中)} onClick={() => void 切换(项.id)}>
+                {切换中 === 项.id ? '切换中…' : '使用'}
+              </button>
+              <button type="button" className="x-小钮 x-危险" disabled={属性.组.凭据们.length <= 1} onClick={() => void 删除(项.id, 项.名称)}>删除</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="x-供应商凭据新增">
+        <input value={名称} placeholder="凭据名称，例如“主账号”" onChange={(事件) => 设名称(事件.target.value)} />
+        <input value={密钥} type="password" placeholder="新 API Key" onChange={(事件) => 设密钥(事件.target.value)} />
+        <button type="button" className="x-按钮 x-小钮" disabled={添加中} onClick={() => void 添加()}>
+          {添加中 ? '添加中…' : '新增凭据'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export function 供应商模型库(属性: {
   概览: 模型库概览 | null
   导入中: boolean
@@ -181,7 +287,7 @@ export function 供应商模型库(属性: {
   const 全部 = 属性.概览?.模型列表 || []
   const 云端 = 全部.filter((项) => 项.模型来源 !== '本地')
   const 本地 = 全部.filter((项) => 项.模型来源 === '本地')
-  const 组们 = 解析供应商组(云端)
+  const 组们 = 解析供应商组(云端, 属性.概览?.供应商列表 || [])
   const 当前id = 属性.概览?.当前模型id || ''
   const 当前组 = 组们.find((组) => 组.当前模型?.id === 当前id)
 
@@ -434,6 +540,9 @@ export function 供应商模型库(属性: {
                 </div>
                 {展开本组 ? (
                   <div className="x-供应商模型区">
+                    {组.凭据们.length > 0 ? (
+                      <供应商凭据区 组={组} 刷新={刷新} 提示={属性.提示} />
+                    ) : null}
                     {模型.length === 0 ? (
                       <div className="x-供应商无模型">这个供应商下没有符合搜索的模型。</div>
                     ) : (

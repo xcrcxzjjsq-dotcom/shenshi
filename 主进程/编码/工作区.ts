@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import iconv from 'iconv-lite'
 import { 读取设置 } from '../数据层/设置仓库'
 import { 解析受限路径, 规范化路径 } from '../工具/安全'
 import type { 编码文件条目, 编码工作区概览, 编码文件内容, 编码保存结果, 编码搜索命中, 编码移动结果, 编码删除结果 } from '../../共享/类型'
@@ -64,12 +65,29 @@ function 解码文本(缓冲: Buffer): { 文本: string; 编码: string; 可编�
   const utf8 = 缓冲.toString('utf-8')
   if (!utf8.includes('\uFFFD')) return { 文本: utf8, 编码: 'UTF-8', 可编辑: true }
   try {
-    const gb = new TextDecoder('gb18030').decode(缓冲)
-    if (gb && !gb.includes('\uFFFD')) return { 文本: gb, 编码: 'GB18030', 可编辑: false }
+    const gb = iconv.decode(缓冲, 'gb18030')
+    if (gb && !gb.includes('\uFFFD')) return { 文本: gb, 编码: 'GB18030', 可编辑: true }
   } catch {
     // 运行环境不支持 gb18030 时按未知编码处理
   }
   return { 文本: utf8, 编码: '未知编码', 可编辑: false }
+}
+
+/** 按文件打开时识别出的编码写回，避免中文变成乱码 */
+function 编码写回(目标: string, 内容: string, 编码: string): void {
+  if (编码 === 'UTF-8') {
+    fs.writeFileSync(目标, 内容, 'utf8')
+    return
+  }
+  if (编码 === 'GB18030') {
+    const 数据 = iconv.encode(内容, 'gb18030')
+    if (iconv.decode(数据, 'gb18030') !== 内容) {
+      throw new Error('内容包含 GB18030 无法表示的字符，本次未写入')
+    }
+    fs.writeFileSync(目标, 数据)
+    return
+  }
+  throw new Error(`该文件编码为 ${编码}，暂不支持写回`)
 }
 
 function 列目录绝对(根: string, 目录: string): 编码文件条目[] {
@@ -172,7 +190,7 @@ export function 保存编码文件(相对路径: string, 内容: string, 修订:
   }
   const 当前 = 读取编码文件(相对路径, 根覆盖)
   if (!当前.可编辑) throw new Error(`该文件编码为 ${当前.编码}，编码工作区暂不支持写回，以免破坏原编码`)
-  fs.writeFileSync(目标, 内容, 'utf8')
+  编码写回(目标, 内容, 当前.编码)
   const 新信息 = fs.statSync(目标)
   return { 相对路径: 相对显示(根, 目标), 大小: 新信息.size, 修改时间: 新信息.mtimeMs }
 }

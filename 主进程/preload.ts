@@ -14,6 +14,9 @@ import type {
   专家团写入,
   专家个性类型,
   连接器写入,
+  连接器发信输入,
+  连接器上传输入,
+  连接器日历事件输入,
   应用信息,
   文件预览结果,
   任务保存产物结果,
@@ -60,6 +63,9 @@ const 接口: 小M接口 = {
   工具权限: {
     清单: () => ipcRenderer.invoke('工具权限:清单'),
     保存: (授权: Record<string, '允许' | '询问' | '拒绝'>) => ipcRenderer.invoke('工具权限:保存', 授权)
+  },
+  快捷键: {
+    状态: () => ipcRenderer.invoke('快捷键:状态')
   },
   MCP: {
     状态: () => ipcRenderer.invoke('MCP:状态'),
@@ -114,6 +120,9 @@ const 接口: 小M接口 = {
     保存供应商: (输入) => ipcRenderer.invoke('模型库:保存供应商', 输入),
     拉取供应商: (输入) => ipcRenderer.invoke('模型库:拉取供应商', 输入),
     删除供应商: (baseUrl: string) => ipcRenderer.invoke('模型库:删除供应商', baseUrl),
+    新增凭据: (输入) => ipcRenderer.invoke('模型库:新增凭据', 输入),
+    切换凭据: (输入) => ipcRenderer.invoke('模型库:切换凭据', 输入),
+    删除凭据: (providerId: string, credentialId: string) => ipcRenderer.invoke('模型库:删除凭据', providerId, credentialId),
     设置启用: (id: string, 启用: boolean) => ipcRenderer.invoke('模型库:设置启用', id, 启用),
     删除: (id: string) => ipcRenderer.invoke('模型库:删除', id),
     移除: (id: string) => ipcRenderer.invoke('模型库:移除', id),
@@ -234,7 +243,34 @@ const 接口: 小M接口 = {
     停止: () => ipcRenderer.invoke('浏览器:停止') as Promise<void>,
     关闭: () => ipcRenderer.invoke('浏览器:关闭') as Promise<void>,
     提取正文: () => ipcRenderer.invoke('浏览器:提取正文'),
-    打开外部: () => ipcRenderer.invoke('浏览器:打开外部') as Promise<void>
+    打开外部: () => ipcRenderer.invoke('浏览器:打开外部') as Promise<void>,
+    新建标签: (地址?: string) => ipcRenderer.invoke('浏览器:新建标签', 地址),
+    切换标签: (id: string) => ipcRenderer.invoke('浏览器:切换标签', id),
+    关闭标签: (id?: string) => ipcRenderer.invoke('浏览器:关闭标签', id),
+    查找: (关键词: string) => ipcRenderer.invoke('浏览器:查找', 关键词),
+    停止查找: () => ipcRenderer.invoke('浏览器:停止查找') as Promise<void>,
+    设缩放: (倍数: number) => ipcRenderer.invoke('浏览器:设缩放', 倍数),
+    打印: () => ipcRenderer.invoke('浏览器:打印') as Promise<void>,
+    导出PDF: () => ipcRenderer.invoke('浏览器:导出PDF') as Promise<string>,
+    历史: () => ipcRenderer.invoke('浏览器:历史'),
+    清空历史: () => ipcRenderer.invoke('浏览器:清空历史') as Promise<void>,
+    书签们: () => ipcRenderer.invoke('浏览器:书签'),
+    加书签: () => ipcRenderer.invoke('浏览器:加书签'),
+    删书签: (id: string) => ipcRenderer.invoke('浏览器:删书签', id),
+    答复权限: (允许: boolean, 记住: boolean) =>
+      ipcRenderer.invoke('浏览器:答复权限', 允许, 记住) as Promise<void>,
+    权限们: () => ipcRenderer.invoke('浏览器:权限们'),
+    撤销权限: (来源: string, 键?: string) => ipcRenderer.invoke('浏览器:撤销权限', 来源, 键),
+    下载目录: () => ipcRenderer.invoke('浏览器:下载目录') as Promise<string>,
+    选择下载目录: () => ipcRenderer.invoke('浏览器:选择下载目录') as Promise<string>,
+    取消下载: (id: string) => ipcRenderer.invoke('浏览器:取消下载', id) as Promise<void>,
+    打开下载位置: (id: string) => ipcRenderer.invoke('浏览器:打开下载位置', id) as Promise<void>,
+    打开下载文件: (id: string) => ipcRenderer.invoke('浏览器:打开下载文件', id) as Promise<void>,
+    清空下载: () => ipcRenderer.invoke('浏览器:清空下载') as Promise<void>
+  },
+  办公: {
+    打开窗口: (路径: string) => ipcRenderer.invoke('办公:打开窗口', 路径) as Promise<void>,
+    系统打开: (路径: string) => ipcRenderer.invoke('办公:系统打开', 路径) as Promise<string>
   },
   编码: {
     概览: () => ipcRenderer.invoke('编码:概览'),
@@ -271,7 +307,7 @@ const 接口: 小M接口 = {
       ipcRenderer.invoke('知识库:添加', 标题, 来源, 全文, 集合),
     删除: (标题: string) => ipcRenderer.invoke('知识库:删除', 标题),
     清空: () => ipcRenderer.invoke('知识库:清空'),
-    检索: (查询: string, 上限?: number, 集合?: string) => ipcRenderer.invoke('知识库:检索', 查询, 上限, 集合),
+    检索: (查询: string, 上限?: number, 集合?: string | string[]) => ipcRenderer.invoke('知识库:检索', 查询, 上限, 集合),
     重建概念索引: () => ipcRenderer.invoke('知识库:重建概念索引'),
     索引文件夹: (路径?: string) => ipcRenderer.invoke('知识库:索引文件夹', 路径),
     进度: (回调: (状态: import('../共享/类型').索引进度) => void) => {
@@ -352,7 +388,11 @@ const 接口: 小M接口 = {
     删除: (id: string) => ipcRenderer.invoke('连接器:删除', id),
     测试: (输入: 连接器写入) => ipcRenderer.invoke('连接器:测试', 输入),
     同步: (id: string) => ipcRenderer.invoke('连接器:同步', id),
-    条目: (id?: string) => ipcRenderer.invoke('连接器:条目', id)
+    条目: (id?: string) => ipcRenderer.invoke('连接器:条目', id),
+    发信: (id: string, 输入: 连接器发信输入) => ipcRenderer.invoke('连接器:发信', id, 输入),
+    上传: (id: string, 输入: 连接器上传输入) => ipcRenderer.invoke('连接器:上传', id, 输入),
+    建日历: (id: string, 输入: 连接器日历事件输入) => ipcRenderer.invoke('连接器:建日历', id, 输入),
+    选择上传文件: () => ipcRenderer.invoke('连接器:选择上传文件') as Promise<string | null>
   },
   自改造: {
     状态: (会话id?: string) => ipcRenderer.invoke('自改造:状态', 会话id),
@@ -468,8 +508,9 @@ const 接口: 小M接口 = {
       配置读取: 空对象,
       配置保存: 不可用,
       节点调用: 不可用,
-      语音状态: 空对象,
-      语音合成: 空对象,
+      语音状态: () => ipcRenderer.invoke('语音:合成状态'),
+      语音合成: (文本: string, _提供商?: string) => ipcRenderer.invoke('语音:合成', 文本),
+      语音合成状态: (强制刷新?: boolean) => ipcRenderer.invoke('语音:合成状态', Boolean(强制刷新)),
       语音识别: (音频: string, mimeType?: string, 语言?: string, 时长毫秒?: number) =>
         ipcRenderer.invoke('语音:识别', 音频, mimeType, 语言, 时长毫秒),
       语音听写: async () => ({
