@@ -545,7 +545,6 @@ export function 回滚改造版本(id: string, 原因 = '手动回滚'): { ok: b
   if (不可用) return { ok: false, message: `无法回滚：${不可用}` }
 
   const 清单 = 读清单(id)
-  const 根 = 源码根目录(设置)
   const 快照根 = path.join(版本路径(id), '文件')
   let 恢复 = 0
   let 删除 = 0

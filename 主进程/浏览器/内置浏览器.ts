@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto'
 import type {
   浏览器下载项,
   浏览器权限询问,
-  浏览器标签,
   浏览器记录,
   浏览器边界,
   浏览器权限项,

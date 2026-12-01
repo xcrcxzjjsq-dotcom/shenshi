@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { 读取智能体事件, 读取智能体检查点 } from './账本'
-import type { 智能体事件, 智能体调用树节点 } from '../../共享/智能体'
+import type { 智能体调用树节点 } from '../../共享/智能体'
 
 /**
  * 阶段 3 · 恢复器与调用树（3.2 B3 / 3.3 验收第 2、3 条）。

@@ -50,7 +50,7 @@ export function 编码列目录工具(参数: Record<string, unknown>, ctx?: 工
 /** 读取编码工作区内的文本文件，返回内容、编码、修改时间和编辑能力 */
 export function 编码读取工具(参数: Record<string, unknown>, ctx?: 工具上下文): 工具结果 {
   try {
-    const 概览 = 取根(ctx)
+    void 取根(ctx)
     const 相对 = 取文本(参数, 'path', true).trim()
     if (!相对) return { ok: false, content: '❌ 文件路径不能为空' }
     const 文件 = 读取编码文件(相对, ctx?.编码根)
@@ -605,7 +605,7 @@ export async function 编码执行工具(参数: Record<string, unknown>, ctx: �
 }
 
 /** 只读查看 Git 状态、差异、历史与单次提交；不暂存、不提交、不切分支 */
-export async function 编码Git工具(参数: Record<string, unknown>, ctx?: 工具上下文): Promise<工具结果> {
+export async function 编码Git工具(参数: Record<string, unknown>, _ctx?: 工具上下文): Promise<工具结果> {
   try {
     const 动作 = (取文本(参数, 'action') || 'status').trim().toLowerCase()
     if (!['status', 'diff', 'log', 'show'].includes(动作)) {
