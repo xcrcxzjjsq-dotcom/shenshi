@@ -292,6 +292,10 @@
   background: var(--x-区-设置页);
 }
 
+.x-设置工具栏 {
+  background: var(--x-区-设置页);
+}
+
 .x-设置搜索 {
   background: var(--x-区-浮);
 }
@@ -329,9 +333,9 @@
   background: transparent;
 }
 
-/* 卡片：页面冷灰底上的白卡；卡头浅带、正文行交替色带，替代全部横线。 */
+/* 卡片：页面冷灰底上的浅灰卡；卡头浅带、正文统一浅灰，不再做隔行色带。 */
 .x-设置卡 {
-  background: var(--x-区-浮) !important;
+  background: var(--x-区-行乙) !important;
   box-shadow: none;
 }
 
@@ -340,11 +344,6 @@
 }
 
 .x-设置行 {
-  background: var(--x-区-行甲);
-}
-
-.x-设置卡体 > .x-设置行:nth-child(even),
-.x-设置卡 > .x-设置行:nth-child(even) {
   background: var(--x-区-行乙);
 }
 
