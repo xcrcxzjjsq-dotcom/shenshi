@@ -17593,3 +17593,71 @@ html[data-会话抽屉='开'] {
   color: var(--x-弱);
 }
 .x-主题钮:hover { color: var(--x-字); }
+/* ================= 发送选项浮层（重做：标题 + 分行 + 圆角卡） ================= */
+.x-任务栏 {
+  width: min(440px, calc(100% - 56px));
+  align-items: stretch;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 10px 8px 8px;
+  border-radius: var(--x-圆);
+  background: var(--x-面);
+  box-shadow: var(--x-影);
+}
+.x-任务栏题 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 8px 7px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid var(--x-线);
+  color: var(--x-字);
+  font-size: 12px;
+  font-weight: 600;
+}
+.x-任务栏题 span {
+  color: var(--x-弱);
+  font-size: 11px;
+  font-weight: 400;
+}
+.x-任务栏行 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 8px;
+  border-radius: var(--x-圆小);
+}
+.x-任务栏行:hover {
+  background: var(--x-块);
+}
+.x-任务栏名 {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--x-字);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.x-任务栏名 small {
+  color: var(--x-弱);
+  font-size: 11px;
+  font-weight: 400;
+}
+.x-团队选 {
+  min-width: 150px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--x-线);
+  border-radius: var(--x-圆小);
+  background: var(--x-面2);
+  color: var(--x-字);
+  font-size: 12px;
+}
+.x-输入卡[data-高级='开'] .x-任务栏 {
+  margin-top: 8px;
+  padding-top: 10px;
+  border: 1px solid var(--x-线);
+}

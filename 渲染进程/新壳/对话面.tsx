@@ -223,6 +223,27 @@ export function 对话面(属性: {
     window.addEventListener('focus', 读预算)
     return () => window.removeEventListener('focus', 读预算)
   }, [])
+  /** 对话里是否展示工具调用与思考片段：由设置项驱动，设置保存后即时生效 */
+  const [显示工具调用, 设显示工具调用] = useState(true)
+  const [显示思考过程, 设显示思考过程] = useState(true)
+  useEffect(() => {
+    const 读显示设置 = () => {
+      void 桥.设置
+        .读取()
+        .then((项) => {
+          设显示工具调用(项.开放爪.常规.聊天显示工具调用 !== false)
+          设显示思考过程(项.开放爪.常规.聊天显示思考 !== false)
+        })
+        .catch(() => {})
+    }
+    读显示设置()
+    window.addEventListener('focus', 读显示设置)
+    window.addEventListener('神识:设置已保存', 读显示设置)
+    return () => {
+      window.removeEventListener('focus', 读显示设置)
+      window.removeEventListener('神识:设置已保存', 读显示设置)
+    }
+  }, [])
   const [草稿, 设草稿] = useState('')
   const [附件们, 设附件们] = useState<附件内容[]>([])
   const [流, 设流] = useState<流状态>(空流状态)
@@ -438,8 +459,12 @@ export function 对话面(属性: {
     if (任务id !== 任务已打开.current) {
       任务已打开.current = 任务id
       待看新任务.current = false
-      结果开自动.current = true
-      设结果开(true)
+      // 只有这一轮真的有产物或多步计划时才自动铺开结果区，简单问答不再挤窄对话
+      const 值得展开 = (任务步?.artifactsCount ?? 0) > 0 || (任务步?.plan?.length ?? 0) > 1
+      if (值得展开) {
+        结果开自动.current = true
+        设结果开(true)
+      }
     }
   }, [任务步])
 
@@ -2006,7 +2031,7 @@ export function 对话面(属性: {
                   载入更早的消息（还有 {消息们.length - 可见条数} 条）
                 </button>
               ) : null}
-              {渲染项们.map((项) =>
+              {渲染项们.filter((项) => 显示工具调用 || 项.类型 !== '工具组').map((项) =>
                 项.类型 === '消息' ? (
                   <div key={项.id} className="x-消息" data-角色={项.消息.role === 'user' ? 'user' : 'assistant'}>
                     {项.消息.role !== 'user' ? (
@@ -2016,7 +2041,7 @@ export function 对话面(属性: {
                         <time className="x-消息时">{消息时刻(项.消息.createdAt)}</time>
                       </div>
                     ) : null}
-                    {项.消息.reasoning ? (
+                    {显示思考过程 && 项.消息.reasoning ? (
                       <div
                         className="x-思考行"
                         data-展开={思考展开集.has(项.id) ? '是' : '否'}
@@ -2207,7 +2232,7 @@ export function 对话面(属性: {
                   </div>
                 )
               )}
-              {工具记录.map((项) => (
+              {(显示工具调用 ? 工具记录 : []).map((项) => (
                 <div key={项.id} className="x-工具卡" data-状态={项.状态}>
                   <button
                     type="button"
@@ -2446,9 +2471,16 @@ export function 对话面(属性: {
             </div>
           ) : null}
           {高级开 ? (
-          <div className="x-任务栏">
-            <div className="x-任务栏主">
-              <span className="x-任务栏标">专家团</span>
+          <div className="x-任务栏" role="group" aria-label="发送选项">
+            <div className="x-任务栏题">
+              发送选项
+              <span>只影响这一轮</span>
+            </div>
+            <div className="x-任务栏行">
+              <span className="x-任务栏名">
+                专家团
+                <small>先跑成员意见，再由团长汇总</small>
+              </span>
               <select
                 className="x-团队选"
                 value={召集团队}
@@ -2463,7 +2495,11 @@ export function 对话面(属性: {
                 ))}
               </select>
             </div>
-            <div className="x-任务栏钮">
+            <div className="x-任务栏行">
+              <span className="x-任务栏名">
+                浮窗
+                <small>把这段对话放到独立窗口继续</small>
+              </span>
               <button
                 type="button"
                 className="x-按钮 x-小钮"
@@ -2479,14 +2515,20 @@ export function 对话面(属性: {
                   }).catch((异常) => 设聊天错误(异常 instanceof Error ? 异常.message : String(异常)))
                 }}
               >
-                浮窗
+                打开浮窗
               </button>
-              {推荐隐藏 ? (
-                <button type="button" className="x-按钮 x-小钮" onClick={() => 设推荐隐藏(false)} title="重新显示跟进建议">
-                  显示跟进建议
-                </button>
-              ) : null}
             </div>
+            {推荐隐藏 ? (
+              <div className="x-任务栏行">
+                <span className="x-任务栏名">
+                  跟进建议
+                  <small>输入框下方的推荐已隐藏</small>
+                </span>
+                <button type="button" className="x-按钮 x-小钮" onClick={() => 设推荐隐藏(false)} title="重新显示跟进建议">
+                  恢复显示
+                </button>
+              </div>
+            ) : null}
           </div>
           ) : null}
           {能力开 ? (

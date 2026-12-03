@@ -11,6 +11,7 @@ import { 解析运行设置 } from './运行模式'
 import { 折叠上下文 } from './上下文折叠'
 import { 选择轻量路由 } from './推理路由'
 import { 执行工具, 获取可用工具定义, 是只读工具, 精简工具定义 } from '../工具/注册'
+import { 建文本工具过滤器 } from './文本工具调用'
 import type { 工具上下文, 工具结果 } from '../工具/类型'
 import { 自动提取记忆 } from '../记忆/记忆引擎'
 import { 自动命名会话 } from './自动标题'
@@ -713,7 +714,11 @@ export async function 运行对话(
       }
     }
 
-    const 最大步数 = 轻量路由.适合 || 执行模式 !== '自动' ? 1 : Math.max(1, Math.min(100, Math.floor(设置.maxAgentSteps || 8)))
+    // 轻量路由/规划/问答只负责“先答一句”：给 2 步，够「先调一次工具、再把结果说清楚」，又不放开发散调用
+    const 最大步数 =
+      轻量路由.适合 || 执行模式 !== '自动'
+        ? 2
+        : Math.max(1, Math.min(100, Math.floor(设置.maxAgentSteps || 8)))
     // 阶段 3：恢复时从检查点步继续，保持步骤序号与原运行一致（幂等键依赖步骤序号）
     const 起始步 = Math.max(0, Math.floor(Number(选项.起始步) || 0))
     // 硬预算：步数跟随用户设置；token/时长优先用设置里的显式上限，0 时用自动兜底
@@ -774,6 +779,8 @@ export async function 运行对话(
       let 正文 = ''
       let 思考 = ''
       let 工具调用: 工具调用请求[] = []
+      /** 模型把工具调用写成文本标记时（如 seed:tool_call），在这里收集 */
+      let 文本工具调用: 工具调用请求[] = []
       let 本步用量: 用量快照 | null = null
       当前步骤 = { 消息id, 正文: '', 思考: '', 已落库: false }
       const 本步骤 = 当前步骤
@@ -796,11 +803,16 @@ export async function 运行对话(
       const 取本步用量 = (): 用量快照 | null => 本步用量
 
       const 消费模型 = async (使用设置: 应用设置, 使用工具: unknown[]): Promise<void> => {
+        const 过滤器 = 建文本工具过滤器(`${消息id}_${步}_${使用设置.model || '模型'}`)
+        try {
         for await (const 事件 of 流式对话(使用设置, 负载, 使用工具, 控制器.signal, conversationId, { 技能: 技能路由 })) {
           if (事件.type === 'content') {
-            正文 += 事件.text
-            本步骤.正文 = 正文
-            发事件({ type: '增量', conversationId, messageId: 消息id, text: 事件.text })
+            const 净文本 = 过滤器.送(事件.text)
+            if (净文本) {
+              正文 += 净文本
+              本步骤.正文 = 正文
+              发事件({ type: '增量', conversationId, messageId: 消息id, text: 净文本 })
+            }
           } else if (事件.type === 'reasoning') {
             思考 += 事件.text
             本步骤.思考 = 思考
@@ -842,18 +854,27 @@ export async function 运行对话(
             }
           }
         }
+        } finally {
+          const 余文本 = 过滤器.收尾()
+          if (余文本) {
+            正文 += 余文本
+            本步骤.正文 = 正文
+            发事件({ type: '增量', conversationId, messageId: 消息id, text: 余文本 })
+          }
+          文本工具调用 = 文本工具调用.concat(过滤器.调用())
+        }
       }
 
       if (轻量路由.适合 && 轻量路由.设置) {
         try {
           await 消费模型(设置, [])
           // 轻量模型正常结束但没有任何正文/工具调用，不能当成成功；抛错触发主模型回退。
-          if (!正文.trim() && 工具调用.length === 0) {
+          if (!正文.trim() && 工具调用.length === 0 && 文本工具调用.length === 0) {
             throw new Error('轻量模型返回了空正文，已回退主模型')
           }
         } catch (轻量错误) {
           // 只有「还没吐出任何正文/工具调用」时才回退，避免把半截回答再用主模型重拼
-          if (正文.trim() || 工具调用.length > 0 || 控制器.signal.aborted) throw 轻量错误
+          if (正文.trim() || 工具调用.length > 0 || 文本工具调用.length > 0 || 控制器.signal.aborted) throw 轻量错误
           // 闭包内改过 本步用量，这里用带类型标注的局部变量读取，避免收窄成 null
           const 上一步用量 = 取本步用量()
           if (上一步用量) {
@@ -873,7 +894,21 @@ export async function 运行对话(
           await 消费模型(主设置, 标准可用工具)
         }
       } else {
-        await 消费模型(设置, 可用工具)
+        // 轻量路由的第 2 步起交给主模型并带上真实工具，避免“调了工具却没人总结”
+        const 本步设置 = 步 > 0 && 轻量路由.适合 ? 主设置 : 设置
+        const 本步工具 = 步 > 0 && 轻量路由.适合 ? 标准可用工具 : 可用工具
+        await 消费模型(本步设置, 本步工具)
+      }
+
+      // 有些模型不发 tool_calls，而是把调用写成文本标记（seed:tool_call）；已剥离正文并解析的调用在这里接管
+      if (工具调用.length === 0 && 文本工具调用.length > 0) {
+        工具调用 = 文本工具调用
+        发事件({
+          type: '推理',
+          conversationId,
+          标签: '路由',
+          说明: `模型以文本标记请求 ${文本工具调用.length} 个工具调用，已按兼容格式解析执行`
+        })
       }
 
       // 正常结束但正文为空、也没有工具调用：这不是可交付回答，不能让空 assistant 消息落库并标成功。
@@ -1290,7 +1325,11 @@ export async function 运行对话(
       发事件({
         type: '错误',
         conversationId,
-        message: `已达到最大工具调用轮次（${最大步数} 步），本轮自动停止。可在设置里调大「最大工具轮次」。`,
+        message: `已达到最大工具调用轮次（${最大步数} 步），本轮自动停止。${
+          轻量路由.适合 || 执行模式 !== '自动'
+            ? '短问句路由和规划/问答模式只给少量工具轮次，需要多步工具时切到「自动」并调大「最大工具轮次」。'
+            : '可在设置里调大「最大工具轮次」。'
+        }`,
         code: '其他',
         retryable: false
       })
