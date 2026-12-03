@@ -41,7 +41,8 @@ import type {
   自有网关同步结果,
   开放爪网关状态,
   语音转写状态,
-  任务状态事件
+  任务状态事件,
+  市场本地化输入
 } from '../共享/类型'
 import type { 推荐反馈输入 } from '../共享/跟进推荐'
 
@@ -60,11 +61,13 @@ const 接口: 小M接口 = {
     选择工作目录: () => ipcRenderer.invoke('设置:选择工作目录') as Promise<string | null>,
     测试连接: (部分: Partial<应用设置>) => ipcRenderer.invoke('设置:测试连接', 部分),
     拉取模型: (部分: Partial<应用设置>) => ipcRenderer.invoke('设置:拉取模型', 部分),
-    测试搜索: (部分: Partial<应用设置>) => ipcRenderer.invoke('设置:测试搜索', 部分)
+    测试搜索: (部分: Partial<应用设置>) => ipcRenderer.invoke('设置:测试搜索', 部分),
+    默认值: () => ipcRenderer.invoke('设置:默认') as Promise<应用设置>
   },
   工具权限: {
     清单: () => ipcRenderer.invoke('工具权限:清单'),
-    保存: (授权: Record<string, '允许' | '询问' | '拒绝'>) => ipcRenderer.invoke('工具权限:保存', 授权)
+    保存: (授权: Record<string, '允许' | '询问' | '拒绝'>) => ipcRenderer.invoke('工具权限:保存', 授权),
+    诊断: (工具: string, 会话权限?: string) => ipcRenderer.invoke('权限:诊断', 工具, 会话权限)
   },
   快捷键: {
     状态: () => ipcRenderer.invoke('快捷键:状态')
@@ -139,6 +142,7 @@ const 接口: 小M接口 = {
   },
   模型库: {
     概览: () => ipcRenderer.invoke('模型库:概览'),
+    刷新余额: () => ipcRenderer.invoke('模型库:刷新余额'),
     保存: (输入) => ipcRenderer.invoke('模型库:保存', 输入),
     保存供应商: (输入) => ipcRenderer.invoke('模型库:保存供应商', 输入),
     拉取供应商: (输入) => ipcRenderer.invoke('模型库:拉取供应商', 输入),
@@ -217,6 +221,7 @@ const 接口: 小M接口 = {
     保存到工作空间: (会话id: string, 目录: string) =>
       ipcRenderer.invoke('任务:保存到工作空间', 会话id, 目录) as Promise<任务保存产物结果>,
     回滚工作区: (会话id: string) => ipcRenderer.invoke('任务:回滚工作区', 会话id),
+    回滚工作区文件: (会话id: string, 相对路径: string) => ipcRenderer.invoke('任务:回滚工作区文件', 会话id, 相对路径),
     按会话: (会话id: string, 上限?: number) => ipcRenderer.invoke('任务:按会话', 会话id, 上限),
     详情: (id: string) => ipcRenderer.invoke('任务:详情', id) as Promise<任务运行记录 | null>,
     统计: () => ipcRenderer.invoke('任务:统计') as Promise<任务统计>,
@@ -333,6 +338,7 @@ const 接口: 小M接口 = {
     检索: (查询: string, 上限?: number, 集合?: string | string[]) => ipcRenderer.invoke('知识库:检索', 查询, 上限, 集合),
     重建概念索引: () => ipcRenderer.invoke('知识库:重建概念索引'),
     索引文件夹: (路径?: string) => ipcRenderer.invoke('知识库:索引文件夹', 路径),
+    取消索引: () => ipcRenderer.invoke('知识库:取消索引'),
     进度: (回调: (状态: import('../共享/类型').索引进度) => void) => {
       const 监听 = (_事件: unknown, 状态: import('../共享/类型').索引进度) => 回调(状态)
       ipcRenderer.on('知识库:进度', 监听)
@@ -358,14 +364,32 @@ const 接口: 小M接口 = {
   市场: {
     列表: () => ipcRenderer.invoke('市场:列表'),
     保存: (输入: unknown) => ipcRenderer.invoke('市场:保存', 输入),
+    接入网址: (输入: unknown) => ipcRenderer.invoke('市场:接入网址', 输入),
     删除: (id: string) => ipcRenderer.invoke('市场:删除', id),
     测试: (输入: unknown) => ipcRenderer.invoke('市场:测试', 输入),
-    技能搜索: (市场id: string, 关键词: string, 分类?: string) =>
-      ipcRenderer.invoke('市场:技能搜索', 市场id, 关键词, 分类),
-    技能安装: (市场id: string, 条目id: string) =>
-      ipcRenderer.invoke('市场:技能安装', 市场id, 条目id),
+    技能搜索: (市场id: string, 关键词: string, 分类?: string, 选项?: unknown) =>
+      ipcRenderer.invoke('市场:技能搜索', 市场id, 关键词, 分类, 选项),
+    技能安装: (市场id: string, 条目id: string, 展示?: unknown) =>
+      ipcRenderer.invoke('市场:技能安装', 市场id, 条目id, 展示),
+    专家搜索: (市场id: string, 关键词: string, 分类?: string) =>
+      ipcRenderer.invoke('市场:专家搜索', 市场id, 关键词, 分类),
+    专家安装: (市场id: string, 条目id: string, 展示?: unknown) =>
+      ipcRenderer.invoke('市场:专家安装', 市场id, 条目id, 展示),
+    专家团安装: (市场id: string, 条目id: string, 展示?: unknown) =>
+      ipcRenderer.invoke('市场:专家团安装', 市场id, 条目id, 展示),
     插件搜索: (市场id: string, 关键词: string, 筛选?: string) =>
-      ipcRenderer.invoke('市场:插件搜索', 市场id, 关键词, 筛选)
+      ipcRenderer.invoke('市场:插件搜索', 市场id, 关键词, 筛选),
+    插件安装: (市场id: string, 条目id: string, 启用?: boolean, 条目?: unknown, 展示?: unknown) =>
+      ipcRenderer.invoke('市场:插件安装', 市场id, 条目id, 启用, 条目, 展示)
+  },
+  资源汇聚: {
+    概览: () => ipcRenderer.invoke('资源汇聚:概览'),
+    开始采集: (输入) => ipcRenderer.invoke('资源汇聚:开始采集', 输入),
+    取消采集: (任务id: string) => ipcRenderer.invoke('资源汇聚:取消采集', 任务id),
+    保存规则: (站点id: string, 规则) => ipcRenderer.invoke('资源汇聚:保存规则', 站点id, 规则),
+    安装: (资源id: string, 版本?: string) => ipcRenderer.invoke('资源汇聚:安装', 资源id, 版本),
+    删除站点: (站点id: string) => ipcRenderer.invoke('资源汇聚:删除站点', 站点id),
+    删除资源: (资源id: string) => ipcRenderer.invoke('资源汇聚:删除资源', 资源id)
   },
   本地工具: {
     列表: () => ipcRenderer.invoke('本地工具:列表'),
@@ -379,7 +403,18 @@ const 接口: 小M接口 = {
   插件: {
     导入文件: () => ipcRenderer.invoke('插件:导入文件'),
     导入文件夹: () => ipcRenderer.invoke('插件:导入文件夹'),
-    导入文本: (名称: string, 原文: string) => ipcRenderer.invoke('插件:导入文本', 名称, 原文)
+    导入文本: (名称: string, 原文: string) => ipcRenderer.invoke('插件:导入文本', 名称, 原文),
+    列表: () => ipcRenderer.invoke('插件:列表'),
+    保存: (名称: string, 配置: unknown, 启用?: boolean) =>
+      ipcRenderer.invoke('插件:保存', 名称, 配置, 启用),
+    启用: (名称: string, 启用: boolean) => ipcRenderer.invoke('插件:启用', 名称, 启用)
+  },
+  内库: {
+    生成功法: (描述: string) => ipcRenderer.invoke('内库:生成功法', 描述),
+    生成客卿: (描述: string) => ipcRenderer.invoke('内库:生成客卿', 描述),
+    生成法宝: (描述: string) => ipcRenderer.invoke('内库:生成法宝', 描述),
+    本地化: (条目们: 市场本地化输入[]) => ipcRenderer.invoke('内库:本地化', 条目们),
+    图标: (地址: string) => ipcRenderer.invoke('内库:图标', 地址)
   },
   专家个性: {
     列表: () => ipcRenderer.invoke('专家个性:列表'),
@@ -612,7 +647,9 @@ const 接口: 小M接口 = {
     MCP日志: (回调: (数据: { 时间: number; 服务器: string; 事件: string }) => void) =>
       订阅<{ 时间: number; 服务器: string; 事件: string }>('MCP:日志变更', 回调),
     打开会话: (回调: (数据: { 会话id: string }) => void) =>
-      订阅<{ 会话id: string }>('会话:打开', 回调)
+      订阅<{ 会话id: string }>('会话:打开', 回调),
+    市场安装进度: (回调: (进度: import('../共享/类型').市场安装进度) => void) =>
+      订阅<import('../共享/类型').市场安装进度>('市场:安装进度', 回调)
   },
   推理: {
     快照: () => ipcRenderer.invoke('推理:快照'),
@@ -623,6 +660,7 @@ const 接口: 小M接口 = {
     拉起后端: () => ipcRenderer.invoke('推理:拉起后端'),
     关掉后端: () => ipcRenderer.invoke('推理:关掉后端'),
     服务状态: () => ipcRenderer.invoke('推理:服务状态'),
+    重置令牌: () => ipcRenderer.invoke('推理:重置令牌'),
     打开服务: () => ipcRenderer.invoke('推理:打开服务'),
     关闭服务: () => ipcRenderer.invoke('推理:关闭服务'),
     MCP状态: () => ipcRenderer.invoke('推理:MCP状态'),

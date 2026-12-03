@@ -1,11 +1,21 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { app } from 'electron'
 import JSZip from 'jszip'
-import { 数据库文件列表, 关闭数据库, 数据目录, 获取数据库, 落盘全部数据库 } from '../数据层/数据库'
+import {
+  数据库文件列表,
+  关闭数据库,
+  数据目录,
+  获取数据库,
+  落盘全部数据库,
+  进入维护模式,
+  退出维护模式
+} from '../数据层/数据库'
 import { 读取设置 } from '../数据层/设置仓库'
 import { 停止所有生成 } from '../模型/代理循环'
+import { 停止常驻执行器 } from '../定时/常驻执行器'
 
 function 补零(值: number): string {
   return String(值).padStart(2, '0')
@@ -209,6 +219,46 @@ interface 恢复项 {
   目标: string
 }
 
+/**
+ * 停掉本程序的后台执行进程（--run-task / --shenshi-daemon / --executor-daemon / --executor-launch）。
+ * 这些进程不受单实例锁约束，恢复数据时若还在写库，会把旧数据写回刚恢复的库里。
+ * 只杀命令行里带上述开关的本程序进程，不动前台自己，也不动用户其它程序。
+ */
+function 停止后台执行进程(): string[] {
+  const 开关 = ['--run-task', '--shenshi-daemon', '--executor-daemon', '--executor-launch']
+  const 已停: string[] = []
+  try {
+    const 脚本 =
+      'Get-CimInstance Win32_Process | Where-Object { $_.CommandLine } | ' +
+      'Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress'
+    const 输出 = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 脚本], {
+      encoding: 'utf8',
+      timeout: 20_000,
+      windowsHide: true
+    })
+    const 解析 = JSON.parse(String(输出 || '[]')) as
+      | Array<{ ProcessId?: number; Name?: string; CommandLine?: string }>
+      | { ProcessId?: number; Name?: string; CommandLine?: string }
+    const 全部 = Array.isArray(解析) ? 解析 : [解析]
+    for (const 项 of 全部) {
+      const 进程号 = Number(项.ProcessId) || 0
+      const 命令行 = String(项.CommandLine || '')
+      if (!进程号 || 进程号 === process.pid) continue
+      if (!开关.some((标记) => 命令行.includes(标记))) continue
+      try {
+        execFileSync('taskkill', ['/pid', String(进程号), '/T', '/F'], { timeout: 10_000, windowsHide: true })
+        已停.push(`${项.Name || '进程'} ${进程号}`)
+      } catch {
+        // 已经退出或没有权限：不阻断恢复，后面还有停执行器标记的兜底
+      }
+    }
+  } catch {
+    // 查询失败（非 Windows、PowerShell 不可用）时只停常驻执行器
+  }
+  停止常驻执行器()
+  return 已停
+}
+
 /** 校验并恢复一个备份目录：先做完整性检查，再自动备份当前数据，最后替换并重启 */
 export function 恢复备份(备份目录: string): { ok: boolean; message: string; 重启: boolean } {
   const 主备份 = path.join(备份目录, '小M.db')
@@ -366,8 +416,10 @@ export function 恢复备份(备份目录: string): { ok: boolean; message: stri
     { 名称: '版本.json', 路径: path.join(数据, '版本.json') }
   )
 
+  let 维护已开启 = false
   try {
-    // 1. 先停止所有生成，再把每个库的 WAL 落盘；避免旧任务在恢复后继续写入
+    // 1. 先停掉后台执行进程与所有生成，再把每个库的 WAL 落盘；避免旧任务在恢复后继续写入
+    停止后台执行进程()
     停止所有生成()
     let 检查点: Array<{ busy?: number; log?: number; checkpointed?: number }>
     try {
@@ -387,6 +439,9 @@ export function 恢复备份(备份目录: string): { ok: boolean; message: stri
     if (!关闭数据库()) {
       return { ok: false, message: '数据库连接未能安全关闭，已停止恢复，当前数据没有改动', 重启: false }
     }
+    // 关连接之后到重启之间，任何代码再碰数据库都会拿到明确错误，而不是把旧库重新打开
+    进入维护模式('恢复备份')
+    维护已开启 = true
 
     // 3. 关闭后把当前数据复制到安全目录，失败时用于回滚
     for (const 项 of 现有) {
@@ -416,6 +471,7 @@ export function 恢复备份(备份目录: string): { ok: boolean; message: stri
       }
     }
   } catch (错误) {
+    if (维护已开启) 退出维护模式()
     // 恢复中途失败：把安全备份拷回去，尽量保证原数据可用
     try {
       for (const 项 of 现有) {

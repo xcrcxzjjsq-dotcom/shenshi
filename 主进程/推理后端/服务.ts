@@ -1,8 +1,11 @@
+import crypto from 'node:crypto'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { 应用设置 } from '../../共享/类型'
 import type { 兼容服务状态 as 兼容服务状态类型 } from '../../共享/推理'
 import { 读取设置 } from '../数据层/设置仓库'
+import { 请求确认 } from '../确认管理'
+import { 令牌授权通过, type 鉴权请求头 } from '../../共享/推理鉴权'
 import { 读取模型库 } from '../数据层/模型配置仓库'
 import { 流式对话, type 消息负载 } from '../模型/客户端'
 import { 读取并发统计, 清空队列, 设置队列配置, 提交, 记录首token样本, 队列已满错误 } from './并发'
@@ -49,11 +52,9 @@ async function 读请求体(请求: http.IncomingMessage, 上限 = 8 * 1024 * 10
   })
 }
 
+/** 兼容接口一律要求令牌：空令牌不再代表「免鉴权」，读设置时已保证令牌存在 */
 function 授权通过(请求: http.IncomingMessage, 令牌: string): boolean {
-  if (!令牌) return true
-  const 头 = String(请求.headers.authorization || '')
-  if (头.startsWith('Bearer ')) return 头.slice(7).trim() === 令牌
-  return String(请求.headers['x-api-key'] || '').trim() === 令牌
+  return 令牌授权通过(请求.headers as 鉴权请求头, 令牌)
 }
 
 interface 请求消息 {
@@ -267,7 +268,27 @@ async function 请求处理(请求: http.IncomingMessage, 响应: http.ServerRes
   if (地址 === '/v1/mcp/call' && 请求.method === 'POST') {
     try {
       const 体 = await 读请求体(请求)
-      const 结果 = await MCP调用工具(String(体.name || ''), (体.arguments as Record<string, unknown>) || {})
+      const 名称 = String(体.name || '').trim()
+      if (!名称) {
+        写响应(响应, 400, { error: { message: 'name 不能为空' } })
+        return
+      }
+      const 参数 = (体.arguments as Record<string, unknown>) || {}
+      const 参数文本 = JSON.stringify(参数)
+      const 指纹 = crypto.createHash('sha256').update(`${名称}\n${参数文本}`).digest('hex').slice(0, 16)
+      const 同意 = await 请求确认({
+        title: `兼容接口请求执行工具「${名称}」`,
+        detail: `有外部程序通过本机兼容接口调用工具「${名称}」，参数如下：\n${参数文本.slice(0, 3000)}`,
+        risk: '高：外部程序可借这次调用读写文件或执行命令',
+        kind: 'other',
+        会话id: '兼容服务',
+        类别: `兼容服务MCP:${名称}:${指纹}`
+      })
+      if (!同意) {
+        写响应(响应, 403, { error: { message: `本次工具调用「${名称}」未获批准` } })
+        return
+      }
+      const 结果 = await MCP调用工具(名称, 参数)
       写响应(响应, 200, { ok: true, result: 结果 })
     } catch (错误) {
       写响应(响应, 400, { error: { message: 错误 instanceof Error ? 错误.message : String(错误) } })
@@ -284,7 +305,8 @@ export function 兼容服务状态(): 兼容服务状态类型 {
     运行中: Boolean(服务器?.listening),
     端口,
     地址: `http://127.0.0.1:${端口}`,
-    需要令牌: Boolean(String(设置.推理服务令牌 || '').trim()),
+    需要令牌: true,
+    令牌: String(设置.推理服务令牌 || ''),
     接口: ['/healthz', '/v1/models', '/v1/chat/completions', '/v1/responses', '/v1/messages', '/v1/mcp/tools', '/v1/mcp/call'],
     错误: 启动错误,
     统计: 读取并发统计()
@@ -344,7 +366,23 @@ export function 停止兼容服务(): Promise<void> {
     const 旧 = 服务器
     服务器 = null
     实际端口 = 0
-    旧.close(() => 解决())
+    let 已解决 = false
+    let 兜底: ReturnType<typeof setTimeout> | null = null
+    const 完成 = (): void => {
+      if (已解决) return
+      已解决 = true
+      if (兜底) clearTimeout(兜底)
+      解决()
+    }
+    // keep-alive 连接不会因为 close() 自动断开，浏览器/客户端挂着连接时旧版会一直等下去，
+    // 退出流程就卡在 before-quit 里。这里直接掐断所有连接，再给 2 秒兜底。
+    旧.close(完成)
+    try {
+      旧.closeAllConnections()
+    } catch {
+      旧.closeIdleConnections?.()
+    }
+    兜底 = setTimeout(完成, 2000)
   })
 }
 

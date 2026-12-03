@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { 检查绝对禁止, 评估命令风险 } from './安全'
+import { 提取可执行程序 as 提取程序 } from '../../共享/命令解析'
 import type { 工具上下文, 工具结果 } from './类型'
 import type { 智能体权限沙箱 } from '../../共享/智能体'
 import { 取数字, 取文本 } from './类型'
@@ -29,26 +30,6 @@ function 补充Git环境(): NodeJS.ProcessEnv {
   if (!缺失.length) return 环境
   环境[现有键] = [...缺失, ...分段].join(path.delimiter)
   return 环境
-}
-
-/** 从一条 shell 命令里提取会实际启动的程序名，用于可执行白名单比对 */
-function 提取程序(命令: string): string[] {
-  const 结果: string[] = []
-  for (const 段 of 命令.split(/\s*(?:\|\||&&|\||;)\s*/)) {
-    const 清理 = 段.trim().replace(/^[&]\s*/, '')
-    if (!清理) continue
-    const 匹配 = 清理.match(/^(?:"([^"]+)"|'([^']+)'|([^\s]+))/)
-    const 程序 = (匹配?.[1] || 匹配?.[2] || 匹配?.[3] || '').trim()
-    if (!程序) continue
-    if (/^[A-Za-z_][\w.-]*$/.test(程序) && !/\.exe$/i.test(程序)) {
-      // PowerShell 命令或 cmd 内建命令：按可执行名同样纳入白名单
-      结果.push(程序.toLowerCase())
-    } else {
-      结果.push(程序.replace(/^.*[\\/]/, '').toLowerCase())
-      结果.push(程序.toLowerCase())
-    }
-  }
-  return [...new Set(结果)]
 }
 
 function 命中联网命令(命令: string): string {
@@ -354,7 +335,7 @@ export async function 执行命令(参数: Record<string, unknown>, ctx: 工具�
     if (联网) {
       return {
         ok: false,
-        content: `⛔ 安全边界已关闭「允许互联网」：命令命中${联网}，本次未执行。可在 设置 → 安全边界 → 允许互联网 中临时允许联网。`
+        content: `⛔ 沙盒已关闭「允许互联网」：命令命中${联网}，本次未执行。可在 设置 → 安全 → 沙盒策略 → 允许互联网 中临时允许联网。`
       }
     }
   }

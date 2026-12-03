@@ -492,6 +492,14 @@ export interface 索引进度 {
   当前: string
 }
 
+/** 市场条目安装进度：键为「市场id_条目id」，百分比 0-100，阶段用于界面状态文案 */
+export interface 市场安装进度 {
+  键: string
+  百分比: number
+  阶段: string
+  说明?: string
+}
+
 /** 文件夹索引结果 */
 export interface 索引结果 {
   根: string
@@ -1165,10 +1173,29 @@ export interface 工具权限项 {
   说明: string
   /** 能力类别，无类别时为空 */
   类别: string
+  /** 该工具受哪个能力开关控制；空串表示不受能力开关约束（如 MCP 外部工具） */
+  能力?: keyof 工具权限开关 | ''
   /** 实际生效值 */
   当前: 工具授权值
   /** 未设置时的默认值 */
   默认: 工具授权值
+}
+
+/** 权限自检的一层判定：让用户看清每个开关到底拦在哪一层 */
+export interface 权限诊断层 {
+  层: string
+  结果: '通过' | '拦截' | '需确认' | '不适用'
+  说明: string
+}
+
+export interface 权限诊断结果 {
+  工具: string
+  会话权限: AI权限
+  能力: string
+  /** 从会话语义到最终执行，按真实判定顺序排列 */
+  层们: 权限诊断层[]
+  最终: '可执行' | '需确认' | '被拒绝'
+  摘要: string
 }
 
 export interface 应用设置 {
@@ -1412,6 +1439,10 @@ export interface 技能信息 {
   lastFeedback: string
   /** 技能目录下 scripts 里的脚本文件名；没有脚本时为空数组 */
   scripts: string[]
+  /** SKILL.md 引用的参考资料等文本资源，相对 .resources 目录的路径 */
+  resources?: string[]
+  /** SKILL.md frontmatter 里声明的依赖工具（allowed-tools） */
+  allowedTools?: string[]
   /** 是否已安装到本机技能目录 */
   installed: boolean
   /** 是否已启动（挂载给模型） */
@@ -1420,7 +1451,26 @@ export interface 技能信息 {
   program: string
   /** 安装时间 */
   installedAt: number
+  /** 安装时沿用的市场头像；用于已安装区与市场卡保持一致 */
+  图标?: string
+  /** 技能来源：内置模板、技能市场、资源站或用户自行导入/新建 */
+  来源?: 技能来源
 }
+
+/** 安装时从市场卡带下来的展示信息：保证已安装区与市场看到的一致 */
+export interface 安装展示 {
+  /** 市场卡当前显示的名称（可能已中文化） */
+  名称?: string
+  /** 市场卡当前显示的简介 */
+  简介?: string
+  /** 市场卡头像地址或内联图片 */
+  图标?: string
+  /** 市场卡上的分类与标签，安装后作为已安装卡片的分类标签 */
+  分类?: string[]
+}
+
+/** 技能来源标记，用于能力页区分内置、市场与本地导入 */
+export type 技能来源 = '内置' | '市场' | '资源站' | '本地'
 
 /** 技能脚本：保存在技能同名目录的 scripts 下，只能由 run_skill_script 执行 */
 export interface 技能脚本 {
@@ -1437,6 +1487,10 @@ export interface 技能详情 {
   file: string
   updatedAt: number
   scripts?: string[]
+  /** SKILL.md 引用的参考资料等文本资源，相对 .resources 目录的路径 */
+  resources?: string[]
+  /** SKILL.md frontmatter 里声明的依赖工具（allowed-tools） */
+  allowedTools?: string[]
 }
 
 /** 本地工具元信息：内置能力包，生命周期与技能一致 */
@@ -1472,6 +1526,16 @@ export interface 外部插件配置 {
   /** 远程 MCP 的自定义请求头，例如 Authorization */
   请求头?: Record<string, string>
   启用: boolean
+  /** 安装时保存的展示图标；市场条目安装后沿用它，手动填写时可为空 */
+  图标?: string
+  /** 条目来源：内置、本地或市场 */
+  来源?: 技能来源
+  /** 从市场安装时记录的市场名称，便于已安装区回溯 */
+  市场名称?: string
+  /** 市场条目的介绍；已安装区点击卡片时展示 */
+  描述?: string
+  /** 安装时保存的分类与标签；用于已安装区区分内置、市场与本地 */
+  分类?: string[]
 }
 
 /** 外部技能市场条目（ClawHub 公共技能源） */
@@ -1481,10 +1545,14 @@ export interface 技能市场条目 {
   简介: string
   作者: string
   作者头像?: string
+  /** 原站提供的图标或站点图标地址 */
+  图标?: string
   分类: string[]
   标签: string[]
   下载量: number
   星标: number
+  /** 原站实际提供的热度维度；字段缺省表示原站没有该类数据，界面应完全隐藏该条提示 */
+  热度?: { 下载量?: number; 星标?: number }
   版本: string
   来源: string
   来源地址: string
@@ -1497,6 +1565,11 @@ export interface 技能市场结果 {
   条目: 技能市场条目[]
   总数: number
   说明?: string
+  /** 当前页；支持分页的市场返回 */
+  页码?: number
+  每页?: number
+  /** null 表示没有下一页 */
+  下页?: number | null
 }
 
 /** 外部插件市场条目（MCP 官方 Registry） */
@@ -1506,6 +1579,8 @@ export interface 插件市场条目 {
   简介: string
   作者: string
   版本: string
+  /** 原站提供的图标或站点图标地址 */
+  图标?: string
   /** remote / npm / pypi / oci / 其他 */
   包类型: string
   传输: 'stdio' | 'http'
@@ -1529,11 +1604,91 @@ export interface 插件市场结果 {
   说明?: string
 }
 
-/** 外部市场接入协议；标准 JSON 是本机定义的可配置市场格式 */
-export type 市场接入协议 = 'ClawHub' | 'MCP Registry' | '标准 JSON'
+export interface 插件安装结果 {
+  ok: boolean
+  message: string
+  配置: 外部插件配置
+  /** 覆盖了同名 MCP 条目 */
+  已存在: boolean
+}
 
-/** 市场内容类型决定市场标签出现在哪个面板 */
-export type 市场内容类型 = '技能' | '插件' | '工具'
+/** 外接专家市场条目；提示词是安装到客卿库的唯一正文 */
+export interface 专家市场条目 {
+  id: string
+  名称: string
+  简介: string
+  作者: string
+  版本: string
+  分类: string[]
+  标签: string[]
+  下载量: number
+  星标: number
+  /** 原站实际提供的热度维度；字段缺省表示原站没有该类数据，界面应完全隐藏该条提示 */
+  热度?: { 下载量?: number; 星标?: number }
+  来源: string
+  来源地址: string
+  市场id: string
+  市场名称: string
+  图标?: string
+  提示词: string
+  可安装: boolean
+  不可安装原因?: string
+  /** 专家包内可拆成客卿团成员的技能数；大于 0 时界面提供「一键变成客卿团」 */
+  成团人数?: number
+}
+
+/** 一键把专家包变成客卿团的结果 */
+export interface 专家团生成结果 {
+  团队: 专家团信息
+  成员数: number
+  /** 本次新建的客卿数；已在库中复用的不计数 */
+  新增客卿: number
+}
+
+export interface 专家市场结果 {
+  条目: 专家市场条目[]
+  总数: number
+  说明?: string
+}
+
+/** 外部市场条目自动本地化输入；只传展示文本，不传安装凭据 */
+export interface 市场本地化输入 {
+  名称: string
+  简介: string
+  分类: string[]
+  标签: string[]
+}
+
+export interface 市场本地化结果 {
+  名称: string
+  简介: string
+  分类: string[]
+  标签: string[]
+  已本地化: boolean
+}
+
+/**
+ * 外部市场接入协议；标准 JSON 是本机定义的可配置市场格式。
+ * 网页目录用于 openclaw-easy 这类静态技能卡页面：直接解析页面里的技能卡与 zip 下载链接。
+ */
+export type 市场接入协议 =
+  | 'ClawHub'
+  | 'MCP Registry'
+  | 'SkillHub'
+  | 'AISkillfy'
+  | '网页目录'
+  | '标准 JSON'
+
+/** 市场内容类型决定市场标签出现在哪个面板；每个页签只认自己的类型，互不串区 */
+export type 市场内容类型 = '技能' | '插件' | '工具' | '连接器' | '专家'
+
+/** 市场列表排序；SkillHub 会转换为远端 sortBy，其他市场仍由界面本地排序 */
+export type 技能市场排序 = '综合' | '下载量' | '最新' | '收藏'
+
+export interface 技能市场查询 {
+  页码?: number
+  排序?: 技能市场排序
+}
 
 export interface 外部市场配置 {
   id: string
@@ -1561,10 +1716,135 @@ export interface 外部市场写入 {
   备注?: string
 }
 
+/** 从市场网址直接接入：系统识别协议并校验后写入外部市场配置。 */
+export interface 外部市场网址接入 {
+  网址: string
+  内容类型: 市场内容类型
+  名称?: string
+  令牌?: string
+  请求头?: string
+}
+
+export interface 外部市场接入结果 {
+  配置: 外部市场配置
+  市场: 外部市场配置[]
+  测试: 市场接入测试结果
+  已存在: boolean
+  说明: string
+}
+
 export interface 市场接入测试结果 {
   ok: boolean
   说明: string
   条数: number
+}
+
+export type 汇聚资源类型 = '技能' | '插件' | '专家' | '专家团' | '连接器'
+export type 资源采集协议 = 市场接入协议 | '网页采集'
+export type 资源任务状态 = '等待' | '运行中' | '完成' | '失败' | '已取消'
+
+export interface 资源版本信息 {
+  版本: string
+  下载地址: string
+  校验值: string
+  内容: string
+  配置?: 外部插件配置
+  发布时间: string
+  来源地址: string
+  站点id: string
+}
+
+export interface 汇聚资源条目 {
+  id: string
+  类型: 汇聚资源类型
+  名称: string
+  简介: string
+  作者: string
+  作者头像: string
+  分类: string[]
+  标签: string[]
+  下载量: number
+  星标: number
+  版本: string
+  版本们: 资源版本信息[]
+  来源地址: string
+  来源们: string[]
+  站点id: string
+  站点名称: string
+  完整性: { 完整: boolean; 缺失字段: string[] }
+  指纹: string
+  原始: Record<string, unknown>
+  安装?: { 本地标识: string; 版本: string; 校验值: string; 安装时间: number }
+}
+
+export interface 爬取规则配置 {
+  条目选择器: string
+  名称选择器: string
+  简介选择器: string
+  作者选择器: string
+  版本选择器: string
+  类型选择器: string
+  分类选择器: string
+  下载选择器: string
+  链接选择器: string
+  下一页选择器: string
+}
+
+export interface 资源站点信息 {
+  id: string
+  名称: string
+  网址: string
+  协议: 资源采集协议
+  内容类型: '混合' | 汇聚资源类型
+  采集方式: '接口' | '网页'
+  规则: 爬取规则配置
+  创建时间: number
+  更新时间: number
+}
+
+export interface 资源站点任务 {
+  网址: string
+  状态: 资源任务状态
+  说明: string
+  资源数: number
+}
+
+export interface 资源采集任务 {
+  id: string
+  状态: 资源任务状态
+  阶段: string
+  站点们: 资源站点任务[]
+  完成站点数: number
+  发现数: number
+  入库数: number
+  重复数: number
+ 错误们: string[]
+  /** 本次任务新入库或命中的资源 id；旧任务可能没有 */
+  资源id们?: string[]
+  开始时间: number
+  完成时间: number
+}
+
+export interface 资源汇聚概览 {
+  资源: 汇聚资源条目[]
+  站点: 资源站点信息[]
+  任务: 资源采集任务[]
+}
+
+export interface 资源采集输入 {
+  网址们: string[]
+  令牌?: string
+  请求头?: Record<string, string>
+  规则?: Partial<爬取规则配置>
+  /** 从某个内库页签发起时限定入库类型；站点的其他类型会被丢弃 */
+  限定类型们?: 汇聚资源类型[]
+}
+
+export interface 资源安装结果 {
+  ok: boolean
+  message: string
+  本地标识: string
+  资源: 汇聚资源条目
 }
 
 export type 专家个性类型 = '专家' | '个性'
@@ -1579,6 +1859,8 @@ export interface 专家个性信息 {
   标签: string
   图标: string
   启用: boolean
+  /** 条目来源：内置模板、本地新建/导入或市场安装 */
+  来源?: 技能来源
   createdAt: number
   updatedAt: number
 }
@@ -1593,6 +1875,8 @@ export interface 专家个性写入 {
   图标?: string
   /** 不填时保持新建默认启用；批量导入会显式传 false，避免未经确认就被写入系统提示 */
   启用?: boolean
+  /** 不填时新建记为本地、编辑保留原来源 */
+  来源?: 技能来源
 }
 
 export interface 专家个性导入结果 {
@@ -2491,6 +2775,39 @@ export interface 本地模型操作结果 {
   模型库?: 模型库概览
 }
 
+/** 供应商账户余额；只有官方接口或供应商响应头返回时才标为可用，绝不估算 */
+export interface 供应商余额 {
+  状态: '可用' | '未提供' | '未配置' | '查询失败' | '未查询'
+  来源: string
+  余额: number | null
+  币种: string
+  说明: string
+  查询时间: number
+}
+
+/** 供应商在响应头里返回的剩余额度；没有返回时为 null，不伪造 */
+export interface 模型额度快照 {
+  剩余tokens: number | null
+  总tokens: number | null
+  剩余请求: number | null
+  总请求: number | null
+  重置时间: number
+  查询时间: number
+  来源: string
+}
+
+/** 本机实时观测到的模型负载；不是供应商全局负载 */
+export interface 模型实时指标 {
+  近5分钟tokens: number
+  近5分钟请求: number
+  消耗速度: number
+  请求速度: number
+  活跃请求: number
+  平均耗时: number
+  成功率: number | null
+  负载等级: '空闲' | '轻载' | '中载' | '高载'
+}
+
 /** 模型库中的一条模型/Key 配置；API Key 永不返回明文 */
 export interface 模型库条目 {
   id: string
@@ -2529,6 +2846,14 @@ export interface 模型库条目 {
   今日tokens: number
   今日请求: number
   最后使用: number
+  /** 本机近 5 分钟实测的消耗速度、请求速度、活跃请求与负载等级 */
+  实时: 模型实时指标
+  /** 供应商响应头返回的剩余额度；没有返回时为 null */
+  额度: 模型额度快照 | null
+  /** 本机每日 token 上限减去今日已用；上限为 0 时为 null，不代表供应商余额 */
+  本机日剩余: number | null
+  /** 该模型所属供应商的账户余额；同一供应商下的模型共享 */
+  供应商余额: 供应商余额
   最后测试时间: number
   最后测试成功: boolean | null
   最后测试消息: string
@@ -2568,6 +2893,8 @@ export interface 供应商信息 {
   供应商预设: string
   凭据们: 供应商凭据信息[]
   当前凭据id: string
+  /** 官方余额接口或响应头返回的账户余额；未提供时明确显示未提供 */
+  余额: 供应商余额
 }
 
 /** 新增一条供应商凭据；providerId 或 baseUrl 二选一定位供应商 */
@@ -2804,11 +3131,15 @@ export interface 小M接口 {
     测试连接(部分: Partial<应用设置>): Promise<连接测试结果>
     拉取模型(部分: Partial<应用设置>): Promise<模型列表结果>
     测试搜索(部分: Partial<应用设置>): Promise<操作结果>
+    /** 出厂默认设置；用于逐项/逐页恢复默认，不会清空密钥仓库 */
+    默认值(): Promise<应用设置>
   }
   工具权限: {
     清单(): Promise<工具权限项[]>
     /** 只改传入的工具，其余保持不变 */
     保存(授权: Record<string, 工具授权值>): Promise<工具权限项[]>
+    /** 按真实判定链推演「某个工具在当前设置下会不会执行」，用于设置页自检 */
+    诊断(工具: string, 会话权限?: AI权限): Promise<权限诊断结果>
   }
   快捷键: {
     状态(): Promise<{ 结果: 快捷键注册项[]; 说明: string }>
@@ -2887,6 +3218,8 @@ export interface 小M接口 {
   }
   模型库: {
     概览(): Promise<模型库概览>
+    /** 主动查询供应商官方余额并刷新缓存；不改变当前模型 */
+    刷新余额(): Promise<模型库概览>
     保存(输入: 模型库保存输入): Promise<模型库概览>
     /** 按供应商批量保存它拉取到的模型；同一 baseUrl + model 更新而不是重复插入 */
     保存供应商(输入: 供应商保存输入): Promise<模型库概览>
@@ -2987,6 +3320,8 @@ export interface 小M接口 {
     工作区变更(会话id: string): Promise<任务工作区变更结果>
     /** 把当前工作区恢复到本轮发送前的基线；二进制文件会跳过并计数 */
     回滚工作区(会话id: string): Promise<任务回滚结果>
+    /** 只撤销本轮某个文件的改动；新增文件删除、修改/删除按基线前内容恢复 */
+    回滚工作区文件(会话id: string, 相对路径: string): Promise<任务回滚结果>
     /** 把本会话已记录的产物复制到目标文件夹，并切换任务工作目录 */
     保存到工作空间(会话id: string, 目录: string): Promise<任务保存产物结果>
     /** 阶段 4 遗留：按会话取最近任务（运行树用，避免全局最近 N 条漏掉本会话） */
@@ -3118,6 +3453,8 @@ export interface 小M接口 {
     重建概念索引(): Promise<number>
     /** 选文件夹并自动扫描入库；传路径时直接索引该目录（自检用），不弹系统选择框 */
     索引文件夹(路径?: string): Promise<索引结果>
+    /** 取消当前正在运行的文件夹索引；没有运行时返回 false */
+    取消索引(): Promise<{ 已取消: boolean }>
     /** 订阅索引进度，返回取消订阅函数 */
     进度(回调: (状态: 索引进度) => void): () => void
   }
@@ -3153,18 +3490,55 @@ export interface 小M接口 {
     导入文件夹(): Promise<外部插件配置[]>
     /** 拖入 .json 后按原文解析 */
     导入文本(名称: string, 原文: string): Promise<外部插件配置[]>
+    /** 读取本机已保存的 MCP 插件配置 */
+    列表(): Promise<外部插件配置[]>
+    /** 保存单个 MCP 配置；启用为 true 时立即启用 */
+    保存(名称: string, 配置: 外部插件配置, 启用?: boolean): Promise<插件安装结果>
+    /** 切换已保存 MCP 插件的启用状态 */
+    启用(名称: string, 启用: boolean): Promise<插件安装结果>
+  }
+  内库: {
+    /** 用当前模型生成 SKILL.md 并导入功法库，返回已启用的功法详情 */
+    生成功法(描述: string): Promise<技能详情>
+    /** 用当前模型生成客卿 JSON 并保存到客卿库，默认停用 */
+    生成客卿(描述: string): Promise<专家个性信息>
+    /** 用当前模型生成 MCP 配置，只返回预览，不落盘 */
+    生成法宝(描述: string): Promise<外部插件配置[]>
+    /** 把外部市场条目的英文名称、简介、分类和标签本地化为简体中文 */
+    本地化(条目们: 市场本地化输入[]): Promise<市场本地化结果[]>
+    /** 经主进程安全拉取外部图标并转为 data URL；失败返回空串，由界面回退首字 */
+    图标(地址: string): Promise<string>
   }
   市场: {
     列表(): Promise<外部市场配置[]>
     保存(输入: 外部市场写入): Promise<外部市场配置[]>
+    /** 从网址识别并接入市场；成功后写入外部市场配置 */
+    接入网址(输入: 外部市场网址接入): Promise<外部市场接入结果>
     删除(id: string): Promise<外部市场配置[]>
     测试(输入: 外部市场写入): Promise<市场接入测试结果>
-    /** 按市场 id 搜索技能；关键词为空时返回热门技能 */
-    技能搜索(市场id: string, 关键词: string, 分类?: string): Promise<技能市场结果>
+    /** 按市场 id 搜索技能；关键词为空时返回当前页热门技能 */
+    技能搜索(市场id: string, 关键词: string, 分类?: string, 选项?: 技能市场查询): Promise<技能市场结果>
     /** 从指定市场安装到本机技能库；默认停用，需用户确认后再启动 */
-    技能安装(市场id: string, 条目id: string): Promise<技能信息>
+    技能安装(市场id: string, 条目id: string, 展示?: 安装展示): Promise<技能信息>
+    /** 按市场 id 搜索专家；关键词为空时返回热门专家 */
+    专家搜索(市场id: string, 关键词: string, 分类?: string): Promise<专家市场结果>
+    /** 从指定市场安装到本机客卿库；默认停用，需用户确认后再启用 */
+    专家安装(市场id: string, 条目id: string, 展示?: 安装展示): Promise<专家个性信息>
+    /** 把 SkillHub 专家包拆成若干客卿并组成客卿团；默认停用 */
+    专家团安装(市场id: string, 条目id: string, 展示?: 安装展示): Promise<专家团生成结果>
     /** 按市场 id 搜索插件或工具；关键词为空时返回最新条目 */
     插件搜索(市场id: string, 关键词: string, 筛选?: string): Promise<插件市场结果>
+    /** 安装插件到本机 MCP；启用为 true 时安装后立即启用 */
+    插件安装(市场id: string, 条目id: string, 启用?: boolean, 条目?: 插件市场条目, 展示?: 安装展示): Promise<插件安装结果>
+  }
+  资源汇聚: {
+    概览(): Promise<资源汇聚概览>
+    开始采集(输入: 资源采集输入): Promise<资源采集任务>
+    取消采集(任务id: string): Promise<资源采集任务>
+    保存规则(站点id: string, 规则: Partial<爬取规则配置>): Promise<资源站点信息>
+    安装(资源id: string, 版本?: string): Promise<资源安装结果>
+    删除站点(站点id: string): Promise<资源汇聚概览>
+    删除资源(资源id: string): Promise<资源汇聚概览>
   }
   专家个性: {
     列表(): Promise<专家个性信息[]>
@@ -3373,6 +3747,8 @@ export interface 小M接口 {
     MCP日志(回调: (数据: { 时间: number; 服务器: string; 事件: string }) => void): () => void
     /** 从设置窗口请求主窗口切到指定会话 */
     打开会话(回调: (数据: { 会话id: string }) => void): () => void
+    /** 市场条目安装进度：下载、解压、写入与失败阶段都会上报 */
+    市场安装进度(回调: (进度: 市场安装进度) => void): () => void
   }
   快速窗: {
     提交(文本: string): Promise<{ ok: boolean }>
@@ -3387,6 +3763,7 @@ export interface 小M接口 {
     拉起后端(): Promise<推理操作结果>
     关掉后端(): Promise<推理操作结果>
     服务状态(): Promise<兼容服务状态>
+    重置令牌(): Promise<兼容服务状态>
     打开服务(): Promise<推理操作结果>
     关闭服务(): Promise<推理操作结果>
     MCP状态(): Promise<MCP状态>

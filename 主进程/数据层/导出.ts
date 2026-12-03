@@ -3,7 +3,7 @@ import path from 'node:path'
 import { app, BrowserWindow } from 'electron'
 import { 列出会话 } from './会话仓库'
 import { 列出消息 } from './消息仓库'
-import { 数据目录, 数据库文件列表, 落盘全部数据库 } from './数据库'
+import { 数据目录, 导出数据库快照 } from './数据库'
 import type { 导出格式, 消息 } from '../../共享/类型'
 
 function 补零(值: number): string {
@@ -199,28 +199,24 @@ export function 自动备份目录(): string {
 /** 备份数据库、技能、进化日志与提示词到目标目录，返回备份目录 */
 export function 备份数据(目标根目录: string, 前缀 = '神识备份'): string {
   const 源 = 数据目录()
-  // WAL 模式下最新事务还在 -wal 文件里，直接复制主库会丢数据；先把每个库都落盘并截断
-  let 检查点: Array<{ busy?: number; log?: number; checkpointed?: number }>
-  try {
-    检查点 = 落盘全部数据库()
-  } catch (错误) {
-    throw new Error(`备份前无法完成 WAL 落盘：${错误 instanceof Error ? 错误.message : String(错误)}`)
-  }
-  if (检查点.some((项) => Number(项.busy ?? 0) !== 0)) {
-    throw new Error('数据库仍在被其他操作占用，请先等待生成结束或退出神识 后再备份')
-  }
-
   const 备份目录 = path.join(目标根目录, `${前缀}-${文件时间戳()}`)
   fs.mkdirSync(备份目录, { recursive: true })
 
-  const 数据库项目 = 数据库文件列表().flatMap((项) => [
-    { 源: 项.路径, 名: 项.名称 },
-    { 源: `${项.路径}-wal`, 名: `${项.名称}-wal` },
-    { 源: `${项.路径}-shm`, 名: `${项.名称}-shm` }
-  ])
+  // 数据库用 VACUUM INTO 导快照：得到的是单文件、一致的事务视图，
+  // 不再靠「检查点后复制 .db + -wal + -shm」——那套在复制过程中一旦有写入就会拿到半截数据
+  try {
+    导出数据库快照(备份目录)
+  } catch (错误) {
+    // 快照没导全就不要留下半个备份目录，否则「今天已备份过」的判断会把再次备份挡掉
+    try {
+      fs.rmSync(备份目录, { recursive: true, force: true })
+    } catch {
+      // 清理失败保留原始错误
+    }
+    throw new Error(`备份数据库失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+  }
 
   const 项目: Array<{ 源: string; 名: string }> = [
-    ...数据库项目,
     { 源: path.join(源, '技能'), 名: '技能' },
     { 源: path.join(源, '技能库'), 名: '技能库' },
     { 源: path.join(源, '专家个性'), 名: '专家个性' },

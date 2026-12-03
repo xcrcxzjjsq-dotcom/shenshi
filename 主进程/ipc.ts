@@ -7,16 +7,16 @@ import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, Notifi
 import mammoth from 'mammoth'
 import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
-import { 读取设置, 保存设置, 归一化设置 } from './数据层/设置仓库'
+import { 读取设置, 保存设置, 归一化设置, 默认设置, 重置推理服务令牌 } from './数据层/设置仓库'
 import { 列出定义, 保存定义, 删除定义, 列出运行, 列出悬赏, 建编排表, 列出定义版本, 回滚版本 } from './编排/仓库'
 import { 执行编排, 停止编排 } from './编排/执行'
-import { 获取可用工具定义, 取工具权限清单, 取专家工具清单 } from './工具/注册'
+import { 获取可用工具定义, 取工具权限清单, 取专家工具清单, 权限诊断 } from './工具/注册'
 import { 立即派单, 审批悬赏, 删悬赏, 自动派单开着, 切换自动派单, 启动心跳, 取修为档案 } from './编排/悬赏'
 import { 列出会话, 新建会话, 重命名会话, 删除会话, 删除多个会话, 归档会话, 设置会话标签, 搜索会话, 设置置顶, 设置会话权限, 列出项目, 新建项目, 重命名项目, 删除项目, 设置会话项目 } from './数据层/会话仓库'
 import { 列出消息, 最后用户消息, 取消息, 删除消息及之后 } from './数据层/消息仓库'
 import { 触碰会话 } from './数据层/会话仓库'
 import { 读取用量概览 } from './数据层/用量仓库'
-import { 读取模型库, 确保模型库, 保存模型配置, 保存供应商, 拉取供应商模型, 删除供应商, 设置模型启用, 删除模型配置, 移除模型配置, 设为当前模型, 测试模型配置, 新增供应商凭据, 切换供应商凭据, 删除供应商凭据 } from './数据层/模型配置仓库'
+import { 读取模型库, 确保模型库, 保存模型配置, 保存供应商, 拉取供应商模型, 删除供应商, 设置模型启用, 删除模型配置, 移除模型配置, 设为当前模型, 测试模型配置, 新增供应商凭据, 切换供应商凭据, 删除供应商凭据, 刷新供应商余额 } from './数据层/模型配置仓库'
 import {
   读取本地模型概览,
   解析本地模型选择,
@@ -39,7 +39,7 @@ import { 列出记忆, 检索记忆, 删除记忆, 记忆条数, 解释记忆召
 import { 列表提醒, 新增提醒, 完成提醒, 删除提醒 } from './数据层/提醒仓库'
 import { 任务列表, 会话任务列表, 取任务, 任务统计, 删除任务, 任务产物总览 } from './数据层/任务仓库'
 import { 取任务工作区, 设任务工作区, 取任务执行模式, 设任务执行模式, 全部任务工作区目录 } from './数据层/任务工作区'
-import { 记录工作区基线, 列出工作区文件, 读取工作区变更, 回滚工作区 } from './任务/工作区基线'
+import { 记录工作区基线, 列出工作区文件, 读取工作区变更, 回滚工作区, 回滚单个文件 } from './任务/工作区基线'
 import { 保存任务产物到工作空间 } from './任务/保存到工作空间'
 import { 任务模板清单 } from './任务/模板'
 import { 炼神列表, 领取炼神, 完成炼神 } from './数据层/炼神仓库'
@@ -62,7 +62,8 @@ import { 列文档, 添加文档, 删除文档, 清空知识库, 检索知识库
 import { 索引文件夹 } from './知识/扫描'
 import { 记住 } from './记忆/记忆引擎'
 import { 列出技能, 读取技能, 删除技能, 保存技能, 导入技能路径, 导入技能文件夹, 导入技能压缩包, 导入技能原文, 列出技能脚本, 运行技能脚本, 技能脚本风险, 回滚技能版本, 安装技能, 卸载技能, 设置技能启用 } from './技能/技能库'
-import { 搜索技能市场, 安装市场技能, 搜索插件市场, 列出外部市场, 保存外部市场, 删除外部市场, 测试外部市场 } from './市场/外部市场'
+import { 搜索技能市场, 安装市场技能, 搜索专家市场, 安装市场专家, 安装市场专家团, 搜索插件市场, 安装市场插件, 列出外部市场, 保存外部市场, 删除外部市场, 测试外部市场, 接入外部市场, 开始安装进度, 结束安装进度, 设置安装进度监听 } from './市场/外部市场'
+import { 资源汇聚概览, 开始资源采集, 取消资源采集, 保存资源爬取规则, 安装汇聚资源, 删除资源站点, 删除汇聚资源 } from './市场/资源整合'
 import { 列出本地工具, 保存本地工具, 安装本地工具, 卸载本地工具, 设置本地工具启用, 删除本地工具 } from './工具/本地工具'
 import { 列出专家个性, 保存专家个性, 设置专家个性启用, 删除专家个性, 导入专家个性路径, 导入专家个性文本 } from './专家/专家个性库'
 import { 列出专家团, 保存专家团, 删除专家团 } from './专家/专家团库'
@@ -73,6 +74,10 @@ import { 增强提示词智能 } from './模型/提示词增强'
 import { 取跟进推荐, 记录跟进反馈, 读取推荐统计 } from './交互/跟进推荐'
 import { 列出连接器, 保存连接器, 删除连接器, 测试连接器, 同步连接器, 读取连接器条目, 发送连接器邮件, 上传连接器文件, 创建连接器日历事件 } from './连接器/服务'
 import { 导入外部插件路径, 导入外部插件文本 } from './插件/导入插件'
+import { 安装本机插件, 列出本机插件, 设置本机插件启用 } from './市场/插件安装'
+import { 生成功法, 生成客卿, 生成法宝 } from './市场/内库创造'
+import { 本地化市场条目 } from './市场/市场本地化'
+import { 读取市场图标 } from './市场/市场图标'
 import { 列出技能版本 } from './数据层/技能版本仓库'
 import { 取回归用例 } from './进化/回归用例'
 import { 取进化基线 } from './数据层/进化基线仓库'
@@ -149,10 +154,11 @@ import { 检查程序更新, 安装程序更新 } from './更新/程序更新'
 import { 读取启动状态 } from './启动状态'
 import { 启动自有网关, 停止自有网关, 刷新网关状态, 网关控制请求, 网关状态 } from './自有网关/管理'
 import { 同步模型到自有网关 } from './自有网关/同步'
-import type { 应用设置, 附件内容, 发送请求, 导出格式, AI权限, 技能写入, 技能脚本, 本地工具写入, 目录通道条目, 专家个性类型, 自有网关状态, 外部市场写入, 浏览器边界 } from '../共享/类型'
+import type { 应用设置, 附件内容, 发送请求, 导出格式, AI权限, 技能写入, 技能脚本, 本地工具写入, 目录通道条目, 专家个性类型, 自有网关状态, 外部市场写入, 外部市场网址接入, 技能市场查询, 插件市场条目, 外部插件配置, 安装展示, 浏览器边界, 资源采集输入, 爬取规则配置 } from '../共享/类型'
 const 附件数量上限 = 5
 const 进程启动时间 = Date.now()
 let 桌宠窗口: BrowserWindow | null = null
+let 知识索引控制器: AbortController | null = null
 
 function 规范专家类型(值: unknown): 专家个性类型 {
   if (值 === '专家' || 值 === '个性') return 值
@@ -218,6 +224,23 @@ function 注册通道(
     if (!(额外可信?.(事件) || IPC来源可信(事件))) throw new Error('拒绝来自未知页面的请求')
     return 处理(事件, ...参数)
   })
+}
+
+// 安装进度从市场层经事件总线推到渲染层；键与市场卡一致：市场id_条目id
+设置安装进度监听((进度) => 广播全部(频道.市场安装进度, 进度))
+
+/** 统一包一层安装进度：开始、成功/失败终态都在这里收口，避免各安装入口漏报 */
+async function 带安装进度<T>(市场id: string, 条目id: string, 任务: () => Promise<T>): Promise<T> {
+  const 键 = `${市场id}_${条目id}`
+  开始安装进度(键)
+  try {
+    const 结果 = await 任务()
+    结束安装进度(true)
+    return 结果
+  } catch (错误) {
+    结束安装进度(false, 错误 instanceof Error ? 错误.message : '')
+    throw 错误
+  }
 }
 
 /** 桌面伙伴：可拖动、可点击进入聊天、显示任务状态与提示的悬浮伙伴 */
@@ -380,6 +403,7 @@ export function 注册IPC(): void {
   设置对话执行器(运行对话, 停止生成)
   // ---------- 设置 ----------
   注册通道('设置:读取', () => 读取设置())
+  注册通道('设置:默认', () => 默认设置())
   注册通道('快捷键:状态', () => 取快捷键状态())
 
   注册通道('设置:保存', async (_事件, 部分: Partial<应用设置>) => {
@@ -422,6 +446,8 @@ export function 注册IPC(): void {
     } catch {
       // 本地模型目录不可写时，读取本地模型页会给出明确报错
     }
+    // 只保存不广播会让设置抽屉、能力页继续吃旧值；所有入口写入后统一通知。
+    广播设置变更()
     return 结果
   })
 
@@ -591,6 +617,10 @@ export function 注册IPC(): void {
   注册通道('模型库:概览', () => {
     确保模型库()
     return 读取模型库()
+  })
+  注册通道('模型库:刷新余额', () => {
+    确保模型库()
+    return 刷新供应商余额()
   })
   注册通道('模型库:保存', (_事件, 输入) => {
     if (!输入 || typeof 输入 !== 'object') throw new Error('模型配置参数不合法')
@@ -765,6 +795,9 @@ export function 注册IPC(): void {
     保存任务产物到工作空间(String(会话id || ''), String(目录 || ''))
   )
   注册通道('任务:回滚工作区', (_事件, 会话id: string) => 回滚工作区(String(会话id || '')))
+  注册通道('任务:回滚工作区文件', (_事件, 会话id: string, 相对路径: string) =>
+    回滚单个文件(String(会话id || ''), String(相对路径 || ''))
+  )
   注册通道('任务:详情', (_事件, id: string) => 取任务(String(id || '')))
   注册通道('任务:统计', () => 任务统计())
   注册通道('任务:模板', () => 任务模板清单)
@@ -1008,6 +1041,7 @@ export function 注册IPC(): void {
   注册通道('知识库:重建概念索引', () => 重建概念索引())
   // 文件夹索引：不传路径就弹系统选择框；传了路径直接索引（自检与批处理可用）
  注册通道('知识库:索引文件夹', async (事件, 路径?: string) => {
+    if (知识索引控制器) throw new Error('已有索引任务正在运行；请先取消再开始新的索引')
     let 目录 = String(路径 || 读取设置().知识库目录 || '').trim()
     if (!目录) {
       const 选择 = await dialog.showOpenDialog({
@@ -1018,13 +1052,24 @@ export function 注册IPC(): void {
       if (选择.canceled || !选择.filePaths.length) throw new Error('没有选择文件夹')
       目录 = 选择.filePaths[0]
     }
-    return 索引文件夹(目录, (状态) => {
-      try {
-        事件.sender.send('知识库:进度', 状态)
-      } catch {
-        // 窗口关了就不再汇报
-      }
-    })
+    const 控制器 = new AbortController()
+    知识索引控制器 = 控制器
+    try {
+      return await 索引文件夹(目录, (状态) => {
+        try {
+          事件.sender.send('知识库:进度', 状态)
+        } catch {
+          // 窗口关了就不再汇报
+        }
+      }, 控制器.signal)
+    } finally {
+      if (知识索引控制器 === 控制器) 知识索引控制器 = null
+    }
+  })
+  注册通道('知识库:取消索引', () => {
+    if (!知识索引控制器) return { 已取消: false }
+    知识索引控制器.abort()
+    return { 已取消: true }
   })
 
   // ---------- 技能 ----------
@@ -1048,15 +1093,84 @@ export function 注册IPC(): void {
     if (!输入 || typeof 输入 !== 'object') throw new Error('市场参数不合法')
     return 测试外部市场({ ...输入, 名称: String(输入.名称 || '') })
   })
-  注册通道('市场:技能搜索', (_事件, 市场id: string, 关键词: string, 分类?: string) =>
-    搜索技能市场(String(市场id || ''), String(关键词 || ''), 分类 ? String(分类) : undefined)
+  注册通道('市场:接入网址', (_事件, 输入: 外部市场网址接入) => {
+    if (!输入 || typeof 输入 !== 'object') throw new Error('市场网址参数不合法')
+    return 接入外部市场({
+      网址: String(输入.网址 || ''),
+      内容类型: 输入.内容类型,
+      名称: 输入.名称 ? String(输入.名称) : undefined,
+      令牌: 输入.令牌 ? String(输入.令牌) : undefined,
+      请求头: 输入.请求头 ? String(输入.请求头) : undefined
+    })
+  })
+  注册通道('市场:技能搜索', (_事件, 市场id: string, 关键词: string, 分类?: string, 选项?: 技能市场查询) =>
+    搜索技能市场(
+      String(市场id || ''),
+      String(关键词 || ''),
+      分类 ? String(分类) : undefined,
+      选项 && typeof 选项 === 'object' ? 选项 : undefined
+    )
   )
-  注册通道('市场:技能安装', (_事件, 市场id: string, 条目id: string) =>
-    安装市场技能(String(市场id || ''), String(条目id || ''))
+  注册通道('市场:技能安装', (_事件, 市场id: string, 条目id: string, 展示?: 安装展示) =>
+    带安装进度(String(市场id || ''), String(条目id || ''), () => 安装市场技能(String(市场id || ''), String(条目id || ''), 展示))
+  )
+  注册通道('市场:专家搜索', (_事件, 市场id: string, 关键词: string, 分类?: string) =>
+    搜索专家市场(String(市场id || ''), String(关键词 || ''), 分类 ? String(分类) : undefined)
+  )
+  注册通道('市场:专家安装', (_事件, 市场id: string, 条目id: string, 展示?: 安装展示) =>
+    带安装进度(String(市场id || ''), String(条目id || ''), () => 安装市场专家(String(市场id || ''), String(条目id || ''), 展示))
+  )
+  注册通道('市场:专家团安装', (_事件, 市场id: string, 条目id: string, 展示?: 安装展示) =>
+    带安装进度(String(市场id || ''), String(条目id || ''), () => 安装市场专家团(String(市场id || ''), String(条目id || ''), 展示))
   )
   注册通道('市场:插件搜索', (_事件, 市场id: string, 关键词: string, 筛选?: string) =>
     搜索插件市场(String(市场id || ''), String(关键词 || ''), 筛选 ? String(筛选) : undefined)
   )
+  注册通道('市场:插件安装', (_事件, 市场id: string, 条目id: string, 启用?: boolean, 条目?: 插件市场条目, 展示?: 安装展示) =>
+    带安装进度(String(市场id || ''), String(条目id || ''), () =>
+      安装市场插件(String(市场id || ''), String(条目id || ''), Boolean(启用), 条目, 展示)
+    )
+  )
+  注册通道('资源汇聚:概览', () => 资源汇聚概览())
+  注册通道('资源汇聚:开始采集', (_事件, 输入: 资源采集输入) => {
+    if (!输入 || typeof 输入 !== 'object' || !Array.isArray(输入.网址们) || 输入.网址们.some((项) => typeof 项 !== 'string')) {
+      throw new Error('采集网址列表不合法')
+    }
+    if (输入.令牌 !== undefined && (typeof 输入.令牌 !== 'string' || /[\r\n]/.test(输入.令牌) || 输入.令牌.length > 4096)) {
+      throw new Error('采集令牌不合法')
+    }
+    if (输入.请求头 !== undefined && (!输入.请求头 || typeof 输入.请求头 !== 'object' || Array.isArray(输入.请求头))) {
+      throw new Error('自定义请求头不合法')
+    }
+    const 头条目 = Object.entries(输入.请求头 || {})
+    if (头条目.length > 30 || 头条目.some(([键, 值]) => typeof 值 !== 'string' || 键.length > 100 || 值.length > 4096)) {
+      throw new Error('自定义请求头数量或内容超出限制')
+    }
+    if (输入.规则 !== undefined && (!输入.规则 || typeof 输入.规则 !== 'object' || Array.isArray(输入.规则))) {
+      throw new Error('爬取规则不合法')
+    }
+    const 允许类型 = new Set(['技能', '插件', '专家', '专家团', '连接器'])
+    if (输入.限定类型们 !== undefined && (!Array.isArray(输入.限定类型们) || !输入.限定类型们.length || 输入.限定类型们.some((项) => !允许类型.has(项)))) {
+      throw new Error('限定资源类型不合法')
+    }
+    return 开始资源采集({
+      网址们: 输入.网址们,
+      令牌: 输入.令牌,
+      请求头: Object.fromEntries(头条目) as Record<string, string>,
+      规则: 输入.规则,
+      限定类型们: 输入.限定类型们
+    })
+  })
+  注册通道('资源汇聚:取消采集', (_事件, 任务id: string) => 取消资源采集(String(任务id || '')))
+  注册通道('资源汇聚:保存规则', (_事件, 站点id: string, 规则: Partial<爬取规则配置>) => {
+    if (!规则 || typeof 规则 !== 'object' || Array.isArray(规则)) throw new Error('爬取规则不合法')
+    return 保存资源爬取规则(String(站点id || ''), 规则)
+  })
+  注册通道('资源汇聚:安装', (_事件, 资源id: string, 版本?: string) =>
+    安装汇聚资源(String(资源id || ''), 版本 === undefined ? undefined : String(版本))
+  )
+  注册通道('资源汇聚:删除站点', (_事件, 站点id: string) => 删除资源站点(String(站点id || '')))
+  注册通道('资源汇聚:删除资源', (_事件, 资源id: string) => 删除汇聚资源(String(资源id || '')))
   注册通道('技能:读取', (_事件, 文件: string) => 读取技能(文件))
   注册通道('技能:保存', (_事件, 输入: 技能写入) => {
     if (!输入 || typeof 输入 !== 'object') throw new Error('技能参数不合法')
@@ -1154,17 +1268,8 @@ export function 注册IPC(): void {
   注册通道('本地工具:启用', (_事件, id: string, 启用: boolean) =>
     设置本地工具启用(String(id || ''), Boolean(启用))
   )
-  注册通道('本地工具:删除', async (_事件, id: string) => {
-    const 确认 = await dialog.showMessageBox({
-      type: 'warning',
-      buttons: ['彻底删除', '取消'],
-      defaultId: 1,
-      cancelId: 1,
-      title: '彻底删除本地工具',
-      message: `确定彻底删除 ${String(id || '')} 吗？`,
-      detail: '会删除源清单、已安装文件和程序绑定，之后需要重新提供源才能再安装。'
-    })
-    if (确认.response !== 0) return
+  注册通道('本地工具:删除', (_事件, id: string) => {
+    // 二次确认由渲染层的统一确认框负责，主进程不再弹原生对话框
     删除本地工具(String(id || ''))
   })
 
@@ -1189,6 +1294,21 @@ export function 注册IPC(): void {
   注册通道('插件:导入文本', (_事件, 名称: string, 原文: string) =>
     导入外部插件文本(String(名称 || ''), String(原文 || ''))
   )
+  注册通道('插件:列表', () => 列出本机插件())
+  注册通道('插件:保存', (_事件, 名称: string, 配置: 外部插件配置, 启用?: boolean) => {
+    if (!配置 || typeof 配置 !== 'object' || Array.isArray(配置)) throw new Error('法宝配置不合法')
+    const 名 = String(名称 || 配置.名称 || '').trim()
+    if (!名) throw new Error('法宝名称不能为空')
+    return 安装本机插件(名, 配置, Boolean(启用))
+  })
+  注册通道('插件:启用', (_事件, 名称: string, 启用: boolean) =>
+    设置本机插件启用(String(名称 || ''), Boolean(启用))
+  )
+  注册通道('内库:生成功法', (_事件, 描述: string) => 生成功法(String(描述 || '')))
+  注册通道('内库:生成客卿', (_事件, 描述: string) => 生成客卿(String(描述 || '')))
+  注册通道('内库:生成法宝', (_事件, 描述: string) => 生成法宝(String(描述 || '')))
+  注册通道('内库:本地化', (_事件, 条目们: Parameters<typeof 本地化市场条目>[0]) => 本地化市场条目(条目们 || []))
+  注册通道('内库:图标', (_事件, 地址: string) => 读取市场图标(String(地址 || '')))
 
   // ---------- 专家与个性 ----------
   注册通道('专家个性:列表', () => 列出专家个性())
@@ -1795,7 +1915,7 @@ export function 注册IPC(): void {
   注册通道('系统:桌宠状态', (_事件, 状态: string, 提示?: string) => {
     桌宠状态值 = String(状态 || '空闲')
     桌宠提示值 = String(提示 || '')
-    if (桌宠窗口 && !桌宠窗口.isDestroyed()) 桌宠窗口.webContents.send('桌宠:刷新')
+    // 桌宠页面每 1.4s 轮询一次「桌宠:取状态」，无需再推事件
   })
   ipcMain.handle('桌宠:取状态', () => ({ 状态: 桌宠状态值, 提示: 桌宠提示值 }))
   ipcMain.on('桌宠:拖动', (_事件, dx: number, dy: number) => {
@@ -2008,9 +2128,10 @@ export function 注册IPC(): void {
   })
 
   注册通道('数据:导出全部会话', async (_事件, 格式: 导出格式 = 'md') => {
+    const 设 = 读取设置()
     const 结果 = await dialog.showSaveDialog({
       title: '导出全部对话',
-      defaultPath: path.join(app.getPath('documents'), 默认导出文件名('神识全部对话', 格式)),
+      defaultPath: path.join(设.导出目录 || app.getPath('documents'), 默认导出文件名('神识全部对话', 格式)),
       filters: [
         { name: 'Markdown', extensions: ['md'] },
         { name: 'Word 文档', extensions: ['docx'] },
@@ -2023,9 +2144,10 @@ export function 注册IPC(): void {
   })
 
   注册通道('数据:备份数据', async () => {
+    const 设 = 读取设置()
     const 结果 = await dialog.showOpenDialog({
       title: '选择备份存放位置',
-      defaultPath: app.getPath('documents'),
+      defaultPath: 设.备份目录 || app.getPath('documents'),
       properties: ['openDirectory', 'createDirectory']
     })
     if (结果.canceled || 结果.filePaths.length === 0) return { ok: false, message: '已取消备份' }
@@ -2034,9 +2156,10 @@ export function 注册IPC(): void {
   })
 
   注册通道('数据:生成诊断包', async () => {
+    const 设 = 读取设置()
     const 结果 = await dialog.showSaveDialog({
       title: '生成诊断包',
-      defaultPath: path.join(app.getPath('documents'), `神识诊断-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(new Date().getDate()).padStart(2, '0')}.zip`),
+      defaultPath: path.join(设.导出目录 || app.getPath('documents'), `神识诊断-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(new Date().getDate()).padStart(2, '0')}.zip`),
       filters: [{ name: 'ZIP 压缩包', extensions: ['zip'] }]
     })
     if (结果.canceled || !结果.filePath) return { ok: false, message: '已取消生成诊断包' }
@@ -2086,6 +2209,10 @@ export function 注册IPC(): void {
   注册通道('推理:拉起后端', () => 拉起推理后端())
   注册通道('推理:关掉后端', () => 关掉推理后端())
   注册通道('推理:服务状态', () => 读取兼容服务状态())
+  注册通道('推理:重置令牌', () => {
+    重置推理服务令牌()
+    return 读取兼容服务状态()
+  })
   注册通道('推理:打开服务', () => 打开兼容服务())
   注册通道('推理:关闭服务', () => 关闭兼容服务())
   注册通道('推理:MCP状态', () => 检查推理MCP())
@@ -2111,6 +2238,13 @@ export function 注册IPC(): void {
     保存设置({ 工具授权: 合法 })
     return 取工具权限清单(读取设置())
   })
+  注册通道('权限:诊断', (_事件, 工具: string, 会话权限?: string) =>
+    权限诊断(
+      String(工具 || ''),
+      (会话权限 === '只读' || 会话权限 === '高权限' ? 会话权限 : '标准') as '只读' | '标准' | '高权限',
+      读取设置()
+    )
+  )
 
   // ---------- MCP 主机 ----------
   注册通道('MCP:状态', () => 读取MCP状态())

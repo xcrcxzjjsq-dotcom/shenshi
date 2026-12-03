@@ -8,6 +8,16 @@ import { 分类库列表, 分类库文件 } from './分类库'
 export type 数据库连接 = import('better-sqlite3').Database
 
 let 单例: 数据库连接 | null = null
+/** 备份恢复期间置位：此时任何代码再打开数据库都会被拒绝，避免恢复过程中被重新连上 */
+let 维护中 = ''
+
+export function 进入维护模式(原因: string): void {
+  维护中 = 原因 || '维护中'
+}
+
+export function 退出维护模式(): void {
+  维护中 = ''
+}
 
 /** 统一数据根目录：安装目录\设置（可在设置页更换） */
 export function 数据目录(): string {
@@ -80,15 +90,6 @@ function 列名(连接: 数据库连接, schema: string, 表: string): string[] 
   }
 }
 
-function 行数(连接: 数据库连接, schema: string, 表: string): number {
-  try {
-    const 行 = 连接.prepare(`SELECT COUNT(*) AS n FROM ${schema}."${表}"`).get() as { n: number }
-    return Number(行?.n) || 0
-  } catch {
-    return 0
-  }
-}
-
 function 补列(
   连接: 数据库连接,
   schema: string,
@@ -101,7 +102,11 @@ function 补列(
   连接.exec(`ALTER TABLE ${schema}."${表}" ADD COLUMN ${列} ${定义}`)
 }
 
-/** 按目标列显式复制，避免旧表后续 ADD COLUMN 的列顺序和新表不一致 */
+/**
+ * 按目标列显式复制，避免旧表后续 ADD COLUMN 的列顺序和新表不一致。
+ * 用 INSERT OR REPLACE：迁移可以重入，中途被打断后下次启动只是把同一批主键再写一遍，
+ * 不会因为「先清空目标表」这个动作把已经迁移好的数据抹掉。
+ */
 function 复制表(连接: 数据库连接, 源: string, 目标: string, 表: string, 列: string[]): void {
   if (!表存在(连接, 源, 表)) return
   const 源列 = 列名(连接, 源, 表)
@@ -109,8 +114,27 @@ function 复制表(连接: 数据库连接, 源: string, 目标: string, 表: st
   if (缺列.length > 0) throw new Error(`${源}.${表} 缺少列：${缺列.join(', ')}`)
   const 列清单 = 列.map((项) => `"${项}"`).join(', ')
   连接.exec(
-    `INSERT INTO ${目标}."${表}" (${列清单}) SELECT ${列清单} FROM ${源}."${表}"`
+    `INSERT OR REPLACE INTO ${目标}."${表}" (${列清单}) SELECT ${列清单} FROM ${源}."${表}"`
   )
+}
+
+/** 删掉目标库上的全文索引触发器，避免复制过程中往旧索引里写重复 rowid 而中途失败 */
+function 删索引触发器(连接: 数据库连接, schema: string, 触发器: string[]): void {
+  for (const 名称 of 触发器) {
+    连接.exec(`DROP TRIGGER IF EXISTS ${schema}."${名称}"`)
+  }
+}
+
+/** 迁移核对：源表每一行的主键都必须在目标表里存在；返回缺失行数（0 才算成功） */
+function 核对已复制(连接: 数据库连接, 源: string, 目标: string, 表: string, 键: string): number {
+  if (!表存在(连接, 源, 表) || !表存在(连接, 目标, 表)) return 0
+  const 结果 = 连接
+    .prepare(
+      `SELECT COUNT(*) AS n FROM ${源}."${表}" s
+       WHERE NOT EXISTS (SELECT 1 FROM ${目标}."${表}" t WHERE t."${键}" = s."${键}")`
+    )
+    .get() as { n: number } | undefined
+  return Number(结果?.n) || 0
 }
 
 function 删表(连接: 数据库连接, schema: string, 表: string): void {
@@ -588,6 +612,8 @@ function 升级旧列(连接: 数据库连接): void {
   补列(连接, 'main', '消息表', 'attachments', "TEXT NOT NULL DEFAULT '[]'")
   补列(连接, 'main', '消息表', 'sources', "TEXT NOT NULL DEFAULT '[]'")
 
+  补列(连接, 'main', '记忆表', 'use_count', 'INTEGER NOT NULL DEFAULT 0')
+
   补列(连接, 'main', '智能体权限表', 'sandbox_json', "TEXT NOT NULL DEFAULT '{}'")
 
   补列(连接, 'main', '任务运行表', 'run_owner', "TEXT NOT NULL DEFAULT ''")
@@ -825,11 +851,9 @@ function 迁移对话(连接: 数据库连接): void {
   const 有消息 = 表存在(连接, 'main', '消息表')
   if (!有会话 && !有项目 && !有消息) return
 
-  const 旧会话 = 行数(连接, 'main', '会话表')
-  const 旧项目 = 行数(连接, 'main', '项目表')
-  const 旧消息 = 行数(连接, 'main', '消息表')
+  // 旧索引触发器会往「旧 rowid」写，复制阶段先摘掉，后面统一重建索引
+  删索引触发器(连接, 'duihua', ['消息检索_插入', '消息检索_删除', '消息检索_更新'])
 
-  连接.exec('DELETE FROM duihua.消息表; DELETE FROM duihua.会话表; DELETE FROM duihua.项目表;')
   if (有项目) {
     复制表(连接, 'main', 'duihua', '项目表', ['id', 'name', 'color', 'folder', 'created_at', 'updated_at'])
   }
@@ -844,16 +868,18 @@ function 迁移对话(连接: 数据库连接): void {
     ])
   }
 
-  if (
-    行数(连接, 'duihua', '会话表') !== 旧会话 ||
-    行数(连接, 'duihua', '项目表') !== 旧项目 ||
-    行数(连接, 'duihua', '消息表') !== 旧消息
-  ) {
-    throw new Error('对话库迁移校验失败，旧数据仍保留在数据/小M.db，未删除')
+  // 按主键逐表核对：源表里每一行都必须在目标库里找到，缺一行就停下并保留旧表
+  const 缺失 =
+    核对已复制(连接, 'main', 'duihua', '项目表', 'id') +
+    核对已复制(连接, 'main', 'duihua', '会话表', 'id') +
+    核对已复制(连接, 'main', 'duihua', '消息表', 'id')
+  if (缺失 > 0) {
+    throw new Error(`对话库迁移校验失败（${缺失} 行未落库），旧数据仍保留在数据/小M.db，未删除`)
   }
 
   建消息索引(连接, 'duihua', true)
 
+  // 只有核对通过才删旧表；删到一半被打断时，剩下的旧表会在下次启动重新复制（幂等），不会丢数据
   for (const 表 of ['消息检索', '消息表', '会话表', '项目表']) {
     删表(连接, 'main', 表)
   }
@@ -861,13 +887,13 @@ function 迁移对话(连接: 数据库连接): void {
 
 function 迁移记忆(连接: 数据库连接): void {
   if (!表存在(连接, 'main', '记忆表')) return
-  const 旧数 = 行数(连接, 'main', '记忆表')
-  连接.exec('DELETE FROM jiyi.记忆表')
+  删索引触发器(连接, 'jiyi', ['记忆检索_插入', '记忆检索_删除', '记忆检索_更新'])
   复制表(连接, 'main', 'jiyi', '记忆表', [
     'id', 'content', 'category', 'tags', 'importance', 'created_at', 'updated_at', 'use_count'
   ])
-  if (行数(连接, 'jiyi', '记忆表') !== 旧数) {
-    throw new Error('记忆库迁移校验失败，旧数据仍保留在数据/小M.db，未删除')
+  const 缺失 = 核对已复制(连接, 'main', 'jiyi', '记忆表', 'id')
+  if (缺失 > 0) {
+    throw new Error(`记忆库迁移校验失败（${缺失} 行未落库），旧数据仍保留在数据/小M.db，未删除`)
   }
   建记忆索引(连接, 'jiyi', true)
   删表(连接, 'main', '记忆检索')
@@ -878,15 +904,15 @@ function 迁移设置(连接: 数据库连接): void {
   const 有设置 = 表存在(连接, 'main', '设置表')
   const 有元数据 = 表存在(连接, 'main', '运行元数据表')
   if (!有设置 && !有元数据) return
-  const 旧设置 = 行数(连接, 'main', '设置表')
-  const 旧元数据 = 行数(连接, 'main', '运行元数据表')
 
-  连接.exec('DELETE FROM shezhi.设置表; DELETE FROM shezhi.运行元数据表;')
   if (有设置) 复制表(连接, 'main', 'shezhi', '设置表', ['key', 'value'])
   if (有元数据) 复制表(连接, 'main', 'shezhi', '运行元数据表', ['key', 'value'])
 
-  if (行数(连接, 'shezhi', '设置表') !== 旧设置 || 行数(连接, 'shezhi', '运行元数据表') !== 旧元数据) {
-    throw new Error('设置库迁移校验失败，旧数据仍保留在数据/小M.db，未删除')
+  const 缺失 =
+    核对已复制(连接, 'main', 'shezhi', '设置表', 'key') +
+    核对已复制(连接, 'main', 'shezhi', '运行元数据表', 'key')
+  if (缺失 > 0) {
+    throw new Error(`设置库迁移校验失败（${缺失} 行未落库），旧数据仍保留在数据/小M.db，未删除`)
   }
 
   删表(连接, 'main', '设置表')
@@ -1020,6 +1046,7 @@ export function 初始化数据库(): 数据库连接 {
 
 /** 获取数据库连接（未初始化则自动初始化） */
 export function 获取数据库(): 数据库连接 {
+  if (维护中) throw new Error(`神识正在${维护中}，数据库暂时不可用，请稍后重启`)
   if (!单例) return 初始化数据库()
   return 单例
 }
@@ -1049,6 +1076,33 @@ export function 落盘全部数据库(): Array<{ busy?: number; log?: number; ch
         checkpointed?: number
       }>)
     )
+  }
+  return 结果
+}
+
+/**
+ * 把主库与四个分类库各导出一份一致快照到目标目录（VACUUM INTO）。
+ * 比直接复制 .db + -wal + -shm 可靠：不需要先检查点，也不会把半截事务拷进备份。
+ */
+export function 导出数据库快照(目标目录: string): Array<{ 名称: string; 路径: string }> {
+  const 连接 = 获取数据库()
+  fs.mkdirSync(目标目录, { recursive: true })
+  const 结果: Array<{ 名称: string; 路径: string }> = []
+  for (const 项 of 数据库文件列表()) {
+    const 目标 = path.join(目标目录, 项.名称)
+    try {
+      fs.rmSync(目标, { force: true })
+    } catch {
+      // 残留快照文件删不掉时由 VACUUM 直接覆盖报错，交给下面统一处理
+    }
+    try {
+      连接.exec(`VACUUM ${项.别名} INTO '${转义路径(目标)}'`)
+    } catch (错误) {
+      throw new Error(
+        `备份 ${项.名称} 失败：${错误 instanceof Error ? 错误.message : String(错误)}。请等生成结束或重启神识后再试`
+      )
+    }
+    结果.push({ 名称: 项.名称, 路径: 目标 })
   }
   return 结果
 }

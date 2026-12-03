@@ -65,9 +65,20 @@ export async function 派生子智能体工具(参数: Record<string, unknown>, 
 
   const 并行 = 取数字(参数, 'parallel', 3)
   const 可写 = 取布尔(参数, 'write', false)
+  // 子智能体没有人可以点确认；可写模式等于自动批准写盘。
+  // 因此它必须由「高权限」会话显式开启，不能靠标准会话的一个参数自行提权。
+  if (可写 && (ctx.权限 ?? '标准') !== '高权限') {
+    return {
+      ok: false,
+      content: '⛔ 派生子智能体的 write=true 需要「高权限」会话：子智能体运行时无人确认，写入会被自动批准。请先把本会话切到高权限，或改用 write=false 只读调研。'
+    }
+  }
   const 父runId = String(ctx.runId || `派生-${Date.now()}`)
 
   const 执行器 = async (节点: 智能体子任务, 上下文: { runId: string; 工作区: string; 隔离: boolean; 信号: AbortSignal }) => {
+    // 子智能体运行时没有人可以点确认，写盘只能自动放行。
+     // 因此影子会话固定用「标准」权限：只放开工作目录写入；
+    // 安装目录与自我改造源码目录都要求「高权限」，子智能体一律拿不到，避免一次派生换到程序目录持久化。
     const 会话 = 创建影子会话(`${父runId}:${节点.id}`.slice(0, 60), 可写 ? '标准' : '只读')
     try {
       const { 运行对话 } = await import('../模型/代理循环')

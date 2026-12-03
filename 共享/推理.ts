@@ -137,6 +137,8 @@ export interface 兼容服务状态 {
   端口: number
   地址: string
   需要令牌: boolean
+  /** 兼容接口当前使用的访问令牌；只在本机设置页展示，用于外部程序接入 */
+  令牌: string
   接口: string[]
   错误: string
   统计: 并发统计

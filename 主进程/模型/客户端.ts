@@ -1,6 +1,8 @@
 import type { 应用设置, 供应商模型, 工具调用请求, 连接测试结果, 模型列表结果 } from '../../共享/类型'
 import { 记录模型用量, 接口名 } from '../数据层/用量仓库'
 import { 估算输入token, 估算文本token } from './token估算'
+import { 开始活跃请求 } from './实时负载'
+import { 记录响应额度 } from './额度快照'
 import { 本地流式生成, 本地一次生成 } from '../本地模型/运行时'
 import { 网关鉴权头, 网关状态, 启动自有网关 } from '../自有网关/管理'
 import { 同步模型到自有网关 } from '../自有网关/同步'
@@ -458,13 +460,42 @@ interface 流片段 {
 }
 
 /** 流式对话：逐段产出正文 / 思考 / 工具调用 */
+/**
+ * 空闲超时：每次收到新数据就重新计时，只有连续「空闲毫秒」没有任何产出才中止。
+ * 这样长回答（长代码、长文档）不会被整轮硬超时误杀，而真正挂死的服务也能被及时掐断。
+ */
+function 创建空闲超时(空闲毫秒: number): { signal: AbortSignal; 触摸: () => void; 已超时: () => boolean; 释放: () => void } {
+  const 控制器 = new AbortController()
+  let 计时: ReturnType<typeof setTimeout> | null = null
+  let 超时 = false
+  const 重置 = (): void => {
+    if (超时) return
+    if (计时) clearTimeout(计时)
+    计时 = setTimeout(() => {
+      超时 = true
+      控制器.abort()
+    }, 空闲毫秒)
+    计时.unref?.()
+  }
+  重置()
+  return {
+    signal: 控制器.signal,
+    触摸: 重置,
+    已超时: () => 超时,
+    释放: () => {
+      if (计时) clearTimeout(计时)
+      计时 = null
+    }
+  }
+}
+
 export async function* 流式对话(
   设置: 应用设置,
   消息: 消息负载[],
   工具: unknown[],
   信号?: AbortSignal,
   会话id?: string,
-  选项: { 记录用量?: boolean; 直连?: boolean; 技能?: string } = {}
+  选项: { 记录用量?: boolean; 直连?: boolean; 技能?: string; 空闲超时毫秒?: number } = {}
 ): AsyncGenerator<补全事件> {
   if (设置.当前模型运行器 === '内置GGUF' && 设置.当前本地模型路径) {
     const 开始时间 = Date.now()
@@ -516,10 +547,13 @@ export async function* 流式对话(
   let 输出文本 = ''
   let 实际服务商 = 目标.经网关 ? `自有网关 / ${接口名(设置.baseUrl)}` : 接口名(设置.baseUrl)
   let 上次用量播报 = 0
+  // 模型库用这个计数显示“本机正在跑多少个请求”，请求结束（含失败）必须释放
+  const 结束活跃 = 开始活跃请求(设置.baseUrl, 设置.model)
 
-  // 用户点「停止」的 signal + 硬超时：服务端挂住时不会让界面永远停在「生成中」
-  const 超时信号 = AbortSignal.timeout(240000)
-  const 合并信号 = 信号 ? AbortSignal.any([信号, 超时信号]) : 超时信号
+  // 用户点「停止」的 signal + 空闲超时：服务端挂住时不会让界面永远停在「生成中」，
+  // 但只要有数据在流就一直继续，不再整轮固定 4 分钟硬砍
+  const 空闲 = 创建空闲超时(Math.max(15_000, 选项.空闲超时毫秒 ?? 90_000))
+  const 合并信号 = 信号 ? AbortSignal.any([信号, 空闲.signal]) : 空闲.signal
 
   const 请求体: Record<string, unknown> = {
     model: 目标.模型,
@@ -538,6 +572,8 @@ export async function* 流式对话(
   try {
     for (let 尝试 = 1; ; 尝试 += 1) {
       if (信号?.aborted) throw new Error('已停止生成')
+      // 重试间隔也算空闲等待，但重试本身要给它一个新的计时窗口
+      空闲.触摸()
       let 响应: Response
       try {
         响应 = await fetch(地址, {
@@ -552,10 +588,12 @@ export async function* 流式对话(
       } catch (错误) {
         if (信号?.aborted) throw new Error('已停止生成')
         const 文本 = 错误 instanceof Error ? 错误.message : String(错误)
-        if (超时信号.aborted) throw new 模型请求错误('模型服务 240 秒未完成响应，本轮已中断。', 0, true)
+        if (空闲.已超时()) throw new 模型请求错误('模型服务 90 秒内没有返回任何响应，本轮已中断。', 0, true)
         if (/abort/i.test(文本)) throw new Error('已停止生成')
         throw new 模型请求错误(`连接模型服务失败：${文本}`, 0, true)
       }
+      // 收到响应头就开始算「有产出」，之后的每个数据块再刷新一次空闲计时
+      空闲.触摸()
 
       if (!响应.ok) {
         let 错误文本 = ''
@@ -585,6 +623,7 @@ export async function* 流式对话(
         }
         throw new 模型请求错误(错误文本, 响应.status, 可重试)
       }
+      if (!目标.经网关) 记录响应额度(设置.baseUrl, 设置.model, 响应.headers)
       if (!响应.body) throw new 模型请求错误('模型接口没有返回流式内容', 响应.status, true)
       const 网关头 = 响应.headers.get('x-xiaom-upstream')
       if (网关头) {
@@ -697,6 +736,7 @@ export async function* 流式对话(
           if (信号?.aborted) throw new Error('已停止生成')
           const { done, value } = await 读取器.read()
           if (done) break
+          空闲.触摸()
           缓冲 += 解码器.decode(value, { stream: true })
 
           // 按行切分，保留最后一段不完整内容
@@ -715,7 +755,7 @@ export async function* 流式对话(
         }
       } catch (错误) {
         if (信号?.aborted) throw new Error('已停止生成')
-        if (超时信号.aborted) throw new 模型请求错误('模型响应超过 240 秒，本轮已中断。', 0, true)
+        if (空闲.已超时()) throw new 模型请求错误('模型服务 90 秒内没有返回任何数据，本轮已中断。', 0, true)
         throw 错误
       } finally {
         if (信号?.aborted) {
@@ -764,9 +804,11 @@ export async function* 流式对话(
     }
     throw 错误
   } finally {
+    空闲.释放()
     const 输出token = 收到用量?.completionTokens || Math.max(0, 估算文本token(输出文本))
     const 输入token = 收到用量?.promptTokens || 输入估算
     const 总token = 收到用量?.totalTokens || 输入token + 输出token
+    结束活跃()
     if (选项.记录用量 !== false) {
       记录模型用量({
         conversationId: 会话id,
@@ -845,6 +887,7 @@ export async function 一次性对话(
   let 错误记录 = ''
   let 输出 = ''
   let 收到用量: { promptTokens: number; completionTokens: number; totalTokens: number } | null = null
+  const 结束活跃 = 开始活跃请求(设置.baseUrl, 设置.model)
 
   try {
     const 响应 = await fetch(地址, {
@@ -859,6 +902,7 @@ export async function 一次性对话(
       const 错误文本 = await 读取错误(响应)
       throw new 模型请求错误(错误文本, 响应.status, !额度耗尽(错误文本) && 可重试状态(响应.status))
     }
+    if (!目标.经网关) 记录响应额度(设置.baseUrl, 设置.model, 响应.headers)
 
     const 数据 = (await 响应.json()) as {
       choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> }; finish_reason?: string }>
@@ -886,6 +930,7 @@ export async function 一次性对话(
   } finally {
     const 输出token = 收到用量?.completionTokens || Math.max(0, 估算文本token(输出))
     const 输入token = 收到用量?.promptTokens || 输入估算
+    结束活跃()
     if (选项.记录用量 !== false) {
       记录模型用量({
         model: 设置.model || '未命名模型',

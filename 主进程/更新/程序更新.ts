@@ -3,41 +3,14 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { app } from 'electron'
+import { 校验更新签名, 更新签名公钥, 更新签名文本, 校验签名字符串 } from '../../共享/更新签名'
+import type { 程序清单签名字段 } from '../../共享/更新签名'
 import type { 应用设置, 更新检查结果 } from '../../共享/类型'
 
-interface 程序清单 {
-  version?: string
-  notes?: string
-  installer?: string
-  sha256?: string
-  size?: number
+export { 校验更新签名, 更新签名公钥, 更新签名文本, 校验签名字符串 }
+
+interface 程序清单 extends 程序清单签名字段 {
   signature?: string
-}
-
-/** 更新清单独立验签公钥（Ed25519 SPKI DER，Base64）。私钥不随安装包分发。 */
-const 更新签名公钥 = 'MCowBQYDK2VwAyEAIJaCxjmsB8jhtUBTVbn5/WbrV45O9hD+t9M3e00US10='
-
-/** 清单签名覆盖的固定字段；签名端必须使用完全相同的序列化。 */
-export function 更新签名文本(清单: Pick<程序清单, 'version' | 'installer' | 'sha256' | 'size' | 'notes'>): string {
-  return JSON.stringify({
-    version: String(清单.version ?? '').trim(),
-    installer: String(清单.installer ?? '').trim(),
-    sha256: String(清单.sha256 ?? '').trim().toLowerCase(),
-    size: Number(清单.size ?? 0),
-    notes: String(清单.notes ?? '')
-  })
-}
-
-/** 验证更新清单是否由持有私钥的发布者签名；公钥参数仅供测试使用。 */
-export function 校验更新签名(清单: 程序清单, 公钥Base64 = 更新签名公钥): boolean {
-  const 签名 = String(清单.signature ?? '').trim()
-  if (!签名) return false
-  try {
-    const 公钥 = crypto.createPublicKey({ key: Buffer.from(公钥Base64, 'base64'), format: 'der', type: 'spki' })
-    return crypto.verify(null, Buffer.from(更新签名文本(清单)), 公钥, Buffer.from(签名, 'base64'))
-  } catch {
-    return false
-  }
 }
 
 function 版本数组(版本: string): number[] | null {

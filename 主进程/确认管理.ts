@@ -12,32 +12,46 @@ interface 待确认项 {
 const 待确认 = new Map<string, 待确认项>()
 
 /**
- * 「本会话都允许」的记忆：按 类别（当前是工具名）记住，进程重启即失效。
- * 只记用户明确点过「本会话都允许」的类别，不做任何推断式放行。
+ * 「本会话都允许」的记忆：按「会话 id + 类别签名」记住，进程重启即失效。
+ * 类别来自调用方给出的细粒度签名（工具 + 路径根 / 命令哈希 / 桌面动作），
+ * 不再是裸工具名，也不跨会话生效。
  */
 const 本会话允许 = new Set<string>()
-/** 类别被自动放行了多少次，便于测试与说明 */
+/** 放行键被自动放行了多少次，便于测试与说明 */
 const 自动放行次数 = new Map<string, number>()
 
+function 放行键(会话id: string, 类别: string): string {
+  return `${会话id}${'\u0000'}${类别}`
+}
+
 export function 清除本会话允许(类别?: string): void {
-  if (类别) 本会话允许.delete(类别)
-  else 本会话允许.clear()
+  if (!类别) {
+    本会话允许.clear()
+    return
+  }
+  for (const 键 of [...本会话允许]) {
+    if (键.endsWith(`${'\u0000'}${类别}`)) 本会话允许.delete(键)
+  }
 }
 
 export function 本会话允许快照(): { 类别: string[]; 自动放行: Record<string, number> } {
-  return { 类别: [...本会话允许], 自动放行: Object.fromEntries(自动放行次数) }
+  return {
+    类别: [...本会话允许].map((键) => 键.split('\u0000').slice(1).join('\u0000')),
+    自动放行: Object.fromEntries(自动放行次数)
+  }
 }
 
 /**
  * 向界面发起高风险操作二次确认。
  * 窗口不存在（已关闭 / 渲染进程崩溃）时立即按「拒绝」处理，避免工具调用静默挂满 5 分钟。
- * 用户此前对本会话同类操作点过「都允许」，这里直接放行，但会计数，便于事后解释。
+ * 用户此前在同一会话对同一签名点过「都允许」，这里直接放行，但会计数，便于事后解释。
  */
 export function 请求确认(请求: Omit<确认请求, 'id'>): Promise<boolean> {
   const 类别 = String(请求.类别 || '')
   const 会话id = String(请求.会话id || '')
-  if (类别 && 本会话允许.has(类别)) {
-    自动放行次数.set(类别, (自动放行次数.get(类别) ?? 0) + 1)
+  const 键 = 类别 ? 放行键(会话id, 类别) : ''
+  if (键 && 本会话允许.has(键)) {
+    自动放行次数.set(键, (自动放行次数.get(键) ?? 0) + 1)
     return Promise.resolve(true)
   }
 
@@ -70,7 +84,7 @@ export function 请求确认(请求: Omit<确认请求, 'id'>): Promise<boolean>
 export function 回复确认(id: string, 同意: boolean, 范围: '一次' | '本会话' = '一次'): void {
   const 项 = 待确认.get(id)
   if (!项) return
-  if (同意 && 范围 === '本会话' && 项.类别) 本会话允许.add(项.类别)
+  if (同意 && 范围 === '本会话' && 项.类别) 本会话允许.add(放行键(项.会话id, 项.类别))
   项.收尾(同意)
 }
 

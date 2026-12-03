@@ -1079,12 +1079,16 @@ export async function 运行对话(
           const 工具中止 = new AbortController()
           // 只读工具也应落权限账本：自动放行/显式拒绝在预检阶段记，原先只读分支完全没走权限门。
           if (权限门.预检().decision !== 'ask') 权限门.落实预检()
+          const 跟随停止 = (): void => 工具中止.abort()
+          if (控制器.signal.aborted) 工具中止.abort()
+          else 控制器.signal.addEventListener('abort', 跟随停止, { once: true })
           const 结果 = await 限时工具执行(
             执行工具(调用.name, 调用.arguments, { ...调用上下文, signal: 工具中止.signal }),
             调用.name === 'run_command' || 调用.name === 'coding_run' ? 10 * 60 * 1000 : 5 * 60 * 1000,
             调用.name,
             工具中止
           )
+          控制器.signal.removeEventListener('abort', 跟随停止)
           权限门.收尾()
           记事件('tool_result', {
             step: 步,
@@ -1191,12 +1195,18 @@ export async function 运行对话(
         // 自动放行/默认拒绝在预检阶段落账；按需策略等工具真正弹确认时再落账
         if (权限门.预检().decision !== 'ask') 权限门.落实预检()
         const 工具中止 = new AbortController()
+        // 用户点停止时必须真的中断正在跑的工具（命令会按 signal 杀掉整棵进程树），
+        // 旧版只等限时守卫自然超时，最长要再等 5~10 分钟
+        const 跟随停止 = (): void => 工具中止.abort()
+        if (控制器.signal.aborted) 工具中止.abort()
+        else 控制器.signal.addEventListener('abort', 跟随停止, { once: true })
         const 结果 = await 限时工具执行(
           执行工具(调用.name, 调用.arguments, { ...调用上下文, signal: 工具中止.signal }),
           调用.name === 'run_command' || 调用.name === 'coding_run' ? 10 * 60 * 1000 : 5 * 60 * 1000,
           调用.name,
           工具中止
         )
+        控制器.signal.removeEventListener('abort', 跟随停止)
         // 工具没有请求确认（例如新建文件）也要补一条授权，不能出现执行了但权限表空白
         权限门.收尾()
         // 命令结束后把沙箱类型、退出码、超时/强杀补写到同一条授权记录

@@ -1,8 +1,9 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { 获取数据库, 默认工作目录, 数据目录 } from './数据库'
-import { 读取密钥, 保存密钥, 解密密钥材料, 密钥键 } from './密钥仓库'
+import { 读取密钥, 保存密钥, 解密密钥材料, 删除密钥, 密钥键 } from './密钥仓库'
 import type { 应用设置, 搜索提供方, AI权限, AI操作询问级别, 工具权限开关, 模型运行器, 开放爪设置, 开放爪文件夹权限, 外部市场配置 } from '../../共享/类型'
 import { 默认工具权限, 默认开放爪设置 } from '../../共享/类型'
 
@@ -62,7 +63,7 @@ export function 默认设置(): 应用设置 {
       主窗口: 'Ctrl+Alt+Space',
       语音输入: 'Ctrl+Alt+Shift+V',
       打开设置: 'Ctrl+Alt+;',
-      快速提问: ''
+      快速提问: 'Ctrl+Alt+Q'
     },
     工具权限: { ...默认工具权限 },
     当前模型配置id: '',
@@ -433,7 +434,7 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
       主窗口: String(合并.快捷键?.主窗口 || 默认.快捷键.主窗口).trim().slice(0, 80) || 默认.快捷键.主窗口,
       语音输入: String(合并.快捷键?.语音输入 || 默认.快捷键.语音输入).trim().slice(0, 80) || 默认.快捷键.语音输入,
       打开设置: String(合并.快捷键?.打开设置 || 默认.快捷键.打开设置).trim().slice(0, 80) || 默认.快捷键.打开设置,
-      快速提问: String(合并.快捷键?.快速提问 ?? '').trim().slice(0, 80)
+      快速提问: String(合并.快捷键?.快速提问 || 默认.快捷键.快速提问).trim().slice(0, 80)
     },
     工具权限: 合法工具权限(合并.工具权限),
     工具授权: 合法工具授权(合并.工具授权),
@@ -478,7 +479,8 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     推理排队上限: 数字(合并.推理排队上限, 默认.推理排队上限, 0, 64),
     对话并发上限: 数字(合并.对话并发上限, 默认.对话并发上限, 1, 8),
     对话排队上限: 数字(合并.对话排队上限, 默认.对话排队上限, 0, 64),
-    推理MCP配置: String(合并.推理MCP配置 ?? 默认.推理MCP配置).slice(0, 8000),
+    // MCP 配置里有环境变量和请求头，几个插件就可能超过 8KB；截断会让 JSON 直接失效
+    推理MCP配置: String(合并.推理MCP配置 ?? 默认.推理MCP配置).slice(0, 200000),
     外部市场配置: String(合并.外部市场配置 ?? 默认.外部市场配置).slice(0, 262144),
     推理MCP启用: 布尔(合并.推理MCP启用, 默认.推理MCP启用),
     推理CDP端口: 数字(合并.推理CDP端口, 默认.推理CDP端口, 1024, 65535),
@@ -570,7 +572,15 @@ function 备份损坏设置(原文: string): void {
   }
 }
 
+/**
+ * 读取设置。对外统一保证兼容服务令牌已存在：
+ * 令牌缺失时当场生成并落库，所以设置页与接口鉴权看到的永远是同一枚可用令牌。
+ */
 export function 读取设置(): 应用设置 {
+  return 确保推理服务令牌(读取设置原始())
+}
+
+function 读取设置原始(): 应用设置 {
   const 行 = 获取数据库().prepare('SELECT value FROM 设置表 WHERE key = ?').get(设置键) as
     | { value: string }
     | undefined
@@ -652,12 +662,21 @@ export function 读取设置(): 应用设置 {
   return 结果
 }
 
-/** 设置 JSON 只放普通配置；密钥统一写入 API Key 库，且不保留旧字段 */
+/**
+ * 设置 JSON 只放普通配置；密钥统一写入 API Key 库，且不保留旧字段。
+ * 只有非空值才写密钥：设置里读到的空串可能来自解密失败，不能当成「用户要清空」。
+ * 显式清空由 保存设置 里拿到调用方传入的空值来完成，见下方。
+ */
 function 写入设置(设置: 应用设置): void {
-  保存密钥(密钥键.模型, 设置.apiKey)
-  保存密钥(密钥键.搜索, 设置.searchApiKey)
-  保存密钥(密钥键.图像, 设置.图像ApiKey)
-  保存密钥(密钥键.视频, 设置.视频ApiKey)
+  for (const [键, 值] of [
+    [密钥键.模型, 设置.apiKey],
+    [密钥键.搜索, 设置.searchApiKey],
+    [密钥键.图像, 设置.图像ApiKey],
+    [密钥键.视频, 设置.视频ApiKey]
+  ] as Array<[string, string | undefined]>) {
+    const 文本 = String(值 ?? '').trim()
+    if (文本) 保存密钥(键, 文本)
+  }
 
   const 存储: 存储结构 = { ...设置, apiKey: '', searchApiKey: '', 图像ApiKey: '', 视频ApiKey: '' }
   delete 存储.apiKey密文
@@ -672,10 +691,39 @@ function 写入设置(设置: 应用设置): void {
     .run(设置键, JSON.stringify(存储))
 }
 
+/**
+ * 保存设置。
+ * 密钥的删除必须来自调用方显式传入空值（用户在设置页清空），
+ * 不能因为解密失败读回空串就顺手删掉——那会永久丢掉有效密文。
+ */
 export function 保存设置(部分: Partial<应用设置>): 应用设置 {
   const 合并 = 归一化设置({ ...读取设置(), ...部分 })
+  for (const [键, 字段] of [
+    [密钥键.模型, 'apiKey'],
+    [密钥键.搜索, 'searchApiKey'],
+    [密钥键.图像, '图像ApiKey'],
+    [密钥键.视频, '视频ApiKey']
+  ] as Array<[string, keyof 应用设置]>) {
+    if (字段 in 部分 && !String(部分[字段] ?? '').trim()) 删除密钥(键)
+  }
   写入设置(合并)
   return 合并
+}
+
+/** 兼容服务令牌：缺失时生成并落库，保证兼容接口永远有鉴权 */
+export function 确保推理服务令牌(设置: 应用设置): 应用设置 {
+  if (String(设置.推理服务令牌 || '').trim()) return 设置
+  const 新令牌 = crypto.randomBytes(24).toString('hex')
+  const 合并 = { ...设置, 推理服务令牌: 新令牌 }
+  写入设置(合并)
+  return 合并
+}
+
+/** 用户在设置页主动更换令牌；旧令牌立即失效 */
+export function 重置推理服务令牌(): string {
+  const 新令牌 = crypto.randomBytes(24).toString('hex')
+  写入设置({ ...读取设置(), 推理服务令牌: 新令牌 })
+  return 新令牌
 }
 
 export function 读取元数据(key: string): string | null {

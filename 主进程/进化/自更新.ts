@@ -9,6 +9,7 @@ import { 备份当前状态 } from './进化引擎'
 import { 新增进化记录 } from '../数据层/进化仓库'
 import { 广播, 频道 } from '../事件总线'
 import { 尝试解析JSON } from '../解析'
+import { 校验自更新签名 } from '../../共享/更新签名'
 import type { 更新检查结果, 操作结果, 进化事件 } from '../../共享/类型'
 
 const 默认版本 = '1.0.0'
@@ -19,7 +20,15 @@ interface 更新清单 {
   notes?: string
   promptPatch?: string
   skills?: Array<{ name?: string; description?: string; tags?: string; content?: string }>
+  /** Ed25519 签名（Base64），覆盖 自更新签名文本 的全部字段 */
+  signature?: string
 }
+
+/**
+ * 自我更新清单的形状。
+ * 签名覆盖 version、notes、promptPatch 与 skills 全部字段（见 共享/更新签名.ts）。
+ */
+
 
 /**
  * 自我更新会改写系统提示词和技能库，因此清单必须来自可信通道：
@@ -116,6 +125,16 @@ async function 拉取清单(): Promise<更新清单> {
     if (String(技能?.content ?? '').length > 100000) {
       throw new Error(`更新技能「${String(技能?.name ?? '').slice(0, 40) || '未命名'}」超过 100KB 上限`)
     }
+  }
+  const 签名通过 = 校验自更新签名({ ...清单, version: 版本 })
+  if (!签名通过) {
+    if (process.env.XIAOM_ALLOW_UNSIGNED_SELF_UPDATE !== '1') {
+      throw new Error(
+        '更新清单缺少有效的签名，已拒绝应用。自我更新会改写系统提示词与技能库，必须由发布者私钥签名；' +
+          '如只是本机调试，可临时设置环境变量 XIAOM_ALLOW_UNSIGNED_SELF_UPDATE=1。'
+      )
+    }
+    console.warn('[自更新] 已按 XIAOM_ALLOW_UNSIGNED_SELF_UPDATE=1 放行未签名清单，仅限本机调试')
   }
   return { ...清单, version: 版本 }
 }
