@@ -405,7 +405,7 @@ a:focus-visible,
 .x-消息[data-角色='user'] .x-气泡 {
   background: var(--x-字);
   border-color: var(--x-字);
-  color: #fff;
+  color: var(--x-白-01);
 }
 
 :root[data-主题='深色'] .x-消息[data-角色='user'] .x-气泡 {
@@ -429,8 +429,7 @@ a:focus-visible,
 
 @keyframes x-呼吸 {
   0%, 100% { opacity: 0.35; }
-  50% { opacity: 1; }
-}
+  50% { opacity: 1; }}
 
 .x-空态 {
   margin: auto;
@@ -783,7 +782,7 @@ a:focus-visible,
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--x-白-01);
   transition: transform 0.16s ease;
 }
 
@@ -834,12 +833,12 @@ a:focus-visible,
 .x-按钮[data-主='是'] {
   background: var(--x-主);
   border-color: var(--x-主);
-  color: #fff;
+  color: var(--x-白-01);
 }
 
 .x-按钮[data-主='是']:hover {
-  background: #174f46;
-  border-color: #174f46;
+  background: var(--x-青-01);
+  border-color: var(--x-青-01);
   opacity: 1;
 }
 
@@ -849,7 +848,7 @@ a:focus-visible,
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(24, 26, 24, 0.28);
+  background: var(--x-墨-01);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -860,7 +859,7 @@ a:focus-visible,
   height: calc(100vh - 48px);
   background: var(--x-面);
   border-radius: 16px;
-  box-shadow: 0 24px 60px rgba(20, 24, 20, 0.22);
+  box-shadow: 0 24px 60px var(--x-墨-02);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -969,7 +968,7 @@ a:focus-visible,
   background: var(--x-面);
   border: 1px solid var(--x-线);
   border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(20, 24, 20, 0.06);
+  box-shadow: 0 1px 2px var(--x-墨-03);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -981,7 +980,7 @@ a:focus-visible,
 
 .x-节点[data-选='是'] {
   border-color: var(--x-主);
-  box-shadow: 0 0 0 2px rgba(49, 87, 255, 0.12);
+  box-shadow: 0 0 0 2px var(--x-蓝-01);
 }
 
 .x-节点:active {
@@ -1004,7 +1003,7 @@ a:focus-visible,
 
 .x-节点型 {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 11px;
   padding: 1px 6px;
   border-radius: 6px;
   background: var(--x-块);
@@ -1012,7 +1011,7 @@ a:focus-visible,
 }
 
 .x-节点型[data-型='工具'] {
-  background: rgba(49, 87, 255, 0.08);
+  background: var(--x-蓝-02);
   color: var(--x-主);
 }
 
@@ -1020,7 +1019,7 @@ a:focus-visible,
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--x-次);
 }
 
@@ -1291,13 +1290,42 @@ a:focus-visible,
   overflow: auto;
 }
 
+/* 工具输出面板：标题行放复制/引用/展开全文，正文仍走代码块滚动 */
+.x-工具体头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.x-工具作 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.x-工具作 button {
+  padding: 1px 7px;
+  border: 1px solid var(--x-玻璃线);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.x-工具作 button:hover {
+  border-color: var(--x-主);
+  color: var(--x-主);
+}
+
 .x-审批 {
   width: min(760px, calc(100% - 96px));
   margin: 0 auto 10px;
   padding: 12px;
-  border: 1px solid #e2c08a;
+  border: 1px solid var(--x-橙-01);
   border-radius: 12px;
-  background: #fffbf2;
+  background: var(--x-白-02);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1312,8 +1340,8 @@ a:focus-visible,
 .x-审批标 {
   padding: 2px 7px;
   border-radius: 6px;
-  background: #f4e5c7;
-  color: #7a5313;
+  background: var(--x-灰-01);
+  color: var(--x-橙-02);
   font-size: 11px;
 }
 
@@ -1394,7 +1422,7 @@ a:focus-visible,
   flex-direction: column;
   background: var(--x-面);
   border-left: 1px solid var(--x-线);
-  box-shadow: -12px 0 30px rgba(20, 24, 20, 0.07);
+  box-shadow: -12px 0 30px var(--x-墨-04);
 }
 
 .x-产物头 {
@@ -1469,6 +1497,164 @@ a:focus-visible,
   grid-template-columns: auto minmax(220px, 1fr) auto;
   align-items: center;
   gap: 16px;
+}
+.x-境界路 {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  padding: 2px 0 10px;
+  border-bottom: 1px dashed var(--x-线);
+}
+.x-境界节 {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  color: var(--x-弱);
+  font-size: 10px;
+}
+.x-境界节 b {
+  font-size: 11px;
+  font-weight: 600;
+}
+.x-境界节 small {
+  font-size: 9px;
+}
+.x-境界点 {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--x-线强);
+  border-radius: 50%;
+  background: transparent;
+}
+.x-境界节[data-达='是'] { color: var(--x-次); }
+.x-境界节[data-达='是'] .x-境界点 { border-color: var(--x-主); background: var(--x-主); }
+.x-境界节[data-今='是'] { color: var(--x-字); }
+.x-境界节[data-今='是'] b { color: var(--x-主); font-weight: 700; }
+.x-境界节[data-今='是'] .x-境界点 { box-shadow: 0 0 0 3px var(--x-主浅); }
+
+.x-炼神盘 {
+  width: min(1120px, calc(100% - 72px));
+  margin: 0 auto 10px;
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(280px, 1.3fr) minmax(150px, 0.6fr);
+  gap: 10px;
+}
+.x-炼神周课,
+.x-炼神七日,
+.x-炼神连 {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--x-线);
+  border-radius: var(--x-圆);
+  background: var(--x-面);
+}
+.x-炼神周课 {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.x-炼神周课头 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--x-次);
+}
+.x-炼神周课头 b { color: var(--x-字); font-size: 15px; }
+.x-炼神周课轨 {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--x-块);
+  overflow: hidden;
+}
+.x-炼神周课轨 i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--x-主);
+  transition: width 0.25s ease;
+}
+.x-炼神周课 small,
+.x-炼神连 small { color: var(--x-弱); font-size: 10px; line-height: 1.5; }
+.x-炼神七日 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.x-炼神七日夜 { color: var(--x-弱); font-size: 10px; }
+.x-炼神柱列 {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-height: 52px;
+}
+.x-炼神柱 {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 3px;
+}
+.x-炼神柱 i {
+  width: 70%;
+  max-width: 22px;
+  min-height: 3px;
+  border-radius: 4px 4px 0 0;
+  background: color-mix(in srgb, var(--x-主) 35%, transparent);
+}
+.x-炼神柱[data-今='是'] i { background: var(--x-主); }
+.x-炼神柱 span { color: var(--x-弱); font-size: 9px; white-space: nowrap; }
+.x-炼神连 {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.x-炼神连数 { color: var(--x-主); font-size: 26px; font-weight: 700; line-height: 1; }
+.x-炼神连数 b { font-size: 11px; font-weight: 600; }
+.x-炼神阶标 { color: var(--x-主); font-size: 10px; letter-spacing: 0.08em; }
+
+.x-悬赏工具 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.x-悬赏搜 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面);
+}
+.x-悬赏搜 span { color: var(--x-弱); font-size: 12px; }
+.x-悬赏搜 input {
+  width: 150px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--x-字);
+  font: inherit;
+  font-size: 11px;
+}
+.x-悬赏工具 select {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面);
+  color: var(--x-次);
+  font-size: 11px;
 }
 .x-修为左 {
   display: flex;
@@ -1560,8 +1746,7 @@ a:focus-visible,
   .x-修为右 {
     flex-wrap: wrap;
     white-space: normal;
-  }
-}
+  }}
 
 /* 知识库 · 文件夹索引（批 H） */
 .x-知识行 {
@@ -1685,8 +1870,7 @@ a:focus-visible,
   .x-知识集合新建 .x-设置输入 {
     max-width: none;
     flex: 1;
-  }
-}
+  }}
 
 /* MCP 主机与逐工具授权（批 I） */
 .x-MCP日志列表 {
@@ -1715,7 +1899,7 @@ a:focus-visible,
   text-align: center;
   padding: 1px 5px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 16px;
   color: var(--x-弱);
   background: var(--x-面2);
@@ -1725,8 +1909,8 @@ a:focus-visible,
   background: var(--x-主淡);
 }
 .x-MCP日志行[data-级='失败'] .x-MCP日志标签 {
-  color: #c0392b;
-  background: rgba(192, 57, 43, 0.1);
+  color: var(--x-红-01);
+  background: var(--x-红-02);
 }
 .x-MCP日志文 {
   display: flex;
@@ -1748,7 +1932,7 @@ a:focus-visible,
 .x-MCP日志事件,
 .x-MCP日志耗时 {
   font-weight: 400;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--x-弱);
   padding: 0 4px;
   border-radius: 4px;
@@ -1763,7 +1947,7 @@ a:focus-visible,
 .x-MCP日志时 {
   flex: none;
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1855,8 +2039,7 @@ a:focus-visible,
 @media (max-width: 720px) {
   .x-授权行 .x-小字 {
     display: none;
-  }
-}
+  }}
 
 /* 推理体验：设置行与对话里的路由/折叠提示 */
 .x-推理条 {
@@ -1930,7 +2113,7 @@ a:focus-visible,
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(24, 26, 24, 0.34);
+  background: var(--x-墨-05);
 }
 
 .x-定时面板 {
@@ -1941,7 +2124,7 @@ a:focus-visible,
   overflow: hidden;
   border-radius: 16px;
   background: var(--x-面);
-  box-shadow: 0 24px 60px rgba(20, 24, 20, 0.24);
+  box-shadow: 0 24px 60px var(--x-墨-06);
 }
 
 .x-定时头 {
@@ -2045,7 +2228,7 @@ a:focus-visible,
   flex: 0 0 auto;
   padding: 1px 7px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--x-次);
   background: var(--x-块);
 }
@@ -2161,8 +2344,7 @@ a:focus-visible,
     max-height: 190px;
     border-right: 0;
     border-bottom: 1px solid var(--x-线);
-  }
-}
+  }}
 
 /* ------------------------------ 成长 ------------------------------ */
 
@@ -2232,13 +2414,13 @@ a:focus-visible,
 
 .x-成长页签[data-选='是'] {
   background: var(--x-主);
-  color: #fff;
+  color: var(--x-白-01);
 }
 
 .x-按钮[data-选='是'] {
   border-color: var(--x-主);
   background: var(--x-主);
-  color: #fff;
+  color: var(--x-白-01);
 }
 
 .x-成长列 {
@@ -2460,7 +2642,7 @@ a:focus-visible,
 }
 
 .x-徽标[data-态='运行中'] {
-  background: #eef4f2;
+  background: var(--x-灰-02);
   color: var(--x-主);
 }
 
@@ -2479,8 +2661,7 @@ a:focus-visible,
   .x-成长日期 {
     flex: 1 1 160px;
     max-width: none;
-  }
-}
+  }}
 
 /* ------------------------------ 编码工作区 ------------------------------ */
 
@@ -2923,7 +3104,7 @@ a:focus-visible,
   border-radius: 999px;
   background: var(--x-块);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-编码药[data-态='好'] {
@@ -2937,8 +3118,15 @@ a:focus-visible,
 }
 
 .x-编码药[data-态='待'] {
-  background: #eef4f2;
+  background: var(--x-灰-02);
   color: var(--x-主);
+}
+
+.x-编码药[data-态='AI'] {
+  border: 1px solid var(--x-主);
+  background: transparent;
+  color: var(--x-主);
+  font-weight: 600;
 }
 
 .x-编码变更钮 {
@@ -3018,7 +3206,7 @@ a:focus-visible,
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(20, 24, 20, 0.24);
+  background: var(--x-墨-06);
 }
 
 .x-编码确认 {
@@ -3110,7 +3298,7 @@ a:focus-visible,
   grid-column: 2;
   overflow: hidden;
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -3192,8 +3380,7 @@ a:focus-visible,
   .x-编码历史 {
     max-height: none;
     overflow: visible;
-  }
-}
+  }}
 
 @media (max-width: 760px) {
   .x-编码头 {
@@ -3212,8 +3399,7 @@ a:focus-visible,
   }
   .x-编码Git {
     grid-column: auto;
-  }
-}
+  }}
 
 /* ------------------------------ 能力入口（设置页索引） ------------------------------ */
 
@@ -3346,7 +3532,7 @@ a:focus-visible,
 
 .x-团队Token名 small {
   flex: none;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--x-次);
 }
 
@@ -3358,7 +3544,7 @@ a:focus-visible,
 
 .x-团队Token单位 {
   flex: none;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--x-次);
 }
 
@@ -3405,7 +3591,7 @@ a:focus-visible,
 
 .x-团队工具姓名 small {
   flex: none;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--x-次);
 }
 
@@ -3418,7 +3604,7 @@ a:focus-visible,
   border-radius: 5px;
   color: var(--x-次);
   background: transparent;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 16px;
   cursor: pointer;
 }
@@ -3437,7 +3623,7 @@ a:focus-visible,
   min-height: 26px;
   overflow: hidden;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -3488,8 +3674,8 @@ a:focus-visible,
 }
 
 .x-团队标签.x-团队停用 {
-  color: #b46a4f;
-  border-color: rgba(180, 106, 79, 0.38);
+  color: var(--x-橙-03);
+  border-color: var(--x-橙-04);
 }
 
 .x-团队元 {
@@ -3531,7 +3717,7 @@ a:focus-visible,
   border: 1px solid color-mix(in srgb, var(--x-主) 30%, transparent);
   border-radius: 999px;
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -3542,7 +3728,7 @@ a:focus-visible,
   border: 1px solid color-mix(in srgb, var(--x-主) 30%, transparent);
   border-radius: 999px;
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -3647,7 +3833,7 @@ a:focus-visible,
 
 .x-团队记录行[data-状态='失败'],
 .x-团队记录行[data-状态='中止'] {
-  border-color: rgba(180, 106, 79, 0.35);
+  border-color: var(--x-橙-05);
 }
 
 .x-团队记录状态 {
@@ -3665,14 +3851,14 @@ a:focus-visible,
 }
 
 .x-团队记录状态[data-状态='部分失败'] {
-  color: #a4782b;
-  border-color: rgba(164, 120, 43, 0.35);
+  color: var(--x-橙-06);
+  border-color: var(--x-橙-07);
 }
 
 .x-团队记录状态[data-状态='失败'],
 .x-团队记录状态[data-状态='中止'] {
-  color: #b46a4f;
-  border-color: rgba(180, 106, 79, 0.38);
+  color: var(--x-橙-03);
+  border-color: var(--x-橙-04);
 }
 
 .x-团队记录说明 {
@@ -3714,8 +3900,8 @@ a:focus-visible,
 }
 
 .x-团队记录人[data-ok='0'] {
-  color: #b46a4f;
-  border-color: rgba(180, 106, 79, 0.35);
+  color: var(--x-橙-03);
+  border-color: var(--x-橙-05);
 }
 
 .x-团队记录空 {
@@ -3817,7 +4003,7 @@ a:focus-visible,
   padding: 8px 12px;
   font-size: 12px;
   color: var(--x-文);
-  background: var(--x-警弱, #fdf6e3);
+  background: var(--x-警弱, var(--x-灰-03));
   border-bottom: 1px solid var(--x-线);
 }
 
@@ -3896,7 +4082,7 @@ a:focus-visible,
   border: 1px solid var(--x-线强);
   border-radius: 12px;
   overflow: hidden;
-  background: #fff;
+  background: var(--x-白-01);
 }
 
 .x-浏览占位 {
@@ -3991,8 +4177,7 @@ a:focus-visible,
     grid-column: 2;
     grid-row: 1 / span 2;
     align-self: center;
-  }
-}
+  }}
 
 
 
@@ -4045,12 +4230,12 @@ a:focus-visible,
 .x-模型筛钮[data-选='是'] {
   background: var(--x-面);
   color: var(--x-字);
-  box-shadow: 0 1px 3px rgba(23, 40, 32, 0.1);
+  box-shadow: 0 1px 3px var(--x-绿-01);
 }
 
 .x-模型筛钮 > span {
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -4130,15 +4315,15 @@ a:focus-visible,
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: #64748b;
-  color: #fff;
+  background: var(--x-蓝-03);
+  color: var(--x-白-01);
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
 }
 
 .x-模型库图标[data-本地='是'] {
-  background: #0f766e;
+  background: var(--x-青-02);
 }
 
 .x-模型库文案 {
@@ -4171,13 +4356,13 @@ a:focus-visible,
   flex: 0 0 auto;
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
 .x-模型库当前 {
   background: var(--x-主);
-  color: #fff;
+  color: var(--x-白-01);
 }
 
 .x-模型库未配置 {
@@ -4186,13 +4371,13 @@ a:focus-visible,
 }
 
 .x-模型库停用 {
-  background: var(--x-面3, rgba(100, 116, 139, 0.12));
+  background: var(--x-面3, var(--x-蓝-04));
   color: var(--x-次);
 }
 
 .x-模型库本机 {
-  background: rgba(15, 118, 110, 0.1);
-  color: #0f766e;
+  background: var(--x-青-03);
+  color: var(--x-青-02);
 }
 
 .x-模型库副题 {
@@ -4340,7 +4525,7 @@ a:focus-visible,
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  color: #fff;
+  color: var(--x-白-01);
   font-size: 13px;
   font-weight: 600;
 }
@@ -4372,20 +4557,20 @@ a:focus-visible,
   flex: 0 0 auto;
   padding: 1px 6px;
   border-radius: 999px;
-  background: var(--x-面3, rgba(100, 116, 139, 0.12));
+  background: var(--x-面3, var(--x-蓝-04));
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
 .x-供应商键[data-状态='已配置'] {
-  background: color-mix(in srgb, #0f766e 11%, transparent);
-  color: #0f766e;
+  background: color-mix(in srgb, var(--x-青-02) 11%, transparent);
+  color: var(--x-青-02);
 }
 
 .x-供应商键[data-状态='免鉴权'] {
-  background: color-mix(in srgb, #2563eb 10%, transparent);
-  color: #2563eb;
+  background: color-mix(in srgb, var(--x-蓝-05) 10%, transparent);
+  color: var(--x-蓝-05);
 }
 
 .x-供应商键[data-状态='未配置'],
@@ -4482,11 +4667,126 @@ a:focus-visible,
   margin-top: 8px;
 }
 
+.x-模型库页 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.x-模型库无题卡 .x-设置卡体 {
+  padding: 12px 16px 16px;
+}
+
+.x-模型库搜索顶 {
+  justify-content: stretch;
+  margin: 0;
+}
+
+.x-模型库搜索顶 .x-模型搜 {
+  width: 100%;
+  margin: 0;
+}
+
+.x-模型库页签 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--x-线);
+  border-radius: 11px;
+  background: var(--x-面2);
+}
+
+.x-模型库页签钮 {
+  display: flex;
+  min-width: 0;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.x-模型库页签钮 > span {
+  color: var(--x-弱);
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.x-模型库页签钮[data-选='是'] {
+  background: var(--x-面);
+  color: var(--x-字);
+  font-weight: 600;
+  box-shadow: 0 1px 2px var(--x-墨-07);
+}
+
+.x-模型库页签钮:focus-visible {
+  outline: 2px solid var(--x-主线);
+  outline-offset: -2px;
+}
+
+.x-供应商删除确认 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--x-危) 28%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--x-危) 28%, transparent);
+  background: var(--x-危浅);
+  color: var(--x-危);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.x-供应商删除确认 > span {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.x-本地模型头 {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.x-本地模型头 .x-供应商主 {
+  min-width: 0;
+  flex: 1;
+}
+
+@media (max-width: 620px) {
+  .x-本地目录行 {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .x-本地目录行 b {
+    flex: 1 1 100%;
+    order: 5;
+  }
+
+  .x-供应商删除确认 {
+    flex-wrap: wrap;
+  }
+
+  .x-供应商删除确认 > span {
+    flex-basis: 100%;
+  }}
+
 .x-供应商本地卡 {
-  margin-top: 10px;
   border-style: dashed;
   background: var(--x-面2);
 }
+
 
 /* 供应商配置弹窗 */
 .x-供应商弹窗 {
@@ -4700,12 +5000,12 @@ a:focus-visible,
   flex: 0 0 auto;
   padding: 0 5px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
 .x-供应商候选接入 {
-  background: var(--x-面3, rgba(100, 116, 139, 0.12));
+  background: var(--x-面3, var(--x-蓝-04));
   color: var(--x-次);
 }
 
@@ -4715,8 +5015,8 @@ a:focus-visible,
 }
 
 .x-供应商候选来源 {
-  background: color-mix(in srgb, #0f766e 10%, transparent);
-  color: #0f766e;
+  background: color-mix(in srgb, var(--x-青-02) 10%, transparent);
+  color: var(--x-青-02);
 }
 
 .x-供应商候选元 {
@@ -4725,7 +5025,7 @@ a:focus-visible,
   gap: 7px;
   flex-wrap: wrap;
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-供应商候选元 > span[data-来源] {
@@ -4733,7 +5033,7 @@ a:focus-visible,
 }
 
 .x-供应商候选元 > span[data-能='是'] {
-  color: #0f766e;
+  color: var(--x-青-02);
 }
 
 .x-供应商候选元 > span[data-能='否'] {
@@ -4744,7 +5044,7 @@ a:focus-visible,
 .x-供应商候选动作 {
   flex: 0 0 auto;
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -4789,8 +5089,7 @@ a:focus-visible,
 
   .x-供应商候选搜 {
     width: 100%;
-  }
-}
+  }}
 
 .x-本地待登记 {
   display: flex;
@@ -4832,7 +5131,7 @@ a:focus-visible,
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(20, 24, 20, 0.28);
+  background: var(--x-墨-08);
 }
 
 .x-模型弹窗 {
@@ -5044,7 +5343,7 @@ a:focus-visible,
 .x-模型预设钮[data-选='是'] {
   border-color: var(--x-主);
   background: var(--x-主);
-  color: #fff;
+  color: var(--x-白-01);
 }
 
 .x-模型勾选 {
@@ -5074,13 +5373,13 @@ a:focus-visible,
 }
 
 .x-模型测试果[data-ok='是'] {
-  border-color: rgba(18, 122, 86, 0.28);
-  background: rgba(18, 122, 86, 0.08);
+  border-color: var(--x-绿-02);
+  background: var(--x-绿-03);
   color: var(--x-主);
 }
 
 .x-模型测试果[data-ok='否'] {
-  border-color: #eccdc9;
+  border-color: var(--x-灰-04);
   background: var(--x-危浅);
   color: var(--x-危);
 }
@@ -5130,7 +5429,17 @@ a:focus-visible,
 
 .x-危险 {
   color: var(--x-危);
-  border-color: #eccdc9;
+  border-color: var(--x-灰-04);
+}
+
+.x-资源次钮[data-险='是'] {
+  color: var(--x-危);
+  border-color: var(--x-红-03);
+  background: var(--x-白-03);
+}
+
+.x-资源次钮[data-险='是']:hover {
+  background: var(--x-灰-05);
 }
 
 .x-模型选择器 {
@@ -5249,7 +5558,7 @@ a:focus-visible,
 .x-模型选择副题 {
   overflow: hidden;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -5259,8 +5568,8 @@ a:focus-visible,
   padding: 1px 5px;
   border-radius: 999px;
   background: var(--x-主);
-  color: #fff;
-  font-size: 10px;
+  color: var(--x-白-01);
+  font-size: 11px;
 }
 
 .x-模型异常 {
@@ -5270,10 +5579,10 @@ a:focus-visible,
   align-items: center;
   justify-content: center;
   flex: 0 0 16px;
-  border: 1px solid #e7b4ae;
+  border: 1px solid var(--x-红-04);
   border-radius: 50%;
   color: var(--x-危);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -5284,7 +5593,7 @@ a:focus-visible,
   border-radius: 6px;
   background: var(--x-面);
   color: var(--x-危);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -5323,6 +5632,265 @@ a:focus-visible,
 .x-朗读数值 {
   width: 92px;
   text-align: right;
+}
+
+/* 模型库真实用量、余额与悬停卡 */
+.x-供应商余额 {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--x-面3, var(--x-蓝-04));
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-供应商余额[data-态='可用'] {
+  background: color-mix(in srgb, var(--x-青-02) 10%, transparent);
+  color: var(--x-青-02);
+}
+
+.x-供应商余额[data-态='失败'] {
+  background: var(--x-危浅);
+  color: var(--x-危);
+}
+
+.x-供应商余额[data-态='未配置'] {
+  color: var(--x-危);
+}
+
+.x-供应商实时 {
+  color: var(--x-弱);
+  font-size: 11px;
+}
+
+.x-供应商实时 span {
+  color: var(--x-次);
+}
+
+.x-模型库元[data-负载='空闲'] {
+  color: var(--x-弱);
+}
+
+.x-模型库元[data-负载='轻载'] {
+  color: var(--x-青-02);
+}
+
+.x-模型库元[data-负载='中载'] {
+  color: var(--x-橙-08);
+}
+
+.x-模型库元[data-负载='高载'] {
+  color: var(--x-危);
+  font-weight: 600;
+}
+
+.x-模型库元[data-额度='是'] {
+  color: var(--x-青-02);
+  font-weight: 600;
+}
+
+.x-模型库行 {
+  position: relative;
+}
+
+.x-模型悬停 {
+  position: fixed;
+  z-index: 100;
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  padding: 12px 14px 11px;
+  border: 1px solid var(--x-线强);
+  border-radius: 12px;
+  background: var(--x-弹窗面, var(--x-面));
+  box-shadow: 0 18px 46px var(--x-绿-04), 0 2px 8px var(--x-绿-05);
+  color: var(--x-字);
+  font-size: 11px;
+  line-height: 1.5;
+  pointer-events: none;
+  animation: x-悬停入 120ms ease-out;
+}
+
+@keyframes x-悬停入 {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }}
+
+.x-模型悬停头 {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--x-线);
+}
+
+.x-模型悬停头 b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.x-模型悬停头 span {
+  flex: 0 0 auto;
+  color: var(--x-弱);
+  font-size: 11px;
+}
+
+.x-模型悬停行 {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 1px 8px;
+  padding: 4px 0;
+}
+
+.x-模型悬停行 span {
+  grid-row: 1 / span 2;
+  color: var(--x-弱);
+  font-size: 11px;
+}
+
+.x-模型悬停行 b {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.x-模型悬停行 i {
+  color: var(--x-次);
+  font-size: 11px;
+  font-style: normal;
+  line-height: 1.45;
+}
+
+.x-模型悬停能 {
+  color: var(--x-主);
+}
+
+.x-模型悬停脚 {
+  padding-top: 7px;
+  margin-top: 4px;
+  border-top: 1px solid var(--x-线);
+  color: var(--x-弱);
+  font-size: 11px;
+}
+
+/* 对话选择器：供应商 → 模型 两级 */
+.x-模型两级菜单 {
+  width: min(392px, calc(100vw - 24px));
+  padding: 10px;
+}
+
+.x-模型供应商条 {
+  display: flex;
+  gap: 6px;
+  padding: 0 0 8px;
+  margin-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.x-模型供应商钮 {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  max-width: 190px;
+  padding: 0 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.x-模型供应商钮:hover {
+  border-color: var(--x-线强);
+  color: var(--x-字);
+}
+
+.x-模型供应商钮[data-选='是'] {
+  border-color: var(--x-主线);
+  background: var(--x-主浅);
+  color: var(--x-字);
+}
+
+.x-模型供应商点名 {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 5px;
+  border-radius: 50%;
+  background: var(--x-线强);
+}
+
+.x-模型供应商钮[data-当前='是'] .x-模型供应商点名 {
+  background: var(--x-主);
+}
+
+.x-模型供应商名 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-模型供应商数 {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--x-字) 7%, transparent);
+  color: var(--x-弱);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.x-模型选择组头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 5px 7px;
+  border-top: 1px solid var(--x-线);
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-模型选择组头 > div {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.x-模型选择组头 b {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--x-字);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-模型选择组头 small {
+  flex: 0 0 auto;
+  color: var(--x-弱);
+  font-size: 11px;
+}
+
+.x-模型选择列表 {
+  display: flex;
+  max-height: 302px;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.x-模型字段注 {
+  color: var(--x-弱);
+  font-size: 11px;
+  line-height: 1.45;
 }
 
 /* ============================================================
@@ -5374,6 +5942,31 @@ a:focus-visible,
   display: flex;
   gap: 2px;
   -webkit-app-region: no-drag;
+}
+
+.x-设置恢复 {
+  height: 28px;
+  margin-right: 2px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.x-设置恢复:hover:not(:disabled) {
+  background: var(--x-块);
+  color: var(--x-字);
+}
+
+.x-设置恢复:disabled {
+  opacity: 0.42;
+  cursor: default;
 }
 
 .x-设置窗体 {
@@ -5440,7 +6033,7 @@ a:focus-visible,
   border-radius: 50%;
   background: var(--x-块);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -5454,7 +6047,7 @@ a:focus-visible,
 .x-设置组名 {
   padding: 5px 8px 3px;
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: var(--x-字距);
 }
@@ -5510,7 +6103,7 @@ a:focus-visible,
 .x-设置导航文案 small {
   overflow: hidden;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -5528,7 +6121,7 @@ a:focus-visible,
 .x-设置搜索标 {
   padding: 7px 8px 4px;
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-设置搜索项 {
@@ -5556,7 +6149,7 @@ a:focus-visible,
 
 .x-设置搜索项 span:last-child {
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-设置主 {
@@ -5872,8 +6465,7 @@ a:focus-visible,
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
+  }}
 
 .x-主题网格 {
   display: grid;
@@ -5922,8 +6514,8 @@ a:focus-visible,
   border-radius: 9px;
   overflow: hidden;
   background:
-    radial-gradient(90% 120% at 82% 8%, rgba(95, 179, 163, 0.18), transparent 60%),
-    linear-gradient(180deg, #ffffff, #f2f5f3);
+    radial-gradient(90% 120% at 82% 8%, var(--x-青-04), transparent 60%),
+    linear-gradient(180deg, var(--x-白-01), var(--x-灰-06));
 }
 
 /* 深色主题预览：真正用暗底、浅字和低亮度卡片 */
@@ -5933,10 +6525,10 @@ a:focus-visible,
   --p-面: rgba(10, 11, 14, 0.74);
   --p-线: rgba(255, 255, 255, 0.12);
   --p-高光: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: var(--x-白-04);
   background:
-    radial-gradient(90% 120% at 82% 8%, rgba(76, 150, 132, 0.2), transparent 62%),
-    linear-gradient(180deg, #111d19, #1b2a24);
+    radial-gradient(90% 120% at 82% 8%, var(--x-青-05), transparent 62%),
+    linear-gradient(180deg, var(--x-青-06), var(--x-绿-06));
 }
 
 /* 动态主题预览：深青底 + 青绿光雾，和静态主题一眼可分 */
@@ -5946,11 +6538,11 @@ a:focus-visible,
   --p-面: rgba(22, 48, 42, 0.7);
   --p-线: rgba(178, 255, 234, 0.16);
   --p-高光: rgba(255, 255, 255, 0.14);
-  border-color: rgba(90, 213, 182, 0.42);
+  border-color: var(--x-青-07);
   background:
-    radial-gradient(70% 110% at 16% 6%, rgba(74, 222, 180, 0.32), transparent 60%),
-    radial-gradient(70% 100% at 88% 92%, rgba(56, 189, 248, 0.26), transparent 62%),
-    linear-gradient(135deg, #0d2a24, #183a31 52%, #0b1f2b);
+    radial-gradient(70% 110% at 16% 6%, var(--x-青-08), transparent 60%),
+    radial-gradient(70% 100% at 88% 92%, var(--x-青-09), transparent 62%),
+    linear-gradient(135deg, var(--x-青-10), var(--x-青-11) 52%, var(--x-蓝-06));
 }
 
 .x-主题预览-动态 .x-预览光 {
@@ -5958,8 +6550,8 @@ a:focus-visible,
   inset: -34% -16%;
   display: block;
   background:
-    radial-gradient(40% 46% at 32% 40%, rgba(94, 234, 196, 0.34), transparent 70%),
-    radial-gradient(36% 40% at 72% 60%, rgba(96, 165, 250, 0.28), transparent 70%);
+    radial-gradient(40% 46% at 32% 40%, var(--x-青-12), transparent 70%),
+    radial-gradient(36% 40% at 72% 60%, var(--x-蓝-07), transparent 70%);
   pointer-events: none;
   animation: x-主题预览流 12s ease-in-out infinite alternate;
 }
@@ -5972,8 +6564,7 @@ a:focus-visible,
   to {
     transform: translate3d(6%, 4%, 0) rotate(4deg) scale(1.08);
     opacity: 1;
-  }
-}
+  }}
 
 :root[data-动效='省'] .x-主题预览-动态 .x-预览光 {
   animation: none;
@@ -5982,23 +6573,22 @@ a:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   .x-主题预览-动态 .x-预览光 {
     animation: none;
-  }
-}
+  }}
 
 /* 跟随系统预览：上下各取一半明暗，直观看清明暗自动切换 */
 .x-主题预览-跟随系统 {
   --p-侧: #3157ff;
   --p-字: #20594f;
   --p-面: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0 50%, rgba(10, 11, 14, 0.76) 50% 100%);
-  background: linear-gradient(180deg, #ffffff 0 50%, #15231e 50% 100%);
+  background: linear-gradient(180deg, var(--x-白-01) 0 50%, var(--x-绿-07) 50% 100%);
 }
 
 .x-主题预览-跟随系统 .x-预览侧 {
-  background: linear-gradient(180deg, #3157ff 0 50%, #0a2a24 50% 100%);
+  background: linear-gradient(180deg, var(--x-蓝-08) 0 50%, var(--x-青-13) 50% 100%);
 }
 
 .x-主题预览-跟随系统 .x-预览标题 {
-  background: linear-gradient(180deg, #20594f 0 50%, #9fd8ca 50% 100%);
+  background: linear-gradient(180deg, var(--x-青-14) 0 50%, var(--x-青-15) 50% 100%);
 }
 
 .x-预览光 {
@@ -6013,7 +6603,7 @@ a:focus-visible,
   flex-direction: column;
   gap: 5px;
   padding: 13px 10px;
-  background: linear-gradient(180deg, var(--p-侧), color-mix(in srgb, var(--p-侧) 78%, #000));
+  background: linear-gradient(180deg, var(--p-侧), color-mix(in srgb, var(--p-侧) 78%, var(--x-墨-09)));
 }
 
 .x-预览侧 span {
@@ -6021,13 +6611,13 @@ a:focus-visible,
   width: 58%;
   height: 2px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.34);
+  background: var(--x-白-05);
 }
 
 .x-预览侧 span:first-child {
   width: 78%;
   height: 3px;
-  background: rgba(255, 255, 255, 0.78);
+  background: var(--x-白-06);
 }
 
 .x-预览主 {
@@ -6107,8 +6697,8 @@ a:focus-visible,
   padding: 2px 7px;
   border-radius: 999px;
   background: var(--x-主);
-  color: #fff;
-  font-size: 10px;
+  color: var(--x-白-01);
+  font-size: 11px;
 }
 
 .x-快捷键行 {
@@ -6315,11 +6905,10 @@ a:focus-visible,
 @media (max-width: 820px) {
   .x-MCP字段 {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
+  }}
 
 .x-设置错误 {
-  color: #c0392b;
+  color: var(--x-红-01);
 }
 
 .x-记忆行 > div,
@@ -6340,7 +6929,7 @@ a:focus-visible,
 
 .x-记忆元 {
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-设置目录 {
@@ -6403,7 +6992,7 @@ a:focus-visible,
 .x-应用信息网格 span,
 .x-本地模型摘要 span {
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-应用信息网格 b,
@@ -6437,7 +7026,7 @@ a:focus-visible,
 .x-本地目录行 span {
   flex: 0 0 auto;
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-本地目录行 b {
@@ -6467,8 +7056,7 @@ a:focus-visible,
   .x-应用信息网格,
   .x-本地模型摘要 {
     grid-template-columns: 1fr;
-  }
-}
+  }}
 
 /* ============================================================
    液态玻璃 · 环境光、材质与确认流
@@ -6593,13 +7181,13 @@ body {
   height: 46px;
   padding: 0 8px 0 18px;
   border-bottom: 1px solid var(--x-玻璃线);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.17));
+  background: linear-gradient(180deg, var(--x-白-07), var(--x-白-08));
   backdrop-filter: var(--x-玻璃模糊);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 1px 0 var(--x-白-09);
 }
 
 :root[data-主题='深色'] .x-顶栏 {
-  background: linear-gradient(180deg, rgba(20, 22, 27, 0.64), rgba(10, 11, 14, 0.2));
+  background: linear-gradient(180deg, var(--x-蓝-09), var(--x-蓝-10));
 }
 
 .x-窗口钮 {
@@ -6610,8 +7198,8 @@ body {
 }
 
 .x-窗口钮:hover {
-  background: rgba(255, 255, 255, 0.32);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  background: var(--x-白-10);
+  box-shadow: inset 0 1px 0 var(--x-白-11);
 }
 
 /* 左侧轨道：拉丝金属 + 薄玻璃 */
@@ -6625,14 +7213,14 @@ body {
   gap: 4px;
   border-right: 1px solid var(--x-玻璃线);
   background:
-    repeating-linear-gradient(105deg, rgba(255, 255, 255, 0.055) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(105deg, var(--x-白-12) 0 1px, transparent 1px 4px),
     var(--x-玻璃侧);
   backdrop-filter: blur(14px) saturate(1.2);
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.3), 18px 0 50px rgba(24, 42, 35, 0.06);
+  box-shadow: inset -1px 0 0 var(--x-白-13), 18px 0 50px var(--x-绿-08);
 }
 
 :root[data-主题='深色'] .x-轨 {
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06), 18px 0 50px rgba(0, 0, 0, 0.2);
+  box-shadow: inset -1px 0 0 var(--x-白-14), 18px 0 50px var(--x-墨-10);
 }
 
 .x-导航 {
@@ -6650,7 +7238,7 @@ body {
 
 .x-导航按钮:hover {
   border-color: var(--x-玻璃线);
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--x-白-15);
   color: var(--x-字);
   transform: translateX(1px);
 }
@@ -6658,21 +7246,21 @@ body {
 .x-导航按钮[data-选='是'] {
   border-color: var(--x-玻璃线);
   background:
-    linear-gradient(100deg, rgba(49, 87, 255, 0.16), rgba(255, 255, 255, 0.3) 72%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), 0 8px 20px rgba(31, 89, 74, 0.07);
+    linear-gradient(100deg, var(--x-蓝-11), var(--x-白-13) 72%);
+  box-shadow: inset 0 1px 0 var(--x-白-16), 0 8px 20px var(--x-青-16);
   color: var(--x-字);
 }
 
 .x-导航点 {
   width: 5px;
   height: 5px;
-  background: rgba(20, 45, 37, 0.24);
+  background: var(--x-青-17);
   transition: box-shadow 200ms ease, background 200ms ease;
 }
 
 .x-导航按钮[data-选='是'] .x-导航点 {
   background: var(--x-主);
-  box-shadow: 0 0 0 3px rgba(43, 142, 120, 0.14), 0 0 14px rgba(43, 142, 120, 0.36);
+  box-shadow: 0 0 0 3px var(--x-青-18), 0 0 14px var(--x-青-19);
 }
 
 .x-轨脚 {
@@ -6730,7 +7318,7 @@ body {
   border: 1px solid var(--x-线);
   border-radius: 16px;
   background: var(--x-面);
-  box-shadow: 0 18px 54px rgba(15, 28, 24, 0.2);
+  box-shadow: 0 18px 54px var(--x-青-20);
   backdrop-filter: blur(18px) saturate(1.2);
   overflow: hidden;
 }
@@ -6827,7 +7415,7 @@ body {
   border-radius: 50%;
   background: color-mix(in srgb, var(--x-字) 7%, transparent);
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
 }
 .x-队列名 {
   max-width: 120px;
@@ -6842,7 +7430,7 @@ body {
   flex: none;
   margin-left: auto;
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
 }
 .x-队列摘要 {
   min-width: 0;
@@ -6863,8 +7451,8 @@ body {
   cursor: pointer;
 }
 .x-队列叉:hover {
-  color: #c0392b;
-  background: rgba(192, 57, 43, 0.08);
+  color: var(--x-红-01);
+  background: var(--x-红-05);
 }
 
 /* 对话：布纹侧栏 + 纸感内容区 */
@@ -6880,9 +7468,9 @@ body {
   flex-basis: 232px;
   border-right: 1px solid var(--x-玻璃线);
   background:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(0deg, rgba(30, 48, 41, 0.022) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.07));
+    repeating-linear-gradient(90deg, var(--x-白-17) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(0deg, var(--x-绿-09) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, var(--x-白-18), var(--x-白-19));
   backdrop-filter: blur(12px) saturate(1.15);
 }
 
@@ -6897,12 +7485,12 @@ body {
 }
 
 .x-会话项:hover {
-  background: rgba(255, 255, 255, 0.26);
+  background: var(--x-白-18);
 }
 
 .x-会话项[data-选='是'] {
-  background: linear-gradient(100deg, rgba(49, 87, 255, 0.13), rgba(255, 255, 255, 0.22));
-  box-shadow: inset 2px 0 0 var(--x-主), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  background: linear-gradient(100deg, var(--x-蓝-12), var(--x-白-20));
+  box-shadow: inset 2px 0 0 var(--x-主), inset 0 1px 0 var(--x-白-11);
 }
 
 .x-主区 {
@@ -6913,8 +7501,8 @@ body {
   position: relative;
   padding: 30px 0 16px;
   background-image:
-    radial-gradient(rgba(14, 16, 21, 0.022) 0.6px, transparent 0.8px),
-    radial-gradient(110% 70% at 82% 0%, rgba(255, 255, 255, 0.14), transparent 62%);
+    radial-gradient(var(--x-蓝-13) 0.6px, transparent 0.8px),
+    radial-gradient(110% 70% at 82% 0%, var(--x-白-21), transparent 62%);
   background-size: 3px 3px, auto;
 }
 
@@ -6928,30 +7516,30 @@ body {
   padding: 13px 16px;
   border-radius: 20px 20px 20px 8px;
   border: 1px solid var(--x-玻璃线);
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.42));
-  box-shadow: 0 12px 30px rgba(14, 16, 21, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  background: linear-gradient(150deg, var(--x-白-22), var(--x-白-23));
+  box-shadow: 0 12px 30px var(--x-蓝-14), inset 0 1px 0 var(--x-白-24);
   font-size: 14px;
   line-height: 1.54;
 }
 
 :root[data-主题='深色'] .x-气泡 {
-  background: linear-gradient(150deg, rgba(36, 48, 43, 0.7), rgba(24, 33, 29, 0.42));
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: linear-gradient(150deg, var(--x-绿-10), var(--x-绿-11));
+  box-shadow: 0 14px 32px var(--x-墨-11), inset 0 1px 0 var(--x-白-25);
 }
 
 .x-消息[data-角色='user'] .x-气泡 {
   border-radius: 20px 20px 8px 20px;
-  background: linear-gradient(145deg, #24463c, #162c25);
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 14px 32px rgba(12, 37, 29, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  color: #f4fffa;
+  background: linear-gradient(145deg, var(--x-青-21), var(--x-青-22));
+  border-color: var(--x-白-26);
+  box-shadow: 0 14px 32px var(--x-青-23), inset 0 1px 0 var(--x-白-27);
+  color: var(--x-白-28);
 }
 
 :root[data-主题='深色'] .x-消息[data-角色='user'] .x-气泡 {
-  background: linear-gradient(145deg, rgba(49, 123, 105, 0.42), rgba(27, 65, 55, 0.4));
+  background: linear-gradient(145deg, var(--x-青-24), var(--x-青-25));
   border-color: var(--x-玻璃线);
   color: var(--x-字);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 32px var(--x-墨-12), inset 0 1px 0 var(--x-白-26);
 }
 
 .x-空态 {
@@ -6963,7 +7551,7 @@ body {
   color: var(--x-次);
   font-size: 14px;
   line-height: 1.54;
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.24), transparent);
+  background: linear-gradient(150deg, var(--x-白-29), transparent);
 }
 
 /* 工具卡与推理：紧凑状态卡 */
@@ -6973,19 +7561,19 @@ body {
   border: 1px solid var(--x-玻璃线);
   border-left: 2px solid var(--x-主线);
   border-radius: 16px;
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.54), rgba(255, 255, 255, 0.26));
-  box-shadow: 0 10px 26px rgba(14, 16, 21, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  background: linear-gradient(150deg, var(--x-白-30), var(--x-白-18));
+  box-shadow: 0 10px 26px var(--x-蓝-15), inset 0 1px 0 var(--x-白-31);
   transition: transform 200ms ease, box-shadow 200ms ease;
 }
 
 .x-工具卡:hover {
   transform: translateY(-1px);
-  box-shadow: 0 16px 34px rgba(14, 16, 21, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  box-shadow: 0 16px 34px var(--x-蓝-16), inset 0 1px 0 var(--x-白-22);
 }
 
 :root[data-主题='深色'] .x-工具卡 {
-  background: linear-gradient(150deg, rgba(35, 47, 42, 0.62), rgba(22, 30, 27, 0.34));
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: linear-gradient(150deg, var(--x-绿-12), var(--x-绿-13));
+  box-shadow: 0 12px 28px var(--x-墨-13), inset 0 1px 0 var(--x-白-32);
 }
 
 .x-工具卡头 {
@@ -7005,22 +7593,22 @@ body {
 .x-代码块 {
   border: 1px solid var(--x-线);
   border-radius: 12px;
-  background: rgba(20, 38, 31, 0.045);
+  background: var(--x-绿-14);
 }
 
 :root[data-主题='深色'] .x-代码块 {
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--x-白-33);
 }
 
 /* 输入区：桌面玻璃 */
 
 .x-输入区 {
   padding: 12px 0 24px;
-  background: linear-gradient(to top, rgba(233, 236, 242, 0.72) 44%, transparent);
+  background: linear-gradient(to top, var(--x-灰-07) 44%, transparent);
 }
 
 :root[data-主题='深色'] .x-输入区 {
-  background: linear-gradient(to top, rgba(10, 11, 14, 0.72) 44%, transparent);
+  background: linear-gradient(to top, var(--x-蓝-17) 44%, transparent);
 }
 
 /* 专家团：输入区上方显示成员进度，任务栏里提供召唤入口 */
@@ -7048,7 +7636,7 @@ body {
   border-radius: 6px;
   background: var(--x-主淡);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -7098,7 +7686,7 @@ body {
 .x-团队卡耗 {
   margin-left: 5px;
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 400;
 }
 
@@ -7106,18 +7694,18 @@ body {
   margin-left: 5px;
   padding: 0 4px;
   border-radius: 4px;
-  background: rgba(180, 106, 79, 0.12);
-  color: #b46a4f;
-  font-size: 10px;
+  background: var(--x-橙-09);
+  color: var(--x-橙-03);
+  font-size: 11px;
   font-weight: 500;
 }
 
 .x-团队卡[data-成功='0'] {
-  border-color: rgba(180, 106, 79, 0.38);
+  border-color: var(--x-橙-04);
 }
 
 .x-团队卡[data-角色='替补'] {
-  border-color: rgba(190, 145, 52, 0.42);
+  border-color: var(--x-金-01);
 }
 
 .x-团队卡文 {
@@ -7177,15 +7765,14 @@ body {
   to {
     opacity: 1;
     transform: none;
-  }
-}
+  }}
 .x-排队标 {
   flex: none;
   padding: 2px 6px;
   border-radius: 6px;
   background: var(--x-主淡);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 .x-排队文 {
@@ -7206,8 +7793,8 @@ body {
   cursor: pointer;
 }
 .x-排队取消:hover {
-  color: #c0392b;
-  border-color: rgba(192, 57, 43, 0.35);
+  color: var(--x-红-01);
+  border-color: var(--x-红-06);
 }
 
 .x-任务步区 {
@@ -7256,7 +7843,7 @@ body {
   justify-content: center;
   border: 1px solid var(--x-线);
   border-radius: 50%;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1;
   color: var(--x-弱);
   background: var(--x-面);
@@ -7271,7 +7858,7 @@ body {
   color: var(--x-字);
 }
 .x-任务步[data-态='in_progress'] .x-任务步点 {
-  color: #fff;
+  color: var(--x-白-01);
   border-color: var(--x-主);
   background: var(--x-主);
   box-shadow: 0 0 0 3px var(--x-主淡);
@@ -7285,12 +7872,12 @@ body {
   background: var(--x-主淡);
 }
 .x-任务步[data-态='failed'] {
-  color: #c0392b;
+  color: var(--x-红-01);
 }
 .x-任务步[data-态='failed'] .x-任务步点 {
-  color: #fff;
-  border-color: #c0392b;
-  background: #c0392b;
+  color: var(--x-白-01);
+  border-color: var(--x-红-01);
+  background: var(--x-红-01);
 }
 
 .x-任务栏 {
@@ -7393,8 +7980,7 @@ body {
   .x-任务栏标,
   .x-任务步标 {
     display: none;
-  }
-}
+  }}
 
 .x-输入卡 {
   position: relative;
@@ -7414,14 +8000,14 @@ body {
   inset: 0 auto auto 12%;
   width: 76%;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.92), transparent);
+  background: linear-gradient(90deg, transparent, var(--x-白-34), transparent);
   pointer-events: none;
 }
 
 .x-输入卡:focus-within {
   border-color: var(--x-主线);
-  box-shadow: 0 28px 72px rgba(22, 66, 54, 0.17), 0 0 0 4px rgba(41, 132, 112, 0.09),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  box-shadow: 0 28px 72px var(--x-青-26), 0 0 0 4px var(--x-青-27),
+    inset 0 1px 0 var(--x-白-35);
 }
 
 .x-输入框 {
@@ -7440,16 +8026,16 @@ body {
 .x-发送 {
   width: 38px;
   height: 38px;
-  background: linear-gradient(145deg, #4f6dff, #2444da);
-  box-shadow: 0 8px 20px rgba(22, 87, 72, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-  color: #f4fffa;
+  background: linear-gradient(145deg, var(--x-蓝-18), var(--x-蓝-19));
+  box-shadow: 0 8px 20px var(--x-青-28), inset 0 1px 0 var(--x-白-36);
+  color: var(--x-白-28);
   font-size: 16px;
   transition: transform 180ms ease, box-shadow 180ms ease;
 }
 
 .x-发送:not(:disabled):hover {
   transform: translateY(-1px) scale(1.03);
-  box-shadow: 0 12px 26px rgba(22, 87, 72, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: 0 12px 26px var(--x-青-29), inset 0 1px 0 var(--x-白-37);
 }
 
 .x-发送:not(:disabled):active {
@@ -7457,13 +8043,13 @@ body {
 }
 
 .x-发送:disabled {
-  background: rgba(30, 52, 44, 0.1);
+  background: var(--x-绿-15);
   box-shadow: none;
   color: var(--x-弱);
 }
 
 :root[data-主题='深色'] .x-发送:disabled {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--x-白-32);
 }
 
 /* 确认流：Agent 停下来时只给一张状态卡 */
@@ -7489,7 +8075,7 @@ body {
   right: -10%;
   width: 46%;
   height: 180%;
-  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.5), transparent 72%);
+  background: radial-gradient(closest-side, var(--x-白-11), transparent 72%);
   transform: rotate(18deg);
   pointer-events: none;
 }
@@ -7509,8 +8095,8 @@ body {
   flex: 0 0 34px;
   border: 1px solid var(--x-暖线);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.42);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  background: var(--x-白-23);
+  box-shadow: inset 0 1px 0 var(--x-白-38);
   color: var(--x-暖);
   font-size: 16px;
 }
@@ -7555,7 +8141,7 @@ body {
   padding: 4px 9px;
   border: 1px solid var(--x-线);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--x-白-15);
   font-size: 11px;
 }
 
@@ -7567,8 +8153,8 @@ body {
 
 .x-审批钮 .x-按钮 {
   height: 36px;
-  border-color: rgba(122, 91, 49, 0.2);
-  background: rgba(255, 255, 255, 0.28);
+  border-color: var(--x-橙-10);
+  background: var(--x-白-15);
   transition: transform 160ms ease, background 160ms ease, box-shadow 160ms ease;
 }
 
@@ -7578,19 +8164,44 @@ body {
 
 .x-审批钮 .x-按钮[data-主='是'] {
   border-color: transparent;
-  background: linear-gradient(145deg, #237562, #164f42);
-  color: #f5fffb;
-  box-shadow: 0 10px 22px rgba(24, 78, 65, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  background: linear-gradient(145deg, var(--x-青-30), var(--x-青-31));
+  color: var(--x-白-39);
+  box-shadow: 0 10px 22px var(--x-青-32), inset 0 1px 0 var(--x-白-05);
 }
 
 :root[data-主题='深色'] .x-审批钮 .x-按钮 {
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--x-白-19);
   color: var(--x-字);
 }
 
 :root[data-主题='深色'] .x-审批钮 .x-按钮[data-主='是'] {
-  background: linear-gradient(145deg, #3c9c86, #246b5a);
-  color: #f5fffb;
+  background: linear-gradient(145deg, var(--x-青-33), var(--x-青-34));
+  color: var(--x-白-39);
+}
+
+/* 允许高风险操作：不再作为主按钮，改用危险色，降低误点概率 */
+.x-审批钮 .x-按钮[data-危险='是'] {
+  border-color: var(--x-红-07);
+  background: var(--x-红-08);
+  color: var(--x-红-09);
+}
+
+.x-审批钮 .x-按钮[data-危险='是']:hover {
+  border-color: transparent;
+  background: var(--x-红-10);
+  color: var(--x-白-01);
+}
+
+:root[data-主题='深色'] .x-审批钮 .x-按钮[data-危险='是'] {
+  border-color: var(--x-红-11);
+  background: var(--x-红-12);
+  color: var(--x-红-13);
+}
+
+:root[data-主题='深色'] .x-审批钮 .x-按钮[data-危险='是']:hover {
+  border-color: transparent;
+  background: var(--x-红-14);
+  color: var(--x-白-01);
 }
 
 /* 后台任务状态：低存在感，不抢对话 */
@@ -7607,7 +8218,7 @@ body {
   border: 1px solid var(--x-玻璃线);
   border-radius: 999px;
   background: var(--x-玻璃面);
-  box-shadow: 0 10px 26px rgba(14, 16, 21, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  box-shadow: 0 10px 26px var(--x-蓝-20), inset 0 1px 0 var(--x-白-31);
   backdrop-filter: blur(14px) saturate(1.2);
   pointer-events: none;
   font-size: 12px;
@@ -7619,7 +8230,7 @@ body {
   height: 7px;
   border-radius: 50%;
   background: var(--x-主);
-  box-shadow: 0 0 0 0 rgba(45, 150, 127, 0.4);
+  box-shadow: 0 0 0 0 var(--x-青-35);
   animation: x-脉冲圈 1.8s ease-out infinite;
 }
 
@@ -7641,24 +8252,20 @@ body {
 
 @keyframes x-状态浮现 {
   from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: none; }
-}
+  to { opacity: 1; transform: none; }}
 
 @keyframes x-运行脉冲 {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(42, 140, 119, 0.32); }
-  50% { box-shadow: 0 0 0 4px rgba(42, 140, 119, 0.08); }
-}
+  0%, 100% { box-shadow: 0 0 0 0 var(--x-青-36); }
+  50% { box-shadow: 0 0 0 4px var(--x-青-37); }}
 
 @keyframes x-脉冲圈 {
-  0% { box-shadow: 0 0 0 0 rgba(45, 150, 127, 0.34); }
-  70% { box-shadow: 0 0 0 8px rgba(45, 150, 127, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(45, 150, 127, 0); }
-}
+  0% { box-shadow: 0 0 0 0 var(--x-青-38); }
+  70% { box-shadow: 0 0 0 8px var(--x-青-39); }
+  100% { box-shadow: 0 0 0 0 var(--x-青-39); }}
 
 @keyframes x-空间进入 {
   from { opacity: 0.35; translate: 0 22px; scale: 0.985; }
-  to { opacity: 1; translate: 0 0; scale: 1; }
-}
+  to { opacity: 1; translate: 0 0; scale: 1; }}
 
 @supports (animation-timeline: view()) {
   .x-消息,
@@ -7666,8 +8273,7 @@ body {
     animation: x-空间进入 linear both;
     animation-timeline: view();
     animation-range: entry 6% cover 32%;
-  }
-}
+  }}
 
 /* 设置窗口：同一套光景，纸感卡片 */
 
@@ -7679,7 +8285,7 @@ body {
   z-index: 120;
   display: flex;
   justify-content: flex-end;
-  background: rgba(8, 10, 15, 0.34);
+  background: var(--x-蓝-21);
   backdrop-filter: blur(3px);
   animation: x-设置遮罩入 180ms ease both;
 }
@@ -7692,7 +8298,7 @@ body {
   border-left: 1px solid var(--x-玻璃线);
   border-radius: 24px 0 0 24px;
   background: var(--x-壳面);
-  box-shadow: -28px 0 84px rgba(8, 10, 15, 0.24), inset 1px 0 0 rgba(255, 255, 255, 0.44);
+  box-shadow: -28px 0 84px var(--x-蓝-22), inset 1px 0 0 var(--x-白-40);
   overflow: hidden;
   animation: x-设置抽屉入 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -7712,13 +8318,11 @@ body {
 
 @keyframes x-设置遮罩入 {
   from { opacity: 0; }
-  to { opacity: 1; }
-}
+  to { opacity: 1; }}
 
 @keyframes x-设置抽屉入 {
   from { transform: translateX(42px); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
-}
+  to { transform: translateX(0); opacity: 1; }}
 
 :root[data-动效='省'] .x-设置抽屉遮罩,
 :root[data-动效='省'] .x-设置抽屉 {
@@ -7739,13 +8343,13 @@ body {
   flex-basis: 46px;
   padding: 0 8px 0 20px;
   border-bottom: 1px solid var(--x-玻璃线);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.48), rgba(255, 255, 255, 0.14));
+  background: linear-gradient(180deg, var(--x-白-41), var(--x-白-21));
   backdrop-filter: var(--x-玻璃模糊);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.58);
+  box-shadow: inset 0 1px 0 var(--x-白-42);
 }
 
 :root[data-主题='深色'] .x-设置窗头 {
-  background: linear-gradient(180deg, rgba(20, 22, 27, 0.62), rgba(10, 11, 14, 0.18));
+  background: linear-gradient(180deg, var(--x-蓝-23), var(--x-蓝-24));
 }
 
 .x-设置窗标 {
@@ -7771,7 +8375,7 @@ body {
   padding: 20px 12px 18px 16px;
   border-right: 1px solid var(--x-玻璃线);
   background:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, var(--x-白-43) 0 1px, transparent 1px 4px),
     var(--x-玻璃侧);
   backdrop-filter: blur(12px) saturate(1.15);
 }
@@ -7782,23 +8386,23 @@ body {
   padding: 0 11px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.3);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  background: var(--x-白-13);
+  box-shadow: inset 0 1px 0 var(--x-白-11);
   transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 :root[data-主题='深色'] .x-设置搜索 {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--x-白-17);
 }
 
 .x-设置搜索:focus-within {
   border-color: var(--x-主线);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 4px rgba(43, 137, 117, 0.09);
+  box-shadow: inset 0 1px 0 var(--x-白-11), 0 0 0 4px var(--x-青-40);
 }
 
 .x-设置组名 {
   padding: 8px 9px 4px;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: var(--x-字距);
 }
 
@@ -7811,14 +8415,14 @@ body {
 
 .x-设置导航项:hover {
   border-color: var(--x-玻璃线);
-  background: rgba(255, 255, 255, 0.26);
+  background: var(--x-白-18);
   transform: translateX(1px);
 }
 
 .x-设置导航项[data-选='是'] {
   border-color: var(--x-玻璃线);
-  background: linear-gradient(100deg, rgba(46, 139, 119, 0.15), rgba(255, 255, 255, 0.25));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.62);
+  background: linear-gradient(100deg, var(--x-青-41), var(--x-白-44));
+  box-shadow: inset 0 1px 0 var(--x-白-45);
 }
 
 .x-设置导航点 {
@@ -7828,7 +8432,7 @@ body {
 }
 
 .x-设置导航项[data-选='是'] .x-设置导航点 {
-  box-shadow: 0 0 12px rgba(43, 139, 118, 0.3);
+  box-shadow: 0 0 12px var(--x-青-42);
 }
 
 .x-设置主 {
@@ -7838,7 +8442,7 @@ body {
 
 .x-设置主滚动 {
   padding: 30px 38px 68px;
-  background-image: radial-gradient(rgba(14, 16, 21, 0.02) 0.6px, transparent 0.8px);
+  background-image: radial-gradient(var(--x-蓝-25) 0.6px, transparent 0.8px);
   background-size: 3px 3px;
 }
 
@@ -7846,14 +8450,14 @@ body {
   margin-bottom: 16px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 20px;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.66), rgba(255, 255, 255, 0.34));
-  box-shadow: 0 16px 40px rgba(14, 16, 21, 0.075), inset 0 1px 0 rgba(255, 255, 255, 0.76);
+  background: linear-gradient(155deg, var(--x-白-46), var(--x-白-05));
+  box-shadow: 0 16px 40px var(--x-蓝-26), inset 0 1px 0 var(--x-白-47);
   backdrop-filter: blur(14px) saturate(1.15);
 }
 
 :root[data-主题='深色'] .x-设置卡 {
-  background: linear-gradient(155deg, rgba(35, 47, 42, 0.68), rgba(21, 29, 26, 0.4));
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  background: linear-gradient(155deg, var(--x-绿-16), var(--x-绿-17));
+  box-shadow: 0 18px 44px var(--x-墨-12), inset 0 1px 0 var(--x-白-48);
 }
 
 .x-设置卡头 {
@@ -7874,11 +8478,11 @@ body {
 }
 
 .x-设置行:hover {
-  background: rgba(255, 255, 255, 0.13);
+  background: var(--x-白-49);
 }
 
 :root[data-主题='深色'] .x-设置行:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--x-白-50);
 }
 
 .x-设置行标题 {
@@ -8013,7 +8617,7 @@ body {
 .x-成长体,
 .x-悬赏体,
 .x-编码页 {
-  background-image: radial-gradient(rgba(14, 16, 21, 0.02) 0.6px, transparent 0.8px);
+  background-image: radial-gradient(var(--x-蓝-25) 0.6px, transparent 0.8px);
   background-size: 3px 3px;
 }
 
@@ -8022,30 +8626,30 @@ body {
 .x-悬赏卡,
 .x-卡 {
   border-color: var(--x-玻璃线);
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.32));
-  box-shadow: 0 12px 32px rgba(14, 16, 21, 0.065), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  background: linear-gradient(150deg, var(--x-白-45), var(--x-白-10));
+  box-shadow: 0 12px 32px var(--x-蓝-27), inset 0 1px 0 var(--x-白-31);
 }
 
 :root[data-主题='深色'] .x-成长卡,
 :root[data-主题='深色'] .x-成长统计卡,
 :root[data-主题='深色'] .x-悬赏卡,
 :root[data-主题='深色'] .x-卡 {
-  background: linear-gradient(150deg, rgba(35, 47, 42, 0.64), rgba(21, 29, 26, 0.36));
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: linear-gradient(150deg, var(--x-绿-18), var(--x-绿-19));
+  box-shadow: 0 14px 34px var(--x-墨-13), inset 0 1px 0 var(--x-白-32);
 }
 
 .x-按钮 {
   border-color: var(--x-玻璃线);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.32);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  background: var(--x-白-10);
+  box-shadow: inset 0 1px 0 var(--x-白-11);
   transition: transform 160ms ease, background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .x-按钮:hover {
   border-color: var(--x-玻璃边);
-  background: rgba(255, 255, 255, 0.48);
-  box-shadow: 0 6px 16px rgba(14, 16, 21, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  background: var(--x-白-41);
+  box-shadow: 0 6px 16px var(--x-蓝-14), inset 0 1px 0 var(--x-白-09);
   transform: translateY(-1px);
 }
 
@@ -8054,12 +8658,12 @@ body {
 }
 
 :root[data-主题='深色'] .x-按钮 {
-  background: rgba(255, 255, 255, 0.055);
+  background: var(--x-白-12);
   color: var(--x-字);
 }
 
 :root[data-主题='深色'] .x-按钮:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--x-白-25);
 }
 
 /* 低配、减少动态：保留层次，去掉高成本效果 */
@@ -8097,7 +8701,7 @@ body {
 .x-模型选择菜单 {
   background: var(--x-弹窗面);
   border-color: var(--x-线强);
-  box-shadow: 0 30px 74px rgba(18, 34, 28, 0.22), 0 2px 10px rgba(18, 34, 28, 0.08),
+  box-shadow: 0 30px 74px var(--x-绿-20), 0 2px 10px var(--x-绿-05),
     inset 0 1px 0 var(--x-弹窗线);
 }
 
@@ -8162,8 +8766,7 @@ body {
     flex-wrap: wrap;
     justify-content: flex-end;
     white-space: normal;
-  }
-}
+  }}
 
 @media (max-width: 940px) {
   .x-轨 {
@@ -8190,8 +8793,7 @@ body {
   .x-后台态 {
     top: 8px;
     right: 12px;
-  }
-}
+  }}
 
 /* 结束：液态玻璃视觉层 */
 
@@ -8219,13 +8821,13 @@ body {
   padding: 6px 10px;
   border-left: 3px solid var(--x-主线);
   color: var(--x-次文);
-  background: rgba(41, 132, 112, 0.06);
+  background: var(--x-青-43);
   border-radius: 0 8px 8px 0;
 }
 .x-富文本 code {
   padding: 1px 5px;
   border-radius: 5px;
-  background: rgba(22, 66, 54, 0.09);
+  background: var(--x-青-44);
   font-family: var(--x-字族等宽);
   font-size: 0.92em;
 }
@@ -8235,7 +8837,7 @@ body {
   overflow: auto;
   border: 1px solid var(--x-玻璃边);
   border-radius: 10px;
-  background: rgba(12, 24, 21, 0.06);
+  background: var(--x-青-45);
 }
 .x-富文本 pre code { padding: 0; background: transparent; font-size: 13px; line-height: 1.5; }
 .x-富文本 table {
@@ -8249,7 +8851,7 @@ body {
   border: 1px solid var(--x-玻璃边);
   text-align: left;
 }
-.x-富文本 th { background: rgba(41, 132, 112, 0.08); font-weight: 600; }
+.x-富文本 th { background: var(--x-青-46); font-weight: 600; }
 .x-富文本 a { color: var(--x-主线); text-decoration: underline; }
 .x-富文本 img { max-width: 100%; border-radius: 10px; }
 .x-富文本 hr { margin: 12px 0; border: 0; border-top: 1px solid var(--x-玻璃边); }
@@ -8269,7 +8871,7 @@ body {
   padding: 4px 6px 4px 9px;
   border: 1px solid var(--x-玻璃边);
   border-radius: 999px;
-  background: rgba(41, 132, 112, 0.08);
+  background: var(--x-青-46);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -8286,7 +8888,7 @@ body {
   cursor: pointer;
   line-height: 1;
 }
-.x-附件删:hover { background: rgba(22, 66, 54, 0.1); color: var(--x-主文); }
+.x-附件删:hover { background: var(--x-青-47); color: var(--x-主文); }
 
 .x-划词条 {
   position: fixed;
@@ -8298,7 +8900,7 @@ body {
   border: 1px solid var(--x-玻璃边);
   border-radius: 11px;
   background: var(--x-浮层面, var(--x-面板));
-  box-shadow: 0 14px 34px rgba(12, 34, 28, 0.2);
+  box-shadow: 0 14px 34px var(--x-青-48);
   transform: translate(-50%, -100%);
   backdrop-filter: var(--x-玻璃模糊);
 }
@@ -8312,7 +8914,7 @@ body {
   font-size: 12px;
   cursor: pointer;
 }
-.x-划词条 button:hover { background: rgba(41, 132, 112, 0.12); color: var(--x-主线); }
+.x-划词条 button:hover { background: var(--x-青-49); color: var(--x-主线); }
 
 /* 任务详情审计区 */
 .x-成长分区 {
@@ -8346,10 +8948,10 @@ body {
   flex: none;
   padding: 1px 6px;
   border-radius: 5px;
-  background: rgba(41, 132, 112, 0.1);
+  background: var(--x-青-50);
   font-size: 11px;
 }
-.x-成长权限行[data-决='deny'] .x-成长权限动 { background: rgba(190, 70, 60, 0.12); color: #a83a32; }
+.x-成长权限行[data-决='deny'] .x-成长权限动 { background: var(--x-红-15); color: var(--x-红-16); }
 .x-成长事件序 { flex: none; width: 34px; color: var(--x-次文); font-variant-numeric: tabular-nums; }
 .x-成长事件型 { flex: none; width: 116px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .x-成长事件文 { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -8358,7 +8960,7 @@ body {
   overflow: auto;
   padding: 8px 10px;
   border-radius: 9px;
-  background: rgba(12, 24, 21, 0.05);
+  background: var(--x-青-51);
   font-family: var(--x-字族等宽);
   font-size: 12px;
   line-height: 1.5;
@@ -8385,20 +8987,19 @@ body {
 .x-空态片:hover { border-color: var(--x-主线); transform: translateY(-1px); }
 .x-空态片题 { font-size: 13px; font-weight: 600; }
 .x-空态片文 { color: var(--x-次文); font-size: 12px; line-height: 1.5; }
-@media (max-width: 920px) { .x-空态片组 { grid-template-columns: 1fr; } }
+@media (max-width: 920px) { .x-空态片组 { grid-template-columns: 1fr; }}
 
 /* 设置行内组合控件 */
 .x-行组 { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .x-列组 { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .x-主题预览[data-动态='是'] .x-预览卡 {
-  background: linear-gradient(120deg, rgba(41, 132, 112, 0.18), rgba(255, 255, 255, 0.5), rgba(41, 132, 112, 0.18));
+  background: linear-gradient(120deg, var(--x-青-52), var(--x-白-11), var(--x-青-52));
   background-size: 220% 100%;
   animation: x-主题预览流 4.5s ease-in-out infinite alternate;
 }
 @keyframes x-主题预览流 {
   from { background-position: 0% 50%; }
-  to { background-position: 100% 50%; }
-}
+  to { background-position: 100% 50%; }}
 
 /* 能力中心 */
 .x-能力行 {
@@ -8726,7 +9327,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 40px;
-  background: color-mix(in srgb, #0b0e0c 55%, transparent);
+  background: color-mix(in srgb, var(--x-绿-21) 55%, transparent);
   backdrop-filter: blur(6px);
 }
 .x-预览窗 {
@@ -8738,7 +9339,7 @@ body {
   border: 1px solid var(--x-线强);
   border-radius: 18px;
   background: var(--x-面);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 30px 80px var(--x-墨-14);
 }
 .x-预览头 {
   display: flex;
@@ -8760,19 +9361,27 @@ body {
   overflow: auto;
   background: var(--x-底);
 }
+
+/* 弹层预览里复用结果区的预览渲染，撑满宽度而不是被居中压缩 */
+.x-预览体 > .x-结果预览体 {
+  flex: 1 1 auto;
+  align-self: stretch;
+  width: 100%;
+  min-height: 0;
+}
 .x-预览图 {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
   border-radius: 10px;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 12px 36px var(--x-墨-15);
 }
-.x-预览-pdf { width: 100%; height: 100%; border: 0; border-radius: 10px; background: #fff; }
+.x-预览-pdf { width: 100%; height: 100%; border: 0; border-radius: 10px; background: var(--x-白-01); }
 .x-预览视频 {
   max-width: 100%;
   max-height: 100%;
   border-radius: 10px;
-  background: #000;
+  background: var(--x-墨-09);
 }
 .x-预览-pdf页 {
   display: flex;
@@ -8783,10 +9392,10 @@ body {
   height: 100%;
   overflow: auto;
   padding: 6px 0 18px;
-  background: rgba(120, 132, 128, 0.12);
+  background: var(--x-灰-08);
   border-radius: 10px;
 }
-.x-预览-pdf页 .x-预览图 { max-width: 92%; max-height: none; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14); background: #fff; }
+.x-预览-pdf页 .x-预览图 { max-width: 92%; max-height: none; box-shadow: 0 6px 20px var(--x-墨-16); background: var(--x-白-01); }
 .x-预览文本 {
   width: 100%;
   height: 100%;
@@ -8872,7 +9481,7 @@ body {
   padding: 7px 8px 7px 6px;
   border: 1px solid var(--x-线);
   border-radius: var(--x-圆);
-  background: rgba(255, 255, 255, 0.52);
+  background: var(--x-白-07);
   backdrop-filter: blur(10px);
 }
 .x-悬赏签 {
@@ -8902,7 +9511,7 @@ body {
 .x-悬赏签钮:hover { background: var(--x-面2); color: var(--x-主文); }
 .x-悬赏签钮[data-活='是'] {
   background: var(--x-主);
-  color: #fff;
+  color: var(--x-白-01);
 }
 .x-悬赏签钮 i {
   font-style: normal;
@@ -8928,11 +9537,11 @@ body {
   width: 3px;
   background: var(--x-弱线);
 }
-.x-悬赏卡[data-态='待验收']::before { background: #c48a2c; }
-.x-悬赏卡[data-态='执行中']::before { background: #3f7f6a; }
-.x-悬赏卡[data-态='已通过']::before { background: #4f7d4a; }
+.x-悬赏卡[data-态='待验收']::before { background: var(--x-橙-11); }
+.x-悬赏卡[data-态='执行中']::before { background: var(--x-青-53); }
+.x-悬赏卡[data-态='已通过']::before { background: var(--x-绿-22); }
 .x-悬赏卡[data-态='已驳回']::before,
-.x-悬赏卡[data-态='失败']::before { background: #a9554e; }
+.x-悬赏卡[data-态='失败']::before { background: var(--x-红-17); }
 .x-悬赏态点 {
   width: 7px;
   height: 7px;
@@ -8940,9 +9549,9 @@ body {
   border-radius: 50%;
   background: var(--x-弱);
 }
-.x-悬赏态点[data-态='待验收'] { background: #c48a2c; box-shadow: 0 0 0 3px rgba(196, 138, 44, 0.14); }
-.x-悬赏态点[data-态='执行中'] { background: #3f7f6a; box-shadow: 0 0 0 3px rgba(63, 127, 106, 0.14); }
-.x-悬赏态点[data-态='已通过'] { background: #4f7d4a; }
+.x-悬赏态点[data-态='待验收'] { background: var(--x-橙-11); box-shadow: 0 0 0 3px var(--x-橙-12); }
+.x-悬赏态点[data-态='执行中'] { background: var(--x-青-53); box-shadow: 0 0 0 3px var(--x-青-54); }
+.x-悬赏态点[data-态='已通过'] { background: var(--x-绿-22); }
 .x-悬赏源 {
   padding: 2px 7px;
   border-radius: 999px;
@@ -8986,7 +9595,7 @@ body {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #7fae9d, #3f7f6a);
+  background: linear-gradient(90deg, var(--x-绿-23), var(--x-青-53));
 }
 .x-悬赏空态 {
   display: flex;
@@ -8997,7 +9606,7 @@ body {
   padding: 42px 28px;
   border: 1px dashed var(--x-线强);
   border-radius: var(--x-圆);
-  background: rgba(255, 255, 255, 0.42);
+  background: var(--x-白-23);
   text-align: center;
 }
 .x-悬赏空图 {
@@ -9017,8 +9626,7 @@ body {
 .x-悬赏空态 p { margin: 0; max-width: 420px; font-size: 13px; line-height: 1.54; color: var(--x-次); }
 .x-悬赏空态 .x-按钮 { margin-top: 8px; }
 @media (max-width: 1080px) {
-  .x-悬赏统计 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+  .x-悬赏统计 { grid-template-columns: repeat(2, minmax(0, 1fr)); }}
 
 /* ------------------------------ 专家团独立页 ------------------------------ */
 .x-ExpertHub {
@@ -9183,8 +9791,8 @@ body {
   color: var(--x-主);
 }
 .x-ExpertHubTag[data-类型='部分失败'] {
-  background: #f6efdf;
-  color: #8a641c;
+  background: var(--x-灰-09);
+  color: var(--x-橙-13);
 }
 .x-ExpertHubTag[data-类型='失败'],
 .x-ExpertHubTag[data-类型='中止'] {
@@ -9192,8 +9800,8 @@ body {
   color: var(--x-危);
 }
 :root[data-主题='深色'] .x-ExpertHubTag[data-类型='部分失败'] {
-  background: #2f2818;
-  color: #d8b36a;
+  background: var(--x-金-02);
+  color: var(--x-橙-14);
 }
 .x-ExpertHubCardMeta span,
 .x-ExpertHubCardFoot span {
@@ -9217,7 +9825,7 @@ body {
   background: var(--x-弱);
 }
 .x-ExpertHubDot[data-态='完成'] { background: var(--x-主); }
-.x-ExpertHubDot[data-态='部分失败'] { background: #b98a32; }
+.x-ExpertHubDot[data-态='部分失败'] { background: var(--x-橙-15); }
 .x-ExpertHubDot[data-态='失败'],
 .x-ExpertHubDot[data-态='中止'] { background: var(--x-危); }
 .x-ExpertHubDetail {
@@ -9433,7 +10041,7 @@ body {
 }
 .x-ExpertHubRecord[data-态='失败'],
 .x-ExpertHubRecord[data-态='中止'] { border-color: color-mix(in srgb, var(--x-危) 28%, var(--x-线)); }
-.x-ExpertHubRecord[data-态='部分失败'] { border-color: color-mix(in srgb, #b98a32 28%, var(--x-线)); }
+.x-ExpertHubRecord[data-态='部分失败'] { border-color: color-mix(in srgb, var(--x-橙-15) 28%, var(--x-线)); }
 .x-ExpertHubRecordHead {
   display: flex;
   align-items: center;
@@ -9486,18 +10094,15 @@ body {
 .x-ExpertHubPerson[data-成='否'] em { color: var(--x-危); }
 .x-ExpertHubPerson[data-成='是'] em { color: var(--x-主); }
 @media (max-width: 1100px) {
-  .x-ExpertHubBody { grid-template-columns: 240px minmax(0, 1fr); gap: 14px; }
-}
+  .x-ExpertHubBody { grid-template-columns: 240px minmax(0, 1fr); gap: 14px; }}
 @media (max-width: 900px) {
   .x-ExpertHubBody { grid-template-columns: 1fr; }
   .x-ExpertHubList { flex-direction: row; overflow-x: auto; padding-bottom: 6px; }
-  .x-ExpertHubCard { min-width: 230px; }
-}
+  .x-ExpertHubCard { min-width: 230px; }}
 @media (max-width: 640px) {
   .x-ExpertHub { padding: 18px 16px 24px; }
   .x-ExpertHubStats { gap: 12px; }
-  .x-ExpertHubChips span { font-size: 11px; }
-}
+  .x-ExpertHubChips span { font-size: 11px; }}
 
 /* 专家团独立页：记录导出与清理 */
 .x-ExpertHubRecordsTools {
@@ -9545,23 +10150,22 @@ body {
 .x-ExpertHubExportPath span { min-width: 0; word-break: break-all; }
 @media (max-width: 900px) {
   .x-ExpertHubRecordsTools { width: 100%; align-items: flex-start; }
-  .x-ExpertHubExport { justify-content: flex-start; }
-}
+  .x-ExpertHubExport { justify-content: flex-start; }}
 
 .x-ExpertHubMask {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: 130;
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(10, 22, 18, 0.46);
+  background: var(--x-青-55);
   backdrop-filter: blur(10px) saturate(1.1);
 }
 
 .x-ExpertHubEditor {
-  width: min(880px, 100%);
-  max-height: calc(100vh - 48px);
+  width: min(820px, 100%);
+  max-height: min(84vh, 760px);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -9569,7 +10173,7 @@ body {
   border: 1px solid var(--x-线);
   border-radius: 20px;
   background: color-mix(in srgb, var(--x-面) 96%, transparent);
-  box-shadow: 0 28px 90px rgba(12, 26, 21, 0.32);
+  box-shadow: 0 28px 90px var(--x-绿-24);
 }
 
 .x-ExpertHubEditorHead {
@@ -9670,8 +10274,7 @@ body {
   .x-ExpertHubEditorHead { padding: 14px 16px 12px; }
   .x-ExpertHubEditorBody { padding: 12px 16px 16px; }
   .x-ExpertHubEditorFoot { align-items: flex-start; flex-direction: column; padding: 10px 16px 14px; }
-  .x-ExpertHubEditorButtons { width: 100%; justify-content: flex-end; }
-}
+  .x-ExpertHubEditorButtons { width: 100%; justify-content: flex-end; }}
 
 /* ------------------------------ 连接器 ------------------------------ */
 .x-连接器列表 { display: flex; flex-direction: column; gap: 10px; }
@@ -9705,7 +10308,7 @@ body {
 .x-连接器标签[data-态='启用'] { color: var(--x-主); border-color: color-mix(in srgb, var(--x-主) 35%, var(--x-线)); }
 .x-连接器地址 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--x-次); }
 .x-连接器元, .x-连接器错误 { grid-column: 1 / -1; font-size: 11px; color: var(--x-次); }
-.x-连接器错误 { color: var(--x-危, #c75454); }
+.x-连接器错误 { color: var(--x-危, var(--x-红-18)); }
 .x-连接器操作 { flex: none; display: flex; flex-wrap: wrap; align-content: center; justify-content: flex-end; gap: 6px; max-width: 230px; }
 .x-连接器提示 { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--x-主) 8%, transparent); font-size: 12px; color: var(--x-次); }
 .x-连接器动作表 { display: flex; flex-direction: column; gap: 10px; }
@@ -9727,7 +10330,7 @@ body {
 .x-连接器表单 { align-content: start; }
 .x-连接器表单网格 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 .x-连接器测试 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 10px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--x-主) 9%, transparent); font-size: 12px; color: var(--x-次); }
-.x-连接器测试[data-态='失败'] { background: color-mix(in srgb, var(--x-危, #c75454) 10%, transparent); }
+.x-连接器测试[data-态='失败'] { background: color-mix(in srgb, var(--x-危, var(--x-红-18)) 10%, transparent); }
 .x-连接器测试 b { color: var(--x-字); }
 .x-连接器测试 small { color: var(--x-次); }
 .x-连接器编辑 { width: min(760px, 100%); }
@@ -9736,8 +10339,7 @@ body {
   .x-连接器主体 { grid-template-columns: auto auto auto; }
   .x-连接器地址 { grid-column: 1 / -1; }
   .x-连接器操作 { max-width: none; justify-content: flex-start; }
-  .x-连接器表单网格 { grid-template-columns: minmax(0, 1fr); }
-}
+  .x-连接器表单网格 { grid-template-columns: minmax(0, 1fr); }}
 
 /* ================= 1.8.0 任务工作台：三栏 / 结果验收 / 场景模板 / 能力引用 ================= */
 
@@ -9755,7 +10357,7 @@ body {
   width: 208px;
   flex: 0 0 208px;
   min-width: 0;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.08));
+  background: linear-gradient(180deg, var(--x-白-05), var(--x-白-32));
   border-right: 1px solid var(--x-玻璃线);
 }
 
@@ -9785,7 +10387,7 @@ body {
 
 .x-图标钮:hover {
   border-color: var(--x-玻璃线);
-  background: rgba(255, 255, 255, 0.4);
+  background: var(--x-白-36);
   color: var(--x-字);
 }
 
@@ -9798,7 +10400,7 @@ body {
   padding: 0 9px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.34);
+  background: var(--x-白-05);
   color: var(--x-次);
 }
 
@@ -9826,9 +10428,9 @@ body {
   gap: 6px;
   margin: 0 10px 8px;
   height: 34px;
-  border: 1px solid rgba(49, 87, 255, 0.32);
+  border: 1px solid var(--x-蓝-28);
   border-radius: 10px;
-  background: linear-gradient(135deg, rgba(49, 87, 255, 0.14), rgba(255, 255, 255, 0.42));
+  background: linear-gradient(135deg, var(--x-蓝-29), var(--x-白-23));
   color: var(--x-主);
   font-size: 13px;
   font-weight: 600;
@@ -9836,7 +10438,7 @@ body {
 }
 
 .x-新建任务主:hover {
-  background: linear-gradient(135deg, rgba(49, 87, 255, 0.2), rgba(255, 255, 255, 0.56));
+  background: linear-gradient(135deg, var(--x-蓝-30), var(--x-白-51));
 }
 
 .x-新空间行 {
@@ -9853,7 +10455,7 @@ body {
   border: 1px solid var(--x-玻璃线);
   border-radius: 8px;
   outline: 0;
-  background: rgba(255, 255, 255, 0.48);
+  background: var(--x-白-41);
   color: var(--x-字);
   font-size: 12px;
 }
@@ -9893,11 +10495,11 @@ body {
 }
 
 .x-会话项:hover {
-  background: rgba(255, 255, 255, 0.34);
+  background: var(--x-白-05);
 }
 
 .x-会话项[data-选='是'] {
-  background: linear-gradient(100deg, rgba(49, 87, 255, 0.13), rgba(255, 255, 255, 0.24));
+  background: linear-gradient(100deg, var(--x-蓝-12), var(--x-白-29));
   box-shadow: inset 2px 0 0 var(--x-主);
 }
 
@@ -9907,14 +10509,14 @@ body {
   height: 6px;
   margin-top: 6px;
   border-radius: 50%;
-  background: rgba(30, 48, 41, 0.2);
+  background: var(--x-绿-25);
 }
 
-.x-任务态点[data-态='运行中'] { background: #2f9e7e; box-shadow: 0 0 0 3px rgba(47, 158, 126, 0.12); }
-.x-任务态点[data-态='已完成'], .x-任务态点[data-态='成功'] { background: #3d9b63; }
-.x-任务态点[data-态='失败'] { background: #c84b45; }
-.x-任务态点[data-态='已停止'] { background: #8a8177; }
-.x-任务态点[data-态='等待输入'] { background: #c68a2c; }
+.x-任务态点[data-态='运行中'] { background: var(--x-青-56); box-shadow: 0 0 0 3px var(--x-青-57); }
+.x-任务态点[data-态='已完成'], .x-任务态点[data-态='成功'] { background: var(--x-绿-26); }
+.x-任务态点[data-态='失败'] { background: var(--x-红-19); }
+.x-任务态点[data-态='已停止'] { background: var(--x-灰-10); }
+.x-任务态点[data-态='等待输入'] { background: var(--x-橙-16); }
 
 .x-任务项文 {
   flex: 1;
@@ -9947,7 +10549,7 @@ body {
   flex: 0 0 auto;
   margin-top: 2px;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-任务空搜 {
@@ -9976,7 +10578,7 @@ body {
   border-radius: 14px 14px 14px 8px;
   font-size: 13px;
   line-height: 1.54;
-  box-shadow: 0 6px 18px rgba(14, 16, 21, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  box-shadow: 0 6px 18px var(--x-蓝-31), inset 0 1px 0 var(--x-白-31);
 }
 
 .x-消息[data-角色='user'] .x-气泡 {
@@ -9996,9 +10598,9 @@ body {
   align-items: center;
   gap: 5px;
   padding: 4px 9px;
-  border: 1px solid rgba(49, 87, 255, 0.2);
+  border: 1px solid var(--x-蓝-30);
   border-radius: 999px;
-  background: rgba(49, 87, 255, 0.08);
+  background: var(--x-蓝-02);
   color: var(--x-主);
   font-size: 11px;
   font-weight: 600;
@@ -10028,15 +10630,15 @@ body {
   padding: 5px 11px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.3);
+  background: var(--x-白-13);
   color: var(--x-次);
   font-size: 11px;
   cursor: pointer;
 }
 
 .x-场景签钮[data-选='是'] {
-  border-color: rgba(49, 87, 255, 0.35);
-  background: rgba(49, 87, 255, 0.12);
+  border-color: var(--x-蓝-32);
+  background: var(--x-蓝-01);
   color: var(--x-主);
   font-weight: 600;
 }
@@ -10055,7 +10657,7 @@ body {
   padding: 10px 11px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 12px;
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.28));
+  background: linear-gradient(150deg, var(--x-白-45), var(--x-白-15));
   color: var(--x-字);
   text-align: left;
   cursor: pointer;
@@ -10064,17 +10666,17 @@ body {
 
 .x-模板卡:hover {
   transform: translateY(-1px);
-  border-color: rgba(49, 87, 255, 0.3);
-  box-shadow: 0 8px 18px rgba(14, 16, 21, 0.07);
+  border-color: var(--x-蓝-33);
+  box-shadow: 0 8px 18px var(--x-蓝-14);
 }
 
 .x-模板卡标 {
   align-self: flex-start;
   padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(49, 87, 255, 0.1);
+  background: var(--x-蓝-34);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-模板卡题 {
@@ -10091,7 +10693,7 @@ body {
 
 .x-模板卡底 {
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   opacity: 0.8;
 }
 
@@ -10113,7 +10715,7 @@ body {
   padding: 4px 8px;
   border: 0;
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.3);
+  background: var(--x-白-13);
   color: var(--x-字);
   font-size: 11px;
   text-overflow: ellipsis;
@@ -10131,11 +10733,11 @@ body {
   padding: 9px 10px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.36);
+  background: var(--x-白-52);
 }
 
 .x-任务栏标 {
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-任务栏路 {
@@ -10152,13 +10754,13 @@ body {
   margin: 0 8px 7px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 13px;
-  background: rgba(248, 252, 249, 0.94);
-  box-shadow: 0 16px 40px rgba(18, 39, 31, 0.14);
+  background: var(--x-白-53);
+  box-shadow: 0 16px 40px var(--x-绿-27);
   backdrop-filter: blur(18px) saturate(1.2);
 }
 
 :root[data-主题='深色'] .x-能力弹 {
-  background: rgba(27, 38, 33, 0.95);
+  background: var(--x-绿-28);
 }
 
 .x-能力弹头 {
@@ -10179,7 +10781,7 @@ body {
   display: block;
   margin-top: 2px;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-能力弹体 {
@@ -10213,15 +10815,15 @@ body {
   padding: 6px 8px;
   border: 1px solid transparent;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.24);
+  background: var(--x-白-29);
   color: var(--x-字);
   text-align: left;
   cursor: pointer;
 }
 
 .x-能力项:hover {
-  border-color: rgba(49, 87, 255, 0.24);
-  background: rgba(49, 87, 255, 0.08);
+  border-color: var(--x-蓝-35);
+  background: var(--x-蓝-02);
 }
 
 .x-能力项名 {
@@ -10232,7 +10834,7 @@ body {
 .x-能力项文 {
   overflow: hidden;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -10252,7 +10854,7 @@ body {
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--x-玻璃线);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.12));
+  background: linear-gradient(180deg, var(--x-白-23), var(--x-白-26));
   backdrop-filter: blur(14px) saturate(1.1);
 }
 
@@ -10273,7 +10875,7 @@ body {
   display: block;
   margin-bottom: 2px;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: var(--x-字距);
 }
 
@@ -10301,26 +10903,26 @@ body {
   padding: 7px 12px;
   border-bottom: 1px solid var(--x-玻璃线);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-状态点 {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: rgba(30, 48, 41, 0.2);
+  background: var(--x-绿-25);
 }
 
-.x-状态点[data-态='run'] { background: #2f9e7e; box-shadow: 0 0 0 3px rgba(47, 158, 126, 0.12); }
-.x-状态点[data-态='ok'] { background: #3d9b63; }
-.x-状态点[data-态='fail'] { background: #c84b45; }
-.x-状态点[data-态='stop'] { background: #8a8177; }
-.x-状态点[data-态='wait'] { background: #c68a2c; }
+.x-状态点[data-态='run'] { background: var(--x-青-56); box-shadow: 0 0 0 3px var(--x-青-57); }
+.x-状态点[data-态='ok'] { background: var(--x-绿-26); }
+.x-状态点[data-态='fail'] { background: var(--x-红-19); }
+.x-状态点[data-态='stop'] { background: var(--x-灰-10); }
+.x-状态点[data-态='wait'] { background: var(--x-橙-16); }
 
 .x-结果时间 {
   margin-left: auto;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -10332,7 +10934,7 @@ body {
   border: 0;
   background: transparent;
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
@@ -10357,7 +10959,7 @@ body {
 }
 
 .x-结果签钮[data-选='是'] {
-  background: rgba(49, 87, 255, 0.1);
+  background: var(--x-蓝-34);
   color: var(--x-主);
   font-weight: 600;
 }
@@ -10366,18 +10968,18 @@ body {
   margin-left: 3px;
   padding: 0 4px;
   border-radius: 999px;
-  background: rgba(30, 48, 41, 0.08);
-  font-size: 10px;
+  background: var(--x-绿-29);
+  font-size: 11px;
 }
 
 .x-结果提示 {
   margin: 7px 10px 0;
   padding: 6px 8px;
-  border: 1px solid rgba(198, 138, 44, 0.2);
+  border: 1px solid var(--x-橙-17);
   border-radius: 8px;
-  background: rgba(198, 138, 44, 0.07);
+  background: var(--x-橙-18);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -10393,7 +10995,7 @@ body {
   padding: 9px 10px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.3);
+  background: var(--x-白-13);
 }
 
 .x-结果卡头 {
@@ -10430,7 +11032,7 @@ body {
 }
 
 .x-结果计划 li[data-态='failed'] span:first-child {
-  color: #c84b45;
+  color: var(--x-红-19);
 }
 
 .x-结果摘要 {
@@ -10482,8 +11084,8 @@ body {
 }
 
 .x-结果产物:hover {
-  border-color: rgba(49, 87, 255, 0.2);
-  background: rgba(49, 87, 255, 0.06);
+  border-color: var(--x-蓝-30);
+  background: var(--x-蓝-36);
 }
 
 .x-结果产物图 {
@@ -10493,9 +11095,9 @@ body {
   height: 26px;
   flex: 0 0 auto;
   border-radius: 7px;
-  background: rgba(49, 87, 255, 0.12);
+  background: var(--x-蓝-01);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -10516,15 +11118,15 @@ body {
 
 .x-结果产物文 small {
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-结果主钮 {
   width: 100%;
   height: 30px;
-  border: 1px solid rgba(49, 87, 255, 0.26);
+  border: 1px solid var(--x-蓝-37);
   border-radius: 9px;
-  background: rgba(49, 87, 255, 0.1);
+  background: var(--x-蓝-34);
   color: var(--x-主);
   font-size: 11px;
   font-weight: 600;
@@ -10538,7 +11140,7 @@ body {
   gap: 8px;
   padding: 2px 1px 7px;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -10564,7 +11166,7 @@ body {
 }
 
 .x-结果文件:hover {
-  background: rgba(49, 87, 255, 0.06);
+  background: var(--x-蓝-36);
 }
 
 .x-结果文件[data-目录='是'] {
@@ -10589,7 +11191,7 @@ body {
 .x-结果文件元 {
   flex: 0 0 auto;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-结果变更列表 {
@@ -10601,7 +11203,7 @@ body {
 .x-结果变更加 {
   border: 1px solid var(--x-玻璃线);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.25);
+  background: var(--x-白-44);
 }
 
 .x-结果变更加 summary {
@@ -10614,18 +11216,47 @@ body {
   cursor: pointer;
 }
 
+.x-结果变更加 summary .x-变更路 {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.x-变更撤销 {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border: 1px solid var(--x-玻璃线);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.x-变更撤销:hover:not(:disabled) {
+  border-color: var(--x-红-20);
+  color: var(--x-红-19);
+}
+
+.x-变更撤销:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .x-变更标 {
   flex: 0 0 auto;
   padding: 1px 4px;
   border-radius: 4px;
-  background: rgba(61, 155, 99, 0.12);
-  color: #3d9b63;
-  font-size: 10px;
+  background: var(--x-绿-30);
+  color: var(--x-绿-26);
+  font-size: 11px;
 }
 
 .x-结果变更加[data-类='删除'] .x-变更标 {
-  background: rgba(200, 75, 69, 0.12);
-  color: #c84b45;
+  background: var(--x-红-21);
+  color: var(--x-红-19);
 }
 
 .x-结果差异 {
@@ -10643,38 +11274,38 @@ body {
   overflow: auto;
   padding: 5px 6px;
   border-radius: 6px;
-  background: rgba(30, 48, 41, 0.04);
+  background: var(--x-绿-31);
 }
 
 .x-结果差前 span,
 .x-结果差后 span {
   margin-bottom: 3px;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-结果差前 code,
 .x-结果差后 code {
   color: var(--x-字);
   font-family: var(--x-字族等宽);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.35;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .x-结果差后 code {
-  color: #2f7d55;
+  color: var(--x-绿-32);
 }
 
 .x-结果确认 {
   margin: 0 0 8px;
   padding: 8px;
-  border: 1px solid rgba(200, 75, 69, 0.25);
+  border: 1px solid var(--x-红-22);
   border-radius: 9px;
-  background: rgba(200, 75, 69, 0.06);
+  background: var(--x-红-23);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -10719,7 +11350,7 @@ body {
 .x-结果预览头 span {
   display: block;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-结果预览钮 {
@@ -10734,7 +11365,7 @@ body {
   object-fit: contain;
   border: 1px solid var(--x-玻璃线);
   border-radius: 8px;
-  background: #fff;
+  background: var(--x-白-01);
 }
 
 .x-结果预览pdf {
@@ -10743,7 +11374,7 @@ body {
   min-height: 360px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 8px;
-  background: #fff;
+  background: var(--x-白-01);
 }
 
 .x-结果预览视频 {
@@ -10751,7 +11382,7 @@ body {
   max-height: 100%;
   border: 1px solid var(--x-玻璃线);
   border-radius: 8px;
-  background: #000;
+  background: var(--x-墨-09);
 }
 
 .x-结果预览文本 {
@@ -10763,10 +11394,10 @@ body {
   padding: 9px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--x-白-54);
   color: var(--x-字);
   font-family: var(--x-字族等宽);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
@@ -10794,17 +11425,17 @@ body {
   border-collapse: collapse;
   width: max-content;
   min-width: 100%;
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--x-白-11);
 }
 
 .x-结果表格 td,
 .x-预览表格 td {
   max-width: 200px;
   padding: 4px 6px;
-  border-bottom: 1px solid rgba(30, 48, 41, 0.08);
-  border-right: 1px solid rgba(30, 48, 41, 0.06);
+  border-bottom: 1px solid var(--x-绿-29);
+  border-right: 1px solid var(--x-绿-33);
   color: var(--x-字);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.35;
   vertical-align: top;
   white-space: pre-wrap;
@@ -10815,7 +11446,7 @@ body {
   overflow: hidden;
   padding: 5px 1px 0;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -10826,15 +11457,15 @@ body {
   flex: 0 0 26px;
   border: 0;
   border-left: 1px solid var(--x-玻璃线);
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--x-白-15);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: var(--x-字距);
   cursor: pointer;
 }
 
 .x-结果抽屉:hover {
-  background: rgba(49, 87, 255, 0.1);
+  background: var(--x-蓝-34);
   color: var(--x-主);
 }
 
@@ -10845,7 +11476,7 @@ body {
   display: grid;
   place-items: center;
   padding: 28px;
-  background: rgba(10, 24, 19, 0.62);
+  background: var(--x-绿-34);
   backdrop-filter: blur(8px);
 }
 
@@ -10855,10 +11486,10 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid var(--x-白-55);
   border-radius: 16px;
-  background: #f8fbf9;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.28);
+  background: var(--x-白-56);
+  box-shadow: 0 30px 80px var(--x-墨-12);
 }
 
 .x-结果全屏窗 header {
@@ -10866,7 +11497,7 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 9px 12px;
-  border-bottom: 1px solid rgba(30, 48, 41, 0.12);
+  border-bottom: 1px solid var(--x-绿-35);
 }
 
 .x-结果全屏体 {
@@ -10900,8 +11531,7 @@ body {
   }
   .x-模板组 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
+  }}
 
 @media (max-width: 1160px) {
   .x-结果区 {
@@ -10915,7 +11545,7 @@ body {
     z-index: 30;
     border: 1px solid var(--x-玻璃线);
     border-radius: 16px;
-    box-shadow: 0 22px 60px rgba(18, 39, 31, 0.22);
+    box-shadow: 0 22px 60px var(--x-绿-36);
     overflow: hidden;
   }
   .x-会话栏 {
@@ -10930,8 +11560,7 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     max-height: none;
     overflow: visible;
-  }
-}
+  }}
 
 /* 空态按真实窗口高度收口，模板与最近任务不再被外层滚动裁掉 */
 .x-空态 {
@@ -11020,7 +11649,7 @@ body {
   padding: 0;
   border: 0;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.78);
+  background: var(--x-白-06);
   color: var(--x-次);
   font-size: 13px;
   line-height: 19px;
@@ -11037,7 +11666,7 @@ body {
 }
 
 .x-任务钉:hover {
-  background: rgba(49, 87, 255, 0.12);
+  background: var(--x-蓝-01);
   color: var(--x-主);
 }
 
@@ -11058,19 +11687,19 @@ body {
   height: 16px;
   margin-top: -8px;
   padding: 0;
-  border: 1px solid rgba(30, 48, 41, 0.2);
+  border: 1px solid var(--x-绿-25);
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.6);
+  background: var(--x-白-09);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 14px;
   text-align: center;
   cursor: pointer;
 }
 
 .x-任务勾[data-选='是'] {
-  border-color: rgba(49, 87, 255, 0.5);
-  background: rgba(49, 87, 255, 0.16);
+  border-color: var(--x-蓝-38);
+  background: var(--x-蓝-11);
   font-weight: 600;
 }
 
@@ -11085,11 +11714,11 @@ body {
 
 .x-会话列::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: rgba(49, 87, 255, 0.2);
+  background: var(--x-蓝-30);
 }
 
 .x-会话列::-webkit-scrollbar-thumb:hover {
-  background: rgba(49, 87, 255, 0.36);
+  background: var(--x-蓝-39);
 }
 
 .x-会话列::-webkit-scrollbar-track {
@@ -11100,7 +11729,7 @@ body {
   flex: none;
   padding: 7px 10px 10px;
   border-top: 1px solid var(--x-玻璃线);
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--x-白-04);
 }
 
 .x-归档入口 {
@@ -11112,7 +11741,7 @@ body {
   padding: 0 9px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.3);
+  background: var(--x-白-13);
   color: var(--x-次);
   font-size: 11px;
   cursor: pointer;
@@ -11120,8 +11749,8 @@ body {
 
 .x-归档入口:hover,
 .x-归档入口[data-开='是'] {
-  border-color: rgba(49, 87, 255, 0.28);
-  background: rgba(49, 87, 255, 0.08);
+  border-color: var(--x-蓝-40);
+  background: var(--x-蓝-02);
   color: var(--x-主);
 }
 
@@ -11129,8 +11758,8 @@ body {
   min-width: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: rgba(30, 48, 41, 0.08);
-  font-size: 10px;
+  background: var(--x-绿-29);
+  font-size: 11px;
   line-height: 16px;
   text-align: center;
 }
@@ -11140,7 +11769,7 @@ body {
   padding: 7px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--x-白-04);
 }
 
 .x-归档头 {
@@ -11148,7 +11777,7 @@ body {
   justify-content: space-between;
   padding: 1px 2px 7px;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: var(--x-字距);
 }
 
@@ -11157,7 +11786,7 @@ body {
   align-items: center;
   gap: 6px;
   padding: 6px 4px;
-  border-top: 1px solid rgba(30, 48, 41, 0.05);
+  border-top: 1px solid var(--x-绿-37);
 }
 
 .x-归档文 {
@@ -11179,31 +11808,31 @@ body {
 
 .x-归档文 small {
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-归档恢复 {
   flex: none;
   padding: 3px 7px;
-  border: 1px solid rgba(49, 87, 255, 0.25);
+  border: 1px solid var(--x-蓝-41);
   border-radius: 6px;
-  background: rgba(49, 87, 255, 0.07);
+  background: var(--x-蓝-42);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
 .x-归档空 {
   padding: 8px 2px;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-批量条 {
   padding: 7px;
-  border: 1px solid rgba(49, 87, 255, 0.22);
+  border: 1px solid var(--x-蓝-43);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.34);
+  background: var(--x-白-05);
 }
 
 .x-批量头 {
@@ -11223,12 +11852,12 @@ body {
   border-radius: 5px;
   background: transparent;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
 .x-批量头 button:hover {
-  background: rgba(49, 87, 255, 0.08);
+  background: var(--x-蓝-02);
   color: var(--x-主);
 }
 
@@ -11251,15 +11880,15 @@ body {
   height: 27px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.4);
+  background: var(--x-白-36);
   color: var(--x-字);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
 .x-批量钮 button[data-危='是'] {
-  border-color: rgba(200, 75, 69, 0.2);
-  color: #a13b36;
+  border-color: var(--x-红-24);
+  color: var(--x-红-25);
 }
 
 .x-批量钮 button:disabled {
@@ -11276,8 +11905,8 @@ body {
   padding: 5px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 11px;
-  background: rgba(250, 252, 250, 0.95);
-  box-shadow: 0 18px 46px rgba(18, 39, 31, 0.2);
+  background: var(--x-白-57);
+  box-shadow: 0 18px 46px var(--x-绿-38);
   backdrop-filter: blur(18px) saturate(1.2);
 }
 
@@ -11286,7 +11915,7 @@ body {
   padding: 4px 7px 6px;
   border-bottom: 1px solid var(--x-玻璃线);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -11306,18 +11935,18 @@ body {
 
 .x-任务菜单 button:hover,
 .x-任务菜单 button:focus-visible {
-  background: rgba(49, 87, 255, 0.09);
+  background: var(--x-蓝-44);
   color: var(--x-主);
   outline: 0;
 }
 
 .x-任务菜单 button[data-危='是'] {
-  color: #a13b36;
+  color: var(--x-红-25);
 }
 
 .x-任务菜单 button[data-危='是']:hover,
 .x-任务菜单 button[data-危='是']:focus-visible {
-  background: rgba(200, 75, 69, 0.08);
+  background: var(--x-红-26);
 }
 
 .x-任务菜单线 {
@@ -11334,7 +11963,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(20, 34, 28, 0.24);
+  background: var(--x-绿-39);
   backdrop-filter: blur(8px);
 }
 
@@ -11343,8 +11972,8 @@ body {
   padding: 17px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 15px;
-  background: rgba(249, 251, 249, 0.97);
-  box-shadow: 0 26px 68px rgba(18, 39, 31, 0.26);
+  background: var(--x-白-58);
+  box-shadow: 0 26px 68px var(--x-绿-40);
 }
 
 .x-轻模态 h3 {
@@ -11368,14 +11997,14 @@ body {
   border: 1px solid var(--x-玻璃线);
   border-radius: 8px;
   outline: 0;
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--x-白-11);
   color: var(--x-字);
   font-size: 12px;
 }
 
 .x-轻模态 input:focus {
-  border-color: rgba(49, 87, 255, 0.38);
-  box-shadow: 0 0 0 3px rgba(49, 87, 255, 0.08);
+  border-color: var(--x-蓝-45);
+  box-shadow: 0 0 0 3px var(--x-蓝-02);
 }
 
 .x-轻脚 {
@@ -11388,7 +12017,7 @@ body {
 .x-轻脚 > span {
   margin-right: auto;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-轻脚 button {
@@ -11396,23 +12025,23 @@ body {
   padding: 0 12px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.36);
+  background: var(--x-白-52);
   color: var(--x-字);
   font-size: 11px;
   cursor: pointer;
 }
 
 .x-轻脚 button[data-主='是'] {
-  border-color: rgba(49, 87, 255, 0.32);
-  background: rgba(49, 87, 255, 0.13);
+  border-color: var(--x-蓝-28);
+  background: var(--x-蓝-12);
   color: var(--x-主);
   font-weight: 600;
 }
 
 .x-轻脚 button[data-危='是'] {
-  border-color: rgba(200, 75, 69, 0.26);
-  background: rgba(200, 75, 69, 0.08);
-  color: #a13b36;
+  border-color: var(--x-红-27);
+  background: var(--x-红-26);
+  color: var(--x-红-25);
 }
 
 .x-轻脚 button:disabled {
@@ -11430,7 +12059,7 @@ body {
   padding: 4px 9px 5px;
   overflow: visible;
   border-bottom: 1px solid var(--x-玻璃线);
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--x-白-27);
 }
 
 .x-文件签滚动 {
@@ -11450,7 +12079,7 @@ body {
 
 .x-文件签滚动::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: rgba(49, 87, 255, 0.22);
+  background: var(--x-蓝-43);
 }
 
 .x-文件签滚动::-webkit-scrollbar-track {
@@ -11460,7 +12089,7 @@ body {
 .x-文件签空 {
   padding: 0 4px;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -11471,13 +12100,13 @@ body {
   max-width: 154px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 7px 7px 5px 5px;
-  background: rgba(255, 255, 255, 0.32);
+  background: var(--x-白-10);
 }
 
 .x-文件签项[data-选='是'] {
-  border-color: rgba(49, 87, 255, 0.34);
-  background: rgba(49, 87, 255, 0.1);
-  box-shadow: inset 0 -2px 0 rgba(49, 87, 255, 0.42);
+  border-color: var(--x-蓝-46);
+  background: var(--x-蓝-34);
+  box-shadow: inset 0 -2px 0 var(--x-蓝-47);
 }
 
 .x-文件签名 {
@@ -11490,7 +12119,7 @@ body {
   border: 0;
   background: transparent;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -11502,7 +12131,7 @@ body {
 .x-文件签名 span[aria-hidden='true'] {
   flex: none;
   opacity: 0.55;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-文件签名文 {
@@ -11528,8 +12157,8 @@ body {
 }
 
 .x-文件签关:hover {
-  background: rgba(200, 75, 69, 0.08);
-  color: #a13b36;
+  background: var(--x-红-26);
+  color: var(--x-红-25);
 }
 
 .x-文件加 {
@@ -11542,7 +12171,7 @@ body {
   padding: 0;
   border: 1px solid var(--x-玻璃线);
   border-radius: 7px;
-  background: rgba(250, 252, 250, 0.94);
+  background: var(--x-白-59);
   color: var(--x-次);
   font-size: 13px;
   cursor: pointer;
@@ -11550,8 +12179,8 @@ body {
 
 .x-文件加:hover,
 .x-文件加[aria-expanded='true'] {
-  border-color: rgba(49, 87, 255, 0.3);
-  background: rgba(49, 87, 255, 0.09);
+  border-color: var(--x-蓝-33);
+  background: var(--x-蓝-44);
   color: var(--x-主);
 }
 
@@ -11564,8 +12193,8 @@ body {
   overflow: hidden;
   border: 1px solid var(--x-玻璃线);
   border-radius: 10px;
-  background: rgba(250, 252, 250, 0.97);
-  box-shadow: 0 18px 42px rgba(18, 39, 31, 0.2);
+  background: var(--x-白-60);
+  box-shadow: 0 18px 42px var(--x-绿-38);
   backdrop-filter: blur(16px);
 }
 
@@ -11576,7 +12205,7 @@ body {
   padding: 7px 9px;
   border-bottom: 1px solid var(--x-玻璃线);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-文件加头 button {
@@ -11585,7 +12214,7 @@ body {
   border-radius: 5px;
   background: transparent;
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -11605,13 +12234,13 @@ body {
   border-radius: 6px;
   background: transparent;
   color: var(--x-字);
-  font-size: 10px;
+  font-size: 11px;
   text-align: left;
   cursor: pointer;
 }
 
 .x-文件加列 button:hover {
-  background: rgba(49, 87, 255, 0.08);
+  background: var(--x-蓝-02);
   color: var(--x-主);
 }
 
@@ -11625,13 +12254,13 @@ body {
 .x-文件加列 button small {
   flex: none;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-文件加空 {
   padding: 12px 9px;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -11647,9 +12276,9 @@ body {
   padding: 3px 7px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.4);
+  background: var(--x-白-36);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -11666,7 +12295,7 @@ body {
 }
 
 .x-任务更多:hover {
-  border-color: rgba(49, 87, 255, 0.3);
+  border-color: var(--x-蓝-33);
   color: var(--x-主);
 }
 
@@ -11675,7 +12304,7 @@ body {
   inset: 48px 0 0 0;
   z-index: 29;
   border: 0;
-  background: rgba(19, 35, 29, 0.16);
+  background: var(--x-绿-41);
   backdrop-filter: blur(1.5px);
   cursor: default;
 }
@@ -11701,15 +12330,15 @@ body {
   padding: 2px 6px;
   border: 1px solid var(--x-玻璃线);
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--x-白-11);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
 .x-结果预览路径 button:hover {
   color: var(--x-主);
-  border-color: rgba(49, 87, 255, 0.3);
+  border-color: var(--x-蓝-33);
 }
 
 .x-资源空 {
@@ -11719,21 +12348,18 @@ body {
 @media (min-width: 1401px) {
   .x-模板组 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
+  }}
 
 @media (max-width: 1400px) {
   .x-会话栏 {
     width: 214px;
     flex-basis: 214px;
-  }
-}
+  }}
 
 @media (max-width: 1320px) {
   .x-快捷键 {
     display: none;
-  }
-}
+  }}
 
 /* 输入工具栏在窄中栏下按两行排，避免权限/目录/能力互相压住 */
 .x-任务栏 {
@@ -11866,7 +12492,7 @@ body {
   border-radius: 999px;
   background: color-mix(in srgb, var(--x-字) 7%, transparent);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   font-style: normal;
 }
 
@@ -11887,13 +12513,13 @@ body {
 }
 
 .x-资源主钮 {
-  border: 1px solid rgba(49, 87, 255, 0.32);
-  background: rgba(49, 87, 255, 0.11);
+  border: 1px solid var(--x-蓝-28);
+  background: var(--x-蓝-48);
   color: var(--x-主);
 }
 
 .x-资源主钮:hover {
-  background: rgba(49, 87, 255, 0.17);
+  background: var(--x-蓝-49);
 }
 
 .x-资源次钮 {
@@ -11920,7 +12546,7 @@ body {
 
 .x-资源搜:focus {
   border-color: var(--x-主线);
-  box-shadow: 0 0 0 3px rgba(41, 132, 112, 0.08);
+  box-shadow: 0 0 0 3px var(--x-青-46);
 }
 
 .x-资源提示 {
@@ -11982,7 +12608,7 @@ body {
 .x-资源卡:hover {
   transform: translateY(-1px);
   border-color: color-mix(in srgb, var(--x-主) 32%, var(--x-线));
-  box-shadow: 0 12px 26px rgba(14, 16, 21, 0.08);
+  box-shadow: 0 12px 26px var(--x-蓝-50);
 }
 
 .x-资源卡[data-态='停用'] {
@@ -11993,6 +12619,14 @@ body {
   display: flex;
   align-items: flex-start;
   gap: 7px;
+}
+
+/* 已安装卡片的图标与市场卡保持一致，只缩小到标题行高度 */
+.x-资源卡头 .x-内库图 {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 14px;
 }
 
 .x-资源卡头 strong {
@@ -12007,14 +12641,14 @@ body {
   flex: 0 0 auto;
   padding: 2px 6px;
   border-radius: 999px;
-  background: rgba(49, 87, 255, 0.1);
+  background: var(--x-蓝-34);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
 .x-资源标[data-态='停用'] {
-  background: rgba(30, 48, 41, 0.07);
+  background: var(--x-绿-42);
   color: var(--x-次);
 }
 
@@ -12039,7 +12673,7 @@ body {
   padding-top: 8px;
   border-top: 1px dashed var(--x-线);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-资源卡脚 button {
@@ -12047,9 +12681,9 @@ body {
   padding: 3px 8px;
   border: 0;
   border-radius: 6px;
-  background: rgba(49, 87, 255, 0.09);
+  background: var(--x-蓝-44);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -12097,9 +12731,9 @@ body {
   height: 38px;
   flex: 0 0 auto;
   border-radius: 9px;
-  background: rgba(49, 87, 255, 0.11);
+  background: var(--x-蓝-48);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -12123,7 +12757,7 @@ body {
 .x-资料文 span {
   overflow: hidden;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -12132,18 +12766,18 @@ body {
   flex: 0 0 auto;
   padding: 2px 6px;
   border-radius: 999px;
-  background: rgba(49, 87, 255, 0.1);
+  background: var(--x-蓝-34);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-资料态[data-态='失败'] {
-  background: rgba(200, 75, 69, 0.11);
-  color: #c84b45;
+  background: var(--x-红-28);
+  color: var(--x-红-19);
 }
 
 .x-资料态[data-态='已停止'] {
-  background: rgba(30, 48, 41, 0.07);
+  background: var(--x-绿-42);
   color: var(--x-次);
 }
 
@@ -12159,7 +12793,7 @@ body {
   border-radius: 7px;
   background: var(--x-面);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -12194,9 +12828,9 @@ body {
   align-self: flex-start;
   padding: 2px 6px;
   border-radius: 999px;
-  background: rgba(49, 87, 255, 0.1);
+  background: var(--x-蓝-34);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-资料知识 strong {
@@ -12208,7 +12842,7 @@ body {
 .x-资料知识 span {
   overflow: hidden;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -12241,8 +12875,8 @@ body {
 }
 
 .x-自动化卡[data-态='运行中'] {
-  border-color: rgba(47, 158, 126, 0.32);
-  box-shadow: 0 0 0 3px rgba(47, 158, 126, 0.06), var(--x-影小);
+  border-color: var(--x-青-58);
+  box-shadow: 0 0 0 3px var(--x-青-59), var(--x-影小);
 }
 
 .x-自动化卡头 {
@@ -12278,7 +12912,7 @@ body {
   padding: 7px 0;
   border-top: 1px dashed var(--x-线);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-自动化卡脚 {
@@ -12287,7 +12921,7 @@ body {
   gap: 7px;
   flex-wrap: wrap;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-自动化卡脚 .x-资料钮 {
@@ -12315,8 +12949,7 @@ body {
   .x-资料钮 {
     width: 100%;
     justify-content: flex-end;
-  }
-}
+  }}
 
 /* 首页场景卡在 1280 宽度下只保留 4 张，避免空态被输入框截断 */
 .x-模板组 .x-模板卡:nth-child(n + 5) {
@@ -12340,7 +12973,7 @@ body {
   border-radius: 999px;
   background: var(--x-面);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 /* 空态卡片不自己做滚动，交给对话体外层，避免底行被硬裁切 */
@@ -12355,7 +12988,7 @@ body {
   gap: 2px;
 }
 .x-模板卡文 {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
 }
 .x-空态题 {
@@ -12390,13 +13023,13 @@ body {
 .x-结果幻灯片 {
   border: 1px solid var(--x-玻璃线);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.36);
+  background: var(--x-白-52);
   padding: 8px 10px;
 }
 .x-结果幻灯片题 {
   margin-bottom: 4px;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 .x-结果幻灯片文 {
@@ -12589,6 +13222,313 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.x-能力市场搜 select {
+  min-width: 128px;
+  padding: 7px 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面);
+  color: var(--x-字);
+  font-size: 12px;
+}
+.x-插件市场 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+.x-插件卡列 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 9px;
+}
+.x-插件卡 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  background: var(--x-面);
+}
+.x-插件卡[data-可添加='否'] {
+  opacity: .72;
+}
+.x-插件卡头 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.x-插件卡头 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.x-插件卡头 strong {
+  overflow: hidden;
+  color: var(--x-字);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.x-插件卡头 span {
+  color: var(--x-次);
+  font-size: 11px;
+}
+.x-插件卡 p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.x-插件元 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  color: var(--x-次);
+  font-size: 11px;
+}
+.x-插件元 a {
+  color: var(--x-主);
+  text-decoration: none;
+}
+.x-插件卡脚 {
+  display: flex;
+  gap: 7px;
+  margin-top: auto;
+  padding-top: 7px;
+  border-top: 1px dashed var(--x-线);
+}
+.x-插件卡脚 button {
+  flex: 1;
+}
+.x-插件管理 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(250px, .8fr);
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--x-线);
+}
+.x-插件管理列 {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.x-插件管理行 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面);
+}
+.x-插件管理行 > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.x-插件管理行 strong {
+  color: var(--x-字);
+  font-size: 12px;
+}
+.x-插件管理行 span {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.x-插件管理行 > div:last-child {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 5px;
+}
+.x-插件管理表单 {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面2);
+}
+.x-插件管理表单头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.x-插件管理表单 label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--x-次);
+  font-size: 11px;
+}
+.x-插件管理表单 input,
+.x-插件管理表单 select {
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  outline: none;
+  background: var(--x-面);
+  color: var(--x-字);
+  font-size: 12px;
+}
+.x-插件管理动作 {
+  display: flex;
+  gap: 7px;
+  margin-top: 2px;
+}
+.x-资源进度 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面2);
+}
+.x-资源进度 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.x-资源进度 strong {
+  color: var(--x-字);
+  font-size: 12px;
+}
+.x-资源进度 span {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .x-插件管理 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .x-能力市场搜 {
+    flex-wrap: wrap;
+  }
+  .x-能力市场搜 input {
+    width: 100%;
+  }}
+.x-资源卡操作 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+.x-资源卡操作 button {
+  padding: 3px 7px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 11px;
+  cursor: pointer;
+}
+.x-资源卡操作 button:hover {
+  border-color: var(--x-主线);
+  color: var(--x-主);
+}
+.x-能力编辑遮罩 {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--x-墨-09) 28%, transparent);
+}
+.x-能力编辑 {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: min(560px, 94vw);
+  max-height: min(86vh, 760px);
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--x-线);
+  border-radius: 14px;
+  background: var(--x-面);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--x-墨-09) 22%, transparent);
+}
+.x-能力编辑宽 {
+  width: min(760px, 94vw);
+}
+.x-能力编辑头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.x-能力编辑头 strong {
+  color: var(--x-字);
+  font-size: 13px;
+}
+.x-能力编辑栅 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.x-能力编辑 label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--x-次);
+  font-size: 11px;
+}
+.x-能力编辑 input,
+.x-能力编辑 select,
+.x-能力编辑 textarea {
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  outline: none;
+  background: var(--x-面2);
+  color: var(--x-字);
+  font: inherit;
+  font-size: 12px;
+}
+.x-能力编辑 textarea {
+  resize: vertical;
+  line-height: 1.55;
+}
+.x-能力编辑 .x-能力编辑勾 {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.x-能力编辑 .x-能力编辑勾 input {
+  width: auto;
+}
+.x-能力编辑脚 {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--x-线);
+}
 .x-知识索引条 {
   display: flex;
   flex-wrap: wrap;
@@ -12628,7 +13568,7 @@ body {
   border-radius: 6px;
   background: var(--x-面);
   color: var(--x-字);
-  font-size: 10px;
+  font-size: 11px;
 }
 .x-资料知识钮 button {
   padding: 3px 7px;
@@ -12636,12 +13576,12 @@ body {
   border-radius: 6px;
   background: transparent;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 .x-资料知识钮 button:hover {
-  border-color: color-mix(in srgb, #d65a5a 55%, var(--x-线));
-  color: #d65a5a;
+  border-color: color-mix(in srgb, var(--x-红-29) 55%, var(--x-线));
+  color: var(--x-红-29);
 }
 @media (max-width: 760px) {
   .x-能力市场头 {
@@ -12650,12 +13590,18 @@ body {
   .x-能力市场搜,
   .x-能力市场搜 input {
     width: 100%;
-  }
-}
+  }}
 
 /* 1.8.6 能力页去掉顶部标题，直接从页签开始 */
 .x-能力页 .x-资源工具条 {
   padding-top: 0;
+}
+
+/* 能力页的扩展区块（技能市场、插件市场、资源站、专家团）统一用同一套软面板 */
+.x-能力市场 {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 /* ================= 1.8.7 侧栏全局搜索 ================= */
@@ -12675,19 +13621,19 @@ body {
   border: 1px solid var(--x-线);
   border-radius: 10px;
   background: color-mix(in srgb, var(--x-面) 76%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 1px 2px rgba(24, 42, 35, 0.05);
+  box-shadow: inset 0 1px 0 var(--x-白-36), 0 1px 2px var(--x-绿-43);
   transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
 }
 
 :root[data-主题='深色'] .x-全局搜索 {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.24);
+  box-shadow: inset 0 1px 0 var(--x-白-17), 0 1px 2px var(--x-墨-13);
 }
 
 .x-全局搜索:focus-within,
 .x-全局搜索[data-开='是'] {
   border-color: color-mix(in srgb, var(--x-主) 56%, var(--x-线));
   background: var(--x-面);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--x-主) 16%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--x-主) 16%, transparent), inset 0 1px 0 var(--x-白-52);
 }
 
 .x-全局搜索图 {
@@ -12722,7 +13668,7 @@ body {
   border-radius: 5px;
   background: var(--x-块);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.3;
   white-space: nowrap;
 }
@@ -12736,7 +13682,7 @@ body {
   border-radius: 999px;
   background: var(--x-块);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 18px;
   cursor: pointer;
 }
@@ -12758,20 +13704,19 @@ body {
   overflow: hidden;
   border: 1px solid var(--x-线);
   border-radius: 14px;
-  background: #f5f9f6;
-  box-shadow: 0 18px 48px rgba(18, 32, 27, 0.16), 0 2px 8px rgba(18, 32, 27, 0.08);
+  background: var(--x-白-61);
+  box-shadow: 0 18px 48px var(--x-绿-44), 0 2px 8px var(--x-绿-45);
   backdrop-filter: blur(18px) saturate(1.2);
   animation: x-全局搜索落 160ms ease both;
 }
 
 :root[data-主题='深色'] .x-全局搜索面板 {
-  background: #1a201d;
+  background: var(--x-墨-17);
 }
 
 @keyframes x-全局搜索落 {
   from { opacity: 0; transform: translateY(-4px) scale(0.99); }
-  to { opacity: 1; transform: none; }
-}
+  to { opacity: 1; transform: none; }}
 
 .x-全局搜索头 {
   display: flex;
@@ -12781,14 +13726,14 @@ body {
   padding: 9px 12px;
   border-bottom: 1px solid var(--x-线);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
 .x-全局搜索错 {
   padding: 9px 12px;
   border-bottom: 1px solid var(--x-线);
-  color: #b6483f;
+  color: var(--x-红-30);
   font-size: 11px;
 }
 
@@ -12800,7 +13745,7 @@ body {
 .x-全局搜索段题 {
   padding: 2px 4px 6px;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: var(--x-字距);
 }
 
@@ -12849,7 +13794,7 @@ body {
   border-radius: 999px;
   background: transparent;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -12861,7 +13806,7 @@ body {
 .x-全局搜索提示 {
   padding: 8px 4px 0;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-全局搜索空 {
@@ -12883,8 +13828,7 @@ body {
 
 @keyframes x-全局搜索呼 {
   0%, 100% { opacity: 0.25; transform: scale(0.8); }
-  50% { opacity: 1; transform: scale(1); }
-}
+  50% { opacity: 1; transform: scale(1); }}
 
 .x-全局搜索组列 {
   overflow: auto;
@@ -12902,7 +13846,7 @@ body {
   gap: 10px;
   padding: 5px 8px 3px;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .x-全局搜索行 {
@@ -12932,7 +13876,7 @@ body {
   border-radius: 6px;
   background: color-mix(in srgb, var(--x-主) 14%, var(--x-块));
   color: color-mix(in srgb, var(--x-主) 72%, var(--x-字));
-  font-size: 10px;
+  font-size: 11px;
   line-height: 20px;
   text-align: center;
 }
@@ -12956,7 +13900,7 @@ body {
 .x-全局搜索文 small {
   overflow: hidden;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -12970,24 +13914,21 @@ body {
 .x-全局搜索去 {
   flex: 0 0 auto;
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 @media (max-width: 940px) {
   .x-全局搜索键 { display: none; }
-  .x-全局搜索面板 { width: 330px; max-width: calc(100vw - 200px); }
-}
+  .x-全局搜索面板 { width: 330px; max-width: calc(100vw - 200px); }}
 
 @media (prefers-reduced-motion: reduce) {
-  .x-全局搜索面板, .x-全局搜索脉冲 { animation: none; }
-}
+  .x-全局搜索面板, .x-全局搜索脉冲 { animation: none; }}
 
 @media (min-width: 941px) {
   .x-轨 {
     width: 208px;
     flex-basis: 208px;
-  }
-}
+  }}
 
 .x-轨 {
   z-index: 20;
@@ -13005,8 +13946,7 @@ body {
 @keyframes x-定位高亮 {
   0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--x-主) 50%, transparent); }
   35% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--x-主) 34%, transparent); }
-  100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--x-主) 0%, transparent); }
-}
+  100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--x-主) 0%, transparent); }}
 
 /* 供应商多凭据 */
 .x-供应商凭据区 {
@@ -13072,56 +14012,6 @@ body {
 }
 
 .x-小字 { color: var(--x-次); }
-
-/* ---------- 对话头部：当前任务 / 目录 / 权限 ---------- */
-.x-对话头 {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 50px;
-  padding: 6px 14px 6px 10px;
-  border-bottom: 1px solid var(--x-线);
-  background: var(--x-面);
-}
-.x-会话开关 {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 32px;
-  padding: 0 9px;
-  border: 1px solid var(--x-线);
-  border-radius: 9px;
-  background: var(--x-面2);
-  color: var(--x-次);
-  font-size: 13px;
-  cursor: pointer;
-}
-.x-会话开关:hover { border-color: var(--x-主线); color: var(--x-主); }
-.x-对话头文 {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.x-对话头文 strong {
-  overflow: hidden;
-  color: var(--x-字);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.x-对话头文 span {
-  overflow: hidden;
-  color: var(--x-次);
-  font-size: 12px;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .x-上下文片组 {
   flex: 0 1 auto;
   min-width: 0;
@@ -13212,7 +14102,7 @@ body {
   letter-spacing: var(--x-字距);
 }
 .x-结果遮罩 {
-  background: rgba(19, 35, 29, .2);
+  background: var(--x-绿-46);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -13228,11 +14118,10 @@ body {
     z-index: 40;
     border: 1px solid var(--x-线强);
     border-radius: 15px;
-    box-shadow: 0 24px 70px rgba(18, 39, 31, .28);
+    box-shadow: 0 24px 70px var(--x-绿-47);
     overflow: hidden;
   }
-  .x-结果遮罩 { z-index: 39; inset: 50px 0 0 0; }
-}
+  .x-结果遮罩 { z-index: 39; inset: 50px 0 0 0; }}
 
 /* ---------- 输入器：默认一行，高级项按需展开 ---------- */
 .x-输入区 {
@@ -13243,7 +14132,7 @@ body {
   width: min(780px, calc(100% - 56px));
   padding: 8px 10px 7px;
   border-color: var(--x-线强);
-  box-shadow: 0 1px 2px rgba(20, 24, 20, .04);
+  box-shadow: 0 1px 2px var(--x-墨-18);
 }
 .x-输入框 {
   min-height: 38px;
@@ -13287,7 +14176,7 @@ body {
   height: 18px;
   border-radius: 50%;
   background: var(--x-危);
-  color: #fff;
+  color: var(--x-白-01);
   font-size: 12px;
   font-weight: 600;
 }
@@ -13349,7 +14238,7 @@ body {
   color: var(--x-次);
   font-size: 12px;
 }
-.x-站点锁 { flex: 0 0 auto; color: var(--x-主); font-size: 10px; }
+.x-站点锁 { flex: 0 0 auto; color: var(--x-主); font-size: 11px; }
 .x-站点名 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .x-浏览地址 {
   flex: 1 1 auto;
@@ -13385,7 +14274,7 @@ body {
   border: 0;
   border-radius: 7px;
   background: var(--x-主);
-  color: #fff;
+  color: var(--x-白-01);
   font-size: 13px;
   cursor: pointer;
 }
@@ -13469,31 +14358,26 @@ body {
 @media (max-width: 1440px) {
   .x-轨 { width: 188px; flex-basis: 188px; }
   .x-会话栏 { width: 216px; flex-basis: 216px; }
-  .x-主区 { min-width: 0; }
-}
+  .x-主区 { min-width: 0; }}
 @media (max-width: 1280px) {
   .x-轨 { width: 172px; flex-basis: 172px; }
   .x-会话栏 { width: 204px; flex-basis: 204px; }
   .x-上下文片 { max-width: 150px; }
-  .x-快捷键 { display: none; }
-}
+  .x-快捷键 { display: none; }}
 @media (max-width: 1024px) {
   .x-轨 { width: 154px; flex-basis: 154px; }
   .x-会话栏 { width: 186px; flex-basis: 186px; }
   .x-导航按钮 { padding-left: 8px; padding-right: 8px; }
-  .x-对话头文 span { display: none; }
   .x-上下文片:nth-child(2) { display: none; }
-  .x-输入卡 { width: calc(100% - 32px); }
-}
+  .x-输入卡 { width: calc(100% - 32px); }}
 @media (max-width: 900px) {
   .x-轨 { width: 68px; flex-basis: 68px; }
   .x-导航名, .x-轨脚 .x-小字 { display: none; }
   .x-导航按钮 { justify-content: center; }
-  .x-站点标识 { max-width: 96px; }
-}
+  .x-站点标识 { max-width: 96px; }}
 
 @media (prefers-reduced-motion: reduce) {
-  .x-结果区, .x-浏览提示, .x-浏览更多, .x-输入卡, .x-会话开关 {
+  .x-结果区, .x-浏览提示, .x-浏览更多, .x-输入卡 {
     transition: none !important;
     animation: none !important;
   }
@@ -13512,10 +14396,9 @@ body {
     border: 1px solid var(--x-线强);
     border-radius: 10px 0 0 10px;
     background: var(--x-面);
-    box-shadow: -4px 0 18px rgba(18, 39, 31, .12);
+    box-shadow: -4px 0 18px var(--x-绿-48);
   }
-  .x-结果抽屉[hidden] { display: none; }
-}
+  .x-结果抽屉[hidden] { display: none; }}
 
 /* 字号基准：正文 13px、辅助 12px、标签 11px（对齐 TRAE） */
 .x-导航按钮 { font-size: 13px; }
@@ -13541,9 +14424,6 @@ body {
 .x-浏览地址文,
 .x-浏览下载,
 .x-浏览下载 small { font-size: 12px; }
-
-/* ---------- 1.10.1 合并与收敛：运行环境、语音、站点、导航与结果 ---------- */
-.x-对话头 { position: relative; }
 .x-环境组 { position: relative; flex: 0 1 auto; min-width: 0; margin-left: auto; }
 .x-环境胶囊 {
   display: inline-flex;
@@ -13562,13 +14442,13 @@ body {
 }
 .x-环境胶囊:hover { border-color: var(--x-主线); color: var(--x-字); }
 .x-环境点 { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--x-弱); }
-.x-环境点[data-权限='只读'] { background: #b58a2a; }
+.x-环境点[data-权限='只读'] { background: var(--x-金-03); }
 .x-环境点[data-权限='标准'] { background: var(--x-主); }
 .x-环境点[data-权限='高权限'] { background: var(--x-危); }
 .x-环境权限 { color: var(--x-字); font-weight: 600; }
 .x-环境分隔 { color: var(--x-弱); }
 .x-环境目录 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.x-环境箭头 { color: var(--x-弱); font-size: 10px; }
+.x-环境箭头 { color: var(--x-弱); font-size: 11px; }
 .x-环境浮层 {
   position: absolute;
   z-index: 60;
@@ -13580,7 +14460,7 @@ body {
   border: 1px solid var(--x-线);
   border-radius: 12px;
   background: var(--x-弹窗面);
-  box-shadow: 0 18px 45px rgba(20, 24, 20, .18);
+  box-shadow: 0 18px 45px var(--x-墨-19);
 }
 .x-环境浮题 { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
 .x-环境浮题 strong { color: var(--x-字); font-size: 13px; }
@@ -13644,21 +14524,38 @@ body {
 }
 .x-起步条 button:hover { border-color: var(--x-主线); color: var(--x-主); }
 
-.x-语音组 { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; }
-.x-语音组 .x-语音钮 { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.x-语音组 { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 2px; }
+.x-语音钮,
 .x-语音箭头 {
-  width: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
   height: 26px;
   padding: 0;
-  border: 1px solid var(--x-线);
-  border-left: 0;
-  border-radius: 0 7px 7px 0;
-  background: var(--x-面2);
-  color: var(--x-次);
-  font-size: 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--x-弱);
   cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
 }
-.x-语音箭头:hover { color: var(--x-主); }
+.x-语音钮:hover,
+.x-语音箭头:hover {
+  border-color: var(--x-线);
+  background: color-mix(in srgb, var(--x-字) 4%, var(--x-面2));
+  color: var(--x-字);
+}
+.x-语音钮:disabled { opacity: 0.45; cursor: default; }
+.x-语音钮[data-录='是'] {
+  border-color: color-mix(in srgb, var(--x-危) 30%, var(--x-线));
+  background: color-mix(in srgb, var(--x-危) 7%, var(--x-面));
+  color: var(--x-危);
+  animation: x-语音录 1.1s ease-in-out infinite;
+}
+@keyframes x-语音录 {
+  0%, 100% { box-shadow: 0 0 0 0 var(--x-红-31); }
+  50% { box-shadow: 0 0 0 3px var(--x-红-32); }}
 .x-语音弹 {
   position: absolute;
   z-index: 55;
@@ -13669,7 +14566,7 @@ body {
   border: 1px solid var(--x-线);
   border-radius: 10px;
   background: var(--x-弹窗面);
-  box-shadow: 0 14px 36px rgba(20, 24, 20, .18);
+  box-shadow: 0 14px 36px var(--x-墨-19);
 }
 .x-语音弹 button {
   display: block;
@@ -13697,7 +14594,7 @@ body {
   border-radius: 8px;
   background: var(--x-主浅);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   font-style: normal;
 }
 .x-结果状态条 { flex-wrap: wrap; row-gap: 5px; }
@@ -13714,7 +14611,7 @@ body {
   cursor: pointer;
 }
 .x-结果次作 { border-color: var(--x-线强); background: var(--x-面2); color: var(--x-次); }
-.x-结果主作:hover:not(:disabled) { background: var(--x-主); color: #fff; }
+.x-结果主作:hover:not(:disabled) { background: var(--x-主); color: var(--x-白-01); }
 .x-结果次作:hover { border-color: var(--x-主线); color: var(--x-主); }
 .x-结果主作:disabled { opacity: .5; cursor: default; }
 
@@ -13745,7 +14642,7 @@ body {
   border-radius: 7px;
   background: var(--x-主浅);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   font-style: normal;
 }
 .x-站点弹 {
@@ -13799,7 +14696,7 @@ body {
   border: 1px solid var(--x-线);
   border-radius: 12px;
   background: var(--x-弹窗面);
-  box-shadow: 0 18px 48px rgba(20, 24, 20, .2);
+  box-shadow: 0 18px 48px var(--x-墨-20);
 }
 .x-导航设置头 { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .x-导航设置头 strong { color: var(--x-字); font-size: 13px; }
@@ -13849,7 +14746,7 @@ body {
 .x-工作台子签 button[data-选='是'] { border-color: var(--x-主); background: var(--x-主浅); color: var(--x-主); font-weight: 600; }
 .x-工作台子签 button:hover { border-color: var(--x-主线); color: var(--x-主); }
 .x-工作台态[data-态='完成'] { color: var(--x-主); background: var(--x-主浅); border-color: var(--x-主线); }
-.x-工作台态[data-态='已停止'] { color: #b58a2a; background: #fbf3e2; border-color: #ead8b3; }
+.x-工作台态[data-态='已停止'] { color: var(--x-金-03); background: var(--x-灰-11); border-color: var(--x-金-04); }
 
 /* 长会话只渲染屏幕附近内容，减少滚动时的布局与绘制开销 */
 .x-消息,
@@ -13861,42 +14758,36 @@ body {
 @media (max-width: 1100px) {
   .x-环境目录 { max-width: 110px; }
   .x-环境浮层 { width: 300px; }
-  .x-导航设置 { left: 178px; width: 240px; }
-}
+  .x-导航设置 { left: 178px; width: 240px; }}
 @media (max-width: 900px) {
   .x-环境目录,
   .x-环境分隔 { display: none; }
-  .x-站点弹头 span { display: none; }
-}
+  .x-站点弹头 span { display: none; }}
 @media (prefers-reduced-motion: reduce) {
   .x-环境浮层,
   .x-语音弹,
-  .x-导航设置 { transition: none; }
-}
-
-/* 浮层必须盖住消息滚动区，避免气泡压住环境设置 */
-.x-对话头 { z-index: 30; }
+  .x-导航设置 { transition: none; }}
 .x-输入区 { position: relative; z-index: 25; }
 .x-语音弹 { z-index: 45; }
 /* 会话页打磨：滚动条、回到最新与语音状态条 */
 .x-对话体 {
   scrollbar-width: thin;
-  scrollbar-color: rgba(14, 16, 21, 0.26) transparent;
+  scrollbar-color: var(--x-蓝-51) transparent;
 }
 .x-对话体::-webkit-scrollbar { width: 10px; }
 .x-对话体::-webkit-scrollbar-track { background: transparent; }
 .x-对话体::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: 999px;
-  background: rgba(14, 16, 21, 0.24);
+  background: var(--x-蓝-52);
   background-clip: padding-box;
 }
 .x-对话体::-webkit-scrollbar-thumb:hover {
-  background: rgba(14, 16, 21, 0.4);
+  background: var(--x-蓝-53);
   background-clip: padding-box;
 }
-:root[data-主题='深色'] .x-对话体 { scrollbar-color: rgba(193, 232, 218, 0.28) transparent; }
-:root[data-主题='深色'] .x-对话体::-webkit-scrollbar-thumb { background: rgba(193, 232, 218, 0.26); background-clip: padding-box; }
+:root[data-主题='深色'] .x-对话体 { scrollbar-color: var(--x-灰-12) transparent; }
+:root[data-主题='深色'] .x-对话体::-webkit-scrollbar-thumb { background: var(--x-灰-13); background-clip: padding-box; }
 
 .x-回底 {
   position: sticky;
@@ -13914,7 +14805,7 @@ body {
   color: var(--x-次);
   font-size: 12px;
   line-height: 1;
-  box-shadow: 0 10px 26px rgba(22, 44, 36, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  box-shadow: 0 10px 26px var(--x-绿-49), inset 0 1px 0 var(--x-白-31);
   cursor: pointer;
   transition: border-color 160ms ease, color 160ms ease, transform 160ms ease;
 }
@@ -13930,10 +14821,10 @@ body {
   padding: 6px 9px;
   border-top: 0;
   border-radius: 9px;
-  background: rgba(31, 77, 62, 0.055);
+  background: var(--x-青-60);
 }
 .x-语音行 .x-小字 { font-size: 12px; color: var(--x-次文); }
-:root[data-主题='深色'] .x-语音行 { background: rgba(154, 210, 190, 0.075); }
+:root[data-主题='深色'] .x-语音行 { background: var(--x-绿-50); }
 
 /* ============================================================
    主题 v2 · 2026 AI-native（替换旧液态玻璃与墨绿主题）
@@ -14018,10 +14909,10 @@ body {
   --x-线强: #3a404c;
   --x-字: #f2f4f7;
   --x-次: #9ca4b2;
-  --x-弱: #6e7684;
+  --x-弱: #9aa5ba;
   --x-次文: #9ca4b2;
   --x-文: #f2f4f7;
-  --x-文弱: #6e7684;
+  --x-文弱: #9aa5ba;
   --x-文字: #f2f4f7;
   --x-主: #7d8dff;
   --x-主色: #7d8dff;
@@ -14168,11 +15059,11 @@ a:focus-visible,
   border-color: var(--x-选中);
   background: var(--x-选中);
   color: var(--x-选中字);
-  box-shadow: 0 6px 16px rgba(14, 16, 21, 0.14);
+  box-shadow: 0 6px 16px var(--x-蓝-54);
   font-weight: 600;
 }
 :root[data-主题='深色'] .x-导航按钮[data-选='是'] {
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 6px 18px var(--x-墨-21);
 }
 .x-导航图形 {
   width: 18px;
@@ -14230,22 +15121,6 @@ a:focus-visible,
 .x-主区 {
   background: var(--x-面);
 }
-.x-对话头 {
-  height: 62px;
-  padding: 0 20px;
-  border-bottom: 1px solid var(--x-线);
-  background: var(--x-面);
-  backdrop-filter: none;
-}
-.x-对话头文 strong {
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: var(--x-字距);
-}
-.x-对话头文 span {
-  color: var(--x-弱);
-  font-size: 12px;
-}
 .x-对话体 {
   padding: 26px 0 18px;
   background-color: var(--x-面);
@@ -14266,7 +15141,7 @@ a:focus-visible,
   border-radius: 16px 16px 5px 16px;
   background: var(--x-用户泡);
   color: var(--x-用户泡字);
-  box-shadow: 0 6px 18px rgba(14, 16, 21, 0.12);
+  box-shadow: 0 6px 18px var(--x-蓝-55);
   font-size: 14px;
   line-height: 1.54;
 }
@@ -14285,7 +15160,7 @@ a:focus-visible,
   background: var(--x-用户泡);
   border-color: transparent;
   color: var(--x-用户泡字);
-  box-shadow: 0 6px 18px rgba(14, 16, 21, 0.12);
+  box-shadow: 0 6px 18px var(--x-蓝-55);
 }
 :root[data-主题='深色'] .x-消息[data-角色='user'] .x-气泡 {
   background: var(--x-用户泡);
@@ -14380,7 +15255,7 @@ a:focus-visible,
 .x-消息编辑提交 {
   border-color: var(--x-主);
   background: var(--x-主);
-  color: #fff;
+  color: var(--x-白-01);
 }
 .x-消息编辑提交:disabled {
   opacity: 0.55;
@@ -14432,11 +15307,11 @@ a:focus-visible,
   border: 1px solid var(--x-线强);
   border-radius: 16px;
   background: var(--x-面);
-  box-shadow: 0 10px 28px rgba(14, 16, 21, 0.055);
+  box-shadow: 0 10px 28px var(--x-蓝-15);
 }
 .x-输入卡:focus-within {
   border-color: var(--x-主);
-  box-shadow: 0 0 0 3px var(--x-主浅), 0 10px 28px rgba(14, 16, 21, 0.06);
+  box-shadow: 0 0 0 3px var(--x-主浅), 0 10px 28px var(--x-蓝-56);
 }
 .x-输入框 {
   min-height: 48px;
@@ -14459,13 +15334,13 @@ a:focus-visible,
   height: 36px;
   border-radius: 11px;
   background: var(--x-主);
-  box-shadow: 0 7px 18px rgba(49, 87, 255, 0.24);
-  color: #ffffff;
+  box-shadow: 0 7px 18px var(--x-蓝-35);
+  color: var(--x-白-01);
   font-size: 16px;
 }
 .x-发送:not(:disabled):hover {
   transform: translateY(-1px);
-  box-shadow: 0 10px 24px rgba(49, 87, 255, 0.3);
+  box-shadow: 0 10px 24px var(--x-蓝-33);
 }
 .x-发送:not(:disabled):active {
   transform: scale(0.96);
@@ -14496,7 +15371,7 @@ a:focus-visible,
   border-radius: 999px;
   background: var(--x-面2);
   color: var(--x-次);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: var(--x-字距);
 }
@@ -14531,7 +15406,7 @@ a:focus-visible,
 }
 .x-起步标 {
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: var(--x-字距);
 }
 .x-起步条 button {
@@ -14566,7 +15441,7 @@ a:focus-visible,
 .x-场景签钮[data-选='是'] {
   border-color: var(--x-主);
   background: var(--x-主);
-  color: #ffffff;
+  color: var(--x-白-01);
   font-weight: 600;
 }
 .x-模板组 {
@@ -14585,14 +15460,14 @@ a:focus-visible,
 .x-模板卡:hover {
   transform: translateY(-2px);
   border-color: var(--x-主线);
-  box-shadow: 0 12px 30px rgba(14, 16, 21, 0.07);
+  box-shadow: 0 12px 30px var(--x-蓝-14);
 }
 .x-模板卡标 {
   padding: 2px 7px;
   border-radius: 6px;
   background: var(--x-主浅);
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 .x-模板卡题 {
@@ -14608,7 +15483,7 @@ a:focus-visible,
 }
 .x-模板卡底 {
   color: var(--x-主);
-  font-size: 10px;
+  font-size: 11px;
   opacity: 1;
 }
 
@@ -14627,7 +15502,7 @@ a:focus-visible,
 .x-结果抽屉 {
   border-radius: 12px;
   background: var(--x-选中);
-  box-shadow: 0 8px 24px rgba(14, 16, 21, 0.18);
+  box-shadow: 0 8px 24px var(--x-蓝-57);
 }
 .x-结果抽屉:hover {
   background: var(--x-主);
@@ -14635,7 +15510,7 @@ a:focus-visible,
 .x-回底 {
   border: 1px solid var(--x-线);
   background: var(--x-面);
-  box-shadow: 0 8px 22px rgba(14, 16, 21, 0.1);
+  box-shadow: 0 8px 22px var(--x-蓝-20);
 }
 .x-回底:hover {
   border-color: var(--x-主线);
@@ -14663,11 +15538,11 @@ a:focus-visible,
 .x-按钮[data-主='是'] {
   border-color: var(--x-主);
   background: var(--x-主);
-  color: #ffffff;
+  color: var(--x-白-01);
 }
 .x-按钮[data-主='是']:hover {
   border-color: var(--x-主);
-  background: color-mix(in srgb, var(--x-主) 86%, #000);
+  background: color-mix(in srgb, var(--x-主) 86%, var(--x-墨-09));
   opacity: 1;
 }
 .x-按钮[data-选='是'] {
@@ -14762,14 +15637,14 @@ a:focus-visible,
   height: 34px;
   border: 1px solid var(--x-线);
   border-radius: 9px;
-  background: var(--x-面);
+  background: var(--x-区-轨);
   box-shadow: none;
 }
 .x-全局搜索:focus-within,
 .x-全局搜索[data-开='是'] {
-  border-color: var(--x-主);
-  background: var(--x-面);
-  box-shadow: 0 0 0 3px var(--x-主浅);
+  border-color: var(--x-线强);
+  background: var(--x-区-轨);
+  box-shadow: none;
 }
 .x-全局搜索面板,
 .x-环境浮层,
@@ -14818,10 +15693,10 @@ a:focus-visible,
   background-clip: padding-box;
 }
 :root[data-主题='深色'] .x-对话体 {
-  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  scrollbar-color: var(--x-白-55) transparent;
 }
 :root[data-主题='深色'] .x-对话体::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--x-白-04);
   background-clip: padding-box;
 }
 
@@ -14832,31 +15707,31 @@ a:focus-visible,
   --p-面: #ffffff;
   --p-线: #dfe3ea;
   --p-高光: transparent;
-  background: #e9ecf2;
+  background: var(--x-灰-14);
 }
 .x-主题预览 .x-预览侧 {
-  border-right: 1px solid rgba(255, 255, 255, 0.12);
-  background: #0e1015;
+  border-right: 1px solid var(--x-白-26);
+  background: var(--x-蓝-58);
 }
 .x-主题预览 .x-预览侧 span {
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--x-白-15);
 }
 .x-主题预览 .x-预览侧 span:first-child {
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--x-白-35);
 }
 .x-主题预览 .x-预览主 {
   background: transparent;
 }
 .x-主题预览 .x-预览标题 {
-  background: #0e1015;
+  background: var(--x-蓝-58);
 }
 .x-主题预览 .x-预览卡 {
-  border-color: #dfe3ea;
-  background: #ffffff;
+  border-color: var(--x-灰-15);
+  background: var(--x-白-01);
   box-shadow: none;
 }
 .x-主题预览 .x-预览卡-短 {
-  background: #f0f2f6;
+  background: var(--x-灰-16);
 }
 .x-主题预览-深色 {
   --p-侧: #171a20;
@@ -14864,38 +15739,38 @@ a:focus-visible,
   --p-面: #121419;
   --p-线: #2a303a;
   --p-高光: transparent;
-  background: #0a0b0e;
+  background: var(--x-蓝-59);
 }
 .x-主题预览-深色 .x-预览侧 {
-  border-right: 1px solid #2a303a;
-  background: #171a20;
+  border-right: 1px solid var(--x-蓝-60);
+  background: var(--x-蓝-61);
 }
 .x-主题预览-深色 .x-预览标题 {
-  background: #f2f4f7;
+  background: var(--x-灰-17);
 }
 .x-主题预览-深色 .x-预览卡 {
-  border-color: #2a303a;
-  background: #121419;
+  border-color: var(--x-蓝-60);
+  background: var(--x-蓝-62);
 }
 .x-主题预览-深色 .x-预览卡-短 {
-  background: #181b22;
+  background: var(--x-蓝-63);
 }
 .x-主题预览-跟随系统 {
-  background: linear-gradient(180deg, #e9ecf2 0 50%, #0a0b0e 50% 100%);
+  background: linear-gradient(180deg, var(--x-灰-14) 0 50%, var(--x-蓝-59) 50% 100%);
 }
 .x-主题预览-跟随系统 .x-预览侧 {
-  border-right: 1px solid #2a303a;
-  background: linear-gradient(180deg, #ffffff 0 50%, #121419 50% 100%);
+  border-right: 1px solid var(--x-蓝-60);
+  background: linear-gradient(180deg, var(--x-白-01) 0 50%, var(--x-蓝-62) 50% 100%);
 }
 .x-主题预览-跟随系统 .x-预览标题 {
-  background: linear-gradient(180deg, #0e1015 0 50%, #f2f4f7 50% 100%);
+  background: linear-gradient(180deg, var(--x-蓝-58) 0 50%, var(--x-灰-17) 50% 100%);
 }
 .x-主题预览-跟随系统 .x-预览卡 {
-  border-color: #dfe3ea;
-  background: linear-gradient(180deg, #ffffff 0 50%, #121419 50% 100%);
+  border-color: var(--x-灰-15);
+  background: linear-gradient(180deg, var(--x-白-01) 0 50%, var(--x-蓝-62) 50% 100%);
 }
 .x-主题预览-跟随系统 .x-预览卡-短 {
-  background: linear-gradient(180deg, #f0f2f6 0 50%, #181b22 50% 100%);
+  background: linear-gradient(180deg, var(--x-灰-16) 0 50%, var(--x-蓝-63) 50% 100%);
 }
 .x-主题卡[data-选='是'] {
   border-color: var(--x-主);
@@ -14917,16 +15792,14 @@ a:focus-visible,
   .x-工具卡,
   .x-输入卡 {
     width: min(820px, calc(100% - 56px));
-  }
-}
+  }}
 
 @media (prefers-reduced-motion: reduce) {
   .x-模板卡,
   .x-导航按钮,
   .x-发送 {
     transition: none !important;
-  }
-}
+  }}
 
 /* v2 细节修正：新建主按钮与模板密度 */
 .x-新建任务主 {
@@ -14938,18 +15811,18 @@ a:focus-visible,
   font-size: 13px;
   font-weight: 600;
   letter-spacing: var(--x-字距);
-  box-shadow: 0 8px 18px rgba(14, 16, 21, 0.14);
+  box-shadow: 0 8px 18px var(--x-蓝-54);
   transition: background 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
 .x-新建任务主:hover {
   background: color-mix(in srgb, var(--x-字) 86%, var(--x-主));
   transform: translateY(-1px);
-  box-shadow: 0 10px 22px rgba(14, 16, 21, 0.18);
+  box-shadow: 0 10px 22px var(--x-蓝-57);
 }
 :root[data-主题='深色'] .x-新建任务主 {
   border-color: var(--x-主);
   background: var(--x-主);
-  color: #ffffff;
+  color: var(--x-白-01);
 }
 .x-模板卡文 {
   display: -webkit-box;
@@ -14960,7 +15833,7 @@ a:focus-visible,
 
 /* v2 设置抽屉：实体面板、下划线页签、无绿光 */
 .x-设置抽屉遮罩 {
-  background: rgba(8, 10, 15, 0.4);
+  background: var(--x-蓝-64);
   backdrop-filter: none;
 }
 .x-设置抽屉 {
@@ -14968,7 +15841,7 @@ a:focus-visible,
   border-left: 1px solid var(--x-线);
   border-radius: 26px 0 0 26px;
   background: var(--x-面);
-  box-shadow: -24px 0 72px rgba(8, 10, 15, 0.18);
+  box-shadow: -24px 0 72px var(--x-蓝-65);
 }
 .x-设置抽屉 .x-设置窗 {
   background: var(--x-面);
@@ -14984,7 +15857,7 @@ a:focus-visible,
 }
 .x-设置窗标 {
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: var(--x-字距);
 }
@@ -15017,7 +15890,7 @@ a:focus-visible,
 .x-设置组名 {
   padding: 8px 8px 3px;
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: var(--x-字距);
 }
 .x-设置导航项 {
@@ -15052,7 +15925,7 @@ a:focus-visible,
   font-weight: 600;
 }
 .x-设置导航文案 small {
-  font-size: 10px;
+  font-size: 11px;
 }
 .x-设置主滚动 {
   padding: 18px 30px 64px;
@@ -15248,7 +16121,7 @@ a:focus-visible,
 .x-资源签 button i {
   border-radius: 5px;
   background: var(--x-块);
-  font-size: 10px;
+  font-size: 11px;
 }
 .x-资源动作 {
   gap: 6px;
@@ -15264,12 +16137,12 @@ a:focus-visible,
 .x-资源主钮 {
   border: 1px solid var(--x-主);
   background: var(--x-主);
-  color: #ffffff;
-  box-shadow: 0 7px 16px rgba(49, 87, 255, 0.2);
+  color: var(--x-白-01);
+  box-shadow: 0 7px 16px var(--x-蓝-30);
 }
 .x-资源主钮:hover {
-  border-color: #2444da;
-  background: #2444da;
+  border-color: var(--x-蓝-19);
+  background: var(--x-蓝-19);
 }
 .x-资源次钮 {
   border: 1px solid var(--x-线);
@@ -15310,7 +16183,7 @@ a:focus-visible,
 }
 .x-资源卡:hover {
   border-color: var(--x-线强);
-  box-shadow: 0 10px 24px rgba(14, 16, 21, 0.06);
+  box-shadow: 0 10px 24px var(--x-蓝-56);
 }
 .x-资源搜 {
   height: 32px;
@@ -15318,28 +16191,242 @@ a:focus-visible,
   background: var(--x-面);
 }
 
+/* 多源资源汇聚：接入、采集进度、统一资源与站点规则 */
+.x-汇聚 {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding-bottom: 8px;
+}
+.x-汇聚头 {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+.x-汇聚头 > div:first-child { min-width: 0; }
+.x-汇聚头 h2 {
+  margin: 0 0 4px;
+  color: var(--x-字);
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: var(--x-字距);
+}
+.x-汇聚头 p {
+  max-width: 720px;
+  margin: 0;
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.x-汇聚统计 {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 22px;
+  margin: 0;
+}
+.x-汇聚统计 div { display: flex; flex-direction: column-reverse; gap: 1px; }
+.x-汇聚统计 dt { color: var(--x-次); font-size: 11px; }
+.x-汇聚统计 dd { margin: 0; color: var(--x-字); font-size: 20px; font-weight: 650; line-height: 1.25; }
+.x-汇聚接入 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(250px, 0.75fr);
+  gap: 14px;
+  padding: 14px;
+  border-radius: 13px;
+  background: var(--x-区-浮);
+}
+.x-汇聚网址 { min-width: 0; }
+.x-汇聚网址 > label,
+.x-汇聚鉴权 label,
+.x-汇聚安装 label,
+.x-汇聚规则网格 label {
+  color: var(--x-字);
+  font-size: 11px;
+  font-weight: 600;
+}
+.x-汇聚网址 > label { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
+.x-汇聚网址 > label span,
+.x-汇聚鉴权 summary span { color: var(--x-次); font-size: 11px; font-weight: 400; }
+.x-汇聚 textarea,
+.x-汇聚 input,
+.x-汇聚 select {
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  outline: none;
+  background: var(--x-区-控内);
+  color: var(--x-字);
+  font: inherit;
+  font-size: 12px;
+}
+.x-汇聚 textarea:focus,
+.x-汇聚 input:focus,
+.x-汇聚 select:focus { box-shadow: 0 0 0 2px color-mix(in srgb, var(--x-主) 24%, transparent); }
+.x-汇聚 textarea { width: 100%; box-sizing: border-box; padding: 9px 11px; line-height: 1.55; resize: vertical; }
+.x-汇聚网址 textarea { min-height: 74px; max-height: 220px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.x-汇聚 input { box-sizing: border-box; height: 34px; padding: 0 10px; }
+.x-汇聚 select { box-sizing: border-box; height: 34px; padding: 0 28px 0 9px; cursor: pointer; }
+.x-汇聚接入动作 { display: flex; align-items: center; gap: 7px; margin-top: 8px; }
+.x-汇聚接入动作 > span { flex: 1; color: var(--x-次); font-size: 11px; }
+.x-汇聚隐藏输入 { display: none; }
+.x-汇聚鉴权 {
+  align-self: stretch;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--x-区-卡);
+}
+.x-汇聚鉴权 summary { color: var(--x-字); font-size: 11px; font-weight: 600; cursor: pointer; }
+.x-汇聚鉴权 summary span { margin-left: 6px; }
+.x-汇聚鉴权 label { display: block; margin: 10px 0 5px; }
+.x-汇聚鉴权 input,
+.x-汇聚鉴权 textarea { width: 100%; background: var(--x-区-浮); }
+.x-汇聚鉴权 p { margin: 8px 0 0; color: var(--x-次); font-size: 11px; line-height: 1.5; }
+.x-资源提示 button { margin-left: 8px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.x-汇聚进度 {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--x-区-浮);
+}
+.x-汇聚进度头 { display: flex; align-items: center; gap: 12px; }
+.x-汇聚进度头 > div { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
+.x-汇聚进度头 strong { overflow: hidden; color: var(--x-字); font-size: 11px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.x-汇聚进度头 > span { flex: 0 0 auto; color: var(--x-次); font-size: 11px; }
+.x-汇聚状态 { flex: 0 0 auto; padding: 2px 7px; border-radius: 5px; background: var(--x-区-控件); color: var(--x-次); font-size: 11px; font-weight: 600; }
+.x-汇聚状态[data-态='运行中'],
+.x-汇聚状态[data-态='等待'] { background: var(--x-区-择); color: var(--x-区-择字); }
+.x-汇聚状态[data-态='完成'] { background: var(--x-区-成); color: var(--x-区-成字); }
+.x-汇聚状态[data-态='失败'] { background: var(--x-区-危); color: var(--x-危); }
+.x-汇聚 progress { width: 100%; height: 5px; border: 0; border-radius: 999px; overflow: hidden; appearance: none; background: var(--x-区-控件); }
+.x-汇聚 progress::-webkit-progress-bar { border-radius: 999px; background: var(--x-区-控件); }
+.x-汇聚 progress::-webkit-progress-value { border-radius: 999px; background: var(--x-主); transition: width 180ms ease; }
+.x-汇聚站点任务 { display: flex; flex-direction: column; gap: 3px; max-height: 132px; overflow: auto; }
+.x-汇聚站点任务 > div { display: grid; grid-template-columns: 48px minmax(180px, 0.85fr) minmax(220px, 1.3fr); align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; background: var(--x-区-卡软); }
+.x-汇聚站点任务 span { color: var(--x-次); font-size: 11px; }
+.x-汇聚站点任务 strong { overflow: hidden; color: var(--x-字); font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.x-汇聚站点任务 small { overflow: hidden; color: var(--x-次); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.x-汇聚站点任务 [data-态='失败'] small { color: var(--x-危); }
+.x-汇聚视图签 { display: flex; align-items: center; gap: 3px; padding: 3px; border-radius: 9px; background: var(--x-区-控件); }
+.x-汇聚视图签 button { min-height: 29px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; color: var(--x-次); font-size: 11px; cursor: pointer; }
+.x-汇聚视图签 button[data-选='是'] { background: var(--x-区-浮); color: var(--x-字); font-weight: 600; box-shadow: var(--x-影小); }
+.x-汇聚视图签 .x-汇聚刷新 { margin-left: auto; }
+.x-汇聚资源区 { min-width: 0; }
+.x-汇聚筛选 { display: grid; grid-template-columns: minmax(200px, 1fr) 150px minmax(160px, 0.4fr); gap: 8px; margin-bottom: 9px; }
+.x-汇聚筛选 input { width: 100%; }
+.x-汇聚资源列 { display: flex; flex-direction: column; gap: 8px; }
+.x-汇聚资源 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  gap: 18px;
+  padding: 14px 15px;
+  border-radius: 12px;
+  background: var(--x-区-浮);
+}
+.x-汇聚资源正文 { min-width: 0; }
+.x-汇聚资源标行 { display: flex; align-items: center; gap: 5px; min-height: 18px; flex-wrap: wrap; }
+.x-汇聚资源标行 span { padding: 2px 6px; border-radius: 5px; background: var(--x-区-控件); color: var(--x-次); font-size: 11px; }
+.x-汇聚资源标行 span[data-类型] { background: var(--x-区-择); color: var(--x-区-择字); }
+.x-汇聚资源标行 span[data-态='缺'] { background: var(--x-区-警); color: var(--x-区-警字); }
+.x-汇聚资源标行 span[data-态='全'] { background: var(--x-区-成); color: var(--x-区-成字); }
+.x-汇聚资源标行 span[data-态='新'] { background: var(--x-主浅); color: var(--x-主); font-weight: 650; }
+.x-汇聚资源 h3,
+.x-汇聚站点卡 h3,
+.x-汇聚规则 h3 { margin: 7px 0 4px; color: var(--x-字); font-size: 14px; font-weight: 650; letter-spacing: var(--x-字距); }
+.x-汇聚资源正文 > p { margin: 0; color: var(--x-次); font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
+.x-汇聚标签 { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+.x-汇聚标签 span { color: var(--x-次); font-size: 11px; }
+.x-汇聚标签 span::before { content: '#'; margin-right: 1px; color: var(--x-弱); }
+.x-汇聚资源 footer { display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap; color: var(--x-次); font-size: 11px; }
+.x-汇聚安装 { display: flex; flex-direction: column; justify-content: center; gap: 7px; min-width: 0; padding-left: 14px; background: linear-gradient(to right, var(--x-区-卡) 0, var(--x-区-卡) 100%) left / 1px 100% no-repeat; }
+.x-汇聚安装 label { display: flex; flex-direction: column; gap: 4px; }
+.x-汇聚安装 select { width: 100%; }
+.x-汇聚安装 small { color: var(--x-次); font-size: 11px; line-height: 1.45; text-align: center; }
+.x-汇聚空 { min-height: 180px; }
+.x-汇聚站点区 { display: flex; flex-direction: column; gap: 12px; }
+.x-汇聚站点列 { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 8px; }
+.x-汇聚站点卡 { min-width: 0; padding: 12px 13px; border-radius: 11px; background: var(--x-区-浮); }
+.x-汇聚站点卡[data-选='是'] { background: var(--x-区-选悬); }
+.x-汇聚站点卡 > div { display: flex; gap: 5px; flex-wrap: wrap; }
+.x-汇聚站点卡 > div span { padding: 2px 6px; border-radius: 5px; background: var(--x-区-控件); color: var(--x-次); font-size: 11px; }
+.x-汇聚站点卡 h3 { margin-top: 8px; }
+.x-汇聚站点卡 > p { overflow: hidden; margin: 0; color: var(--x-次); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.x-汇聚站点卡 footer { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.x-汇聚站点卡 footer > span { flex: 1; min-width: 90px; color: var(--x-次); font-size: 11px; }
+.x-汇聚站点卡 .x-资源次钮 { height: 28px; padding: 0 9px; font-size: 11px; }
+.x-汇聚规则 { padding: 14px; border-radius: 12px; background: var(--x-区-浮); }
+.x-汇聚规则头 { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.x-汇聚规则 h3 { margin-top: 0; }
+.x-汇聚规则头 p { margin: 0; color: var(--x-次); font-size: 11px; }
+.x-汇聚规则网格 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 12px; margin-top: 14px; }
+.x-汇聚规则网格 label { display: flex; flex-direction: column; gap: 4px; color: var(--x-字); font-size: 11px; font-weight: 550; }
+.x-汇聚规则网格 input { width: 100%; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; }
+.x-汇聚规则说明 { margin: 10px 0 0; color: var(--x-次); font-size: 11px; line-height: 1.5; }
+.x-汇聚规则动作 { display: flex; justify-content: flex-end; gap: 7px; margin-top: 12px; }
+.x-汇聚历史 { display: flex; flex-direction: column; gap: 8px; }
+.x-汇聚历史项 { padding: 0 13px; border-radius: 11px; background: var(--x-区-浮); }
+.x-汇聚历史项 summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.x-汇聚历史项 summary strong { flex: 1; min-width: 0; overflow: hidden; color: var(--x-字); font-size: 11px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.x-汇聚历史项 summary time { color: var(--x-次); font-size: 11px; }
+.x-汇聚历史统计 { padding: 0 0 9px; color: var(--x-次); font-size: 11px; }
+.x-汇聚历史站 { display: grid; grid-template-columns: 48px minmax(180px, 0.8fr) minmax(200px, 1.2fr); gap: 8px; padding: 7px; border-radius: 7px; background: var(--x-区-卡软); }
+.x-汇聚历史站 + .x-汇聚历史站 { margin-top: 3px; }
+.x-汇聚历史站 span { color: var(--x-次); font-size: 11px; }
+.x-汇聚历史站 strong { overflow: hidden; color: var(--x-字); font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.x-汇聚历史站 p { margin: 0; color: var(--x-次); font-size: 11px; overflow-wrap: anywhere; }
+.x-汇聚历史错 { margin: 8px 0 10px; padding: 8px 10px; border-radius: 7px; background: var(--x-区-危); color: var(--x-危); }
+.x-汇聚历史错 p { margin: 2px 0; font-size: 11px; overflow-wrap: anywhere; }
+@media (max-width: 1100px) {
+  .x-汇聚头 { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .x-汇聚统计 { gap: 28px; }
+  .x-汇聚接入 { grid-template-columns: 1fr; }
+  .x-汇聚鉴权:not([open]) { align-self: start; }}
+@media (max-width: 760px) {
+  .x-汇聚筛选 { grid-template-columns: 1fr 1fr; }
+  .x-汇聚筛选 input { grid-column: 1 / -1; }
+  .x-汇聚资源 { grid-template-columns: 1fr; gap: 12px; }
+  .x-汇聚安装 { padding: 10px 0 0; background: linear-gradient(to bottom, var(--x-区-卡) 0, var(--x-区-卡) 100%) top / 100% 1px no-repeat; }
+  .x-汇聚安装 label { flex-direction: row; align-items: center; }
+  .x-汇聚安装 select { flex: 1; }
+  .x-汇聚进度头 { align-items: flex-start; flex-wrap: wrap; }
+  .x-汇聚进度头 > div { flex-basis: 100%; }
+  .x-汇聚站点任务 > div,
+  .x-汇聚历史站 { grid-template-columns: 44px minmax(0, 1fr); }
+  .x-汇聚站点任务 small,
+  .x-汇聚历史站 p { grid-column: 2; white-space: normal; }
+  .x-汇聚规则网格 { grid-template-columns: 1fr; }
+  .x-汇聚视图签 { flex-wrap: wrap; }
+  .x-汇聚视图签 .x-汇聚刷新 { margin-left: 0; }}
+@media (prefers-reduced-motion: reduce) {
+  .x-汇聚 progress::-webkit-progress-value { transition: none; }}
+
 /* v2 主题预览修正：深色卡要有层级，跟随系统不做横向切断 */
 .x-主题预览-深色 {
   --p-线: #3a404c;
 }
 .x-主题预览-深色 .x-预览侧 {
-  border-right-color: #3a404c;
+  border-right-color: var(--x-蓝-66);
 }
 .x-主题预览-深色 .x-预览卡 {
-  border-color: #3a404c;
-  background: #171a20;
+  border-color: var(--x-蓝-66);
+  background: var(--x-蓝-61);
 }
 .x-主题预览-深色 .x-预览卡-短 {
-  border-color: #303743;
-  background: #20242d;
+  border-color: var(--x-蓝-67);
+  background: var(--x-蓝-68);
 }
 .x-主题预览-跟随系统 .x-预览卡 {
-  border-color: #dfe3ea;
-  background: #ffffff;
+  border-color: var(--x-灰-15);
+  background: var(--x-白-01);
 }
 .x-主题预览-跟随系统 .x-预览卡-短 {
-  border-color: #2a303a;
-  background: #121419;
+  border-color: var(--x-蓝-60);
+  background: var(--x-蓝-62);
 }
 
 :root[data-主题='深色'] .x-结果抽屉 {
@@ -15351,7 +16438,7 @@ a:focus-visible,
 :root[data-主题='深色'] .x-结果抽屉:hover {
   border-color: var(--x-主);
   background: var(--x-主);
-  color: #ffffff;
+  color: var(--x-白-01);
 }
 
 /* v2 空态 final：2×2 模板，完整描述，压缩垂直留白 */
@@ -15403,14 +16490,14 @@ a:focus-visible,
   background: var(--x-主);
 }
 .x-主题预览-深色 .x-预览卡 {
-  background: #1b1f27;
-  border-color: #3a414d;
+  background: var(--x-蓝-69);
+  border-color: var(--x-蓝-70);
 }
 .x-主题预览-深色 .x-预览底 {
-  background: #0c0e12;
+  background: var(--x-蓝-71);
 }
 .x-主题预览-深色 .x-预览侧 {
-  background: #090a0d;
+  background: var(--x-蓝-72);
 }
 
 /* v2 矮窗口：模板卡收为标题级，避免底部被输入区截断 */
@@ -15427,8 +16514,7 @@ a:focus-visible,
 @media (max-height: 800px) {
   .x-对话体 {
     padding-bottom: 0;
-  }
-}
+  }}
 
 /* 融壳整改：去掉内测灰槽，标题与内容连成一面 */
 .x-壳 {
@@ -15446,14 +16532,13 @@ a:focus-visible,
   padding: 2px;
   border: 0;
   background: transparent;
-  opacity: 0;
-  pointer-events: none;
+  opacity: 0.58;
+  pointer-events: auto;
   transition: opacity 160ms ease;
 }
 .x-顶栏:hover .x-窗口钮组,
 .x-窗口钮组:focus-within {
   opacity: 1;
-  pointer-events: auto;
 }
 .x-窗口钮 {
   width: 31px;
@@ -15469,8 +16554,8 @@ a:focus-visible,
   color: var(--x-字);
 }
 .x-窗口钮[aria-label='关闭']:hover {
-  background: #e5484d;
-  color: #fff;
+  background: var(--x-红-33);
+  color: var(--x-白-01);
 }
 .x-轨 {
   width: 220px;
@@ -15495,11 +16580,6 @@ a:focus-visible,
   background: var(--x-面);
 }
 .x-主区 {
-  background: var(--x-面);
-}
-.x-对话头 {
-  height: 56px;
-  border-bottom: 1px solid var(--x-线);
   background: var(--x-面);
 }
 .x-对话体 {
@@ -15551,28 +16631,6 @@ a:focus-visible,
   color: var(--x-主);
 }
 
-/* 会话栏收起改成单箭头无底按钮 */
-.x-会话开关 {
-  width: 30px;
-  height: 30px;
-  min-width: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--x-弱);
-  gap: 0;
-}
-.x-会话开关:hover {
-  border: 0;
-  background: var(--x-块);
-  color: var(--x-字);
-}
-.x-会话开关 .x-导航图形 {
-  width: 16px;
-  height: 16px;
-}
-
 /* 会话右键菜单：轻浮层、分组头、圆点引导 */
 .x-任务菜单 {
   width: 208px;
@@ -15580,7 +16638,7 @@ a:focus-visible,
   border: 1px solid var(--x-线);
   border-radius: 14px;
   background: var(--x-面);
-  box-shadow: 0 22px 60px rgba(12, 16, 26, .2), 0 2px 8px rgba(12, 16, 26, .08);
+  box-shadow: 0 22px 60px var(--x-蓝-73), 0 2px 8px var(--x-蓝-74);
   animation: x-菜单进入 140ms cubic-bezier(.2, .8, .2, 1) both;
   transform-origin: 0 0;
 }
@@ -15594,7 +16652,7 @@ a:focus-visible,
 }
 .x-任务菜单头 span {
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: var(--x-字距);
 }
 .x-任务菜单头 strong {
@@ -15634,18 +16692,18 @@ a:focus-visible,
   background: var(--x-主);
 }
 .x-任务菜单 > button[data-危='是'] {
-  color: #d33d42;
+  color: var(--x-红-34);
 }
 .x-任务菜单 > button[data-危='是']::before {
-  background: #e5484d;
+  background: var(--x-红-33);
 }
 .x-任务菜单 > button[data-危='是']:hover {
-  background: #fff1f1;
-  color: #b42328;
+  background: var(--x-白-62);
+  color: var(--x-红-35);
 }
 :root[data-主题='深色'] .x-任务菜单 > button[data-危='是']:hover {
-  background: #2a1517;
-  color: #ff8a8f;
+  background: var(--x-红-36);
+  color: var(--x-红-37);
 }
 .x-任务菜单线 {
   height: 1px;
@@ -15654,8 +16712,7 @@ a:focus-visible,
 }
 @keyframes x-菜单进入 {
   from { opacity: 0; transform: translateY(-3px) scale(.985); }
-  to { opacity: 1; transform: none; }
-}
+  to { opacity: 1; transform: none; }}
 
 /* 右键导航设置：带序号、排序与恢复 */
 .x-导航设置 {
@@ -15666,7 +16723,7 @@ a:focus-visible,
   border: 1px solid var(--x-线);
   border-radius: 14px;
   background: var(--x-面2);
-  box-shadow: 0 22px 60px rgba(12, 16, 26, .22), 0 2px 8px rgba(12, 16, 26, .08);
+  box-shadow: 0 22px 60px var(--x-蓝-75), 0 2px 8px var(--x-蓝-74);
   animation: x-菜单进入 140ms cubic-bezier(.2, .8, .2, 1) both;
 }
 .x-导航设置头 {
@@ -15701,7 +16758,7 @@ a:focus-visible,
 .x-导航设置 > p {
   margin: 0 6px 8px;
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 .x-导航设置列 {
@@ -15729,7 +16786,7 @@ a:focus-visible,
 .x-导航设置行:hover {
   border-color: var(--x-线);
   background: var(--x-面);
-  box-shadow: 0 2px 8px rgba(12, 16, 26, .04);
+  box-shadow: 0 2px 8px var(--x-蓝-76);
 }
 .x-导航设置行[data-拖动='是'] { opacity: .42; }
 .x-导航设置行[data-拖过='是'] { border-color: var(--x-主线); }
@@ -15748,7 +16805,7 @@ a:focus-visible,
   width: 20px;
   flex: 0 0 20px;
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 .x-导航设置主 {
@@ -15772,7 +16829,7 @@ a:focus-visible,
 }
 .x-导航设置副 {
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
 }
 .x-导航拖动柄 {
   display: grid;
@@ -15807,7 +16864,7 @@ a:focus-visible,
 }
 .x-导航设置提示 {
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
 }
 .x-导航设置脚 .x-导航设置重置 {
   width: auto;
@@ -15820,8 +16877,7 @@ a:focus-visible,
   font-size: 11px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .x-任务菜单, .x-导航设置 { animation: none; }
-}
+  .x-任务菜单, .x-导航设置 { animation: none; }}
 
 /* ============================================================
    设置页 v3：统一排版、可折叠分组与响应式基线
@@ -15891,7 +16947,7 @@ a:focus-visible,
 
 .x-设置卡题 {
   color: var(--x-字);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: var(--x-字距);
@@ -16102,8 +17158,7 @@ a:focus-visible,
 
   .x-设置主滚动 {
     padding: 14px 20px 48px;
-  }
-}
+  }}
 
 @media (max-width: 760px) {
   .x-设置抽屉 {
@@ -16233,8 +17288,7 @@ a:focus-visible,
 
   .x-设置分段 button {
     flex: 0 1 auto;
-  }
-}
+  }}
 
 @media (max-width: 480px) {
   .x-设置工具栏 {
@@ -16280,8 +17334,7 @@ a:focus-visible,
 
   .x-设置卡头 .x-设置卡右 {
     padding-top: 7px;
-  }
-}
+  }}
 
 /* 主题分组进入折叠容器后的内边距，不改变主题选择逻辑 */
 .x-设置卡体 > .x-主题网格 {
@@ -16301,8 +17354,7 @@ a:focus-visible,
 
   .x-设置卡体 > .x-设置注释 {
     padding: 0 13px 10px;
-  }
-}
+  }}
 
 @media (max-width: 820px) {
   .x-设置行文案 {
@@ -16311,25 +17363,233 @@ a:focus-visible,
 
   .x-设置行控件 {
     max-width: 62%;
-  }
-}
+  }}
 
 @media (max-width: 760px) {
   .x-设置行文案 {
     flex: 1 1 auto;
     flex-basis: auto;
-  }
-}
+  }}
 
 @media (max-width: 760px) {
   .x-设置行控件 {
     width: 100%;
     max-width: 100%;
-  }
-}
+  }}
 
 @media (max-width: 820px) {
   .x-设置行控件 {
     flex-shrink: 0;
-  }
+  }}
+
+/* ============================== 会话抽屉（呼出式会话历史） ============================== */
+
+.x-会话抽屉遮罩 {
+  position: fixed;
+  inset: 0;
+  background: var(--x-墨-22);
+  backdrop-filter: blur(2px);
+  z-index: 1000;
+  transition: opacity 180ms ease;
 }
+
+.x-会话抽屉面板.x-会话栏 {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 260px;
+  flex: 0 0 260px;
+  z-index: 1001;
+  box-shadow: 2px 0 24px var(--x-墨-23);
+  border-right: 1px solid var(--x-线);
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform: translateX(-100%);
+}
+
+[data-动效='省'] .x-会话抽屉遮罩,
+[data-动效='省'] .x-会话抽屉面板.x-会话栏 {
+  transition: none;
+}
+
+.x-会话抽屉头 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 6px;
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-底);
+}
+
+.x-会话抽屉头主 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.x-会话抽屉标题 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--x-字);
+  letter-spacing: 0.2px;
+}
+
+.x-会话抽屉头 .x-新建任务主 {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: var(--x-圆小);
+}
+
+.x-会话抽屉关 {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--x-字);
+  font-size: 16px;
+  line-height: 1;
+  border-radius: var(--x-圆小);
+  cursor: pointer;
+  opacity: 0.7;
+  transition: background 120ms, opacity 120ms;
+}
+
+.x-会话抽屉关:hover,
+.x-会话抽屉关:focus-visible {
+  background: var(--x-块);
+  opacity: 1;
+}
+
+.x-会话抽屉搜索 {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--x-线);
+}
+
+.x-会话抽屉搜索 input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: var(--x-圆小);
+  background: var(--x-底内);
+  color: var(--x-字);
+  font-size: 12px;
+  outline: none;
+  transition: border-color 120ms, box-shadow 120ms;
+}
+
+.x-会话抽屉搜索 input:focus {
+  border-color: var(--x-主);
+  /* 这里必须保留字面量：rgba() 的通道值来自运行时令牌 --x-主-rgb，无法拆成静态色值令牌 */
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list */
+  box-shadow: 0 0 0 2px rgba(var(--x-主-rgb, 32, 128, 255), 0.18);
+}
+
+.x-会话抽屉搜索 input::placeholder {
+  color: var(--x-次字);
+}
+
+.x-会话抽屉面板 .x-会话列 {
+  flex: 1;
+  padding-top: 6px;
+}
+
+.x-会话抽屉面板 .x-会话脚 {
+  border-top: 1px solid var(--x-线);
+}
+
+.x-归档入口壳 {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.x-归档入口壳 .x-归档入口 {
+  flex: 1;
+}
+
+.x-批量入口 {
+  flex: 0 0 auto;
+  padding: 0 10px;
+  border: 0;
+  background: var(--x-块);
+  color: var(--x-字);
+  font-size: 12px;
+  border-radius: var(--x-圆小);
+  cursor: pointer;
+  transition: background 120ms;
+}
+
+.x-批量入口:hover {
+  background: var(--x-块深);
+}
+
+/* 抽屉打开时，禁用背景滚动 */
+html[data-会话抽屉='开'] {
+  overflow: hidden;
+}
+
+/* ========== TRAE 风格顶栏新元素 ========== */
+
+.x-顶左 {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  -webkit-app-region: drag;
+}
+
+.x-顶Logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 4px;
+  height: 28px;
+  color: var(--x-字);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.x-顶Logo svg { color: var(--x-主); }
+
+.x-顶按钮 {
+  -webkit-app-region: no-drag;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--x-弱);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 120ms, background 120ms, border-color 120ms;
+}
+.x-顶按钮:hover {
+  color: var(--x-字);
+  background: color-mix(in srgb, var(--x-字) 5%, var(--x-面2));
+  border-color: color-mix(in srgb, var(--x-字) 11%, var(--x-线));
+}
+.x-顶按钮[data-活跃='是'] {
+  color: var(--x-主);
+  background: color-mix(in srgb, var(--x-主) 8%, var(--x-面2));
+  border-color: color-mix(in srgb, var(--x-主) 28%, var(--x-线));
+}
+
+.x-主题钮 {
+  -webkit-app-region: no-drag;
+  color: var(--x-弱);
+}
+.x-主题钮:hover { color: var(--x-字); }

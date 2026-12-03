@@ -13,14 +13,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
       - name: 安装依赖
         run: npm ci --no-audit --no-fund
-      - name: 类型检查
-        run: npm run typecheck
-      - name: 单元测试与覆盖率
-        run: npm run test:unit
+      - name: 类型检查 / 契约检查 / 样式令牌 / 单元测试
+        run: npm run verify
+      - name: 生产依赖漏洞门禁
+        run: npm run audit:prod
       - name: 生产构建
         run: npm run build
       - name: 上传本地 CI 日志
@@ -30,3 +30,18 @@ jobs:
           name: ci-logs
           path: 验证记录/七项功能/CI结果.log
           if-no-files-found: ignore
+
+  gateway:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: 网关
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 网关
+      - name: 编译网关（不跑打包，只证明 Rust 工程可构建）
+        run: cargo build --release --locked

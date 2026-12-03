@@ -267,7 +267,7 @@
   overflow: hidden;
   color: var(--x-弱);
   font-family: var(--x-字族等宽);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: var(--x-字距);
   text-overflow: ellipsis;
   text-transform: uppercase;
@@ -323,16 +323,20 @@
 .x-输入卡 {
   position: relative;
   width: min(780px, calc(100% - 72px));
-  padding: 9px 11px 8px;
-  border: 1px solid var(--x-线强);
-  border-radius: 14px;
-  background: var(--x-面);
-  box-shadow: 0 6px 22px rgba(14, 16, 21, 0.045);
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  padding: 10px 12px 9px;
+  border: 1.5px solid var(--x-线强);
+  border-radius: 16px;
+  background: var(--x-面2);
+  box-shadow: 0 2px 8px var(--x-蓝-31), inset 0 1px 0 var(--x-白-36);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+:root[data-主题='深色'] .x-输入卡 {
+  box-shadow: 0 2px 8px var(--x-墨-25), inset 0 1px 0 var(--x-白-63);
 }
 .x-输入卡[data-焦点='是'] {
-  border-color: color-mix(in srgb, var(--x-主) 20%, var(--x-线强));
-  box-shadow: 0 8px 26px rgba(14, 16, 21, 0.055);
+  border-color: color-mix(in srgb, var(--x-主) 50%, var(--x-线强));
+  box-shadow: 0 3px 12px var(--x-蓝-50), 0 0 0 3px color-mix(in srgb, var(--x-主) 14%, transparent);
+  background: var(--x-面);
 }
 .x-输入卡[data-拖拽='是'] {
   border-color: var(--x-主);
@@ -341,9 +345,9 @@
 .x-输入框 {
   display: block;
   width: 100%;
-  min-height: 44px;
-  max-height: 200px;
-  padding: 3px 2px 5px;
+  min-height: 46px;
+  max-height: 220px;
+  padding: 5px 3px 6px;
   border: 0;
   outline: 0;
   resize: none;
@@ -351,11 +355,11 @@
   color: var(--x-字);
   font: inherit;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.55;
   overflow-y: hidden;
 }
 .x-输入框:focus {
-  min-height: 44px;
+  min-height: 46px;
   outline: 0 !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -364,12 +368,110 @@
 .x-输入框::placeholder {
   color: var(--x-弱);
 }
+
+/* ---------- 输入栏：权限 + 执行模式，合一，紧凑分段按钮 ---------- */
+.x-输入栏 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.x-输入栏 .x-分段 {
+  display: inline-flex;
+  align-items: stretch;
+  padding: 2px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--x-字) 3%, var(--x-面2));
+}
+.x-输入栏 .x-分段[data-组='权限'] {
+  border-color: color-mix(in srgb, var(--x-次) 20%, var(--x-线));
+}
+.x-输入栏 .x-分段[data-组='执行'] {
+  border-color: color-mix(in srgb, var(--x-主) 20%, var(--x-线));
+}
+.x-输入栏 .x-分段按钮 {
+  height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.x-输入栏 .x-分段按钮:hover {
+  color: var(--x-字);
+}
+.x-输入栏 .x-分段按钮[data-选='是'] {
+  background: var(--x-面);
+  color: var(--x-字);
+  box-shadow: 0 1px 2px var(--x-蓝-50);
+}
+:root[data-主题='深色'] .x-输入栏 .x-分段按钮[data-选='是'] {
+  background: color-mix(in srgb, var(--x-字) 10%, var(--x-面));
+  box-shadow: 0 1px 2px var(--x-墨-26);
+}
+.x-输入栏 .x-分段[data-组='执行'] .x-分段按钮[data-选='是'] {
+  color: var(--x-主);
+  font-weight: 600;
+}
+.x-输入栏 .x-分段[data-组='权限'] .x-分段按钮[data-选='是'][data-权限='只读'] {
+  color: var(--x-危);
+}
+.x-输入栏 .x-分段[data-组='权限'] .x-分段按钮[data-选='是'][data-权限='标准'] {
+  color: var(--x-次);
+}
+.x-输入栏 .x-分段[data-组='权限'] .x-分段按钮[data-选='是'][data-权限='高权限'] {
+  color: var(--x-主);
+}
+.x-输入栏 .x-工作目录 {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px dashed var(--x-线);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--x-弱);
+  font-size: 11px;
+  cursor: pointer;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+.x-输入栏 .x-工作目录:hover {
+  border-color: var(--x-线强);
+  color: var(--x-次);
+}
+.x-输入栏 .x-工作目录 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.x-输入栏 .x-分隔 {
+  width: 1px;
+  height: 14px;
+  background: var(--x-线);
+  flex: 0 0 auto;
+}
+
 .x-输入脚 {
+  display: flex;
+  align-items: center;
   justify-content: flex-start;
   gap: 4px;
-  margin-top: 5px;
-  padding-top: 3px;
+  margin-top: 6px;
+  padding-top: 0;
   border-top: 0;
+  min-height: 32px;
 }
 .x-输入脚 .x-产物入口 {
   height: 28px;
@@ -379,44 +481,104 @@
   background: transparent;
   color: var(--x-次);
   font-size: 12px;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
 }
 .x-输入脚 .x-产物入口:hover {
   border-color: var(--x-线);
-  background: var(--x-面2);
+  background: color-mix(in srgb, var(--x-字) 3%, var(--x-面));
   color: var(--x-字);
 }
-.x-输入脚 .x-更多入口[aria-expanded='true'] {
+.x-输入脚 .x-产物入口.x-更多入口[aria-expanded='true'] {
   border-color: var(--x-线);
-  background: var(--x-面2);
+  background: color-mix(in srgb, var(--x-字) 3%, var(--x-面));
   color: var(--x-字);
 }
 .x-输入脚 .x-快捷键 {
   margin-left: auto;
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
 }
+
+/* 简洁模型选择器 */
 .x-输入脚 .x-模型选择器 {
   margin-left: auto;
 }
 .x-输入脚 .x-模型选择钮 {
   height: 28px;
-  max-width: 172px;
-  padding: 0 8px;
-  border-color: transparent;
+  max-width: 180px;
+  padding: 0 8px 0 7px;
+  border: 1px solid var(--x-线);
   border-radius: 8px;
-  background: transparent;
+  background: color-mix(in srgb, var(--x-字) 3%, var(--x-面));
   color: var(--x-次);
-  font-size: 11px;
+  font-size: 12px;
+  gap: 5px;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
 }
 .x-输入脚 .x-模型选择钮:hover {
-  border-color: var(--x-线);
-  background: var(--x-面2);
+  border-color: var(--x-线强);
+  background: var(--x-面);
   color: var(--x-字);
 }
 .x-输入脚 .x-模型选择菜单 {
   left: auto;
   right: 0;
 }
+
+/* 气泡脚：朗读/复制/重生成 改图标按钮 */
+.x-气泡脚 {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 8px;
+  padding-top: 0;
+  border-top: 0;
+  opacity: 0.7;
+  transition: opacity 120ms ease;
+}
+.x-气泡脚:hover,
+.x-消息:focus-within .x-气泡脚 {
+  opacity: 1;
+}
+.x-气泡脚 .x-气泡朗读,
+.x-气泡脚 .x-气泡复制,
+.x-气泡脚 .x-气泡重生成,
+.x-气泡脚 .x-气泡配置,
+.x-气泡脚 .x-气泡脚文字 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  width: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--x-弱);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+.x-气泡脚 .x-气泡重生成 { width: auto; padding: 0 8px; gap: 4px; }
+.x-气泡脚 .x-气泡配置 { width: auto; padding: 0 8px; gap: 4px; }
+.x-气泡脚 .x-气泡朗读:hover,
+.x-气泡脚 .x-气泡复制:hover,
+.x-气泡脚 .x-气泡重生成:hover,
+.x-气泡脚 .x-气泡配置:hover {
+  border-color: var(--x-线);
+  background: color-mix(in srgb, var(--x-字) 4%, var(--x-面2));
+  color: var(--x-字);
+}
+.x-气泡脚 .x-气泡朗读:hover { color: var(--x-主); }
+.x-气泡时刻 {
+  margin-left: auto;
+  padding-right: 2px;
+  color: var(--x-弱);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 .x-输入脚 .x-语音组 {
   margin-left: 0;
 }
@@ -489,8 +651,8 @@
   height: 16px;
   border-radius: 50%;
   background: var(--x-危);
-  color: #fff;
-  font-size: 10px;
+  color: var(--x-白-01);
+  font-size: 11px;
   font-weight: 600;
 }
 .x-聊天错文 {
@@ -535,7 +697,7 @@
   padding: 7px 12px;
   border-radius: 8px;
   background: var(--x-面);
-  box-shadow: 0 4px 14px rgba(14, 16, 21, 0.08);
+  box-shadow: 0 4px 14px var(--x-蓝-50);
 }
 .x-附件行 {
   gap: 5px;
@@ -546,13 +708,13 @@
   padding: 0 7px;
   border-color: var(--x-线);
   border-radius: 7px;
-  background: var(--x-面2);
+  background: color-mix(in srgb, var(--x-字) 3%, var(--x-面));
   color: var(--x-次);
   font-size: 11px;
 }
 .x-附件量 {
   color: var(--x-弱);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 /* ---------- 响应式：保留阅读宽度，压缩装饰与次要提示 ---------- */
@@ -578,6 +740,7 @@
   .x-输入脚 .x-产物入口 {
     padding: 0 6px;
   }
+  .x-输入栏 .x-工作目录 { max-width: 100px; }
 }
 @media (max-width: 760px) {
   .x-消息列,
@@ -597,4 +760,946 @@
   .x-停止生成 {
     order: 9;
   }
+  .x-输入栏 { flex-wrap: wrap; gap: 6px; }
+}
+
+/* ============================================================
+   ====== Phase 2 TRAE 风格改造 ======
+   所有规则追加在原文件之后，利用 CSS 后写优先覆盖旧样式。
+   ============================================================ */
+
+/* ---------- 1. 气泡紧凑化 + 助手小圆点头像 ---------- */
+
+/* 助手消息签：右侧留出头像位，名字更紧凑 */
+.x-消息[data-角色='assistant'] .x-消息签 {
+  padding-left: 30px;  /* 给左侧头像占位 */
+  margin-bottom: 4px;
+}
+
+/* 助手消息徽 → 小圆点头像（TRAE 风格 24×24） */
+.x-消息[data-角色='assistant'] .x-消息徽 {
+  position: absolute;
+  left: -30px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--x-主) 18%, var(--x-面));
+  color: var(--x-主);
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px var(--x-墨-27);
+  flex: 0 0 24px;
+}
+
+/* 让 .x-消息签 成为相对定位容器（为了徽绝对定位） */
+.x-消息[data-角色='assistant'] .x-消息签 {
+  position: relative;
+}
+
+/* 助手气泡：无气泡风格保留，但圆角统一 10px */
+.x-消息[data-角色='assistant'] .x-气泡 {
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+/* 用户气泡：紧凑圆角 12px，底色偏主色淡调 */
+.x-消息[data-角色='user'] .x-气泡 {
+  max-width: min(560px, 78%);
+  padding: 10px 14px;
+  border-radius: 12px 12px 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--x-主) 14%, var(--x-线));
+  background: color-mix(in srgb, var(--x-主) 7%, var(--x-面2));
+  color: var(--x-字);
+  font-size: 14px;
+  line-height: 1.55;
+  box-shadow: none;
+}
+:root[data-主题='深色'] .x-消息[data-角色='user'] .x-气泡 {
+  background: color-mix(in srgb, var(--x-主) 10%, var(--x-面));
+  border-color: color-mix(in srgb, var(--x-主) 18%, var(--x-线));
+  color: var(--x-字);
+}
+
+/* 用户消息时间右对齐 */
+.x-用户时刻 {
+  align-self: flex-end;
+  padding-right: 4px;
+  color: var(--x-弱);
+}
+
+/* 气泡脚按钮：默认 opacity 0.3，hover 气泡时完全显示（TRAE 安静风格） */
+.x-气泡脚 {
+  opacity: 0.28;
+  transition: opacity 160ms ease;
+}
+.x-消息:hover .x-气泡脚,
+.x-消息:focus-within .x-气泡脚 {
+  opacity: 1;
+}
+.x-气泡脚 .x-气泡朗读,
+.x-气泡脚 .x-气泡复制,
+.x-气泡脚 .x-气泡重生成,
+.x-气泡脚 .x-气泡配置,
+.x-气泡脚 .x-气泡脚文字 {
+  height: 24px;
+  width: 24px;
+  border-radius: 6px;
+}
+.x-气泡脚 .x-气泡重生成,
+.x-气泡脚 .x-气泡配置 {
+  width: auto;
+  padding: 0 8px;
+}
+
+/* ---------- 2. 思考过程折叠条（默认 22px 细条） ---------- */
+
+.x-思考行 {
+  position: relative;
+  max-height: 22px;
+  margin: 0 0 8px;
+  padding: 0 0 0 10px;
+  border: 0;
+  border-left: 2px solid var(--x-主);
+  border-radius: 0;
+  background: transparent;
+  color: var(--x-弱);
+  font-size: 12px;
+  line-height: 22px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: max-height 220ms ease;
+}
+.x-思考行::before {
+  content: '思考中 · 展开';
+  color: var(--x-次);
+  font-size: 11px;
+  font-weight: 500;
+  margin-right: 8px;
+  white-space: nowrap;
+}
+/* 展开态需要 JS 配合加 data-展开='是'，先预写好 */
+.x-思考行[data-展开='是'] {
+  max-height: 600px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  border-left: 2px solid var(--x-主);
+  background: color-mix(in srgb, var(--x-主) 4%, var(--x-面2));
+  overflow-y: auto;
+}
+.x-思考行[data-展开='是']::before {
+  content: '思考过程 · 收起';
+}
+/* 没有 JS 点击时：hover 给个视觉提示 */
+.x-思考行:hover {
+  color: var(--x-次);
+}
+
+/* ---------- 3. 工具卡紧凑 + loading spinner ---------- */
+
+@keyframes x-spin {
+  to { transform: rotate(360deg); }
+}
+
+.x-工具卡,
+.x-推理条 {
+  border: 1px solid var(--x-线);
+  border-left: 2px solid var(--x-线强);
+  border-radius: 10px;
+  padding: 0;
+  box-shadow: none;
+}
+.x-工具卡头 {
+  min-height: 34px;
+  padding: 7px 11px;
+  gap: 6px;
+}
+.x-工具卡名 {
+  font-size: 12px;
+  font-weight: 600;
+}
+.x-工具卡态 {
+  font-size: 11px;
+  color: var(--x-弱);
+}
+.x-工具卡箭 {
+  font-size: 11px;
+}
+.x-工具卡体 {
+  padding: 8px 11px 10px;
+}
+
+/* loading spinner：运行中的工具卡状态位左边放旋转小圆 */
+.x-工具卡[data-状态='运行中'] .x-工具卡态::before,
+.x-工具卡[data-状态='运行'] .x-工具卡态::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  border: 2px solid var(--x-线);
+  border-top-color: var(--x-主);
+  border-radius: 50%;
+  animation: x-spin 0.75s linear infinite;
+}
+
+/* 导航点（工具卡头里的小圆点）改小改淡 */
+.x-工具卡头 .x-导航点 {
+  width: 6px;
+  height: 6px;
+  background: var(--x-线强);
+  flex: 0 0 6px;
+}
+.x-工具卡[data-状态='完成'] .x-工具卡头 .x-导航点,
+.x-工具卡[data-状态='已完成'] .x-工具卡头 .x-导航点 {
+  background: var(--x-主);
+}
+.x-工具卡[data-状态='运行中'] .x-工具卡头 .x-导航点,
+.x-工具卡[data-状态='运行'] .x-工具卡头 .x-导航点 {
+  background: var(--x-主);
+  animation: x-呼吸 1.1s ease-in-out infinite;
+}
+.x-工具卡[data-状态='失败'] .x-工具卡头 .x-导航点 {
+  background: var(--x-危);
+}
+
+/* 历史调用工具卡：状态为'完成 · 历史'也给个 spinner 不转，改小圆点 */
+.x-工具卡[data-状态='失败'] {
+  border-left-color: var(--x-危);
+}
+
+/* ---------- 4. 审批条 inline 提示化（去 modal 感） ---------- */
+
+.x-审批 {
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-left: 3px solid var(--x-危);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--x-危) 5%, var(--x-面));
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+:root[data-主题='深色'] .x-审批 {
+  background: color-mix(in srgb, var(--x-危) 7%, var(--x-面));
+}
+.x-审批头 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.x-审批标 {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--x-危);
+  color: var(--x-白-01);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.x-审批题 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--x-字);
+}
+.x-审批提示 {
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.x-审批细 {
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.x-审批路 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.x-审批路项 {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--x-块);
+  color: var(--x-次);
+  font-size: 10.5px;
+}
+.x-审批底 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+.x-审批底 .x-小字 {
+  font-size: 11px;
+  color: var(--x-弱);
+}
+.x-审批钮 {
+  display: flex;
+  gap: 4px;
+}
+/* 审批按钮：改成 text button，不要大 button */
+.x-审批钮 .x-按钮 {
+  min-height: 26px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--x-线);
+  background: transparent;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--x-次);
+  transition: all 120ms ease;
+}
+.x-审批钮 .x-按钮:hover {
+  border-color: var(--x-线强);
+  background: var(--x-面2);
+  color: var(--x-字);
+}
+.x-审批钮 .x-按钮[data-危险='是'],
+.x-审批钮 .x-按钮[data-危='是'] {
+  border-color: var(--x-危);
+  color: var(--x-危);
+  background: color-mix(in srgb, var(--x-危) 6%, var(--x-面));
+}
+.x-审批钮 .x-按钮[data-危险='是']:hover,
+.x-审批钮 .x-按钮[data-危='是']:hover {
+  background: color-mix(in srgb, var(--x-危) 10%, var(--x-面));
+}
+.x-审批钮 .x-按钮[data-主='是'] {
+  border-color: var(--x-主);
+  background: var(--x-主);
+  color: var(--x-白-01);
+}
+
+/* ---------- 5. 任务进度折叠条（默认紧凑 28px） ---------- */
+
+.x-任务步区 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  margin: 0 0 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+  min-height: 28px;
+  font-size: 12px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: min-height 200ms ease;
+}
+.x-任务步区[data-展开='是'] {
+  min-height: auto;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+}
+.x-任务步标 {
+  color: var(--x-主);
+  font-weight: 600;
+  font-size: 11.5px;
+  flex: 0 0 auto;
+}
+.x-任务步条 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.x-任务步 {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 0 0 0;
+  color: var(--x-弱);
+  font-size: 11px;
+  flex: 0 0 auto;
+}
+.x-任务步点 {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--x-线);
+  color: var(--x-白-01);
+  font-size: 9px;
+  font-weight: 600;
+  flex: 0 0 14px;
+}
+.x-任务步[data-态='completed'] .x-任务步点 {
+  background: var(--x-主);
+  color: var(--x-白-01);
+}
+.x-任务步[data-态='running'] .x-任务步点,
+.x-任务步[data-态='进行中'] .x-任务步点 {
+  background: var(--x-主);
+  animation: x-呼吸 1.1s ease-in-out infinite;
+}
+.x-任务步[data-态='failed'] .x-任务步点 {
+  background: var(--x-危);
+}
+.x-任务步名 {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--x-弱);
+}
+.x-任务步[data-态='completed'] .x-任务步名 {
+  color: var(--x-次);
+  text-decoration: line-through;
+}
+.x-任务步[data-态='running'] .x-任务步名,
+.x-任务步[data-态='进行中'] .x-任务步名 {
+  color: var(--x-字);
+  font-weight: 500;
+}
+
+/* ---------- 6. 上下文用量角落显示 ---------- */
+
+.x-上下文用量 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  color: var(--x-弱);
+  font-size: 11px;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+.x-上下文轨 {
+  width: 64px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--x-线);
+  flex: 0 0 64px;
+}
+.x-上下文轨 i {
+  display: block;
+  height: 100%;
+  background: var(--x-主);
+  border-radius: inherit;
+  transition: width 220ms ease;
+}
+.x-上下文文 {
+  font-size: 10.5px;
+  color: var(--x-弱);
+  white-space: nowrap;
+}
+/* 紧张态：>90% 变红 */
+.x-上下文用量[data-紧张='是'] .x-上下文轨 i {
+  background: var(--x-危);
+}
+.x-上下文用量[data-紧张='是'] .x-上下文文 {
+  color: var(--x-危);
+}
+
+/* ---------- 7. 输入卡微调 + 分段 chip 化 ---------- */
+
+.x-输入卡 {
+  border-radius: 16px;
+  padding: 12px 16px 10px;
+  background: var(--x-面2);
+  border: 1.5px solid var(--x-线);
+  box-shadow: 0 2px 10px var(--x-蓝-86);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+:root[data-主题='深色'] .x-输入卡 {
+  box-shadow: 0 2px 10px var(--x-墨-10);
+}
+.x-输入卡[data-焦点='是'] {
+  border-color: color-mix(in srgb, var(--x-主) 50%, var(--x-线));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--x-主) 12%, transparent);
+  background: var(--x-面2);
+}
+
+/* 分段按钮 → chip 风格 */
+.x-输入栏 .x-分段 {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  gap: 4px;
+  display: inline-flex;
+  align-items: center;
+}
+.x-输入栏 .x-分段[data-组='权限'],
+.x-输入栏 .x-分段[data-组='执行'] {
+  border-color: transparent;
+}
+.x-输入栏 .x-分段按钮 {
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--x-弱);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+.x-输入栏 .x-分段按钮:hover {
+  color: var(--x-次);
+  border-color: var(--x-线强);
+}
+.x-输入栏 .x-分段按钮[data-选='是'] {
+  background: var(--x-主);
+  color: var(--x-白-01);
+  border-color: var(--x-主);
+  box-shadow: none;
+  font-weight: 600;
+}
+:root[data-主题='深色'] .x-输入栏 .x-分段按钮[data-选='是'] {
+  background: var(--x-主);
+  color: var(--x-白-01);
+}
+/* 深色对比度修复：未选提亮至 ~12，选中统一深色字在紫底上 ~6.0（覆盖权限色的高特异性规则） */
+:root[data-主题='深色'] .x-输入栏 .x-分段按钮 {
+  color: var(--x-灰-25);
+}
+:root[data-主题='深色'] .x-输入栏 .x-分段 .x-分段按钮[data-选='是'] {
+  color: var(--x-蓝-87) !important;
+}
+/* 深色：空态模板卡描述（内联未设色继承到黑）+ 场景签选中态紫底白字（内联写死 #fff，用 !important 覆盖） */
+:root[data-主题='深色'] .x-空态模板文 {
+  color: var(--x-灰-26);
+  opacity: 1 !important;
+}
+:root[data-主题='深色'] .x-空态场景签[aria-selected='true'] {
+  color: var(--x-蓝-87) !important;
+}
+
+/* 工作目录：也 chip 化 */
+.x-输入栏 .x-工作目录 {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px dashed var(--x-线);
+  background: transparent;
+  color: var(--x-弱);
+  font-size: 11px;
+}
+
+/* 输入脚紧凑化 */
+.x-输入脚 {
+  gap: 4px;
+  margin-top: 6px;
+}
+.x-输入脚 .x-产物入口 {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--x-线);
+  background: transparent;
+  color: var(--x-次);
+  font-size: 11.5px;
+  transition: all 120ms ease;
+}
+.x-输入脚 .x-产物入口:hover {
+  border-color: var(--x-线强);
+  background: var(--x-面2);
+  color: var(--x-字);
+}
+
+/* 发送按钮：圆角 10px 保留，微调 */
+.x-输入脚 .x-发送 {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+/* ---------- 8. 模型 chip 化 ---------- */
+
+.x-输入脚 .x-模型选择器 {
+  margin-left: auto;
+}
+.x-输入脚 .x-模型选择钮 {
+  height: 24px;
+  max-width: 200px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 11.5px;
+  gap: 5px;
+  transition: all 120ms ease;
+}
+.x-输入脚 .x-模型选择钮:hover {
+  border-color: var(--x-线强);
+  background: var(--x-面2);
+  color: var(--x-字);
+}
+.x-模型选择点 {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--x-主);
+  flex: 0 0 6px;
+}
+.x-模型选择点[data-本地='是'] {
+  background: var(--x-次);
+}
+.x-模型选择名 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.x-模型选择箭头 {
+  color: var(--x-弱);
+  font-size: 10px;
+  margin-left: auto;
+}
+
+/* ---------- 工具条：小按钮更紧凑 ---------- */
+
+.x-气泡脚 .x-气泡重生成,
+.x-气泡脚 .x-气泡配置 {
+  gap: 4px;
+}
+.x-气泡脚 .x-气泡重生成::before {
+  content: '↻';
+  font-size: 11px;
+}
+
+/* ---------- 深色主题补充 ---------- */
+
+:root[data-主题='深色'] .x-工具卡,
+:root[data-主题='深色'] .x-推理条 {
+  background: var(--x-面2);
+}
+:root[data-主题='深色'] .x-任务步区 {
+  background: var(--x-面2);
+}
+:root[data-主题='深色'] .x-思考行[data-展开='是'] {
+  background: color-mix(in srgb, var(--x-主) 6%, var(--x-面2));
+}
+
+/* ============================================================
+   以下原属「新壳-对话迭代.css」，1.10.x 收口样式。
+   为减少文件数、收敛对话专属样式，已并入本文件（P4-15/16）。
+   主入口.tsx 中本文件在 新壳.css 之后引入；其中带 !important 的规则
+   仍跨后引入文件生效，其余规则与后置文件（统一/打磨等）无同属性冲突。
+   ============================================================ */
+
+/* ------------------------------ 窗口顶栏：与左侧导航、右侧内容同色 ------------------------------ */
+
+.x-顶栏,
+:root[data-主题='深色'] .x-顶栏 {
+  background: transparent;
+  border-bottom: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+/* 外壳底色与聊天内容一致，顶栏右半段即为纯白 */
+.x-壳 {
+  padding-top: 28px;
+  background: var(--x-区-主);
+}
+
+/* 导航轨向上延伸 28px，让顶栏左侧与导航底色完全一致 */
+.x-轨 {
+  margin-top: -28px;
+  padding-top: 38px;
+}
+
+/* ------------------------------ 一级导航：收起 / 展开 ------------------------------ */
+
+.x-轨 {
+  transition: width 0.18s ease, padding 0.18s ease, flex-basis 0.18s ease;
+}
+
+/* 轨头：搜索框 + 收起开关同一行，开关贴在搜索框右侧 */
+.x-轨头行 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 12px;
+  flex: 0 0 auto;
+}
+.x-轨头行 .x-全局搜索壳 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+/* 收起开关 */
+.x-导航收钮 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--x-次);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.x-导航收钮:hover {
+  background: var(--x-块);
+  color: var(--x-字);
+}
+.x-导航收钮图 {
+  transition: transform 0.18s ease;
+}
+
+/* 全局搜索：不放图标、不加底色，保持纯净 */
+.x-全局搜索,
+.x-全局搜索:focus-within,
+.x-全局搜索[data-开='是'] {
+  background: transparent;
+  box-shadow: none;
+}
+.x-全局搜索 {
+  padding: 0 8px;
+}
+.x-全局搜索:focus-visible,
+.x-全局搜索 input:focus,
+.x-全局搜索 input:focus-visible,
+.x-全局搜索图:focus-visible {
+  outline: none !important;
+}
+
+/* 收起态：轨变窄为图标列 */
+.x-壳[data-导航收='是'] .x-轨 {
+  width: 60px;
+  flex: 0 0 60px;
+  padding: 40px 8px 10px;
+  align-items: center;
+  gap: 4px;
+}
+.x-壳[data-导航收='是'] .x-导航收钮图 {
+  transform: rotate(180deg);
+}
+/* 窄轨放不下一行，改为图标上下排列 */
+.x-壳[data-导航收='是'] .x-轨头行 {
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 10px;
+}
+.x-壳[data-导航收='是'] .x-轨头行 .x-全局搜索壳 {
+  flex: 0 0 auto;
+}
+.x-壳[data-导航收='是'] .x-导航 {
+  width: 100%;
+  align-items: center;
+}
+.x-壳[data-导航收='是'] .x-导航按钮 {
+  justify-content: center;
+  padding: 0;
+  height: 40px;
+  width: 100%;
+}
+.x-壳[data-导航收='是'] .x-导航按钮 .x-导航名 {
+  display: none;
+}
+
+/* 全局搜索：图标按钮复位（由 span 改为 button）+ 收起态只留放大镜 */
+.x-全局搜索图 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  color: var(--x-次);
+}
+.x-壳[data-导航收='是'] .x-全局搜索 {
+  width: 36px;
+  height: 36px;
+  justify-content: center;
+  padding: 0;
+}
+.x-壳[data-导航收='是'] .x-全局搜索 input,
+.x-壳[data-导航收='是'] .x-全局搜索 .x-全局搜索键,
+.x-壳[data-导航收='是'] .x-全局搜索清 {
+  display: none;
+}
+
+/* 轨脚：设置按钮图标化、版本号隐藏、队列入口只留点 + 数字 */
+.x-壳[data-导航收='是'] .x-轨脚 {
+  padding: 8px 0;
+  align-items: center;
+  width: 100%;
+}
+.x-壳[data-导航收='是'] .x-轨脚 .x-导航按钮 {
+  justify-content: center;
+  padding: 0;
+  width: 100%;
+}
+.x-壳[data-导航收='是'] .x-轨脚 .x-导航名 {
+  display: none;
+}
+.x-壳[data-导航收='是'] .x-轨脚 .x-小字 {
+  display: none;
+}
+.x-壳[data-导航收='是'] .x-队列入口 {
+  justify-content: center;
+  padding: 6px 4px;
+  gap: 4px;
+}
+.x-壳[data-导航收='是'] .x-队列入口名 {
+  display: none;
+}
+
+/* ------------------------------ 会话栏：柔和底色与更清晰的行态 ------------------------------ */
+
+.x-会话栏 {
+  background: var(--x-区-带);
+  backdrop-filter: none;
+  /* 向上延伸 28px，顶栏左段与会话栏连成一片 */
+  margin-top: -28px;
+  padding-top: 28px;
+}
+
+/* 会话栏开关：移到窗口最顶部，面板图标 */
+.x-对话 {
+  position: relative;
+  z-index: 4;
+  overflow: visible;
+}
+
+.x-新建任务主 {
+  height: 32px;
+  margin: 8px 9px 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: var(--x-主浅);
+  color: var(--x-主);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: none;
+}
+.x-新建任务主:hover {
+  background: var(--x-区-选中);
+}
+.x-新建任务主:active {
+  background: var(--x-区-择);
+}
+
+.x-会话列 {
+  padding: 0 7px 10px;
+  gap: 1px;
+}
+.x-任务组 {
+  margin: 2px 0 5px;
+}
+.x-任务组头 {
+  padding: 7px 9px 4px;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.x-任务组头 span:last-child {
+  min-width: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  opacity: 0.55;
+}
+.x-会话项 {
+  padding: 7px 9px;
+  border-radius: 8px;
+  gap: 6px;
+  transition: background 0.12s ease;
+}
+.x-会话项:hover {
+  background: var(--x-块);
+}
+.x-会话项[data-选='是'],
+.x-会话项[data-选='是']:hover {
+  background: var(--x-区-选中);
+  box-shadow: none;
+}
+.x-任务项题 {
+  font-size: 12.5px;
+}
+.x-任务项副 {
+  opacity: 0.85;
+}
+.x-任务态点 {
+  margin-top: 5px;
+}
+.x-任务空搜 {
+  padding: 14px 10px;
+}
+.x-会话脚 {
+  padding: 7px 9px 9px;
+  background: transparent;
+}
+.x-归档入口 {
+  height: 30px;
+  border: 0;
+  background: var(--x-区-浮);
+  color: var(--x-次);
+}
+.x-归档入口:hover,
+.x-归档入口[data-开='是'] {
+  background: var(--x-区-选悬);
+  color: var(--x-主);
+}
+.x-归档入口 span:last-child {
+  background: var(--x-块);
+}
+
+/* ------------------------------ 聊天区：收紧纵向节奏 ------------------------------ */
+
+.x-对话体 {
+  padding: 16px 0 10px;
+}
+.x-消息列 {
+  width: min(780px, calc(100% - 64px));
+  gap: 14px;
+  padding-bottom: 8px;
+}
+.x-消息签 {
+  margin-bottom: 5px;
+}
+.x-思考行 {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+}
+
+/* 空态模板卡：去阴影，与全站扁平一致 */
+.x-模板卡 {
+  box-shadow: none;
+}
+.x-模板卡:hover {
+  box-shadow: none;
+}
+
+/* ------------------------------ 对话框：去阴影、收紧 ------------------------------ */
+
+.x-输入区 {
+  padding: 8px 0 14px;
+}
+.x-输入卡 {
+  width: min(780px, calc(100% - 64px));
+  box-shadow: none;
+  border-color: var(--x-线强);
+  padding: 10px 12px 9px;
+}
+.x-输入卡[data-焦点='是'],
+.x-输入卡:focus-within {
+  border-color: var(--x-主线);
+  box-shadow: none;
+}
+.x-输入脚 {
+  margin-top: 5px;
+  gap: 6px;
 }

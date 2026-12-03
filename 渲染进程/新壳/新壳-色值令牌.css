@@ -1,0 +1,403 @@
+/* ============================================================
+   值绑定色值令牌（由 新壳 系列样式收敛，替代原先散落的字面量色值）
+   命名按色族 + 序号；每条的值与原字面量完全一致，
+   因此替换不改变任何界面呈现。后续可按语义合并成更少的令牌。
+   ============================================================ */
+:root {
+  --x-白-01: #fff; /* #fff · 新壳.css .color */
+  --x-青-01: #174f46; /* #174f46 · 新壳.css .background */
+  --x-墨-01: rgba(24, 26, 24, 0.28); /* rgba(24, 26, 24, 0.28) · 新壳.css .background */
+  --x-墨-02: rgba(20, 24, 20, 0.22); /* rgba(20, 24, 20, 0.22) · 新壳.css .box-shadow */
+  --x-墨-03: rgba(20, 24, 20, 0.06); /* rgba(20, 24, 20, 0.06) · 新壳.css .box-shadow */
+  --x-蓝-01: rgba(49, 87, 255, 0.12); /* rgba(49, 87, 255, 0.12) · 新壳.css .box-shadow */
+  --x-蓝-02: rgba(49, 87, 255, 0.08); /* rgba(49, 87, 255, 0.08) · 新壳.css .background */
+  --x-橙-01: #e2c08a; /* #e2c08a · 新壳.css .border */
+  --x-白-02: #fffbf2; /* #fffbf2 · 新壳.css .background */
+  --x-灰-01: #f4e5c7; /* #f4e5c7 · 新壳.css .background */
+  --x-橙-02: #7a5313; /* #7a5313 · 新壳.css .color */
+  --x-墨-04: rgba(20, 24, 20, 0.07); /* rgba(20, 24, 20, 0.07) · 新壳.css .box-shadow */
+  --x-红-01: #c0392b; /* #c0392b · 新壳.css .color */
+  --x-红-02: rgba(192, 57, 43, 0.1); /* rgba(192, 57, 43, 0.1) · 新壳.css .background */
+  --x-墨-05: rgba(24, 26, 24, 0.34); /* rgba(24, 26, 24, 0.34) · 新壳.css .background */
+  --x-墨-06: rgba(20, 24, 20, 0.24); /* rgba(20, 24, 20, 0.24) · 新壳.css .box-shadow */
+  --x-灰-02: #eef4f2; /* #eef4f2 · 新壳.css .background */
+  --x-橙-03: #b46a4f; /* #b46a4f · 新壳.css .color */
+  --x-橙-04: rgba(180, 106, 79, 0.38); /* rgba(180, 106, 79, 0.38) · 新壳.css .border-color */
+  --x-橙-05: rgba(180, 106, 79, 0.35); /* rgba(180, 106, 79, 0.35) · 新壳.css .border-color */
+  --x-橙-06: #a4782b; /* #a4782b · 新壳.css .color */
+  --x-橙-07: rgba(164, 120, 43, 0.35); /* rgba(164, 120, 43, 0.35) · 新壳.css .border-color */
+  --x-灰-03: #fdf6e3; /* #fdf6e3 · 新壳.css .background */
+  --x-绿-01: rgba(23, 40, 32, 0.1); /* rgba(23, 40, 32, 0.1) · 新壳.css .box-shadow */
+  --x-蓝-03: #64748b; /* #64748b · 新壳.css .background */
+  --x-青-02: #0f766e; /* #0f766e · 新壳.css .background */
+  --x-蓝-04: rgba(100, 116, 139, 0.12); /* rgba(100, 116, 139, 0.12) · 新壳.css .background */
+  --x-青-03: rgba(15, 118, 110, 0.1); /* rgba(15, 118, 110, 0.1) · 新壳.css .background */
+  --x-蓝-05: #2563eb; /* #2563eb · 新壳.css .background */
+  --x-墨-07: rgb(0 0 0 / 6%); /* rgb(0 0 0 / 6%) · 新壳.css .box-shadow */
+  --x-墨-08: rgba(20, 24, 20, 0.28); /* rgba(20, 24, 20, 0.28) · 新壳.css .background */
+  --x-绿-02: rgba(18, 122, 86, 0.28); /* rgba(18, 122, 86, 0.28) · 新壳.css .border-color */
+  --x-绿-03: rgba(18, 122, 86, 0.08); /* rgba(18, 122, 86, 0.08) · 新壳.css .background */
+  --x-灰-04: #eccdc9; /* #eccdc9 · 新壳.css .border-color */
+  --x-红-03: #d9a8a2; /* #d9a8a2 · 新壳.css .border-color */
+  --x-白-03: #fff6f5; /* #fff6f5 · 新壳.css .background */
+  --x-灰-05: #fdecea; /* #fdecea · 新壳.css .background */
+  --x-红-04: #e7b4ae; /* #e7b4ae · 新壳.css .border */
+  --x-橙-08: #b45309; /* #b45309 · 新壳.css .color */
+  --x-绿-04: rgba(18, 34, 28, 0.18); /* rgba(18, 34, 28, 0.18) · 新壳.css .box-shadow */
+  --x-绿-05: rgba(18, 34, 28, 0.08); /* rgba(18, 34, 28, 0.08) · 新壳.css .box-shadow */
+  --x-青-04: rgba(95, 179, 163, 0.18); /* rgba(95, 179, 163, 0.18) · 新壳.css .background */
+  --x-灰-06: #f2f5f3; /* #f2f5f3 · 新壳.css .background */
+  --x-白-04: rgba(255, 255, 255, 0.18); /* rgba(255, 255, 255, 0.18) · 新壳.css .border-color */
+  --x-青-05: rgba(76, 150, 132, 0.2); /* rgba(76, 150, 132, 0.2) · 新壳.css .background */
+  --x-青-06: #111d19; /* #111d19 · 新壳.css .background */
+  --x-绿-06: #1b2a24; /* #1b2a24 · 新壳.css .background */
+  --x-青-07: rgba(90, 213, 182, 0.42); /* rgba(90, 213, 182, 0.42) · 新壳.css .border-color */
+  --x-青-08: rgba(74, 222, 180, 0.32); /* rgba(74, 222, 180, 0.32) · 新壳.css .background */
+  --x-青-09: rgba(56, 189, 248, 0.26); /* rgba(56, 189, 248, 0.26) · 新壳.css .background */
+  --x-青-10: #0d2a24; /* #0d2a24 · 新壳.css .background */
+  --x-青-11: #183a31; /* #183a31 · 新壳.css .background */
+  --x-蓝-06: #0b1f2b; /* #0b1f2b · 新壳.css .background */
+  --x-青-12: rgba(94, 234, 196, 0.34); /* rgba(94, 234, 196, 0.34) · 新壳.css .background */
+  --x-蓝-07: rgba(96, 165, 250, 0.28); /* rgba(96, 165, 250, 0.28) · 新壳.css .background */
+  --x-绿-07: #15231e; /* #15231e · 新壳.css .background */
+  --x-蓝-08: #3157ff; /* #3157ff · 新壳.css .background */
+  --x-青-13: #0a2a24; /* #0a2a24 · 新壳.css .background */
+  --x-青-14: #20594f; /* #20594f · 新壳.css .background */
+  --x-青-15: #9fd8ca; /* #9fd8ca · 新壳.css .background */
+  --x-墨-09: #000; /* #000 · 新壳.css .background */
+  --x-白-05: rgba(255, 255, 255, 0.34); /* rgba(255, 255, 255, 0.34) · 新壳.css .background */
+  --x-白-06: rgba(255, 255, 255, 0.78); /* rgba(255, 255, 255, 0.78) · 新壳.css .background */
+  --x-白-07: rgba(255, 255, 255, 0.52); /* rgba(255, 255, 255, 0.52) · 新壳.css .background */
+  --x-白-08: rgba(255, 255, 255, 0.17); /* rgba(255, 255, 255, 0.17) · 新壳.css .background */
+  --x-白-09: rgba(255, 255, 255, 0.6); /* rgba(255, 255, 255, 0.6) · 新壳.css .box-shadow */
+  --x-蓝-09: rgba(20, 22, 27, 0.64); /* rgba(20, 22, 27, 0.64) · 新壳.css .background */
+  --x-蓝-10: rgba(10, 11, 14, 0.2); /* rgba(10, 11, 14, 0.2) · 新壳.css .background */
+  --x-白-10: rgba(255, 255, 255, 0.32); /* rgba(255, 255, 255, 0.32) · 新壳.css .background */
+  --x-白-11: rgba(255, 255, 255, 0.5); /* rgba(255, 255, 255, 0.5) · 新壳.css .box-shadow */
+  --x-白-12: rgba(255, 255, 255, 0.055); /* rgba(255, 255, 255, 0.055) · 新壳.css .background */
+  --x-白-13: rgba(255, 255, 255, 0.3); /* rgba(255, 255, 255, 0.3) · 新壳.css .box-shadow */
+  --x-绿-08: rgba(24, 42, 35, 0.06); /* rgba(24, 42, 35, 0.06) · 新壳.css .box-shadow */
+  --x-白-14: rgba(255, 255, 255, 0.06); /* rgba(255, 255, 255, 0.06) · 新壳.css .box-shadow */
+  --x-墨-10: rgba(0, 0, 0, 0.2); /* rgba(0, 0, 0, 0.2) · 新壳.css .box-shadow */
+  --x-白-15: rgba(255, 255, 255, 0.28); /* rgba(255, 255, 255, 0.28) · 新壳.css .background */
+  --x-蓝-11: rgba(49, 87, 255, 0.16); /* rgba(49, 87, 255, 0.16) · 新壳.css .background */
+  --x-白-16: rgba(255, 255, 255, 0.68); /* rgba(255, 255, 255, 0.68) · 新壳.css .box-shadow */
+  --x-青-16: rgba(31, 89, 74, 0.07); /* rgba(31, 89, 74, 0.07) · 新壳.css .box-shadow */
+  --x-青-17: rgba(20, 45, 37, 0.24); /* rgba(20, 45, 37, 0.24) · 新壳.css .background */
+  --x-青-18: rgba(43, 142, 120, 0.14); /* rgba(43, 142, 120, 0.14) · 新壳.css .box-shadow */
+  --x-青-19: rgba(43, 142, 120, 0.36); /* rgba(43, 142, 120, 0.36) · 新壳.css .box-shadow */
+  --x-青-20: rgba(15, 28, 24, 0.2); /* rgba(15, 28, 24, 0.2) · 新壳.css .box-shadow */
+  --x-红-05: rgba(192, 57, 43, 0.08); /* rgba(192, 57, 43, 0.08) · 新壳.css .background */
+  --x-白-17: rgba(255, 255, 255, 0.05); /* rgba(255, 255, 255, 0.05) · 新壳.css .background */
+  --x-绿-09: rgba(30, 48, 41, 0.022); /* rgba(30, 48, 41, 0.022) · 新壳.css .background */
+  --x-白-18: rgba(255, 255, 255, 0.26); /* rgba(255, 255, 255, 0.26) · 新壳.css .background */
+  --x-白-19: rgba(255, 255, 255, 0.07); /* rgba(255, 255, 255, 0.07) · 新壳.css .background */
+  --x-蓝-12: rgba(49, 87, 255, 0.13); /* rgba(49, 87, 255, 0.13) · 新壳.css .background */
+  --x-白-20: rgba(255, 255, 255, 0.22); /* rgba(255, 255, 255, 0.22) · 新壳.css .background */
+  --x-蓝-13: rgba(14, 16, 21, 0.022); /* rgba(14, 16, 21, 0.022) · 新壳.css .background-image */
+  --x-白-21: rgba(255, 255, 255, 0.14); /* rgba(255, 255, 255, 0.14) · 新壳.css .background-image */
+  --x-白-22: rgba(255, 255, 255, 0.72); /* rgba(255, 255, 255, 0.72) · 新壳.css .background */
+  --x-白-23: rgba(255, 255, 255, 0.42); /* rgba(255, 255, 255, 0.42) · 新壳.css .background */
+  --x-蓝-14: rgba(14, 16, 21, 0.07); /* rgba(14, 16, 21, 0.07) · 新壳.css .box-shadow */
+  --x-白-24: rgba(255, 255, 255, 0.82); /* rgba(255, 255, 255, 0.82) · 新壳.css .box-shadow */
+  --x-绿-10: rgba(36, 48, 43, 0.7); /* rgba(36, 48, 43, 0.7) · 新壳.css .background */
+  --x-绿-11: rgba(24, 33, 29, 0.42); /* rgba(24, 33, 29, 0.42) · 新壳.css .background */
+  --x-墨-11: rgba(0, 0, 0, 0.26); /* rgba(0, 0, 0, 0.26) · 新壳.css .box-shadow */
+  --x-白-25: rgba(255, 255, 255, 0.1); /* rgba(255, 255, 255, 0.1) · 新壳.css .box-shadow */
+  --x-青-21: #24463c; /* #24463c · 新壳.css .background */
+  --x-青-22: #162c25; /* #162c25 · 新壳.css .background */
+  --x-白-26: rgba(255, 255, 255, 0.12); /* rgba(255, 255, 255, 0.12) · 新壳.css .border-color */
+  --x-青-23: rgba(12, 37, 29, 0.24); /* rgba(12, 37, 29, 0.24) · 新壳.css .box-shadow */
+  --x-白-27: rgba(255, 255, 255, 0.16); /* rgba(255, 255, 255, 0.16) · 新壳.css .box-shadow */
+  --x-白-28: #f4fffa; /* #f4fffa · 新壳.css .color */
+  --x-青-24: rgba(49, 123, 105, 0.42); /* rgba(49, 123, 105, 0.42) · 新壳.css .background */
+  --x-青-25: rgba(27, 65, 55, 0.4); /* rgba(27, 65, 55, 0.4) · 新壳.css .background */
+  --x-墨-12: rgba(0, 0, 0, 0.28); /* rgba(0, 0, 0, 0.28) · 新壳.css .box-shadow */
+  --x-白-29: rgba(255, 255, 255, 0.24); /* rgba(255, 255, 255, 0.24) · 新壳.css .background */
+  --x-白-30: rgba(255, 255, 255, 0.54); /* rgba(255, 255, 255, 0.54) · 新壳.css .background */
+  --x-蓝-15: rgba(14, 16, 21, 0.055); /* rgba(14, 16, 21, 0.055) · 新壳.css .box-shadow */
+  --x-白-31: rgba(255, 255, 255, 0.7); /* rgba(255, 255, 255, 0.7) · 新壳.css .box-shadow */
+  --x-蓝-16: rgba(14, 16, 21, 0.09); /* rgba(14, 16, 21, 0.09) · 新壳.css .box-shadow */
+  --x-绿-12: rgba(35, 47, 42, 0.62); /* rgba(35, 47, 42, 0.62) · 新壳.css .background */
+  --x-绿-13: rgba(22, 30, 27, 0.34); /* rgba(22, 30, 27, 0.34) · 新壳.css .background */
+  --x-墨-13: rgba(0, 0, 0, 0.24); /* rgba(0, 0, 0, 0.24) · 新壳.css .box-shadow */
+  --x-白-32: rgba(255, 255, 255, 0.08); /* rgba(255, 255, 255, 0.08) · 新壳.css .box-shadow */
+  --x-绿-14: rgba(20, 38, 31, 0.045); /* rgba(20, 38, 31, 0.045) · 新壳.css .background */
+  --x-白-33: rgba(255, 255, 255, 0.035); /* rgba(255, 255, 255, 0.035) · 新壳.css .background */
+  --x-灰-07: rgba(233, 236, 242, 0.72); /* rgba(233, 236, 242, 0.72) · 新壳.css .background */
+  --x-蓝-17: rgba(10, 11, 14, 0.72); /* rgba(10, 11, 14, 0.72) · 新壳.css .background */
+  --x-橙-09: rgba(180, 106, 79, 0.12); /* rgba(180, 106, 79, 0.12) · 新壳.css .background */
+  --x-金-01: rgba(190, 145, 52, 0.42); /* rgba(190, 145, 52, 0.42) · 新壳.css .border-color */
+  --x-红-06: rgba(192, 57, 43, 0.35); /* rgba(192, 57, 43, 0.35) · 新壳.css .border-color */
+  --x-白-34: rgba(255, 255, 255, 0.92); /* rgba(255, 255, 255, 0.92) · 新壳.css .background */
+  --x-青-26: rgba(22, 66, 54, 0.17); /* rgba(22, 66, 54, 0.17) · 新壳.css .box-shadow */
+  --x-青-27: rgba(41, 132, 112, 0.09); /* rgba(41, 132, 112, 0.09) · 新壳.css .box-shadow */
+  --x-白-35: rgba(255, 255, 255, 0.9); /* rgba(255, 255, 255, 0.9) · 新壳.css .box-shadow */
+  --x-蓝-18: #4f6dff; /* #4f6dff · 新壳.css .background */
+  --x-蓝-19: #2444da; /* #2444da · 新壳.css .background */
+  --x-青-28: rgba(22, 87, 72, 0.24); /* rgba(22, 87, 72, 0.24) · 新壳.css .box-shadow */
+  --x-白-36: rgba(255, 255, 255, 0.4); /* rgba(255, 255, 255, 0.4) · 新壳.css .box-shadow */
+  --x-青-29: rgba(22, 87, 72, 0.3); /* rgba(22, 87, 72, 0.3) · 新壳.css .box-shadow */
+  --x-白-37: rgba(255, 255, 255, 0.45); /* rgba(255, 255, 255, 0.45) · 新壳.css .box-shadow */
+  --x-绿-15: rgba(30, 52, 44, 0.1); /* rgba(30, 52, 44, 0.1) · 新壳.css .background */
+  --x-白-38: rgba(255, 255, 255, 0.8); /* rgba(255, 255, 255, 0.8) · 新壳.css .box-shadow */
+  --x-橙-10: rgba(122, 91, 49, 0.2); /* rgba(122, 91, 49, 0.2) · 新壳.css .border-color */
+  --x-青-30: #237562; /* #237562 · 新壳.css .background */
+  --x-青-31: #164f42; /* #164f42 · 新壳.css .background */
+  --x-白-39: #f5fffb; /* #f5fffb · 新壳.css .color */
+  --x-青-32: rgba(24, 78, 65, 0.2); /* rgba(24, 78, 65, 0.2) · 新壳.css .box-shadow */
+  --x-青-33: #3c9c86; /* #3c9c86 · 新壳.css .background */
+  --x-青-34: #246b5a; /* #246b5a · 新壳.css .background */
+  --x-红-07: rgba(196, 61, 61, 0.42); /* rgba(196, 61, 61, 0.42) · 新壳.css .border-color */
+  --x-红-08: rgba(196, 61, 61, 0.08); /* rgba(196, 61, 61, 0.08) · 新壳.css .background */
+  --x-红-09: #b03232; /* #b03232 · 新壳.css .color */
+  --x-红-10: #c43d3d; /* #c43d3d · 新壳.css .background */
+  --x-红-11: rgba(255, 122, 122, 0.42); /* rgba(255, 122, 122, 0.42) · 新壳.css .border-color */
+  --x-红-12: rgba(255, 122, 122, 0.12); /* rgba(255, 122, 122, 0.12) · 新壳.css .background */
+  --x-红-13: #ff9c9c; /* #ff9c9c · 新壳.css .color */
+  --x-红-14: #d65050; /* #d65050 · 新壳.css .background */
+  --x-蓝-20: rgba(14, 16, 21, 0.1); /* rgba(14, 16, 21, 0.1) · 新壳.css .box-shadow */
+  --x-青-35: rgba(45, 150, 127, 0.4); /* rgba(45, 150, 127, 0.4) · 新壳.css .box-shadow */
+  --x-青-36: rgba(42, 140, 119, 0.32); /* rgba(42, 140, 119, 0.32) · 新壳.css .box-shadow */
+  --x-青-37: rgba(42, 140, 119, 0.08); /* rgba(42, 140, 119, 0.08) · 新壳.css .box-shadow */
+  --x-青-38: rgba(45, 150, 127, 0.34); /* rgba(45, 150, 127, 0.34) · 新壳.css .box-shadow */
+  --x-青-39: rgba(45, 150, 127, 0); /* rgba(45, 150, 127, 0) · 新壳.css .box-shadow */
+  --x-蓝-21: rgba(8, 10, 15, 0.34); /* rgba(8, 10, 15, 0.34) · 新壳.css .background */
+  --x-蓝-22: rgba(8, 10, 15, 0.24); /* rgba(8, 10, 15, 0.24) · 新壳.css .box-shadow */
+  --x-白-40: rgba(255, 255, 255, 0.44); /* rgba(255, 255, 255, 0.44) · 新壳.css .box-shadow */
+  --x-白-41: rgba(255, 255, 255, 0.48); /* rgba(255, 255, 255, 0.48) · 新壳.css .background */
+  --x-白-42: rgba(255, 255, 255, 0.58); /* rgba(255, 255, 255, 0.58) · 新壳.css .box-shadow */
+  --x-蓝-23: rgba(20, 22, 27, 0.62); /* rgba(20, 22, 27, 0.62) · 新壳.css .background */
+  --x-蓝-24: rgba(10, 11, 14, 0.18); /* rgba(10, 11, 14, 0.18) · 新壳.css .background */
+  --x-白-43: rgba(255, 255, 255, 0.045); /* rgba(255, 255, 255, 0.045) · 新壳.css .background */
+  --x-青-40: rgba(43, 137, 117, 0.09); /* rgba(43, 137, 117, 0.09) · 新壳.css .box-shadow */
+  --x-青-41: rgba(46, 139, 119, 0.15); /* rgba(46, 139, 119, 0.15) · 新壳.css .background */
+  --x-白-44: rgba(255, 255, 255, 0.25); /* rgba(255, 255, 255, 0.25) · 新壳.css .background */
+  --x-白-45: rgba(255, 255, 255, 0.62); /* rgba(255, 255, 255, 0.62) · 新壳.css .box-shadow */
+  --x-青-42: rgba(43, 139, 118, 0.3); /* rgba(43, 139, 118, 0.3) · 新壳.css .box-shadow */
+  --x-蓝-25: rgba(14, 16, 21, 0.02); /* rgba(14, 16, 21, 0.02) · 新壳.css .background-image */
+  --x-白-46: rgba(255, 255, 255, 0.66); /* rgba(255, 255, 255, 0.66) · 新壳.css .background */
+  --x-蓝-26: rgba(14, 16, 21, 0.075); /* rgba(14, 16, 21, 0.075) · 新壳.css .box-shadow */
+  --x-白-47: rgba(255, 255, 255, 0.76); /* rgba(255, 255, 255, 0.76) · 新壳.css .box-shadow */
+  --x-绿-16: rgba(35, 47, 42, 0.68); /* rgba(35, 47, 42, 0.68) · 新壳.css .background */
+  --x-绿-17: rgba(21, 29, 26, 0.4); /* rgba(21, 29, 26, 0.4) · 新壳.css .background */
+  --x-白-48: rgba(255, 255, 255, 0.09); /* rgba(255, 255, 255, 0.09) · 新壳.css .box-shadow */
+  --x-白-49: rgba(255, 255, 255, 0.13); /* rgba(255, 255, 255, 0.13) · 新壳.css .background */
+  --x-白-50: rgba(255, 255, 255, 0.03); /* rgba(255, 255, 255, 0.03) · 新壳.css .background */
+  --x-蓝-27: rgba(14, 16, 21, 0.065); /* rgba(14, 16, 21, 0.065) · 新壳.css .box-shadow */
+  --x-绿-18: rgba(35, 47, 42, 0.64); /* rgba(35, 47, 42, 0.64) · 新壳.css .background */
+  --x-绿-19: rgba(21, 29, 26, 0.36); /* rgba(21, 29, 26, 0.36) · 新壳.css .background */
+  --x-绿-20: rgba(18, 34, 28, 0.22); /* rgba(18, 34, 28, 0.22) · 新壳.css .box-shadow */
+  --x-青-43: rgba(41, 132, 112, 0.06); /* rgba(41, 132, 112, 0.06) · 新壳.css .background */
+  --x-青-44: rgba(22, 66, 54, 0.09); /* rgba(22, 66, 54, 0.09) · 新壳.css .background */
+  --x-青-45: rgba(12, 24, 21, 0.06); /* rgba(12, 24, 21, 0.06) · 新壳.css .background */
+  --x-青-46: rgba(41, 132, 112, 0.08); /* rgba(41, 132, 112, 0.08) · 新壳.css .background */
+  --x-青-47: rgba(22, 66, 54, 0.1); /* rgba(22, 66, 54, 0.1) · 新壳.css .background */
+  --x-青-48: rgba(12, 34, 28, 0.2); /* rgba(12, 34, 28, 0.2) · 新壳.css .box-shadow */
+  --x-青-49: rgba(41, 132, 112, 0.12); /* rgba(41, 132, 112, 0.12) · 新壳.css .background */
+  --x-青-50: rgba(41, 132, 112, 0.1); /* rgba(41, 132, 112, 0.1) · 新壳.css .background */
+  --x-红-15: rgba(190, 70, 60, 0.12); /* rgba(190, 70, 60, 0.12) · 新壳.css .background */
+  --x-红-16: #a83a32; /* #a83a32 · 新壳.css .color */
+  --x-青-51: rgba(12, 24, 21, 0.05); /* rgba(12, 24, 21, 0.05) · 新壳.css .background */
+  --x-青-52: rgba(41, 132, 112, 0.18); /* rgba(41, 132, 112, 0.18) · 新壳.css .background */
+  --x-绿-21: #0b0e0c; /* #0b0e0c · 新壳.css .background */
+  --x-墨-14: rgba(0, 0, 0, 0.35); /* rgba(0, 0, 0, 0.35) · 新壳.css .box-shadow */
+  --x-墨-15: rgba(0, 0, 0, 0.18); /* rgba(0, 0, 0, 0.18) · 新壳.css .box-shadow */
+  --x-灰-08: rgba(120, 132, 128, 0.12); /* rgba(120, 132, 128, 0.12) · 新壳.css .background */
+  --x-墨-16: rgba(0, 0, 0, 0.14); /* rgba(0, 0, 0, 0.14) · 新壳.css .box-shadow */
+  --x-橙-11: #c48a2c; /* #c48a2c · 新壳.css .background */
+  --x-青-53: #3f7f6a; /* #3f7f6a · 新壳.css .background */
+  --x-绿-22: #4f7d4a; /* #4f7d4a · 新壳.css .background */
+  --x-红-17: #a9554e; /* #a9554e · 新壳.css .background */
+  --x-橙-12: rgba(196, 138, 44, 0.14); /* rgba(196, 138, 44, 0.14) · 新壳.css .box-shadow */
+  --x-青-54: rgba(63, 127, 106, 0.14); /* rgba(63, 127, 106, 0.14) · 新壳.css .box-shadow */
+  --x-绿-23: #7fae9d; /* #7fae9d · 新壳.css .background */
+  --x-灰-09: #f6efdf; /* #f6efdf · 新壳.css .background */
+  --x-橙-13: #8a641c; /* #8a641c · 新壳.css .color */
+  --x-金-02: #2f2818; /* #2f2818 · 新壳.css .background */
+  --x-橙-14: #d8b36a; /* #d8b36a · 新壳.css .color */
+  --x-橙-15: #b98a32; /* #b98a32 · 新壳.css .background */
+  --x-青-55: rgba(10, 22, 18, 0.46); /* rgba(10, 22, 18, 0.46) · 新壳.css .background */
+  --x-绿-24: rgba(12, 26, 21, 0.32); /* rgba(12, 26, 21, 0.32) · 新壳.css .box-shadow */
+  --x-红-18: #c75454; /* #c75454 · 新壳.css .color */
+  --x-蓝-28: rgba(49, 87, 255, 0.32); /* rgba(49, 87, 255, 0.32) · 新壳.css .border */
+  --x-蓝-29: rgba(49, 87, 255, 0.14); /* rgba(49, 87, 255, 0.14) · 新壳.css .background */
+  --x-蓝-30: rgba(49, 87, 255, 0.2); /* rgba(49, 87, 255, 0.2) · 新壳.css .background */
+  --x-白-51: rgba(255, 255, 255, 0.56); /* rgba(255, 255, 255, 0.56) · 新壳.css .background */
+  --x-绿-25: rgba(30, 48, 41, 0.2); /* rgba(30, 48, 41, 0.2) · 新壳.css .background */
+  --x-青-56: #2f9e7e; /* #2f9e7e · 新壳.css .background */
+  --x-青-57: rgba(47, 158, 126, 0.12); /* rgba(47, 158, 126, 0.12) · 新壳.css .box-shadow */
+  --x-绿-26: #3d9b63; /* #3d9b63 · 新壳.css .background */
+  --x-红-19: #c84b45; /* #c84b45 · 新壳.css .background */
+  --x-灰-10: #8a8177; /* #8a8177 · 新壳.css .background */
+  --x-橙-16: #c68a2c; /* #c68a2c · 新壳.css .background */
+  --x-蓝-31: rgba(14, 16, 21, 0.05); /* rgba(14, 16, 21, 0.05) · 新壳.css .box-shadow */
+  --x-蓝-32: rgba(49, 87, 255, 0.35); /* rgba(49, 87, 255, 0.35) · 新壳.css .border-color */
+  --x-蓝-33: rgba(49, 87, 255, 0.3); /* rgba(49, 87, 255, 0.3) · 新壳.css .border-color */
+  --x-蓝-34: rgba(49, 87, 255, 0.1); /* rgba(49, 87, 255, 0.1) · 新壳.css .background */
+  --x-白-52: rgba(255, 255, 255, 0.36); /* rgba(255, 255, 255, 0.36) · 新壳.css .background */
+  --x-白-53: rgba(248, 252, 249, 0.94); /* rgba(248, 252, 249, 0.94) · 新壳.css .background */
+  --x-绿-27: rgba(18, 39, 31, 0.14); /* rgba(18, 39, 31, 0.14) · 新壳.css .box-shadow */
+  --x-绿-28: rgba(27, 38, 33, 0.95); /* rgba(27, 38, 33, 0.95) · 新壳.css .background */
+  --x-蓝-35: rgba(49, 87, 255, 0.24); /* rgba(49, 87, 255, 0.24) · 新壳.css .border-color */
+  --x-绿-29: rgba(30, 48, 41, 0.08); /* rgba(30, 48, 41, 0.08) · 新壳.css .background */
+  --x-橙-17: rgba(198, 138, 44, 0.2); /* rgba(198, 138, 44, 0.2) · 新壳.css .border */
+  --x-橙-18: rgba(198, 138, 44, 0.07); /* rgba(198, 138, 44, 0.07) · 新壳.css .background */
+  --x-蓝-36: rgba(49, 87, 255, 0.06); /* rgba(49, 87, 255, 0.06) · 新壳.css .background */
+  --x-蓝-37: rgba(49, 87, 255, 0.26); /* rgba(49, 87, 255, 0.26) · 新壳.css .border */
+  --x-红-20: rgba(200, 75, 69, 0.45); /* rgba(200, 75, 69, 0.45) · 新壳.css .border-color */
+  --x-绿-30: rgba(61, 155, 99, 0.12); /* rgba(61, 155, 99, 0.12) · 新壳.css .background */
+  --x-红-21: rgba(200, 75, 69, 0.12); /* rgba(200, 75, 69, 0.12) · 新壳.css .background */
+  --x-绿-31: rgba(30, 48, 41, 0.04); /* rgba(30, 48, 41, 0.04) · 新壳.css .background */
+  --x-绿-32: #2f7d55; /* #2f7d55 · 新壳.css .color */
+  --x-红-22: rgba(200, 75, 69, 0.25); /* rgba(200, 75, 69, 0.25) · 新壳.css .border */
+  --x-红-23: rgba(200, 75, 69, 0.06); /* rgba(200, 75, 69, 0.06) · 新壳.css .background */
+  --x-白-54: rgba(255, 255, 255, 0.55); /* rgba(255, 255, 255, 0.55) · 新壳.css .background */
+  --x-绿-33: rgba(30, 48, 41, 0.06); /* rgba(30, 48, 41, 0.06) · 新壳.css .border-right */
+  --x-绿-34: rgba(10, 24, 19, 0.62); /* rgba(10, 24, 19, 0.62) · 新壳.css .background */
+  --x-白-55: rgba(255, 255, 255, 0.2); /* rgba(255, 255, 255, 0.2) · 新壳.css .border */
+  --x-白-56: #f8fbf9; /* #f8fbf9 · 新壳.css .background */
+  --x-绿-35: rgba(30, 48, 41, 0.12); /* rgba(30, 48, 41, 0.12) · 新壳.css .border-bottom */
+  --x-绿-36: rgba(18, 39, 31, 0.22); /* rgba(18, 39, 31, 0.22) · 新壳.css .box-shadow */
+  --x-蓝-38: rgba(49, 87, 255, 0.5); /* rgba(49, 87, 255, 0.5) · 新壳.css .border-color */
+  --x-蓝-39: rgba(49, 87, 255, 0.36); /* rgba(49, 87, 255, 0.36) · 新壳.css .background */
+  --x-蓝-40: rgba(49, 87, 255, 0.28); /* rgba(49, 87, 255, 0.28) · 新壳.css .border-color */
+  --x-绿-37: rgba(30, 48, 41, 0.05); /* rgba(30, 48, 41, 0.05) · 新壳.css .border-top */
+  --x-蓝-41: rgba(49, 87, 255, 0.25); /* rgba(49, 87, 255, 0.25) · 新壳.css .border */
+  --x-蓝-42: rgba(49, 87, 255, 0.07); /* rgba(49, 87, 255, 0.07) · 新壳.css .background */
+  --x-蓝-43: rgba(49, 87, 255, 0.22); /* rgba(49, 87, 255, 0.22) · 新壳.css .border */
+  --x-红-24: rgba(200, 75, 69, 0.2); /* rgba(200, 75, 69, 0.2) · 新壳.css .border-color */
+  --x-红-25: #a13b36; /* #a13b36 · 新壳.css .color */
+  --x-白-57: rgba(250, 252, 250, 0.95); /* rgba(250, 252, 250, 0.95) · 新壳.css .background */
+  --x-绿-38: rgba(18, 39, 31, 0.2); /* rgba(18, 39, 31, 0.2) · 新壳.css .box-shadow */
+  --x-蓝-44: rgba(49, 87, 255, 0.09); /* rgba(49, 87, 255, 0.09) · 新壳.css .background */
+  --x-红-26: rgba(200, 75, 69, 0.08); /* rgba(200, 75, 69, 0.08) · 新壳.css .background */
+  --x-绿-39: rgba(20, 34, 28, 0.24); /* rgba(20, 34, 28, 0.24) · 新壳.css .background */
+  --x-白-58: rgba(249, 251, 249, 0.97); /* rgba(249, 251, 249, 0.97) · 新壳.css .background */
+  --x-绿-40: rgba(18, 39, 31, 0.26); /* rgba(18, 39, 31, 0.26) · 新壳.css .box-shadow */
+  --x-蓝-45: rgba(49, 87, 255, 0.38); /* rgba(49, 87, 255, 0.38) · 新壳.css .border-color */
+  --x-红-27: rgba(200, 75, 69, 0.26); /* rgba(200, 75, 69, 0.26) · 新壳.css .border-color */
+  --x-蓝-46: rgba(49, 87, 255, 0.34); /* rgba(49, 87, 255, 0.34) · 新壳.css .border-color */
+  --x-蓝-47: rgba(49, 87, 255, 0.42); /* rgba(49, 87, 255, 0.42) · 新壳.css .box-shadow */
+  --x-白-59: rgba(250, 252, 250, 0.94); /* rgba(250, 252, 250, 0.94) · 新壳.css .background */
+  --x-白-60: rgba(250, 252, 250, 0.97); /* rgba(250, 252, 250, 0.97) · 新壳.css .background */
+  --x-绿-41: rgba(19, 35, 29, 0.16); /* rgba(19, 35, 29, 0.16) · 新壳.css .background */
+  --x-蓝-48: rgba(49, 87, 255, 0.11); /* rgba(49, 87, 255, 0.11) · 新壳.css .background */
+  --x-蓝-49: rgba(49, 87, 255, 0.17); /* rgba(49, 87, 255, 0.17) · 新壳.css .background */
+  --x-蓝-50: rgba(14, 16, 21, 0.08); /* rgba(14, 16, 21, 0.08) · 新壳.css .box-shadow */
+  --x-绿-42: rgba(30, 48, 41, 0.07); /* rgba(30, 48, 41, 0.07) · 新壳.css .background */
+  --x-红-28: rgba(200, 75, 69, 0.11); /* rgba(200, 75, 69, 0.11) · 新壳.css .background */
+  --x-青-58: rgba(47, 158, 126, 0.32); /* rgba(47, 158, 126, 0.32) · 新壳.css .border-color */
+  --x-青-59: rgba(47, 158, 126, 0.06); /* rgba(47, 158, 126, 0.06) · 新壳.css .box-shadow */
+  --x-红-29: #d65a5a; /* #d65a5a · 新壳.css .border-color */
+  --x-绿-43: rgba(24, 42, 35, 0.05); /* rgba(24, 42, 35, 0.05) · 新壳.css .box-shadow */
+  --x-白-61: #f5f9f6; /* #f5f9f6 · 新壳.css .background */
+  --x-绿-44: rgba(18, 32, 27, 0.16); /* rgba(18, 32, 27, 0.16) · 新壳.css .box-shadow */
+  --x-绿-45: rgba(18, 32, 27, 0.08); /* rgba(18, 32, 27, 0.08) · 新壳.css .box-shadow */
+  --x-墨-17: #1a201d; /* #1a201d · 新壳.css .background */
+  --x-红-30: #b6483f; /* #b6483f · 新壳.css .color */
+  --x-绿-46: rgba(19, 35, 29, .2); /* rgba(19, 35, 29, .2) · 新壳.css .background */
+  --x-绿-47: rgba(18, 39, 31, .28); /* rgba(18, 39, 31, .28) · 新壳.css .box-shadow */
+  --x-墨-18: rgba(20, 24, 20, .04); /* rgba(20, 24, 20, .04) · 新壳.css .box-shadow */
+  --x-绿-48: rgba(18, 39, 31, .12); /* rgba(18, 39, 31, .12) · 新壳.css .box-shadow */
+  --x-金-03: #b58a2a; /* #b58a2a · 新壳.css .background */
+  --x-墨-19: rgba(20, 24, 20, .18); /* rgba(20, 24, 20, .18) · 新壳.css .box-shadow */
+  --x-红-31: rgba(220, 38, 38, 0.28); /* rgba(220, 38, 38, 0.28) · 新壳.css .box-shadow */
+  --x-红-32: rgba(220, 38, 38, 0); /* rgba(220, 38, 38, 0) · 新壳.css .box-shadow */
+  --x-墨-20: rgba(20, 24, 20, .2); /* rgba(20, 24, 20, .2) · 新壳.css .box-shadow */
+  --x-灰-11: #fbf3e2; /* #fbf3e2 · 新壳.css .background */
+  --x-金-04: #ead8b3; /* #ead8b3 · 新壳.css .border-color */
+  --x-蓝-51: rgba(14, 16, 21, 0.26); /* rgba(14, 16, 21, 0.26) · 新壳.css .scrollbar-color */
+  --x-蓝-52: rgba(14, 16, 21, 0.24); /* rgba(14, 16, 21, 0.24) · 新壳.css .background */
+  --x-蓝-53: rgba(14, 16, 21, 0.4); /* rgba(14, 16, 21, 0.4) · 新壳.css .background */
+  --x-灰-12: rgba(193, 232, 218, 0.28); /* rgba(193, 232, 218, 0.28) · 新壳.css .scrollbar-color */
+  --x-灰-13: rgba(193, 232, 218, 0.26); /* rgba(193, 232, 218, 0.26) · 新壳.css .background */
+  --x-绿-49: rgba(22, 44, 36, 0.14); /* rgba(22, 44, 36, 0.14) · 新壳.css .box-shadow */
+  --x-青-60: rgba(31, 77, 62, 0.055); /* rgba(31, 77, 62, 0.055) · 新壳.css .background */
+  --x-绿-50: rgba(154, 210, 190, 0.075); /* rgba(154, 210, 190, 0.075) · 新壳.css .background */
+  --x-蓝-54: rgba(14, 16, 21, 0.14); /* rgba(14, 16, 21, 0.14) · 新壳.css .box-shadow */
+  --x-墨-21: rgba(0, 0, 0, 0.36); /* rgba(0, 0, 0, 0.36) · 新壳.css .box-shadow */
+  --x-蓝-55: rgba(14, 16, 21, 0.12); /* rgba(14, 16, 21, 0.12) · 新壳.css .box-shadow */
+  --x-蓝-56: rgba(14, 16, 21, 0.06); /* rgba(14, 16, 21, 0.06) · 新壳.css .box-shadow */
+  --x-蓝-57: rgba(14, 16, 21, 0.18); /* rgba(14, 16, 21, 0.18) · 新壳.css .box-shadow */
+  --x-灰-14: #e9ecf2; /* #e9ecf2 · 新壳.css .background */
+  --x-蓝-58: #0e1015; /* #0e1015 · 新壳.css .background */
+  --x-灰-15: #dfe3ea; /* #dfe3ea · 新壳.css .border-color */
+  --x-灰-16: #f0f2f6; /* #f0f2f6 · 新壳.css .background */
+  --x-蓝-59: #0a0b0e; /* #0a0b0e · 新壳.css .background */
+  --x-蓝-60: #2a303a; /* #2a303a · 新壳.css .border-right */
+  --x-蓝-61: #171a20; /* #171a20 · 新壳.css .background */
+  --x-灰-17: #f2f4f7; /* #f2f4f7 · 新壳.css .background */
+  --x-蓝-62: #121419; /* #121419 · 新壳.css .background */
+  --x-蓝-63: #181b22; /* #181b22 · 新壳.css .background */
+  --x-蓝-64: rgba(8, 10, 15, 0.4); /* rgba(8, 10, 15, 0.4) · 新壳.css .background */
+  --x-蓝-65: rgba(8, 10, 15, 0.18); /* rgba(8, 10, 15, 0.18) · 新壳.css .box-shadow */
+  --x-蓝-66: #3a404c; /* #3a404c · 新壳.css .border-right-color */
+  --x-蓝-67: #303743; /* #303743 · 新壳.css .border-color */
+  --x-蓝-68: #20242d; /* #20242d · 新壳.css .background */
+  --x-蓝-69: #1b1f27; /* #1b1f27 · 新壳.css .background */
+  --x-蓝-70: #3a414d; /* #3a414d · 新壳.css .border-color */
+  --x-蓝-71: #0c0e12; /* #0c0e12 · 新壳.css .background */
+  --x-蓝-72: #090a0d; /* #090a0d · 新壳.css .background */
+  --x-红-33: #e5484d; /* #e5484d · 新壳.css .background */
+  --x-蓝-73: rgba(12, 16, 26, .2); /* rgba(12, 16, 26, .2) · 新壳.css .box-shadow */
+  --x-蓝-74: rgba(12, 16, 26, .08); /* rgba(12, 16, 26, .08) · 新壳.css .box-shadow */
+  --x-红-34: #d33d42; /* #d33d42 · 新壳.css .color */
+  --x-白-62: #fff1f1; /* #fff1f1 · 新壳.css .background */
+  --x-红-35: #b42328; /* #b42328 · 新壳.css .color */
+  --x-红-36: #2a1517; /* #2a1517 · 新壳.css .background */
+  --x-红-37: #ff8a8f; /* #ff8a8f · 新壳.css .color */
+  --x-蓝-75: rgba(12, 16, 26, .22); /* rgba(12, 16, 26, .22) · 新壳.css .box-shadow */
+  --x-蓝-76: rgba(12, 16, 26, .04); /* rgba(12, 16, 26, .04) · 新壳.css .box-shadow */
+  --x-墨-22: rgba(0, 0, 0, 0.45); /* rgba(0, 0, 0, 0.45) · 新壳.css .background */
+  --x-墨-23: rgba(0, 0, 0, 0.25); /* rgba(0, 0, 0, 0.25) · 新壳.css .box-shadow */
+  --x-绿-51: rgba(10, 14, 10, 0.32); /* rgba(10, 14, 10, 0.32) · 浮窗.css .box-shadow */
+  --x-墨-24: rgba(0, 0, 0, 0.55); /* rgba(0, 0, 0, 0.55) · 浮窗.css .box-shadow */
+  --x-白-63: rgba(255, 255, 255, 0.04); /* rgba(255, 255, 255, 0.04) · 浮窗.css .background */
+  --x-蓝-77: #0e1740; /* #0e1740 · 浮窗.css .background */
+  --x-蓝-78: rgba(49, 87, 255, 0.45); /* rgba(49, 87, 255, 0.45) · 浮窗.css .box-shadow */
+  --x-红-38: rgba(180, 69, 60, 0.35); /* rgba(180, 69, 60, 0.35) · 浮窗.css .border-color */
+  --x-灰-18: rgba(128, 138, 128, 0.14); /* rgba(128, 138, 128, 0.14) · 浮窗.css .background */
+  --x-灰-19: rgba(128, 138, 128, 0.1); /* rgba(128, 138, 128, 0.1) · 浮窗.css .background */
+  --x-红-39: rgba(180, 69, 60, 0.26); /* rgba(180, 69, 60, 0.26) · 浮窗.css .border */
+  --x-红-40: rgba(180, 69, 60, 0.08); /* rgba(180, 69, 60, 0.08) · 浮窗.css .background */
+  --x-灰-20: #e9f1eb; /* #e9f1eb · 内库.css .background */
+  --x-绿-52: #2f5a42; /* #2f5a42 · 内库.css .color */
+  --x-灰-21: #eceef6; /* #eceef6 · 内库.css .background */
+  --x-蓝-79: #3e466b; /* #3e466b · 内库.css .color */
+  --x-灰-22: #f8ece9; /* #f8ece9 · 内库.css .background */
+  --x-红-41: #8a4338; /* #8a4338 · 内库.css .color */
+  --x-灰-23: #e8f2f2; /* #e8f2f2 · 内库.css .background */
+  --x-青-61: #2f5c5c; /* #2f5c5c · 内库.css .color */
+  --x-灰-24: #f6f0df; /* #f6f0df · 内库.css .background */
+  --x-金-05: #705a2b; /* #705a2b · 内库.css .color */
+  --x-绿-53: rgba(13, 18, 16, 0.42); /* rgba(13, 18, 16, 0.42) · 内库.css .background */
+  --x-绿-54: rgba(13, 18, 16, 0.26); /* rgba(13, 18, 16, 0.26) · 内库.css .background */
+  --x-绿-55: rgba(13, 18, 16, 0.32); /* rgba(13, 18, 16, 0.32) · 内库.css .background */
+  --x-红-42: #b4473b; /* #b4473b · 内库.css .color */
+  --x-蓝-80: rgba(14, 20, 32, 0.32); /* rgba(14, 20, 32, 0.32) · 新壳-打磨.css .background */
+  --x-蓝-81: rgba(15, 23, 42, 0.24); /* rgba(15, 23, 42, 0.24) · 新壳-打磨.css .box-shadow */
+  --x-蓝-82: rgba(15, 23, 42, 0.16); /* rgba(15, 23, 42, 0.16) · 新壳-打磨.css .box-shadow */
+  --x-蓝-83: rgba(14, 20, 32, 0.42); /* rgba(14, 20, 32, 0.42) · 新壳-打磨.css .background */
+  --x-蓝-84: rgba(15, 23, 42, 0.3); /* rgba(15, 23, 42, 0.3) · 新壳-打磨.css .box-shadow */
+  --x-蓝-85: rgba(15, 23, 42, 0.12); /* rgba(15, 23, 42, 0.12) · 新壳-打磨.css .box-shadow */
+  --x-橙-19: #d98324; /* #d98324 · 新壳-打磨.css .background */
+  --x-墨-25: rgba(0, 0, 0, 0.22); /* rgba(0, 0, 0, 0.22) · 新壳-对话输入.css .box-shadow */
+  --x-墨-26: rgba(0, 0, 0, 0.3); /* rgba(0, 0, 0, 0.3) · 新壳-对话输入.css .box-shadow */
+  --x-墨-27: rgba(0, 0, 0, 0.06); /* rgba(0, 0, 0, 0.06) · 新壳-对话输入.css .box-shadow */
+  --x-蓝-86: rgba(14, 16, 21, 0.04); /* rgba(14, 16, 21, 0.04) · 新壳-对话输入.css .box-shadow */
+  --x-灰-25: #bcc4d6; /* #bcc4d6 · 新壳-对话输入.css .color */
+  --x-蓝-87: #0b1026; /* #0b1026 · 新壳-对话输入.css .color */
+  --x-灰-26: #c4ccdb; /* #c4ccdb · 新壳-对话输入.css .color */
+  --x-红-43: #d92d20; /* #d92d20 · 新壳-分区.css .border-color */
+  --x-绿-56: #2f9e6a; /* #2f9e6a · 新壳-交互.css .background */
+  --x-绿-57: #0b0f0c; /* #0b0f0c · 新壳-交互.css .background */
+  --x-绿-58: rgba(12, 18, 13, 0.32); /* rgba(12, 18, 13, 0.32) · 新壳-交互.css .box-shadow */
+  --x-绿-59: rgba(16, 22, 17, 0.22); /* rgba(16, 22, 17, 0.22) · 新壳-交互.css .box-shadow */
+  --x-红-44: #c2453a; /* #c2453a · 新壳-统一.css .border-color */
+  --x-橙-20: #c58a24; /* #c58a24 · 新壳-统一.css .border-color */
+  --x-橙-21: #a8731a; /* #a8731a · 新壳-统一.css .color */
+  --x-橙-22: #c56a1a; /* #c56a1a · 新壳-统一.css .color */
+  --x-墨-28: rgba(0, 0, 0, 0.1); /* rgba(0, 0, 0, 0.1) · 新壳-统一.css .box-shadow */
+  --x-绿-60: #3d7a52; /* #3d7a52 · 新壳-统一.css .color */
+}

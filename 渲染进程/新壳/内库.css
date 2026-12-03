@@ -1,0 +1,1973 @@
+/* 内库：功法 / 客卿 / 法宝 / 连接器。独立文件，避免和旧的“能力市场”样式互相污染。 */
+
+.x-内库页 {
+  --x-内库卡列: 4;
+  gap: 0;
+}
+
+.x-内库工具条 {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  padding: 8px 0 10px;
+  border-bottom: 0;
+  /* 与页面底色完全一致：父级背景可能带主题色，不能用更深一档的 --x-底 */
+  background: inherit;
+}
+
+.x-内库签 {
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.x-内库签 button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: none;
+  transition: color 0.15s ease;
+}
+
+.x-内库签 button[data-选='是'] {
+  color: var(--x-字);
+  background: transparent;
+  box-shadow: none;
+  font-weight: 700;
+}
+
+.x-内库签 button i {
+  min-width: 17px;
+  color: var(--x-弱);
+  font-size: 10px;
+  font-style: normal;
+  text-align: center;
+}
+
+.x-内库原名 {
+  margin-left: 4px;
+  color: var(--x-弱);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.x-内库图标 {
+  flex: 0 0 auto;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.x-内阁子签 {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0 8px;
+}
+
+.x-内阁子签 button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.x-内阁子签 button[data-选='是'] {
+  background: transparent;
+  color: var(--x-字);
+  font-weight: 700;
+}
+
+.x-内阁子签 em {
+  color: var(--x-弱);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 500;
+}
+
+.x-内阁团区 {
+  padding-top: 4px;
+}
+
+.x-内库方式说 {
+  margin: 0;
+  padding: 0 2px 4px;
+  color: var(--x-弱);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.x-内库动作 {
+  gap: 8px;
+}
+
+.x-内库搜 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: clamp(210px, 26vw, 330px);
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面);
+  box-shadow: none;
+  transition: border-color 0.15s ease;
+}
+
+.x-内库搜:focus-within {
+  border-color: var(--x-线强);
+  box-shadow: none;
+}
+
+.x-内库搜 .x-内库图标 {
+  color: var(--x-弱);
+}
+
+.x-内库搜 input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--x-字);
+  font: inherit;
+  font-size: 12px;
+  box-shadow: none;
+  appearance: none;
+}
+
+.x-内库搜 input:focus,
+.x-内库搜 input:focus-visible {
+  border: 0;
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none;
+}
+
+.x-内库搜 input::-webkit-search-decoration,
+.x-内库搜 input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.x-内库搜 input::placeholder {
+  color: var(--x-弱);
+}
+
+.x-内库已装,
+.x-内库添加 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: none;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.x-内库已装 {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--x-次);
+}
+
+.x-内库已装 b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--x-弱);
+  font-size: 10px;
+}
+
+.x-内库已装[data-选='是'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--x-字);
+}
+
+.x-内库已装[data-选='是'] b {
+  background: transparent;
+  color: var(--x-字);
+}
+
+.x-内库添加 {
+  border: 1px solid color-mix(in srgb, var(--x-字) 82%, transparent);
+  background: var(--x-字);
+  color: var(--x-底);
+  box-shadow: none;
+}
+
+/* 工具条上的主添加入口只用图标：不铺黑底，避免在浅色工具条上形成色块 */
+.x-内库添加.x-内库加主 {
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+  border-color: transparent;
+  background: transparent;
+  color: var(--x-次);
+}
+
+.x-内库添加.x-内库加主:hover {
+  background: var(--x-面2);
+  color: var(--x-字);
+}
+
+.x-内库添加 .x-内库图标 {
+  color: currentColor;
+}
+
+.x-内库添加:disabled,
+.x-内库已装:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
+}
+
+.x-内库市场条 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0 8px;
+  overflow: hidden;
+}
+
+.x-内库市场签 {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.x-内库市场签::-webkit-scrollbar {
+  display: none;
+}
+
+.x-内库市场签 button {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.35;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.x-内库市场签 button:hover {
+  color: var(--x-字);
+  background: var(--x-面2);
+}
+
+.x-内库市场签 button[data-选='是'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--x-字);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.x-内库市场签 .x-内库加市场 {
+  gap: 4px;
+  margin-left: 2px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--x-次);
+}
+
+.x-内库管市场 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  min-height: 28px;
+  margin-left: auto;
+  padding: 4px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--x-弱);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.x-内库管市场:hover {
+  color: var(--x-字);
+}
+
+.x-内库筛选行 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0 8px;
+}
+
+.x-内库排序 {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+
+.x-内库排序 button {
+  min-height: 26px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.x-内库排序 button[data-选='是'] {
+  background: transparent;
+  color: var(--x-字);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.x-内库共 {
+  color: var(--x-弱);
+  font-size: 11px;
+}
+
+.x-内库分类 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 0 12px;
+}
+
+.x-内库分类 button {
+  min-height: 26px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.3;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.x-内库分类 button[data-选='是'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--x-字);
+  font-weight: 700;
+}
+
+.x-内库卡墙 {
+  display: grid;
+  grid-template-columns: repeat(var(--x-内库卡列), minmax(0, 1fr));
+  gap: 12px;
+  padding-bottom: 18px;
+}
+
+.x-内库卡 {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 182px;
+  padding: 14px;
+  border: 1px solid var(--x-线);
+  border-radius: 14px;
+  background: var(--x-面);
+  box-shadow: none;
+  cursor: pointer;
+  outline: 0;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.x-内库卡:hover,
+.x-内库卡:focus-visible {
+  transform: none;
+  border-color: var(--x-线强);
+  background: var(--x-面2);
+  box-shadow: none;
+}
+
+.x-内库卡:focus-visible {
+  outline: 1px solid var(--x-线强);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+
+.x-内库卡顶 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.x-内库图 {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--x-字) 8%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--x-主) 8%, var(--x-面2));
+  color: var(--x-字);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.06em;
+}
+
+.x-内库图 img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 5px;
+  background: var(--x-面);
+}
+
+.x-内库图 b {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.x-内库图大 {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  font-size: 24px;
+}
+
+.x-内库图[data-色='松'] {
+  background: var(--x-灰-20);
+  color: var(--x-绿-52);
+}
+
+.x-内库图[data-色='黛'] {
+  background: var(--x-灰-21);
+  color: var(--x-蓝-79);
+}
+
+.x-内库图[data-色='朱'] {
+  background: var(--x-灰-22);
+  color: var(--x-红-41);
+}
+
+.x-内库图[data-色='青'] {
+  background: var(--x-灰-23);
+  color: var(--x-青-61);
+}
+
+.x-内库图[data-色='金'] {
+  background: var(--x-灰-24);
+  color: var(--x-金-05);
+}
+
+.x-内库装 {
+  display: inline-grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+  color: var(--x-字);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.x-内库装:hover:not(:disabled) {
+  transform: none;
+  border-color: var(--x-字);
+  background: var(--x-字);
+  color: var(--x-底);
+  box-shadow: none;
+}
+
+.x-内库装:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+
+.x-内库卡 strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--x-字);
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.x-内库卡 p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--x-次);
+  font-size: 11.5px;
+  line-height: 1.62;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.x-内库卡元 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+
+.x-内库卡元 span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-内库卡脚 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--x-线);
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+
+.x-内库来源 {
+  overflow: hidden;
+  max-width: 45%;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--x-字) 5%, transparent);
+  color: var(--x-次);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-内库卡脚 span:last-child {
+  margin-left: auto;
+}
+
+/* 安装进度：卡片内紧凑显示，详情弹层里带说明 */
+.x-内库装进度 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 0 2px;
+}
+
+.x-内库装轨 {
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--x-字) 10%, transparent);
+  overflow: hidden;
+}
+
+.x-内库装轨 i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--x-字);
+  transition: width 0.2s ease;
+}
+
+.x-内库装进度 span {
+  color: var(--x-次);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.x-内库装进度 em {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--x-弱);
+  font-size: 10.5px;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-内库装进度[data-详='是'] {
+  padding: 10px 12px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面2);
+}
+
+/* 已安装卡片：可点开介绍；来源与分类用标签区分内置、市场、资源站与本地 */
+.x-内库已装卡[data-可点='是'] {
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.x-内库已装卡[data-可点='是']:hover {
+  border-color: var(--x-线强);
+}
+
+.x-内库标签行 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 8px;
+}
+
+.x-内库法宝头 .x-内库标签行 {
+  margin: 3px 0 0;
+}
+
+.x-内库标签 {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--x-字) 6%, transparent);
+  color: var(--x-弱);
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.x-内库源标 {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  background: var(--x-面2);
+  color: var(--x-弱);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* 内置：实底；市场：实线描边；资源站：虚线描边；本地：浅底 */
+.x-内库源标[data-源='内置'] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--x-字) 82%, transparent);
+  color: var(--x-底);
+}
+
+.x-内库源标[data-源='市场'] {
+  border-color: color-mix(in srgb, var(--x-字) 42%, transparent);
+  background: transparent;
+  color: var(--x-字);
+}
+
+.x-内库源标[data-源='资源站'] {
+  border-style: dashed;
+  border-color: var(--x-线强);
+  background: transparent;
+  color: var(--x-次);
+}
+
+.x-内库源标[data-源='本地'] {
+  border-color: var(--x-线);
+  background: var(--x-面2);
+  color: var(--x-弱);
+}
+
+.x-内库详情标签 .x-内库源标 {
+  height: auto;
+  padding: 3px 9px;
+}
+
+.x-内库空 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 54px 24px;
+  border: 1px dashed var(--x-线强);
+  border-radius: 18px;
+  background: var(--x-面2);
+  text-align: center;
+}
+
+.x-内库空 strong {
+  color: var(--x-字);
+  font-size: 16px;
+}
+
+.x-内库空 span {
+  max-width: 560px;
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.x-内库空 .x-内库添加 {
+  margin-top: 10px;
+  border: 1px solid var(--x-线强);
+  background: transparent;
+  color: var(--x-字);
+}
+
+.x-内库已装头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0 14px;
+}
+
+.x-内库已装头 > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.x-内库已装头 strong {
+  color: var(--x-字);
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+.x-内库已装头 span {
+  color: var(--x-次);
+  font-size: 12px;
+}
+
+.x-内库已装筛 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.x-内库已装筛 select {
+  height: 32px;
+  padding: 0 26px 0 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面);
+  color: var(--x-字);
+  font: inherit;
+  font-size: 12px;
+}
+
+.x-内库法宝墙 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.x-内库法宝卡 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--x-线);
+  border-radius: 16px;
+  background: var(--x-面);
+  box-shadow: none;
+}
+
+.x-内库法宝头 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.x-内库法宝头 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.x-内库法宝头 strong {
+  overflow: hidden;
+  color: var(--x-字);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-内库法宝头 > div > span {
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+
+/* 法宝头里的图标沿用图标块字号，不被上面的说明文字规则压小 */
+.x-内库法宝头 .x-内库图 {
+  color: var(--x-字);
+  font-size: 16px;
+}
+
+.x-内库法宝头 .x-资源标 {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.x-内库法宝地址 {
+  overflow: hidden;
+  margin: 0;
+  padding: 8px 9px;
+  border-radius: 8px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  font-family: var(--x-等宽, 'Cascadia Code', monospace);
+  font-size: 10.5px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-内库法宝元 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+
+.x-内库法宝脚 {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--x-线);
+}
+
+.x-内库连接器管理 {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--x-线);
+  scroll-margin-top: 80px;
+}
+
+.x-内库折叠 {
+  margin-top: 18px;
+  border: 1px solid var(--x-线);
+  border-radius: 14px;
+  background: var(--x-面2);
+  overflow: hidden;
+}
+
+.x-内库折叠 summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 13px 15px;
+  color: var(--x-字);
+  cursor: pointer;
+  list-style: none;
+}
+
+.x-内库折叠 summary::-webkit-details-marker {
+  display: none;
+}
+
+.x-内库折叠 summary strong {
+  font-size: 13px;
+}
+
+.x-内库折叠 summary span {
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-内库折叠[open] summary {
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-面);
+}
+
+.x-内库折叠 > .x-资源页.x-嵌入 {
+  padding: 12px 15px 16px;
+  background: var(--x-面2);
+}
+
+.x-内库连接器管理 .x-资源页.x-嵌入 {
+  padding: 0;
+  background: transparent;
+}
+
+.x-内库遮罩 {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--x-绿-53);
+  animation: x-内库淡入 0.14s ease both;
+}
+
+.x-内库轻遮 {
+  background: var(--x-绿-54);
+}
+
+.x-内库抽屉遮 {
+  place-items: stretch;
+  justify-items: end;
+  padding: 0;
+  background: var(--x-绿-55);
+}
+
+@keyframes x-内库淡入 {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.x-内库详情,
+.x-内库层 {
+  position: relative;
+  width: min(760px, 100%);
+  max-height: min(86vh, 880px);
+  overflow: auto;
+  border: 1px solid var(--x-线);
+  border-radius: 14px;
+  background: var(--x-面);
+  box-shadow: none;
+  animation: x-内库弹起 0.18s ease both;
+}
+
+.x-内库抽屉 {
+  width: min(540px, 100vw);
+  height: 100vh;
+  max-height: 100vh;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  animation: x-内库滑入 0.2s ease both;
+}
+
+/* 添加市场只有一张小表单，用居中的紧凑弹层，避免铺满整屏或贴边 */
+.x-内库抽屉.x-内库市场抽屉 {
+  justify-self: center;
+  align-self: center;
+  width: min(460px, calc(100vw - 48px));
+  height: auto;
+  max-height: min(82vh, 680px);
+  border-width: 1px;
+  border-radius: 16px;
+}
+
+@keyframes x-内库滑入 {
+  from { transform: translateX(20px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes x-内库弹起 {
+  from { opacity: 0; transform: translateY(12px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+.x-内库详情 {
+  width: min(700px, 100%);
+  display: flex;
+  flex-direction: column;
+}
+
+.x-内库详情头 {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 22px 22px 16px;
+  border-bottom: 1px solid var(--x-线);
+}
+
+.x-内库详情头 .x-内库图 {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  font-size: 24px;
+}
+
+.x-内库详情头 > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.x-内库详情头 small {
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+
+.x-内库详情头 h2 {
+  margin: 4px 0 3px;
+  color: var(--x-字);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.x-内库详情头 p {
+  margin: 0;
+  color: var(--x-次);
+  font-size: 11.5px;
+}
+
+.x-内库详情体 {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 22px;
+}
+
+.x-内库详情体 > p {
+  margin: 0;
+  color: var(--x-次);
+  font-size: 13px;
+  line-height: 1.78;
+  white-space: pre-wrap;
+}
+
+.x-内库详情标签 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.x-内库详情标签 span {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  font-size: 10.5px;
+}
+
+.x-内库详情段 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px;
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  background: var(--x-面2);
+}
+
+.x-内库详情段 strong {
+  color: var(--x-字);
+  font-size: 12px;
+}
+
+.x-内库详情段 pre {
+  max-height: 210px;
+  overflow: auto;
+  margin: 0;
+  color: var(--x-次);
+  font-family: var(--x-等宽, 'Cascadia Code', monospace);
+  font-size: 11px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.x-内库详情段 dl {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+}
+
+.x-内库详情段 dl div {
+  display: flex;
+  gap: 10px;
+  font-size: 11.5px;
+}
+
+.x-内库详情段 dt {
+  flex: 0 0 66px;
+  color: var(--x-弱);
+}
+
+.x-内库详情段 dd {
+  margin: 0;
+  color: var(--x-次);
+}
+
+.x-内库详情统计 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 4px;
+  color: var(--x-弱);
+  font-size: 11px;
+}
+
+.x-内库详情统计 a {
+  margin-left: auto;
+  color: var(--x-主);
+  text-decoration: none;
+}
+
+.x-内库详情脚 {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 22px 18px;
+  border-top: 1px solid var(--x-线);
+  background: var(--x-面2);
+}
+
+.x-内库详情脚 .x-内库添加,
+.x-内库详情脚 .x-资源次钮 {
+  height: 34px;
+}
+
+.x-内库层 {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.x-内库层头 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px 22px 14px;
+  border-bottom: 1px solid var(--x-线);
+}
+
+.x-内库层头 h2 {
+  margin: 0;
+  color: var(--x-字);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.x-内库层头 p {
+  margin: 5px 0 0;
+  color: var(--x-次);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.x-内库添加体 {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 22px 20px;
+  overflow: auto;
+}
+
+.x-内库AI,
+.x-内库粘贴 {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px;
+  border: 1px solid var(--x-线);
+  border-radius: 13px;
+  background: var(--x-面2);
+}
+
+.x-内库AI > div,
+.x-内库粘贴 > strong {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.x-内库AI strong {
+  color: var(--x-字);
+  font-size: 13px;
+}
+
+.x-内库AI span {
+  color: var(--x-次);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.x-内库AI textarea,
+.x-内库粘贴 textarea,
+.x-内库市场表单 input,
+.x-内库市场表单 select,
+.x-能力编辑 input,
+.x-能力编辑 select,
+.x-能力编辑 textarea {
+  width: 100%;
+  min-height: 32px;
+  padding: 8px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  outline: 0;
+  background: var(--x-面);
+  color: var(--x-字);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.x-内库AI textarea:focus,
+.x-内库粘贴 textarea:focus,
+.x-内库市场表单 input:focus,
+.x-内库市场表单 select:focus,
+.x-能力编辑 input:focus,
+.x-能力编辑 select:focus,
+.x-能力编辑 textarea:focus {
+  border-color: var(--x-线强);
+  box-shadow: none;
+}
+
+.x-内库AI .x-内库添加 {
+  align-self: flex-end;
+  height: 32px;
+}
+
+.x-内库粘贴 .x-资源次钮 {
+  align-self: flex-end;
+}
+
+.x-内库市场表单 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 18px 22px;
+  overflow: auto;
+}
+
+.x-内库市场表单 label,
+.x-能力编辑 label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-内库预览层 {
+  width: min(680px, 100%);
+}
+
+.x-内库预览列 {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 16px 22px;
+  overflow: auto;
+}
+
+.x-内库预览项 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--x-线);
+  border-radius: 11px;
+  background: var(--x-面2);
+}
+
+.x-内库预览项 > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.x-内库预览项 strong {
+  color: var(--x-字);
+  font-size: 13px;
+}
+
+.x-内库预览项 span {
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+
+.x-内库预览项 code {
+  display: block;
+  overflow: hidden;
+  padding: 7px 8px;
+  border-radius: 7px;
+  background: var(--x-面);
+  color: var(--x-次);
+  font-family: var(--x-等宽, 'Cascadia Code', monospace);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-内库预览项 p {
+  margin: 0;
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+
+.x-内库市场管理列 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 22px;
+  overflow: auto;
+}
+
+.x-内库市场管理项 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--x-线);
+  border-radius: 11px;
+  background: var(--x-面2);
+}
+
+.x-内库市场管理项 > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.x-内库市场管理项 strong {
+  color: var(--x-字);
+  font-size: 12.5px;
+}
+
+.x-内库市场管理项 span {
+  overflow: hidden;
+  color: var(--x-弱);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-内库市场管理项 > div:last-child {
+  display: flex;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.x-内库页 .x-资源空 {
+  grid-column: 1 / -1;
+}
+
+.x-内库页 .x-资源网格 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.x-内库页 .x-资源卡 {
+  min-height: 168px;
+}
+
+.x-内库页 .x-能力编辑 {
+  max-width: min(760px, 100%);
+}
+
+.x-内库页 .x-能力编辑宽 {
+  max-width: min(980px, 100%);
+}
+
+.x-图标钮 {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--x-次);
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.x-图标钮:hover:not(:disabled) {
+  border-color: var(--x-线);
+  background: var(--x-面2);
+  color: var(--x-字);
+}
+
+.x-图标钮:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.x-轻钮 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 5px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  background: var(--x-面);
+  color: var(--x-次);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.3;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.x-轻钮:hover:not(:disabled) {
+  border-color: var(--x-线强);
+  color: var(--x-字);
+  background: var(--x-面2);
+}
+
+.x-轻钮:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.x-内库方式 {
+  width: min(540px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  background: var(--x-面);
+  box-shadow: none;
+}
+
+.x-内库方式头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--x-线);
+}
+
+.x-内库方式头 strong {
+  color: var(--x-字);
+  font-size: 14px;
+}
+
+.x-内库方式列 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--x-线);
+}
+
+.x-内库方式项 {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 72px;
+  padding: 13px 14px;
+  border: 0;
+  background: var(--x-面);
+  color: var(--x-字);
+  text-align: left;
+  cursor: pointer;
+}
+
+.x-内库方式项:hover {
+  background: var(--x-面2);
+}
+
+.x-内库方式项 > .x-内库图标 {
+  margin-top: 2px;
+  color: var(--x-次);
+}
+
+.x-内库方式项 > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.x-内库方式项 strong {
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.x-内库方式项 em {
+  color: var(--x-次);
+  font-size: 10.5px;
+  font-style: normal;
+  line-height: 1.45;
+}
+
+.x-内库拖区 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 26px 18px 20px;
+  border: 1px dashed var(--x-线强);
+  border-radius: 12px;
+  background: var(--x-面2);
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.x-内库拖区[data-态='忙'] {
+  border-color: var(--x-主);
+  background: color-mix(in srgb, var(--x-主) 4%, var(--x-面2));
+}
+
+.x-内库拖区 > .x-内库图标 {
+  color: var(--x-弱);
+}
+
+.x-内库拖区 strong {
+  color: var(--x-字);
+  font-size: 13px;
+}
+
+.x-内库拖区 > span {
+  max-width: 420px;
+  color: var(--x-次);
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.x-内库拖区动作 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.x-内库拖提示 {
+  margin: 0;
+  color: var(--x-弱);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+/* 从网站导入 */
+.x-网站导入 {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.x-网站导入型 {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+}
+
+.x-网站导入型 span {
+  color: var(--x-字);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.x-网站导入型 em {
+  color: var(--x-次);
+  font-size: 10.5px;
+  font-style: normal;
+  line-height: 1.45;
+}
+
+.x-网站导入址 {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-市场接入例 {
+  color: var(--x-弱);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.x-网站导入 textarea,
+.x-网站导入 input,
+.x-网站导入鉴权 input {
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  outline: 0;
+  background: var(--x-面);
+  color: var(--x-字);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+  box-shadow: none;
+}
+
+.x-网站导入 textarea:focus,
+.x-网站导入 input:focus {
+  border-color: var(--x-线强);
+  outline: 0;
+  box-shadow: none;
+}
+
+.x-网站导入辅助 {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--x-弱);
+}
+
+.x-网站导入辅助 span {
+  line-height: 1.4;
+}
+
+.x-网站导入鉴权 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+}
+
+.x-网站导入鉴权 label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--x-次);
+  font-size: 10.5px;
+}
+
+.x-网站导入动作 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.x-网站导入自装 {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 2px 0 4px;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.x-网站导入 .x-网站导入自装 input {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  flex: 0 0 14px;
+  padding: 0;
+  margin: 2px 0 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--x-主);
+}
+
+.x-网站导入进度 {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面2);
+}
+
+.x-网站导入进度 header,
+.x-网站导入结果 header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.x-网站导入进度 strong,
+.x-网站导入结果 strong {
+  color: var(--x-字);
+  font-size: 12px;
+}
+
+.x-网站导入进度 header span,
+.x-网站导入结果 header span {
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+
+.x-网站导入站点 {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.x-网站导入站点 > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--x-线);
+  font-size: 10.5px;
+}
+
+.x-网站导入站点 > div:last-child {
+  border-bottom: 0;
+}
+
+.x-网站导入站点 span {
+  overflow: hidden;
+  color: var(--x-次);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-网站导入站点 em {
+  flex: 0 0 auto;
+  color: var(--x-弱);
+  font-style: normal;
+}
+
+.x-网站导入站点 [data-态='失败'] em,
+.x-网站导入错误 {
+  color: var(--x-危险, var(--x-红-42));
+}
+
+.x-网站导入错误 {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.x-网站导入结果 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.x-网站导入列 {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.x-网站导入项 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  background: var(--x-面);
+}
+
+.x-网站导入项 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.x-网站导入项 strong {
+  overflow: hidden;
+  color: var(--x-字);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-网站导入项 span {
+  overflow: hidden;
+  color: var(--x-弱);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-网站导入空 {
+  margin: 0;
+  padding: 12px;
+  border: 1px dashed var(--x-线);
+  border-radius: 8px;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.x-网站导入站点数 {
+  color: var(--x-弱);
+  font-size: 10px;
+}
+
+@media (max-width: 1200px) {
+  .x-内库页 {
+    --x-内库卡列: 3;
+  }
+
+  .x-内库页 .x-资源网格 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .x-内库法宝墙 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1080px) {
+  .x-内库搜 {
+    width: 230px;
+  }
+}
+
+@media (max-width: 900px) {
+  .x-内库页 {
+    --x-内库卡列: 2;
+  }
+
+  .x-内库工具条 {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .x-内库动作 {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .x-内库搜 {
+    flex: 1;
+    width: auto;
+  }
+
+  .x-内库已装头 {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .x-内库市场条 {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .x-内库市场签 {
+    width: 100%;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .x-内库市场表单 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .x-内库页 {
+    --x-内库卡列: 1;
+  }
+
+  .x-内库页 .x-资源网格,
+  .x-内库法宝墙 {
+    grid-template-columns: 1fr;
+  }
+
+  .x-内库抽屉 {
+    width: 100vw;
+  }
+
+  .x-内库抽屉.x-内库市场抽屉 {
+    justify-self: center;
+    align-self: end;
+    width: 100vw;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .x-内库方式列 {
+    grid-template-columns: 1fr;
+  }
+
+  .x-网站导入鉴权 {
+    grid-template-columns: 1fr;
+  }
+
+  .x-内库动作 {
+    flex-wrap: wrap;
+  }
+
+  .x-内库搜 {
+    flex-basis: 100%;
+  }
+
+  .x-内库详情,
+  .x-内库层 {
+    max-height: 92vh;
+    border-radius: 16px;
+  }
+
+  .x-内库详情头,
+  .x-内库层头,
+  .x-内库详情体,
+  .x-内库添加体,
+  .x-内库市场表单,
+  .x-内库预览列,
+  .x-内库市场管理列 {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}

@@ -3,11 +3,18 @@ import { createRoot } from 'react-dom/client'
 import { 新壳应用 } from './新壳/应用'
 import { 浮窗应用 } from './新壳/浮窗应用'
 import { 错误边界 } from './组件/错误边界'
+import { 确认框宿主 } from './组件/确认框'
+import { 提示宿主 } from './组件/提示框'
 import './新壳/新壳.css'
-import './新壳/新壳-对话输入.css'
 import './新壳/新壳-字体.css'
 import './新壳/新壳-分区.css'
 import './新壳/新壳-打磨.css'
+import './新壳/新壳-交互.css'
+import './新壳/新壳-统一.css'
+import './新壳/内库.css'
+import './新壳/新壳-对话输入.css'
+import './新壳/新壳-调色板.css'
+import './新壳/新壳-色值令牌.css'
 
 const 容器 = document.getElementById('root')
 const 是浮窗 = new URLSearchParams(window.location.search).get('浮窗') === '1'
@@ -17,6 +24,8 @@ if (容器) {
     <React.StrictMode>
       <错误边界>
         {是浮窗 ? <浮窗应用 /> : <新壳应用 />}
+        <确认框宿主 />
+        <提示宿主 />
       </错误边界>
     </React.StrictMode>
   )
