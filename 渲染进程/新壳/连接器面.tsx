@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 连接器管理面。
  *
  * 能力页的连接器页签直接使用本组件；设置里不再保留重复入口。
@@ -14,6 +14,8 @@ import type {
   连接器动作结果
 } from '../../共享/类型'
 import { 错误文本 } from './反馈'
+import { 确认 } from '../组件/确认框'
+import { 反馈提示 } from '../组件/提示框'
 import { 加载失败 } from './状态块'
 
 function 页面头(属性: { 标题: string; 副题: string }) {
@@ -136,7 +138,7 @@ function 连接器时间(值?: number): string {
   return new Date(值).toLocaleString('zh-CN', { hour12: false })
 }
 
-export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列表: 连接器信息[]) => void } = {}) {
+export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列表: 连接器信息[]) => void; 刷新信号?: number } = {}) {
   const [列表, 设列表] = useState<连接器信息[]>([])
   const [选中id, 设选中id] = useState('')
   const [条目, 设条目] = useState<连接器条目[]>([])
@@ -148,7 +150,8 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
   const [测试中, 设测试中] = useState(false)
   const [同步中id, 设同步中id] = useState('')
   const [测试结果, 设测试结果] = useState<连接器测试结果 | null>(null)
-  const [提示, 设提示] = useState('')
+  // 反馈统一走全局提示条
+  const 设提示 = (文本: string) => 反馈提示(文本)
   const [载入, 设载入] = useState(true)
   const [载入错误, 设载入错误] = useState('')
   const [动作中, 设动作中] = useState(false)
@@ -187,6 +190,13 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
   useEffect(() => {
     void 刷新('')
   }, [])
+
+  useEffect(() => {
+    if (!属性.刷新信号) return
+    void 刷新(选中id参考.current, true)
+    // 只在外部刷新信号变化时重拉，选中项保持不变
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [属性.刷新信号])
 
   useEffect(() => {
     选中id参考.current = 选中id
@@ -253,8 +263,8 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
   const 保存 = async () => {
     const 草稿 = 拼草稿()
     if (!草稿 || 保存中) return
-    if (!草稿.名称) return 设提示('连接器名称不能为空')
-    if (!草稿.地址) return 设提示('连接器地址不能为空')
+    if (!草稿.名称) return 设提示('灵脉名称不能为空')
+    if (!草稿.地址) return 设提示('灵脉地址不能为空')
     设保存中(true)
     设提示('')
     try {
@@ -302,14 +312,14 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
   }
 
   const 删除 = async (项: 连接器信息) => {
-    if (!window.confirm(`删除连接器「${项.名称}」？本机缓存条目和已保存凭据会一起删除。`)) return
+    if (!(await 确认(`删除灵脉「${项.名称}」？本机缓存条目和已保存凭据会一起删除。`, { 危险: true, 确认文字: '删除' }))) return
     try {
       const 剩余 = await 桥.连接器.删除(项.id)
       设列表(剩余)
       属性.on列表变化?.(剩余)
       设选中id('')
       设条目([])
-      设提示('连接器已删除')
+      设提示('灵脉已删除')
     } catch (错误) {
       设提示(`删除失败：${错误文本(错误)}`)
     }
@@ -391,24 +401,26 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
 
   return (
     <>
-      {属性.嵌入 ? null : <页面头 标题="连接器" 副题="把 RSS、网盘、日历、邮箱和自定义 HTTP 的数据同步到本机；账号密码只保存系统加密后的密文。" />}
+      {属性.嵌入 ? null : <页面头 标题="灵脉" 副题="把 RSS、网盘、日历、邮箱和自定义 HTTP 的数据同步到本机；账号密码只保存系统加密后的密文。" />}
       <卡
-        标题="本机连接器"
-        说明="连接器只读拉取外部数据；同步后的条目可以用「检索连接器」工具查找，专家团也把它当作只读查证来源。"
+        标题="本机灵脉"
+        说明="灵脉只读拉取外部数据；同步后的条目可以用「检索灵脉」工具查找，客卿团也把它当作只读查证来源。"
         右={
           <div className="x-行组">
-            <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新(选中id, true)} disabled={载入}>{载入 ? '读取中…' : '刷新'}</button>
+            {属性.嵌入 ? null : (
+              <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新(选中id, true)} disabled={载入}>{载入 ? '读取中…' : '刷新'}</button>
+            )}
             {列表.length > 0 ? (
-              <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建}>新建连接器</button>
+              <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建}>新建灵脉</button>
             ) : null}
           </div>
         }
       >
         {载入 && !载入错误 ? (
-          <div className="x-设置空">正在读取连接器…</div>
+          <div className="x-设置空">正在读取灵脉…</div>
         ) : 载入错误 ? (
           <加载失败
-            标题="连接器读取失败"
+            标题="灵脉读取失败"
             详情={载入错误}
             重试={() => void 刷新(选中id, true)}
             重试中={载入}
@@ -416,8 +428,8 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
           />
         ) : 列表.length === 0 ? (
           <div className="x-设置空">
-            <span>还没有连接器。先添加一个 RSS 订阅，或填写网盘、日历、邮箱的服务器地址。</span>
-            <button type="button" className="x-按钮 x-小钮" onClick={打开新建}>新建连接器</button>
+            <span>还没有灵脉。先添加一个 RSS 订阅，或填写网盘、日历、邮箱的服务器地址。</span>
+            <button type="button" className="x-按钮 x-小钮" onClick={打开新建}>新建灵脉</button>
           </div>
         ) : (
           <div className="x-连接器列表">
@@ -425,6 +437,7 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
               <div key={项.id} className="x-连接器行" data-选中={项.id === 选中id ? '是' : '否'} data-停={项.启用 ? '否' : '是'}>
                 <button type="button" className="x-连接器主体" onClick={() => void 选择(项.id)}>
                   <span className="x-连接器名称">{项.名称}</span>
+                  <span className="x-内库源标" data-源="本地">本地</span>
                   <span className="x-连接器标签">{项.类型}</span>
                   <span className="x-连接器标签" data-态={项.启用 ? '启用' : '停用'}>{项.启用 ? '启用' : '停用'}</span>
                   <span className="x-连接器地址" title={项.地址}>{项.地址}</span>
@@ -449,15 +462,14 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
             ))}
           </div>
         )}
-        {提示 ? <div className="x-连接器提示" data-态={/失败|错误|不可用|无法|不能|为空/.test(提示) ? '错' : '成'} role="status">{提示}</div> : null}
       </卡>
 
       <卡
         标题={选中 ? `${选中.名称} · 最近条目` : '最近条目'}
-        说明={选中 ? (选中.类型 === 'SMTP' ? 'SMTP 只验证登录，不产生缓存条目。' : `缓存 ${选中.条目数} 条；只显示最近 20 条。`) : '从上方选一个连接器查看缓存。'}
+        说明={选中 ? (选中.类型 === 'SMTP' ? 'SMTP 只验证登录，不产生缓存条目。' : `缓存 ${选中.条目数} 条；只显示最近 20 条。`) : '从上方选一个灵脉查看缓存。'}
       >
         {!选中 ? (
-          <div className="x-设置空">还没有选中的连接器。</div>
+          <div className="x-设置空">还没有选中的灵脉。</div>
         ) : 条目.length === 0 ? (
           <div className="x-设置空">
             {选中.类型 === 'SMTP' ? 'SMTP 只验证登录；点「仅测试」重新验证。' : '还没有缓存条目；点「同步」拉取一次。'}
@@ -531,7 +543,7 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
         </卡>
       ) : null}
 
-      <卡 标题="怎么用" 说明="连接器是账号中心的最小可用版本；不会代替你登录，也不会在后台改外部数据。">
+      <卡 标题="怎么用" 说明="灵脉是账号中心的最小可用版本；不会代替你登录，也不会在后台改外部数据。">
         <div className="x-连接器说明">
           <p>RSS 与自定义 HTTP 适合公开信息；WebDAV、CalDAV、IMAP、SMTP 需要服务器地址和账号密码。</p>
           <p>密码经 Windows 凭据加密后写入数据根的「连接器」目录，设置页面和 IPC 都不会返回明文。</p>
@@ -543,13 +555,13 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
 
       {编辑 ? (
         <div className="x-ExpertHubMask" role="presentation" onMouseDown={(事件) => { if (事件.target === 事件.currentTarget) 关闭编辑() }}>
-          <div className="x-ExpertHubEditor x-连接器编辑" role="dialog" aria-modal="true" aria-labelledby="连接器编辑标题">
+          <div className="x-ExpertHubEditor x-连接器编辑" role="dialog" aria-modal="true" aria-labelledby="灵脉编辑标题">
             <header className="x-ExpertHubEditorHead">
               <div>
-                <h2 id="连接器编辑标题">{编辑.id ? '编辑连接器' : '新建连接器'}</h2>
+                <h2 id="灵脉编辑标题">{编辑.id ? '编辑灵脉' : '新建灵脉'}</h2>
                 <p>{连接器类型文案(编辑.类型).说明}</p>
               </div>
-              <button type="button" className="x-ExpertHubEditorClose" aria-label="关闭连接器编辑" onClick={关闭编辑}>✕</button>
+              <button type="button" className="x-ExpertHubEditorClose" aria-label="关闭灵脉编辑" onClick={关闭编辑}>✕</button>
             </header>
             <div className="x-ExpertHubEditorBody x-连接器表单">
               <div className="x-连接器表单网格">
@@ -677,7 +689,7 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
               ) : null}
             </div>
             <footer className="x-ExpertHubEditorFoot">
-              {提示 ? <span className="x-ExpertHubEditorError">{提示}</span> : <span />}
+              <span />
               <div className="x-ExpertHubEditorButtons">
                 <button type="button" className="x-按钮 x-小钮" disabled={测试中 || 保存中} onClick={() => void 测试()}>
                   {测试中 ? '测试中…' : '测试连接'}
@@ -694,4 +706,5 @@ export function 连接器面(属性: { 嵌入?: boolean; on列表变化?: (列�
     </>
   )
 }
+
 

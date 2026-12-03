@@ -50,7 +50,7 @@ function 状态色(状态?: 编排节点结果['状态']): string {
   return 'var(--x-线强)'
 }
 
-export function 画布(属性: { on关闭: () => void }) {
+export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
   const [定义们, 设定义们] = useState<编排定义[]>([])
   const [定义id, 设定义id] = useState('')
   const [名称, 设名称] = useState('')
@@ -404,8 +404,7 @@ export function 画布(属性: { on关闭: () => void }) {
 
   /* ------------------------------ 渲染 ------------------------------ */
 
-  return createPortal(
-    <div className="x-画布遮罩" onClick={属性.on关闭}>
+  const 内容 = (
       <div className="x-画布" onClick={(事件) => 事件.stopPropagation()}>
         <div className="x-画布头">
           <select className="x-输入小" value={定义id} onChange={(事件) => void 刷新(事件.target.value)}>
@@ -691,6 +690,11 @@ export function 画布(属性: { on关闭: () => void }) {
           </div>
         </div>
       </div>
+  )
+  if (属性.嵌入) return <div className="x-画布嵌入框">{内容}</div>
+  return createPortal(
+    <div className="x-画布遮罩" onClick={属性.on关闭}>
+      {内容}
     </div>,
     document.documentElement,
   )

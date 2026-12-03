@@ -3,6 +3,7 @@ import { 新建会话 } from '../数据层/会话仓库'
 import { 追加消息, 列出消息 } from '../数据层/消息仓库'
 import { 一次性对话, type 消息负载 } from '../模型/客户端'
 import { 运行对话, 停止生成 } from '../模型/代理循环'
+import { 工具定义, 获取可用工具定义 } from '../工具/注册'
 import { 发送分类通知 } from '../系统通知'
 import type { 定时任务, AI权限, 定时调度观测 } from '../../共享/类型'
 import { 取定时任务, 尝试标记运行中, 完成定时运行, 取到期任务, 刷新定时任务心跳, 定时运行心跳间隔, 记录定时运行 } from './定时仓库'
@@ -71,6 +72,44 @@ async function 直接对话(任务: 定时任务): Promise<{ ok: boolean; 摘要
   return { ok: Boolean(文本.trim()), 摘要: 文本.trim() || '模型没有返回内容', 会话id: 会话.id }
 }
 
+/** 无人值守时不允许自动放行的高风险工具：删除、写入、命令执行、桌面控制、自我改造、脚本与外部 MCP。 */
+const 无人值守拒绝工具 = new Set([
+  'delete_file',
+  'coding_delete',
+  'coding_move',
+  'write_file',
+  'append_file',
+  'coding_write',
+  'coding_patch',
+  'coding_patch_many',
+  'create_directory',
+  'copy_file',
+  'move_file',
+  'create_skill',
+  'run_command',
+  'coding_run',
+  'coding_git',
+  'desktop_control',
+  'spawn_agents',
+  'run_skill_script',
+  'begin_self_modification',
+  'validate_self_modification',
+  'rollback_self_modification',
+  'MCP 外部工具'
+])
+
+/**
+ * 工具白名单在代理循环里先于逐工具授权生效：即使某个工具被用户设成「允许」，
+ * 无人值守的定时任务也不会拿到执行入口；MCP 外部工具不在内置清单，因此一并排除。
+ */
+function 无人值守工具白名单(): string[] {
+  const 内置 = new Set(工具定义.map((项) => 项.function.name))
+  // 必须带入用户真实设置：否则能力开关与逐工具「拒绝」在定时任务里会被默认值绕过
+  return 获取可用工具定义('高权限', 读取设置())
+    .map((项) => 项.function.name)
+    .filter((名称) => 内置.has(名称) && !无人值守拒绝工具.has(名称))
+}
+
 async function 代理执行(任务: 定时任务): Promise<{ ok: boolean; 摘要: string; 会话id: string }> {
   const 会话 = 新建会话(标题(任务), 会话权限(任务))
   let 确认次数 = 0
@@ -86,9 +125,15 @@ async function 代理执行(任务: 定时任务): Promise<{ ok: boolean; 摘要
     await 运行对话(
       { conversationId: 会话.id, text: `〔定时任务 ${任务.标题}〕\n${任务.提示词}`, attachments: [] },
       {
+        工具白名单: 无人值守工具白名单(),
         确认处理: async (请求) => {
           // 无人值守的定时任务不允许自行开启/写入自我改造：这类操作必须由用户在界面确认
           if (请求.title.includes('自我改造') || 请求.title.includes('神识源码')) return false
+          const 工具 = String(请求.类别 || '')
+          if (无人值守拒绝工具.has(工具)) {
+            运行错误 = `定时任务无人值守，已拒绝高风险工具 ${工具}`
+            return false
+          }
           确认次数 += 1
           return true
         },

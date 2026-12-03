@@ -37,7 +37,9 @@ import { 同步全部后台任务, 同步单条后台任务 } from './定时/Win
 import { 确保常驻执行器 } from './定时/常驻执行器'
 import { 启动炼神情报调度 } from './任务/炼神情报引擎'
 
-const 是否开发 = !app.isPackaged
+// 开发模式以 VITE_DEV_SERVER_URL 是否存在为准：electron 在本工程结构下 isPackaged 会误报 true，
+// 不能据此判断；打包产物不会注入该变量，自然走 dist-renderer。
+const 是否开发 = !!process.env.VITE_DEV_SERVER_URL
 const 仅后台心跳 = process.argv.includes('--heartbeat-only')
 const 后台守护 = process.argv.includes('--executor-daemon')
 const 开机拉活 = process.argv.includes('--executor-launch')

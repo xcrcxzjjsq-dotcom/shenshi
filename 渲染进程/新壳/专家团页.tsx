@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { 桥 } from '../接口/桥接'
 import type {
   专家个性信息,
@@ -10,6 +11,8 @@ import type {
   专家团累计用量
 } from '../../共享/类型'
 import { 错误文本 } from './反馈'
+import { 确认 } from '../组件/确认框'
+import { 反馈提示 } from '../组件/提示框'
 import { 加载失败, 载入占位 } from './状态块'
 
 type 状态筛 = '全部' | '完成' | '部分失败' | '失败' | '中止'
@@ -120,7 +123,12 @@ function 团队转草稿(团队: 专家团信息): 专家团写入 {
   }
 }
 
-export function 专家团面(属性: { on打开会话: (会话id: string) => void }) {
+export function 专家团面(属性: {
+  on打开会话: (会话id: string) => void
+  /** 嵌入能力页时收掉整页标题与工具条，由外层分区头和顶部刷新统一驱动 */
+  嵌入?: boolean
+  刷新信号?: number
+}) {
   const [团队们, 设团队们] = useState<专家团信息[]>([])
   const [专家们, 设专家们] = useState<专家个性信息[]>([])
   const [记录们, 设记录们] = useState<专家团运行记录[]>([])
@@ -131,7 +139,8 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   const [载入, 设载入] = useState(true)
   const [载入错误, 设载入错误] = useState('')
   const [刷新中, 设刷新中] = useState(false)
-  const [提示, 设提示] = useState('')
+  // 反馈统一走全局提示条
+  const 设提示 = (文本: string) => 反馈提示(文本)
   const [发起文, 设发起文] = useState('')
   const [发起中, 设发起中] = useState(false)
   const [运行会话, 设运行会话] = useState('')
@@ -177,6 +186,13 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   }, [])
 
   useEffect(() => {
+    if (!属性.刷新信号) return
+    void 刷新()
+    // 只在外部刷新信号变化时重拉，避免把 刷新 的回调身份当成触发条件
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [属性.刷新信号])
+
+  useEffect(() => {
     设导出路径('')
   }, [选中id, 状态筛])
 
@@ -208,11 +224,11 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
     return 桥.事件.聊天((事件) => {
       if (!运行会话 || 事件.conversationId !== 运行会话) return
       if (事件.type === '专家团') {
-        if (事件.阶段 === '开始') 设实况('专家团已开始，正在分派成员…')
+        if (事件.阶段 === '开始') 设实况('客卿团已开始，正在分派成员…')
         else if (事件.阶段 === '成员') 设实况(`${事件.成员 || '成员'} 正在给出意见${事件.角色 === '替补' ? '（替补）' : ''}…`)
         else if (事件.阶段 === '团长') 设实况('成员意见已收齐，团长正在汇总…')
-        else if (事件.阶段 === '完成') 设实况('专家团已完成，正在生成最终回复…')
-        else if (事件.阶段 === '失败') 设实况('专家团本轮失败，正在生成失败说明…')
+        else if (事件.阶段 === '完成') 设实况('客卿团已完成，正在生成最终回复…')
+        else if (事件.阶段 === '失败') 设实况('客卿团本轮失败，正在生成失败说明…')
         return
       }
       if (事件.type === '完成') {
@@ -323,8 +339,47 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
     return 状态筛 === '全部' ? 该团 : 该团.filter((项) => 项.状态 === 状态筛)
   }, [记录们, 选中id, 状态筛])
 
+  /** 最近两轮对比：Token、耗时与状态变化，放在运行记录标题旁 */
+  const 对比说明 = useMemo(() => {
+    const 全部 = 记录们.filter((项) => 项.团队id === 选中id).sort((甲, 乙) => 乙.开始时间 - 甲.开始时间)
+    if (全部.length < 2) return ''
+    const [本次, 上次] = 全部
+    const 段: string[] = []
+    if (本次.token用量 && 上次.token用量) {
+      const 差 = 本次.token用量 - 上次.token用量
+      段.push(`Token ${差 >= 0 ? '+' : ''}${差.toLocaleString('zh-CN')}`)
+    }
+    const 本时 = 本次.结束时间 - 本次.开始时间
+    const 上时 = 上次.结束时间 - 上次.开始时间
+    if (本时 > 0 && 上时 > 0) 段.push(`耗时 ${本时 >= 上时 ? '+' : '-'}${(Math.abs(本时 - 上时) / 1000).toFixed(1)}s`)
+    if (本次.状态 !== 上次.状态) 段.push(`状态 ${上次.状态} → ${本次.状态}`)
+    return 段.length ? `较上次：${段.join(' · ')}` : ''
+  }, [记录们, 选中id])
+
   const 最近记录 = (团队id: string): 专家团运行记录 | undefined =>
     记录们.filter((项) => 项.团队id === 团队id).sort((甲, 乙) => 乙.开始时间 - 甲.开始时间)[0]
+
+  const 上次请求 = (团队id: string): string =>
+    记录们
+      .filter((项) => 项.团队id === 团队id && Boolean(项.请求))
+      .sort((甲, 乙) => 乙.开始时间 - 甲.开始时间)[0]?.请求 || ''
+
+  const 复制团队 = async () => {
+    if (!选中团队) return
+    try {
+      const 新 = await 桥.专家团.保存({
+        ...团队转草稿(选中团队),
+        id: undefined,
+        名称: `${选中团队.名称} 副本`,
+        启用: false
+      })
+      await 刷新()
+      设选中id(新.id)
+      设提示(`已复制为「${新.名称}」，默认停用。`)
+    } catch (错误) {
+      设提示(`复制团队失败：${错误文本(错误)}`)
+    }
+  }
 
   const 统计 = useMemo(() => {
     const 运行数 = 记录们.length
@@ -333,17 +388,17 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
     return { 团队数: 团队们.length, 运行数, 失败数, 专家数 }
   }, [团队们, 记录们, 专家们])
 
-  const 发起运行 = async () => {
+  const 发起运行 = async (文本参数?: string) => {
     if (!选中团队 || 发起中) return
-    const 文本 = 发起文.trim()
-    if (!文本) return 设提示('先写一句要专家团审的问题')
+    const 文本 = (文本参数 ?? 发起文).trim()
+    if (!文本) return 设提示('先写一句要客卿团审的问题')
     if (!选中团队.启用) return 设提示('这个团已停用；点「编辑配置」启用后再发起')
     if (选中团队.成员ids.length === 0 && !选中团队.团长id) return 设提示('这个团还没有团长或成员')
     设发起中(true)
     设提示('')
     设实况('正在创建会话…')
     try {
-      const 会话 = await 桥.会话.新建(`专家团 · ${选中团队.名称}`)
+      const 会话 = await 桥.会话.新建(`客卿团 · ${选中团队.名称}`)
       设运行会话(会话.id)
       const 结果 = await 桥.聊天.发送({ conversationId: 会话.id, text: 文本, attachments: [], 团队id: 选中团队.id })
       if (!结果.ok) {
@@ -353,7 +408,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
         return
       }
       设发起文('')
-      设实况(结果.状态 === '排队' ? `已排队，前面还有 ${Math.max(0, (结果.排队位 ?? 1) - 1)} 个任务` : '已提交，等待专家团开始…')
+      设实况(结果.状态 === '排队' ? `已排队，前面还有 ${Math.max(0, (结果.排队位 ?? 1) - 1)} 个任务` : '已提交，等待客卿团开始…')
     } catch (错误) {
       设实况('')
       设提示(`发起失败：${错误文本(错误)}`)
@@ -385,7 +440,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
 
   const 清空记录 = async () => {
     if (!选中团队 || 清空中 || 选中记录.length === 0) return
-    if (!window.confirm(`清空「${选中团队.名称}」的全部运行记录？此操作不可撤销。`)) return
+    if (!(await 确认(`清空「${选中团队.名称}」的全部运行记录？此操作不可撤销。`, { 危险: true, 确认文字: '清空' }))) return
     设清空中(true)
     设提示('')
     设导出路径('')
@@ -402,7 +457,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
 
   const 重置累计 = async () => {
     if (!选中团队) return
-    if (!window.confirm(`把「${选中团队.名称}」的历史累计 Token 归零？预算会从下一轮重新起算。`)) return
+    if (!(await 确认(`把「${选中团队.名称}」的历史累计 Token 归零？预算会从下一轮重新起算。`, { 危险: true, 确认文字: '归零' }))) return
     try {
       const 列表 = await 桥.专家团.重置累计用量(选中团队.id)
       设累计们(列表)
@@ -522,7 +577,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
 
   const 删除选中的团队 = async () => {
     if (!选中团队) return
-    if (!window.confirm(`删除专家团「${选中团队.名称}」？成员和团长配置会一起删除，运行记录保留。`)) return
+    if (!(await 确认(`删除客卿团「${选中团队.名称}」？成员和团长配置会一起删除，运行记录保留。`, { 危险: true, 确认文字: '删除' }))) return
     try {
       const 剩余 = await 桥.专家团.删除(选中团队.id)
       设团队们(剩余)
@@ -534,29 +589,40 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
   }
 
   return (
-    <section className="x-ExpertHub">
-      <header className="x-ExpertHubHead">
-        <div>
-          <h1>专家团</h1>
-          <p>把团长、成员、替补、预算和运行记录放在一个独立页里；新建和编辑团队、直接发起一轮，或回看每位专家的成败与 Token。</p>
-        </div>
-        <div className="x-ExpertHubStats">
-          <span><b>{统计.团队数}</b> 专家团</span>
-          <span><b>{统计.运行数}</b> 运行</span>
-          <span><b>{统计.失败数}</b> 失败</span>
-          <span><b>{统计.专家数}</b> 专家</span>
-        </div>
-      </header>
+    <section className="x-ExpertHub" data-嵌入={属性.嵌入 ? '是' : '否'}>
+      {属性.嵌入 ? (
+        <header className="x-能力分区头">
+          <div>
+            <strong>客卿团（专家团）</strong>
+            <span>团长汇总，成员各给独立意见；预算、只读工具与运行记录都在这里管理。</span>
+          </div>
+          <span className="x-能力分区数">{统计.团队数} 个团队 · {统计.运行数} 次运行</span>
+        </header>
+      ) : (
+        <header className="x-ExpertHubHead">
+          <div>
+            <h1>客卿团（专家团）</h1>
+            <p>把团长、成员、替补、预算和运行记录放在一个独立页里；新建和编辑团队、直接发起一轮，或回看每位专家的成败与 Token。</p>
+          </div>
+          <div className="x-ExpertHubStats">
+            <span><b>{统计.团队数}</b> 客卿团</span>
+            <span><b>{统计.运行数}</b> 运行</span>
+            <span><b>{统计.失败数}</b> 失败</span>
+            <span><b>{统计.专家数}</b> 专家</span>
+          </div>
+        </header>
+      )}
 
-      <div className="x-ExpertHubBar">
-        <span className="x-ExpertHubBarNote">团队、Token 与只读工具都在本页编辑；保存后可直接发起一轮。</span>
-        <button type="button" className="x-按钮 x-小钮" disabled={刷新中} aria-busy={刷新中} onClick={() => void 刷新()}>{刷新中 ? '刷新中…' : '刷新'}</button>
-        {团队们.length > 0 ? (
-          <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建团队</button>
-        ) : null}
-      </div>
+      {属性.嵌入 ? null : (
+        <div className="x-ExpertHubBar">
+          <span className="x-ExpertHubBarNote">团队、Token 与只读工具都在本页编辑；保存后可直接发起一轮。</span>
+          <button type="button" className="x-按钮 x-小钮" disabled={刷新中} aria-busy={刷新中} onClick={() => void 刷新()}>{刷新中 ? '刷新中…' : '刷新'}</button>
+          {团队们.length > 0 ? (
+            <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建客卿团</button>
+          ) : null}
+        </div>
+      )}
 
-      {提示 ? <div className="x-ExpertHubNotice">{提示}</div> : null}
       {导出路径 ? (
         <div className="x-ExpertHubNotice x-ExpertHubExportPath">
           <span>导出文件：{导出路径}</span>
@@ -565,13 +631,13 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
       ) : null}
 
       {载入 ? (
-        <载入占位 标题="正在读取专家团…" 说明="正在读取团队配置、运行记录与累计用量。" />
+        <载入占位 标题="正在读取客卿团…" 说明="正在读取团队配置、运行记录与累计用量。" />
       ) : 载入错误 ? (
-        <加载失败 标题="专家团读取失败" 详情={载入错误} 重试={() => void 刷新()} 重试中={刷新中} />
+        <加载失败 标题="客卿团读取失败" 详情={载入错误} 重试={() => void 刷新()} 重试中={刷新中} />
       ) : 团队们.length === 0 ? (
         <div className="x-ExpertHubEmpty">
-          <span>还没有专家团。点「新建团队」，选团长和成员；保存后就能直接发起一轮。</span>
-          <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建团队</button>
+          <span>还没有客卿团。点「新建客卿团」，选团长和成员；保存后就能直接发起一轮。</span>
+          <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建客卿团</button>
         </div>
       ) : (
         <div className="x-ExpertHubBody">
@@ -607,6 +673,12 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                 </button>
               )
             })}
+            {属性.嵌入 ? (
+              <button type="button" className="x-ExpertHubCard x-ExpertHubNew" onClick={打开新建团队}>
+                <span className="x-ExpertHubName">＋ 新建团队</span>
+                <span className="x-ExpertHubNewNote">选团长、成员与预算</span>
+              </button>
+            ) : null}
           </aside>
 
           <main className="x-ExpertHubDetail">
@@ -619,6 +691,21 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                   </div>
                   <div className="x-ExpertHubActions">
                     <button type="button" className="x-按钮 x-小钮" onClick={打开编辑团队}>编辑配置</button>
+                    <button type="button" className="x-按钮 x-小钮" onClick={() => void 复制团队()}>另存为模板</button>
+                    {上次请求(选中团队.id) ? (
+                      <button
+                        type="button"
+                        className="x-按钮 x-小钮"
+                        disabled={发起中}
+                        onClick={() => {
+                          const 文本 = 上次请求(选中团队.id)
+                          设发起文(文本)
+                          void 发起运行(文本)
+                        }}
+                      >
+                        重跑上次
+                      </button>
+                    ) : null}
                     {选中团队.团队Token预算 > 0 || 逐成员数(选中团队) > 0 ? (
                       <button type="button" className="x-按钮 x-小钮" onClick={() => void 重置累计()}>
                         重置累计
@@ -688,8 +775,8 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                           void 发起运行()
                         }
                       }}
-                      placeholder="写清楚要让专家团审什么；Ctrl + Enter 发起"
-                      aria-label="专家团任务"
+                      placeholder="写清楚要让客卿团审什么；Ctrl + Enter 发起"
+                      aria-label="客卿团任务"
                       rows={3}
                     />
                     <div className="x-ExpertHubComposeFoot">
@@ -700,7 +787,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                         disabled={发起中 || !发起文.trim() || !选中团队.启用}
                         onClick={() => void 发起运行()}
                       >
-                        {发起中 ? '提交中…' : '发起专家团'}
+                        {发起中 ? '提交中…' : '发起客卿团'}
                       </button>
                     </div>
                   </div>
@@ -710,7 +797,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                   <div className="x-ExpertHubRecordsHead">
                     <div>
                       <span className="x-ExpertHubRecordsTitle">运行记录</span>
-                      <span className="x-ExpertHubRecordsNote">{选中记录.length === 0 ? '当前筛选下没有记录。' : `显示最近 ${Math.min(选中记录.length, 20)} 条；记录成功落盘后自动刷新。`}</span>
+                      <span className="x-ExpertHubRecordsNote">{选中记录.length === 0 ? '当前筛选下没有记录。' : `显示最近 ${Math.min(选中记录.length, 20)} 条；记录成功落盘后自动刷新。${对比说明 ? ` ${对比说明}` : ''}`}</span>
                     </div>
                     <div className="x-ExpertHubRecordsTools">
                       <div className="x-ExpertHubFilters">
@@ -757,7 +844,7 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                     <div className="x-ExpertHubRecordEmpty">
                       {记录们.some((项) => 项.团队id === 选中团队.id)
                         ? '这个筛选下没有记录，换一个状态看看。'
-                        : '还没有运行记录。写一句任务，点“发起专家团”走一轮。'}
+                        : '还没有运行记录。写一句任务，点“发起客卿团”走一轮。'}
                     </div>
                   ) : (
                     <div className="x-ExpertHubRecordList">
@@ -790,23 +877,23 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
                 </div>
               </>
             ) : (
-              <div className="x-ExpertHubEmpty">从左侧选一个专家团。</div>
+              <div className="x-ExpertHubEmpty">从左侧选一个客卿团。</div>
             )}
           </main>
         </div>
       )}
 
-      {团队编辑 ? (
+      {团队编辑 ? createPortal(
         <div
           className="x-ExpertHubMask"
           onMouseDown={(事件) => {
             if (事件.target === 事件.currentTarget) 关闭团队编辑()
           }}
         >
-          <div className="x-ExpertHubEditor" role="dialog" aria-modal="true" aria-labelledby="专家团编辑标题">
+          <div className="x-ExpertHubEditor" role="dialog" aria-modal="true" aria-labelledby="客卿团编辑标题">
             <header className="x-ExpertHubEditorHead">
               <div>
-                <h2 id="专家团编辑标题">{团队编辑.id ? '编辑专家团' : '新建专家团'}</h2>
+                <h2 id="客卿团编辑标题">{团队编辑.id ? '编辑客卿团' : '新建客卿团'}</h2>
                 <p>团长汇总，成员给独立意见；保存后可直接在本页发起一轮。</p>
               </div>
               <button type="button" className="x-ExpertHubEditorClose" aria-label="关闭团队编辑" onClick={关闭团队编辑}>
@@ -1108,7 +1195,8 @@ export function 专家团面(属性: { on打开会话: (会话id: string) => voi
               </div>
             </footer>
           </div>
-        </div>
+        </div>,
+        document.body
       ) : null}
     </section>
   )

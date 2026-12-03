@@ -509,7 +509,8 @@ export async function 运行专家团(
   任务: string,
   信号?: AbortSignal
 ): Promise<专家团预审结果> {
-  const 全部专家 = 列出专家个性().filter((项) => 项.类型 === '专家')
+  // 停用的客卿不再参与客卿团：否则「停用」只影响系统提示注入，却仍会在团里发言
+  const 全部专家 = 列出专家个性().filter((项) => 项.类型 === '专家' && 项.启用)
   const 按id = new Map(全部专家.map((项) => [项.id, 项]))
   const 团长 = 团队.团长id ? 按id.get(团队.团长id) : undefined
   const 成员 = 团队.成员ids
@@ -543,7 +544,9 @@ export async function 运行专家团(
   const 可工具 = (专家id: string) => 可工具名单(团队, 专家id)
   const 工具范围 = 工具范围文本(团队, 按id)
   const 失败提示: string[] = []
-  if (团队.团长id && !团长) 失败提示.push(`团长 ${团队.团长id} 已不存在，本轮由主 Agent 汇总`)
+  if (团队.团长id && !团长) 失败提示.push(`团长 ${团队.团长id} 已不存在或已停用，本轮由主 Agent 汇总`)
+  const 缺席成员 = 团队.成员ids.filter((id) => id !== 团队.团长id && !按id.get(id))
+  if (缺席成员.length) 失败提示.push(`${缺席成员.length} 位成员已删除或停用，本轮跳过：${缺席成员.join('、')}`)
   if (成员.length === 0 && !团长) throw new Error('专家团没有可用成员；请先在设置 → 能力中心重新配置')
 
   const 开始时间 = Date.now()

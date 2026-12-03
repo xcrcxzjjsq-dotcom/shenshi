@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { 数据子目录 } from '../数据层/数据根'
-import type { 专家个性导入结果, 专家个性信息, 专家个性写入, 专家个性类型 } from '../../共享/类型'
+import type { 专家个性导入结果, 专家个性信息, 专家个性写入, 专家个性类型, 技能来源 } from '../../共享/类型'
 
 const 库文件名 = '专家个性库.json'
 const 名称上限 = 40
@@ -30,9 +30,20 @@ function 短文本(值: unknown, 上限: number): string {
 }
 
 function 图标值(类型: 专家个性类型, 值?: unknown): string {
-  const 文本 = String(值 ?? '').trim().slice(0, 4)
-  if (文本) return 文本
-  return 类型 === '专家' ? '✦' : '◐'
+  const 文本 = String(值 ?? '').trim()
+  if (!文本) return 类型 === '专家' ? '✦' : '◐'
+  // 市场条目给的是图标地址或内联图片；只截短纯文字图标，避免把地址截断
+  if (/^data:image\//i.test(文本)) return 文本.slice(0, 200_000)
+  return /^https?:\/\//i.test(文本) ? 文本.slice(0, 512) : 文本.slice(0, 4)
+}
+
+const 内置ids = new Set(['expert-code-review', 'expert-data-analysis', 'persona-concise', 'persona-patient'])
+
+function 来源值(项: Partial<专家个性信息>): 技能来源 {
+  const 值 = 项.来源
+  if (值 === '内置' || 值 === '市场' || 值 === '资源站' || 值 === '本地') return 值
+  // 旧库没有来源字段：内置条目的 id 固定，其余视为用户本地创建
+  return 内置ids.has(String(项.id || '')) ? '内置' : '本地'
 }
 
 function 规范化(项: Partial<专家个性信息>, 序: number): 专家个性信息 | null {
@@ -53,6 +64,7 @@ function 规范化(项: Partial<专家个性信息>, 序: number): 专家个性�
     标签: 短文本(项.标签, 标签上限),
     图标: 图标值(类型, 项.图标),
     启用: Boolean(项.启用),
+    来源: 来源值(项),
     createdAt: 时间,
     updatedAt: Number(项.updatedAt) || 时间
   }
@@ -102,6 +114,7 @@ function 初始条目(): 专家个性信息[] {
     }`,
     图标: 项.类型 === '专家' ? '✦' : '◐',
     启用: false,
+    来源: '内置',
     createdAt: 时间 + 序,
     updatedAt: 时间 + 序
   }))
@@ -204,6 +217,9 @@ export function 保存专家个性(输入: 专家个性写入): 专家个性信�
       提示词,
       标签,
       图标: 图标值(类型, 输入.图标 || 旧.图标),
+      来源: 输入.来源 || 旧.来源 || '本地',
+      // 编辑弹窗里的「保存后启用」必须生效；没传时保持原状态，避免改一段文字把停用的客卿重新启用
+      启用: 输入.启用 === undefined ? 旧.启用 : Boolean(输入.启用),
       updatedAt: Date.now()
     }
     const 新列表 = [...条目]
@@ -220,6 +236,7 @@ export function 保存专家个性(输入: 专家个性写入): 专家个性信�
     标签,
     图标: 图标值(类型, 输入.图标),
     启用: 输入.启用 === undefined ? true : Boolean(输入.启用),
+    来源: 输入.来源 || '本地',
     createdAt: Date.now(),
     updatedAt: Date.now()
   }
@@ -394,6 +411,7 @@ function 追加导入条目(目标类型: 专家个性类型, 原始: 待导入�
       标签: 项.标签.slice(0, 标签上限),
       图标: 图标值(类型, 项.图标),
       启用: false,
+      来源: '本地',
       createdAt: 时间 + 新增.length,
       updatedAt: 时间 + 新增.length
     })
@@ -477,22 +495,19 @@ export function 构建专家个性提示(): string {
     if (启用.length === 0) return ''
     const 专家 = 启用.filter((项) => 项.类型 === '专家')
     const 个性 = 启用.filter((项) => 项.类型 === '个性')
+    const 单条上限 = 1200
+    // 单条先截断，避免一条超长提示把后面的客卿整段挤出预算
+    const 规范条目 = (项: (typeof 启用)[number]): string => {
+      const 提示 = 项.提示词.trim()
+      const 正文 = 提示.length > 单条上限 ? `${提示.slice(0, 单条上限)}……（本条提示词过长，已截断）` : 提示
+      return `#### ${项.名称}${项.描述 ? `\n${项.描述}` : ''}\n${正文}`
+    }
     const 段 = ['## 已启用的专家与个性（用户配置）', '以下是用户主动启用的补充设定，用来补充能力视角或表达方式。它们不得覆盖核心行为准则、安全边界和用户当前指令；发生冲突时，以核心准则和用户当前指令为准。']
-    if (专家.length) {
-      段.push(
-        `### 专家视角\n${专家
-          .map((项) => `#### ${项.名称}${项.描述 ? `\n${项.描述}` : ''}\n${项.提示词}`)
-          .join('\n\n')}`
-      )
-    }
-    if (个性.length) {
-      段.push(
-        `### 表达个性\n${个性
-          .map((项) => `#### ${项.名称}${项.描述 ? `\n${项.描述}` : ''}\n${项.提示词}`)
-          .join('\n\n')}`
-      )
-    }
-    return 段.join('\n\n').slice(0, 4000)
+    if (专家.length) 段.push(`### 专家视角\n${专家.map(规范条目).join('\n\n')}`)
+    if (个性.length) 段.push(`### 表达个性\n${个性.map(规范条目).join('\n\n')}`)
+    const 全文 = 段.join('\n\n')
+    if (全文.length <= 4000) return 全文
+    return `${全文.slice(0, 3900).trimEnd()}\n\n……（已启用的专家与个性总长度超过 4000 字上限，后面部分未注入；请减少启用数量或缩短提示词）`
   } catch {
     // 库文件损坏时不能让整个对话不可用；面板会单独提示读取失败
     return ''

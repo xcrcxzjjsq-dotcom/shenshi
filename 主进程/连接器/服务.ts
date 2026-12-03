@@ -219,12 +219,12 @@ export function 读取连接器条目(id?: string): 连接器条目[] {
     .sort((甲, 乙) => (乙.时间 ?? 0) - (甲.时间 ?? 0))
 }
 
-/** 供 Agent 只读检索；不返回任何账号或凭据信息 */
+/** 供 Agent 只读检索；不返回任何账号或凭据信息。停用中的传音不再对外提供缓存 */
 export function 搜索连接器条目(关键词: string, 限制 = 8): Array<连接器条目 & { 连接器名称: string }> {
   const 词 = 关键词.trim().toLowerCase()
-  const 配置 = 读库().列表
+  const 配置 = 读库().列表.filter((项) => 项.启用)
   const 名称表 = new Map(配置.map((项) => [项.id, 项.名称]))
-  const 全部 = 读取连接器条目()
+  const 全部 = 读取连接器条目().filter((项) => 名称表.has(项.连接器id))
   const 匹配 = 词
     ? 全部.filter((项) => `${项.标题}\n${项.摘要}\n${项.来源 ?? ''}\n${项.作者 ?? ''}`.toLowerCase().includes(词))
     : 全部
@@ -383,7 +383,15 @@ async function 拉取Slack(项: 存储记录, 限制: number): Promise<连接器
 }
 
 async function 拉取RSS(项: 存储记录, 限制: number): Promise<连接器条目[]> {
-  const 响应 = await 超时请求(项.地址, { headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*' } })
+  // 私有源常需要 Basic 认证或自定义请求头，之前只带 Accept，用户填的凭据等于没用上
+  const 响应 = await 超时请求(项.地址, {
+    headers: {
+      Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
+      ...解析请求头(项),
+      ...认证头(项)
+    },
+    redirect: 'follow'
+  })
   if (!响应.ok) throw new Error(`HTTP ${响应.status} ${响应.statusText}`)
   const 正文 = (await 响应.text()).slice(0, 8_000_000)
   const 块们 =
@@ -448,6 +456,7 @@ async function 拉取DAV(项: 存储记录, 限制: number, 来源: 'WebDAV' | '
     headers: {
       Depth: '1',
       'Content-Type': 'application/xml; charset=utf-8',
+      ...解析请求头(项),
       ...认证头(项)
     },
     body:
@@ -1109,15 +1118,20 @@ async function 拉取HTTP(项: 存储记录, 限制: number): Promise<连接器�
   if (!类型.includes('json') && !/^[\[{]/.test(正文.trim())) {
     if (/<item\b|<entry\b/i.test(正文)) {
       const 原地址 = 项.地址
-      const 结果 = 正文.match(/<item\b[\s\S]*?<\/item>/gi)?.slice(0, 限制) ?? []
+      // Atom 用 <entry>，之前只认 <item>，Atom 源会掉进 JSON 解析并报「不是合法 JSON」
+      const 结果 =
+        正文.match(/<item\b[\s\S]*?<\/item>/gi)?.slice(0, 限制) ??
+        正文.match(/<entry\b[\s\S]*?<\/entry>/gi)?.slice(0, 限制) ??
+        []
+      if (结果.length === 0) throw new Error('返回内容里没有 RSS item 或 Atom entry')
       return 结果.map((块) =>
         归一条目(
           项.id,
           '自定义HTTP',
           取标签(块, 'title'),
-          取标签(块, 'description') || 取标签(块, 'summary'),
-          取标签(块, 'link') || 原地址,
-          取标签(块, 'pubDate') || 取标签(块, 'published')
+          取标签(块, 'description') || 取标签(块, 'summary') || 取标签(块, 'content'),
+          块.match(/<link\b[^>]*href=["']([^"']+)["']/i)?.[1] || 取标签(块, 'link') || 原地址,
+          取标签(块, 'pubDate') || 取标签(块, 'published') || 取标签(块, 'updated')
         )
       )
     }

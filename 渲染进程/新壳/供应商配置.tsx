@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { 桥 } from '../接口/桥接'
 import { 错误文本 } from './反馈'
+import { 确认 } from '../组件/确认框'
 import type {
   模型库概览,
   模型库条目,
@@ -12,6 +13,8 @@ import type {
   本地模型概览
 } from '../../共享/类型'
 import { 模型配置完整, 模型预设, 是本机模型地址, 供应商标记 } from './模型配置'
+import { 模型悬停卡, 取悬停位置, type 悬停位置 } from './模型悬停卡'
+import { 格式token, 格式余额 } from '../../共享/模型指标'
 
 interface 供应商组 {
   baseUrl: string
@@ -23,6 +26,10 @@ interface 供应商组 {
   完整数: number
   凭据们: 供应商信息['凭据们']
   当前凭据id: string
+  余额: 供应商信息['余额']
+  今日tokens: number
+  近5分钟tokens: number
+  活跃请求: number
   Key状态: '已配置' | '部分缺失' | '未配置' | '免鉴权'
 }
 
@@ -81,6 +88,14 @@ function 解析供应商组(模型: 模型库条目[], 供应商列表: 供应�
         : 有Key数 < Math.max(1, 凭据们.length || 列表.length)
           ? '部分缺失'
           : '已配置'
+    const 余额 = 供应商?.余额 || 列表[0]?.供应商余额 || {
+      状态: '未查询' as const,
+      来源: '',
+      余额: null,
+      币种: '',
+      说明: '模型页会自动查询官方余额',
+      查询时间: 0
+    }
     return {
       baseUrl,
       服务商,
@@ -91,6 +106,10 @@ function 解析供应商组(模型: 模型库条目[], 供应商列表: 供应�
       完整数: 列表.filter((项) => 模型配置完整(项)).length,
       凭据们,
       当前凭据id: 供应商?.当前凭据id || '',
+      余额,
+      今日tokens: 列表.reduce((合, 项) => 合 + 项.今日tokens, 0),
+      近5分钟tokens: 列表.reduce((合, 项) => 合 + 项.实时.近5分钟tokens, 0),
+      活跃请求: 列表.reduce((合, 项) => 合 + 项.实时.活跃请求, 0),
       Key状态
     }
   }).sort((甲, 乙) => {
@@ -153,7 +172,7 @@ function 新候选(项: 供应商模型, 预设: (typeof 模型预设)[number] |
     : 预设 ? '预设' : '未返回'
   return {
     model: 项.model,
-    名称: 项.名称 || 项.model,
+    名称: 项.model,
     启用,
     参数: { 上下文输入, 上下文输出, 工具调用, 图片输入, 推理模式, 来源 },
     接口命中: 有接口
@@ -187,7 +206,7 @@ function 供应商凭据区(属性: {
   }
 
   const 删除 = async (id: string, 名称: string) => {
-    if (!window.confirm(`确定删除凭据「${名称}」吗？使用它的模型会切到当前凭据。`)) return
+    if (!(await 确认(`确定删除凭据「${名称}」吗？使用它的模型会切到当前凭据。`, { 危险: true, 确认文字: '删除' }))) return
     try {
       await 桥.模型库.删除凭据(属性.组.供应商id, id)
       await 属性.刷新()
@@ -275,12 +294,58 @@ export function 供应商模型库(属性: {
   提示: (类型: '成功' | '错误', 消息: string) => void
 }) {
   const [关键词, 设关键词] = useState('')
+  const [页, 设页] = useState<'云端' | '本地'>('云端')
   const [展开, 设展开] = useState<Set<string>>(() => new Set())
-  const [本展开, 设本展开] = useState(true)
+  const [删除确认, 设删除确认] = useState('')
+  const [删除中, 设删除中] = useState('')
   const [弹窗开, 设弹窗开] = useState(false)
   const [编辑组, 设编辑组] = useState<供应商组 | null>(null)
-  const [测试中id, 设测试中id] = useState('')
+  const [悬停, 设悬停] = useState<{ 项: 模型库条目; 位置: 悬停位置 } | null>(null)
   const 已定位 = useRef(false)
+  const 刷新引用 = useRef(属性.刷新)
+  刷新引用.current = 属性.刷新
+  const 轮询中 = useRef(false)
+  const 余额查询中 = useRef(false)
+
+  // 模型页打开时每 5 秒刷新本机用量；余额每 60 秒查一次官方接口，页面隐藏时停止
+  useEffect(() => {
+    const 刷新用量 = window.setInterval(() => {
+      if (document.visibilityState !== 'visible' || 轮询中.current) return
+      轮询中.current = true
+      void 刷新引用.current().catch(() => undefined).finally(() => { 轮询中.current = false })
+    }, 5000)
+    const 刷新余额 = window.setInterval(() => {
+      if (document.visibilityState !== 'visible' || 余额查询中.current) return
+      余额查询中.current = true
+      void 桥.模型库.刷新余额()
+        .then(() => 刷新引用.current())
+        .catch(() => undefined)
+        .finally(() => { 余额查询中.current = false })
+    }, 60000)
+    void 桥.模型库.刷新余额()
+      .then(() => 刷新引用.current())
+      .catch(() => undefined)
+    return () => {
+      window.clearInterval(刷新用量)
+      window.clearInterval(刷新余额)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!悬停) return
+    const 收起 = () => 设悬停(null)
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key === 'Escape') 收起()
+    }
+    window.addEventListener('scroll', 收起, true)
+    window.addEventListener('resize', 收起)
+    window.addEventListener('keydown', 按键)
+    return () => {
+      window.removeEventListener('scroll', 收起, true)
+      window.removeEventListener('resize', 收起)
+      window.removeEventListener('keydown', 按键)
+    }
+  }, [悬停])
 
   const 全部 = 属性.概览?.模型列表 || []
   const 云端 = 全部.filter((项) => 项.模型来源 !== '本地')
@@ -311,64 +376,30 @@ export function 供应商模型库(属性: {
   const 匹配本地 = !查询 || 本地名命中
     ? 本地
     : 本地.filter((项) => [项.名称, 项.model, 项.本地文件, 项.用途].join(' ').toLowerCase().includes(查询))
-  const 显示本地 = !查询 || 本地名命中 || 匹配本地.length > 0
-
   const 当前 = 全部.find((项) => 项.id === 当前id) || null
-  const 启用数 = 全部.filter((项) => 项.启用).length
-  const 参数数 = 云端.filter((项) => Number(项.上下文输入) > 0).length
 
   const 刷新 = async () => {
     await 属性.刷新()
   }
 
-  const 测试项 = async (项: 模型库条目) => {
-    if (测试中id) return
-    设测试中id(项.id)
-    try {
-      const 结果 = await 桥.模型库.测试({
-        id: 项.id,
-        名称: 项.名称,
-        服务商: 项.服务商,
-        baseUrl: 项.baseUrl,
-        model: 项.model,
-        模型来源: 项.模型来源,
-        本地文件: 项.本地文件
-      })
-      属性.提示(结果.ok ? '成功' : '错误', `${项.名称}：${结果.message}`)
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    } finally {
-      设测试中id('')
+  /** 剩余量只显示供应商真实返回；没有官方接口时明确写“未提供”，不拿本机额度冒充 */
+  const 余额摘要 = (组: 供应商组): { 文: string; 态: string; 提: string } => {
+    const 余额 = 组.余额
+    if (余额.状态 === '可用') {
+      return {
+        文: `余额 ${格式余额(余额.余额, 余额.币种)}`,
+        态: '可用',
+        提: `${余额.说明} · ${余额.来源}${余额.查询时间 ? ` · ${new Date(余额.查询时间).toLocaleTimeString('zh-CN', { hour12: false })}` : ''}`
+      }
     }
-  }
-
-  const 切换启用 = async (项: 模型库条目) => {
-    const 当前项 = 项.id === 当前id
-    if (项.启用 && 当前项 && !window.confirm(`「${项.名称}」是当前模型。停用后会自动切换到下一个已启用模型，继续吗？`)) return
-    try {
-      await 桥.模型库.设置启用(项.id, !项.启用)
-      await 刷新()
-      属性.提示('成功', 项.启用 ? `已停用「${项.名称}」` : `已启用「${项.名称}」`)
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    }
-  }
-
-  const 删除项 = async (项: 模型库条目) => {
-    const 补充 = 项.模型来源 === '本地'
-      ? '本地权重文件与投影文件也会一并清除。'
-      : 项.id === 当前id ? '删除后会自动切换到下一个已启用模型。' : '删除后不会再出现在对话选择器中。'
-    if (!window.confirm(`确定删除「${项.名称}」吗？${补充}`)) return
-    try {
-      await 桥.模型库.删除(项.id)
-      await 刷新()
-      属性.提示('成功', `已删除「${项.名称}」`)
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    }
+    if (余额.状态 === '查询失败') return { 文: '余额查询失败', 态: '失败', 提: 余额.说明 }
+    if (余额.状态 === '未配置') return { 文: '余额未配置', 态: '未配置', 提: 余额.说明 }
+    if (余额.状态 === '未查询') return { 文: '余额待查询', 态: '待查询', 提: 余额.说明 }
+    return { 文: '余额未提供', 态: '未提供', 提: 余额.说明 || '供应商没有公开余额接口' }
   }
 
   const 使用项 = async (项: 模型库条目) => {
+    设悬停(null)
     try {
       await 桥.模型库.设为当前(项.id)
       await 刷新()
@@ -379,15 +410,17 @@ export function 供应商模型库(属性: {
   }
 
   const 删除供应商 = async (组: 供应商组) => {
-    const 含当前 = 组.模型.some((项) => 项.id === 当前id)
-    const 补充 = 含当前 ? '\n当前模型也在这个供应商下，删除后会自动切换。' : ''
-    if (!window.confirm(`确定删除供应商「${组.服务商}」及其下 ${组.模型.length} 个模型和 Key 吗？${补充}\n本地 GGUF 不受影响。`)) return
+    if (删除中) return
+    设删除中(组.baseUrl)
     try {
       await 桥.模型库.删除供应商(组.baseUrl)
       await 刷新()
+      设删除确认('')
       属性.提示('成功', `已删除供应商「${组.服务商}」`)
     } catch (错误) {
       属性.提示('错误', 错误文本(错误))
+    } finally {
+      设删除中('')
     }
   }
 
@@ -396,14 +429,39 @@ export function 供应商模型库(属性: {
     const 能力 = 能力摘要(项)
     const 上下文 = 格式上下文(Number(项.上下文输入) || 0)
     const 本机 = 项.模型来源 === '本地' || 是本机模型地址(项.baseUrl)
+    const 负载 = 项.实时.负载等级
+    const 速度 = 项.实时.消耗速度
+    const 剩余 = 项.额度
+      ? 项.额度.剩余tokens !== null
+        ? `剩 ${格式token(项.额度.剩余tokens)} tokens`
+        : 项.额度.剩余请求 !== null
+          ? `剩 ${项.额度.剩余请求} 次请求`
+          : ''
+      : ''
+    const 显示悬停 = (事件: { currentTarget: HTMLElement }) => {
+      设悬停({ 项, 位置: 取悬停位置(事件.currentTarget) })
+    }
+    const 收起悬停 = () => 设悬停(null)
     return (
       <div
         key={项.id}
         className="x-模型库行"
         data-当前={当前项 ? '是' : '否'}
         data-停用={!项.启用 ? '是' : '否'}
-        title="点击编辑这个模型"
-        onClick={() => 属性.on编辑模型(项)}
+        data-负载={负载}
+        title="悬停查看用量与负载，点击编辑"
+        tabIndex={0}
+        onClick={() => { 设悬停(null); 属性.on编辑模型(项) }}
+        onKeyDown={(事件) => {
+          if (事件.key !== 'Enter' && 事件.key !== ' ') return
+          事件.preventDefault()
+          设悬停(null)
+          属性.on编辑模型(项)
+        }}
+        onPointerEnter={显示悬停}
+        onPointerLeave={收起悬停}
+        onFocus={显示悬停}
+        onBlur={收起悬停}
       >
         <span className="x-模型库图标" data-本地={项.模型来源 === '本地' ? '是' : '否'}>
           {项.模型来源 === '本地' ? '本' : 项.服务商.slice(0, 1) || '自'}
@@ -416,28 +474,21 @@ export function 供应商模型库(属性: {
             {缺陷 ? <span className="x-模型库未配置">{缺陷}</span> : null}
             {本机 && 项.模型来源 !== '本地' ? <span className="x-模型库本机">本机</span> : null}
           </div>
-          <span className="x-模型库副题">{项.model || '未填写模型 ID'}</span>
+          {项.模型来源 === '本地' && 项.model ? <span className="x-模型库副题">{项.model}</span> : null}
           <div className="x-模型库元行">
+            {剩余 ? <span className="x-模型库元" data-额度="是" title="供应商响应头返回的剩余额度">{剩余}</span> : null}
+            <span className="x-模型库元" data-主="是">今日 {格式token(项.今日tokens)}</span>
+            <span className="x-模型库元">{速度.toFixed(1)} tok/分</span>
+            <span className="x-模型库元" data-负载={负载}>{负载}{项.实时.活跃请求 > 0 ? ` · 进行中 ${项.实时.活跃请求}` : ''}</span>
             {上下文 ? <span className="x-模型库元" title="上下文输入预算">{上下文}</span> : null}
             {能力 ? <span className="x-模型库元" data-能="是">{能力}</span> : null}
-            {!上下文 && !能力 ? <span className="x-模型库元">参数未填写</span> : null}
           </div>
         </div>
         <div className="x-模型库操作" onClick={(事件) => 事件.stopPropagation()}>
           {!当前项 && !缺陷 && 项.启用 ? (
             <button type="button" className="x-小钮 x-模型用" onClick={() => void 使用项(项)}>使用</button>
           ) : null}
-          <button
-            type="button"
-            className="x-小钮"
-            disabled={Boolean(缺陷) || Boolean(测试中id)}
-            title={缺陷 || '发一次最小请求验证接口与密钥'}
-            onClick={() => void 测试项(项)}
-          >
-            {测试中id === 项.id ? '测试中' : '测试'}
-          </button>
-          <button type="button" className="x-小钮" onClick={() => void 切换启用(项)}>{项.启用 ? '停用' : '启用'}</button>
-          <button type="button" className="x-小钮 x-危险" onClick={() => void 删除项(项)}>删除</button>
+          <button type="button" className="x-小钮" onClick={() => { 设悬停(null); 属性.on编辑模型(项) }}>编辑</button>
         </div>
       </div>
     )
@@ -445,39 +496,62 @@ export function 供应商模型库(属性: {
 
   return (
     <>
-      <div className="x-供应商库工具条">
-        <div className="x-供应商库统计">
-          <span><b>{组们.length}</b> 个供应商</span>
-          <span><b>{云端.length}</b> 个云端模型</span>
-          <span><b>{启用数}</b> 个已启用</span>
-          <span><b>{参数数}</b> 个有上下文参数</span>
-          {当前 ? <span>当前：<b>{当前.名称}</b></span> : <span>当前：<b>未选择</b></span>}
+      <div className="x-模型库页">
+        <div className="x-供应商搜索行 x-模型库搜索顶">
+          <input
+            className="x-模型搜"
+            type="search"
+            value={关键词}
+            placeholder={页 === '云端' ? '搜供应商、接口地址或模型 ID' : '搜本地模型、文件或运行器'}
+            aria-label={页 === '云端' ? '搜索云端模型' : '搜索本地模型'}
+            onChange={(事件) => 设关键词(事件.target.value)}
+          />
         </div>
-        <div className="x-行组 x-供应商库按钮">
-          <button type="button" className="x-按钮 x-小钮" onClick={属性.on添加模型}>手动添加模型</button>
-          {组们.length > 0 ? (
-            <button
-              type="button"
-              className="x-按钮 x-小钮"
-              data-主="是"
-              onClick={() => { 设编辑组(null); 设弹窗开(true) }}
-            >
-              ＋ 添加供应商
-            </button>
-          ) : null}
-        </div>
-      </div>
 
-      <div className="x-供应商搜索行">
-        <input
-          className="x-模型搜"
-          type="search"
-          value={关键词}
-          placeholder="搜供应商、接口地址或模型 ID"
-          aria-label="搜索供应商"
-          onChange={(事件) => 设关键词(事件.target.value)}
-        />
-      </div>
+        <div className="x-模型库页签" role="tablist" aria-label="模型来源">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={页 === '云端'}
+            className="x-模型库页签钮"
+            data-选={页 === '云端' ? '是' : '否'}
+            onClick={() => 设页('云端')}
+          >
+            云端模型
+            <span>{组们.length} 个供应商 · {云端.length} 个模型</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={页 === '本地'}
+            className="x-模型库页签钮"
+            data-选={页 === '本地' ? '是' : '否'}
+            onClick={() => 设页('本地')}
+          >
+            本地模型
+            <span>{本地.length} 个模型</span>
+          </button>
+        </div>
+
+        {页 === '云端' ? (
+          <>
+            <div className="x-供应商库工具条">
+              <div className="x-供应商库统计">
+                <span>当前：<b>{当前?.名称 || '未选择'}</b></span>
+              </div>
+              <div className="x-行组 x-供应商库按钮">
+                {组们.length > 0 ? (
+                  <button
+                    type="button"
+                    className="x-按钮 x-小钮"
+                    data-主="是"
+                    onClick={() => { 设编辑组(null); 设弹窗开(true) }}
+                  >
+                    ＋ 添加供应商
+                  </button>
+                ) : null}
+              </div>
+            </div>
 
       {组们.length === 0 ? (
         <div className="x-设置空 x-供应商空态">
@@ -495,6 +569,7 @@ export function 供应商模型库(属性: {
           {匹配组.map(({ 组, 模型 }) => {
             const 展开本组 = Boolean(查询) || 展开.has(组.baseUrl)
             const 标记 = 供应商标记(组.服务商)
+            const 余额 = 余额摘要(组)
             return (
               <div className="x-供应商卡" data-当前={组.当前模型 ? '是' : '否'} data-展开={展开本组 ? '是' : '否'} key={组.baseUrl}>
                 <div
@@ -525,16 +600,45 @@ export function 供应商模型库(属性: {
                     <div className="x-供应商副行" title={组.baseUrl}>
                       <span className="x-供应商地址">{组.baseUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}</span>
                       <span>模型 {组.模型.length}</span>
-                      <span>启用 {组.启用数}</span>
+                      <span className="x-供应商余额" data-态={余额.态} title={余额.提}>{余额.文}</span>
                       {组.完整数 < 组.模型.length ? <span data-警="是">缺配置 {组.模型.length - 组.完整数}</span> : null}
+                    </div>
+                    <div className="x-供应商副行 x-供应商实时">
+                      <span>今日 {格式token(组.今日tokens)} tokens</span>
+                      <span>近5分钟 {格式token(组.近5分钟tokens)}</span>
+                      <span>进行中 {组.活跃请求}</span>
                     </div>
                   </div>
                   <div className="x-供应商操作" onClick={(事件) => 事件.stopPropagation()}>
                     <button type="button" className="x-小钮" onClick={() => { 设编辑组(组); 设弹窗开(true) }}>管理</button>
-                    <button type="button" className="x-小钮 x-危险" onClick={() => void 删除供应商(组)}>删除</button>
+                    <button
+                      type="button"
+                      className="x-小钮 x-危险"
+                      disabled={删除中 === 组.baseUrl}
+                      onClick={() => 设删除确认(删除确认 === 组.baseUrl ? '' : 组.baseUrl)}
+                    >
+                      {删除中 === 组.baseUrl ? '删除中…' : '删除'}
+                    </button>
                     <span className="x-供应商箭头" aria-hidden="true">{展开本组 ? '⌃' : '⌄'}</span>
                   </div>
                 </div>
+                {删除确认 === 组.baseUrl ? (
+                  <div className="x-供应商删除确认">
+                    <span>
+                      删除「{组.服务商}」及 {组.模型.length} 个模型与 Key？
+                      {组.模型.some((项) => 项.id === 当前id) ? '当前模型会被自动切换。' : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="x-小钮 x-危险"
+                      disabled={删除中 === 组.baseUrl}
+                      onClick={() => void 删除供应商(组)}
+                    >
+                      {删除中 === 组.baseUrl ? '删除中…' : '确认删除'}
+                    </button>
+                    <button type="button" className="x-小钮" disabled={删除中 === 组.baseUrl} onClick={() => 设删除确认('')}>取消</button>
+                  </div>
+                ) : null}
                 {展开本组 ? (
                   <div className="x-供应商模型区">
                     {组.凭据们.length > 0 ? (
@@ -557,84 +661,87 @@ export function 供应商模型库(属性: {
           })}
         </div>
       )}
-
-      {显示本地 ? (
-      <div className="x-供应商卡 x-供应商本地卡" data-展开={本展开 ? '是' : '否'}>
-        <div
-          className="x-供应商头"
-          role="button"
-          tabIndex={0}
-          onClick={() => 设本展开(!本展开)}
-          onKeyDown={(事件) => {
-            if (事件.key !== 'Enter' && 事件.key !== ' ') return
-            事件.preventDefault()
-            事件.currentTarget.click()
-          }}
-        >
-          <span className="x-供应商图标" style={{ background: '#0f766e' }}>本</span>
-          <div className="x-供应商主">
-            <div className="x-供应商名行">
-              <span className="x-供应商名">本地 GGUF</span>
-              <span className="x-供应商键" data-状态="免鉴权">内置运行器</span>
-            </div>
-            <div className="x-供应商副行">
-              <span>{匹配本地.length} 个本地模型</span>
-              <span>{匹配本地.filter((项) => 项.启用).length} 个已启用</span>
-            </div>
-          </div>
-          <div className="x-供应商操作" onClick={(事件) => 事件.stopPropagation()}>
-            <button type="button" className="x-小钮" onClick={属性.on导入本地} disabled={属性.导入中}>
-              {属性.导入中 ? '导入中…' : '导入 GGUF'}
-            </button>
-            <span className="x-供应商箭头" aria-hidden="true">{本展开 ? '⌃' : '⌄'}</span>
-          </div>
-        </div>
-        {本展开 ? (
-          <div className="x-供应商模型区">
-            <div className="x-本地目录行">
-              <span>模型目录</span>
-              <b title={属性.本地?.根目录 || '未设置'}>{属性.本地?.根目录 || (属性.本地读取中 ? '读取中…' : '未设置')}</b>
-              <button type="button" className="x-小钮" onClick={() => void 属性.on切换本地目录()}>切换目录</button>
-              <button type="button" className="x-小钮" onClick={属性.on打开本地目录}>打开目录</button>
-            </div>
-            {属性.本地读取错误 ? (
-              <div className="x-设置读取提示" data-态="错">
-                <span>读取本地模型失败：{属性.本地读取错误}</span>
-                <button type="button" className="x-按钮 x-小钮" onClick={() => void 属性.on刷新本地()}>重试</button>
+          </>
+        ) : (
+          <>
+            <div className="x-供应商库工具条">
+              <div className="x-供应商库统计">
+                <span>已登记 <b>{本地.length}</b> 个</span>
+                <span><b>{本地.filter((项) => 项.启用).length}</b> 个启用</span>
+                <span>运行器 <b>{属性.本地?.运行时?.已加载名称 || 属性.本地?.运行时?.后端 || '未启动'}</b></span>
               </div>
-            ) : null}
-            {属性.本地 ? (
-              <>
-                <div className="x-本地模型摘要">
-                  <div><span>已登记</span><b>{属性.本地.模型.length} 个</b></div>
-                  <div><span>待登记文件</span><b>{属性.本地.待登记.length} 个</b></div>
-                  <div><span>运行器</span><b>{属性.本地.运行时?.已加载名称 || 属性.本地.运行时?.后端 || '未启动'}</b></div>
-                  <div><span>错误</span><b>{属性.本地.错误 || '无'}</b></div>
+              <div className="x-行组 x-供应商库按钮">
+                <button type="button" className="x-按钮 x-小钮" onClick={属性.on添加模型}>手动添加模型</button>
+                <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={属性.on导入本地} disabled={属性.导入中}>
+                  {属性.导入中 ? '导入中…' : '导入 GGUF'}
+                </button>
+              </div>
+            </div>
+
+            <div className="x-供应商卡 x-供应商本地卡">
+              <div className="x-本地模型头">
+                <span className="x-供应商图标" style={{ background: '#0f766e' }}>本</span>
+                <div className="x-供应商主">
+                  <div className="x-供应商名行">
+                    <span className="x-供应商名">本地 GGUF</span>
+                    <span className="x-供应商键" data-状态="免鉴权">内置运行器</span>
+                  </div>
+                  <div className="x-供应商副行">
+                    <span>{本地.length} 个本地模型</span>
+                    <span>{本地.filter((项) => 项.启用).length} 个已启用</span>
+                    {属性.本地?.待登记.length ? <span data-警="是">待登记 {属性.本地.待登记.length}</span> : null}
+                  </div>
                 </div>
-                {属性.本地.待登记.length > 0 ? (
-                  <div className="x-本地待登记">
-                    <div>
-                      <b>发现 {属性.本地.待登记.length} 个未登记的 GGUF</b>
-                      <span>{属性.本地.待登记.slice(0, 3).map((文件) => 文件.文件名).join('、')}{属性.本地.待登记.length > 3 ? ' 等' : ''}</span>
-                    </div>
-                    <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={属性.本地登记中} onClick={属性.on全部登记}>
-                      {属性.本地登记中 ? '登记中…' : '全部登记'}
-                    </button>
+              </div>
+              <div className="x-供应商模型区">
+                <div className="x-本地目录行">
+                  <span>模型目录</span>
+                  <b title={属性.本地?.根目录 || '未设置'}>{属性.本地?.根目录 || (属性.本地读取中 ? '读取中…' : '未设置')}</b>
+                  <button type="button" className="x-小钮" onClick={() => void 属性.on切换本地目录()}>切换目录</button>
+                  <button type="button" className="x-小钮" onClick={属性.on打开本地目录}>打开目录</button>
+                </div>
+                {属性.本地读取错误 ? (
+                  <div className="x-设置读取提示" data-态="错">
+                    <span>读取本地模型失败：{属性.本地读取错误}</span>
+                    <button type="button" className="x-按钮 x-小钮" onClick={() => void 属性.on刷新本地()}>重试</button>
                   </div>
                 ) : null}
-              </>
-            ) : null}
-            {匹配本地.length === 0 ? (
-              <div className="x-供应商无模型">还没有导入本地 GGUF；导入后由内置运行器直接加载。</div>
-            ) : (
-              <div className="x-供应商模型列表">
-                {匹配本地.map((项) => 模型行(项, 项.id === 当前id))}
+                {属性.本地 ? (
+                  <>
+                    <div className="x-本地模型摘要">
+                      <div><span>已登记</span><b>{属性.本地.模型.length} 个</b></div>
+                      <div><span>待登记文件</span><b>{属性.本地.待登记.length} 个</b></div>
+                      <div><span>运行器</span><b>{属性.本地.运行时?.已加载名称 || 属性.本地.运行时?.后端 || '未启动'}</b></div>
+                      <div><span>错误</span><b>{属性.本地.错误 || '无'}</b></div>
+                    </div>
+                    {属性.本地.待登记.length > 0 ? (
+                      <div className="x-本地待登记">
+                        <div>
+                          <b>发现 {属性.本地.待登记.length} 个未登记的 GGUF</b>
+                          <span>{属性.本地.待登记.slice(0, 3).map((文件) => 文件.文件名).join('、')}{属性.本地.待登记.length > 3 ? ' 等' : ''}</span>
+                        </div>
+                        <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={属性.本地登记中} onClick={属性.on全部登记}>
+                          {属性.本地登记中 ? '登记中…' : '全部登记'}
+                        </button>
+                      </div>
+                    ) : null}
+                  </>
+                ) : null}
+                {匹配本地.length === 0 ? (
+                  <div className="x-供应商无模型">
+                    {本地.length === 0 ? '还没有导入本地 GGUF；导入后由内置运行器直接加载。' : '没有符合搜索的本地模型。'}
+                    {本地.length > 0 ? <button type="button" className="x-小钮" onClick={() => 设关键词('')}>清除搜索</button> : null}
+                  </div>
+                ) : (
+                  <div className="x-供应商模型列表">
+                    {匹配本地.map((项) => 模型行(项, 项.id === 当前id))}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        ) : null}
+            </div>
+          </>
+        )}
       </div>
-      ) : null}
 
       <供应商配置弹窗
         open={弹窗开}
@@ -647,6 +754,7 @@ export function 供应商模型库(属性: {
           属性.提示('成功', '供应商与模型已保存')
         }}
       />
+      {悬停 ? <模型悬停卡 项={悬停.项} 位置={悬停.位置} /> : null}
     </>
   )
 }
@@ -837,7 +945,7 @@ function 供应商配置弹窗(属性: {
       }
       return {
         model: 项.model,
-        名称: 项.名称 || 项.model,
+        名称: 项.model,
         启用: true,
         工具调用: 项.参数.工具调用 === null ? undefined : 项.参数.工具调用,
         图片输入: 项.参数.图片输入 === null ? undefined : 项.参数.图片输入,

@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { 桥 } from '../接口/桥接'
 import type { 任务运行记录, 提醒条目 } from '../../共享/类型'
 import { 任务运行页 } from './成长'
+import { 画布 } from './画布'
 import { 错误文本 } from './反馈'
 import { 加载失败, 载入占位 } from './状态块'
 
-export type 任务页 = '运行记录' | '定时' | '炼神' | '消息'
-type 顶页 = '运行记录' | '自动化' | '通知'
-type 自动子 = '定时' | '炼神'
+export type 任务页 = '运行记录' | '定时' | '消息' | '编排'
+type 顶页 = '运行记录' | '自动化' | '传音' | '编排'
 
 function 时间(值: number): string {
   if (!值) return '—'
@@ -19,12 +19,10 @@ function 时间(值: number): string {
 export function 工作台面(属性: {
   on打开会话: (会话id: string) => void
   定时页?: ReactNode
-  炼神页?: ReactNode
   定位?: { 页: 任务页; 词?: string; 键: number }
   on定位消费?: () => void
 }) {
   const [页, 设页] = useState<任务页>('运行记录')
-  const [自动子, 设自动子] = useState<自动子>('定时')
   const [任务们, 设任务们] = useState<任务运行记录[]>([])
   const [提醒, 设提醒] = useState<提醒条目[]>([])
   const [提示, 设提示] = useState('')
@@ -38,7 +36,6 @@ export function 工作台面(属性: {
   useEffect(() => {
     if (属性.定位) {
       设页(属性.定位.页)
-      if (属性.定位.页 === '定时' || 属性.定位.页 === '炼神') 设自动子(属性.定位.页)
       window.setTimeout(() => 属性.on定位消费?.(), 200)
     }
     const 词 = 属性.定位?.词?.trim()
@@ -124,71 +121,55 @@ export function 工作台面(属性: {
     return 列表.sort((甲, 乙) => 乙.时间 - 甲.时间).slice(0, 60)
   }, [任务们, 提醒])
 
-  const 顶页: 顶页 = 页 === '定时' || 页 === '炼神' ? '自动化' : 页 === '消息' ? '通知' : '运行记录'
+  const 顶页: 顶页 = 页 === '定时' ? '自动化' : 页 === '消息' ? '传音' : 页 === '编排' ? '编排' : '运行记录'
 
   return (
     <section className="x-工作台">
       <nav className="x-工作台页签">
-        {(['运行记录', '自动化', '通知'] as 顶页[]).map((项) => (
+        {(['运行记录', '编排', '自动化', '传音'] as 顶页[]).map((项) => (
           <button
             key={项}
             type="button"
             data-选={顶页 === 项 ? '是' : '否'}
             onClick={() => {
               if (项 === '运行记录') 设页('运行记录')
-              else if (项 === '自动化') 设页(自动子)
+              else if (项 === '编排') 设页('编排')
+              else if (项 === '自动化') 设页('定时')
               else 设页('消息')
             }}
           >
             {项}
-            {项 === '通知' ? ` · ${消息们.length}` : ''}
+            {项 === '传音' ? ` · ${消息们.length}` : ''}
           </button>
         ))}
         <button type="button" className="x-工作台刷新" disabled={刷新中} aria-busy={刷新中} onClick={() => void 刷新()}>
           {刷新中 ? '刷新中…' : '刷新'}
         </button>
       </nav>
-      {顶页 === '自动化' ? (
-        <nav className="x-工作台子签" aria-label="自动化类型">
-          {(['定时', '炼神'] as 自动子[]).map((项) => (
-            <button
-              key={项}
-              type="button"
-              data-选={页 === 项 ? '是' : '否'}
-              onClick={() => {
-                设自动子(项)
-                设页(项)
-              }}
-            >
-              {项}
-            </button>
-          ))}
-        </nav>
-      ) : null}
       {提示 ? <div className="x-工作台提示" data-态={提示态} role="status">{提示}</div> : null}
 
       {页 === '运行记录' ? <任务运行页 刷新键={定位键} on变更={() => void 刷新()} /> : null}
+      {页 === '编排' ? <画布 嵌入 on关闭={() => 设页('运行记录')} /> : null}
       {页 === '定时' ? 属性.定时页 : null}
-      {页 === '炼神' ? 属性.炼神页 : null}
 
       {页 === '消息' ? (
         <>
           <div className="x-工作台筛选"><span className="x-小字">最近 7 天的完成、失败、已停止任务与到期提醒；个人本机单用户，不做团队消息。</span></div>
           {读取错误 ? (            <加载失败
-              标题="通知读取失败"
+              标题="传音读取失败"
               详情={读取错误}
               重试={() => void 刷新()}
               重试中={刷新中}
             />
           ) : null}
           {载入 && !读取错误 && 消息们.length === 0 ? (
-            <载入占位 标题="正在读取通知…" 说明="汇总最近 7 天的任务结果与到期提醒。" />
+            <载入占位 标题="正在读取传音…" 说明="汇总最近 7 天的任务结果与到期提醒。" />
           ) : null}
           {刷新中 && !读取错误 && 消息们.length === 0 && !载入 ? (
-            <载入占位 标题="正在重新读取通知…" 说明="正在同步最近的任务结果与提醒。" />
+            <载入占位 标题="正在重新读取传音…" 说明="正在同步最近的任务结果与提醒。" />
           ) : null}
           {!载入 && !读取错误 && !刷新中 && 消息们.length === 0 ? (
-            <div className="x-工作台空">没有待处理通知。任务完成、失败、停止与到期提醒会汇总在这里。</div>
+            <div className="x-工作台空">没有待处理传音。任务完成、失败、停止与到期提醒会汇总在这里。</div>
           ) : null}
           {消息们.length > 0 ? (
             <div className="x-工作台消息列">

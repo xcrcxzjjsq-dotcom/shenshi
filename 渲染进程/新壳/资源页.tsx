@@ -6,9 +6,13 @@ import type {
   知识片段,
   定时概览,
   定时任务,
-  文件预览结果
+  文件预览结果,
+  索引进度
 } from '../../共享/类型'
 import { 桥 } from '../接口/桥接'
+import { 确认 } from '../组件/确认框'
+import { 反馈提示 } from '../组件/提示框'
+import { 搜索框 } from '../组件/搜索框'
 import { 定时任务面板 } from './定时任务面板'
 import { 预览面板 } from './预览面板'
 import { 成长面 } from './成长'
@@ -48,7 +52,9 @@ export function 资料库面(属性: {
   const [载入, 设载入] = useState(true)
   const [载入错误, 设载入错误] = useState('')
   const [导入中, 设导入中] = useState(false)
-  const [提示, 设提示] = useState('')
+  const [索引进度, 设索引进度] = useState<索引进度 | null>(null)
+  // 反馈统一走全局提示条
+  const 设提示 = (文本: string) => 反馈提示(文本)
   const [预览, 设预览] = useState<文件预览结果 | null>(null)
   const [预览开, 设预览开] = useState(false)
   const [预览路径, 设预览路径] = useState('')
@@ -92,6 +98,16 @@ export function 资料库面(属性: {
 
   useEffect(() => {
     void 读取资料库()
+  }, [])
+
+  useEffect(() => {
+    return 桥.知识库.进度((状态) => {
+      设索引进度(状态)
+      if (状态.阶段 === '完成') {
+        设提示(`索引完成：${状态.已处理}/${状态.总数} 个文件`)
+        window.setTimeout(() => 设索引进度(null), 1200)
+      }
+    })
   }, [])
 
   const 产物过滤 = useMemo(() => {
@@ -139,6 +155,7 @@ export function 资料库面(属性: {
     }
     if (!目录) return
     设导入中(true)
+    设索引进度(null)
     设提示(`正在导入 ${文件名(目录)}…`)
     try {
       const 结果 = await 桥.知识库.索引文件夹(目录)
@@ -155,6 +172,16 @@ export function 资料库面(属性: {
       设提示(`导入失败：${错误文本(错误)}`)
     } finally {
       设导入中(false)
+      设索引进度(null)
+    }
+  }
+
+  const 取消索引 = async () => {
+    try {
+      const 结果 = await 桥.知识库.取消索引()
+      设提示(结果.已取消 ? '正在取消索引；已完成的文档会保留。' : '当前没有正在运行的索引任务。')
+    } catch (错误) {
+      设提示(`取消索引失败：${错误文本(错误)}`)
     }
   }
 
@@ -183,7 +210,7 @@ export function 资料库面(属性: {
 
   const 删除集合 = async () => {
     if (集合筛选 === '全部' || 集合筛选 === '默认') return
-    if (!window.confirm(`删除集合「${集合筛选}」？其中的文档会移动到「默认」集合。`)) return
+    if (!(await 确认(`删除集合「${集合筛选}」？其中的文档会移动到「默认」集合。`, { 危险: true, 确认文字: '删除' }))) return
     try {
       const 移动 = await 桥.知识库.删除集合(集合筛选)
       if (召回集合们.includes(集合筛选)) {
@@ -204,6 +231,8 @@ export function 资料库面(属性: {
         知识库集合列表: 去重,
         知识库集合: 去重.length === 1 ? 去重[0] : '全部'
       })
+      // 设置抽屉读取的是主窗口里的设置状态，不广播会继续显示旧值
+      await 桥.设置窗口.广播变更()
       设召回集合们(去重)
       设提示(去重.length === 0 ? '对话将跨全部集合召回资料。' : `对话只召回 ${去重.map((项) => `「${项}」`).join('、')} 的资料。`)
     } catch (错误) {
@@ -221,6 +250,7 @@ export function 资料库面(属性: {
       const 目录 = await 桥.系统.选择目录('选择本地知识库默认目录', 知识目录)
       if (!目录) return
       await 桥.设置.保存({ 知识库目录: 目录 })
+      await 桥.设置窗口.广播变更()
       设知识目录(目录)
       设提示('默认知识库目录已更改；下次索引会直接使用该目录。')
     } catch (错误) {
@@ -243,6 +273,7 @@ export function 资料库面(属性: {
 
   const 索引默认目录 = async () => {
     设导入中(true)
+    设索引进度(null)
     设提示(知识目录 ? `正在索引 ${文件名(知识目录)}…` : '请选择要索引的文件夹…')
     try {
       const 结果 = await 桥.知识库.索引文件夹(知识目录 || undefined)
@@ -252,6 +283,7 @@ export function 资料库面(属性: {
       设提示(`索引失败：${错误文本(错误)}`)
     } finally {
       设导入中(false)
+      设索引进度(null)
     }
   }
 
@@ -283,7 +315,7 @@ export function 资料库面(属性: {
   }
 
   const 删除文档 = async (标题: string) => {
-    if (!window.confirm(`删除知识文档「${标题}」？`)) return
+    if (!(await 确认(`删除知识文档「${标题}」？`, { 危险: true, 确认文字: '删除' }))) return
     try {
       await 桥.知识库.删除(标题)
       await 刷新知识()
@@ -310,15 +342,25 @@ export function 资料库面(属性: {
         </header>
       )}
 
-      {显示筛 !== '产物' && 知识过滤.length > 0 ? (
+      {索引进度 ? (
+        <div className="x-资源进度" role="status">
+          <div>
+            <strong>{索引进度.阶段}</strong>
+            <span>{索引进度.总数 ? `${索引进度.已处理}/${索引进度.总数}` : ''}{索引进度.当前 ? ` · ${索引进度.当前}` : ''}</span>
+          </div>
+          {导入中 ? <button type="button" className="x-资源次钮" onClick={() => void 取消索引()}>取消索引</button> : null}
+        </div>
+      ) : null}
+
+      {显示筛 === '知识库' ? (
         <div className="x-资源工具条 x-知识导入行">
           <button type="button" className="x-资源次钮" disabled={导入中} onClick={() => void 导入资料()}>
             {导入中 ? '导入中…' : '导入资料'}
           </button>
+          <span className="x-小字">支持 Markdown、TXT、PDF、Word；导入后可在对话里被检索。</span>
         </div>
       ) : null}
 
-      {提示 ? <div className="x-资源提示" data-态={/失败|错误|不可用|无法|不能|先输入/.test(提示) ? (/^先输入/.test(提示) ? '信' : '错') : '成'} role="status">{提示}</div> : null}
       {载入 && !载入错误 ? <载入占位 标题="正在读取资料库…" 说明="最近产物、知识文档与集合会一起回来。" /> : null}
       {!载入 && 载入错误 ? (
         <加载失败
@@ -542,12 +584,12 @@ export function 知识面(属性: {
           ))}
         </nav>
         {可搜 ? (
-          <input
-            className="x-资源搜 x-知识搜"
-            value={词}
-            onChange={(事件) => 设词(事件.target.value)}
-            placeholder={页 === '产物' ? '搜任务目标或文件名' : '搜知识标题、文件名或标签'}
-            aria-label="搜索任务产物与知识"
+          <搜索框
+            类名="x-资源搜 x-知识搜"
+            值={词}
+            改值={设词}
+            占位={页 === '产物' ? '搜任务目标或文件名' : '搜知识标题、文件名或标签'}
+            标签="搜索任务产物与知识"
           />
         ) : null}
       </div>
@@ -565,8 +607,10 @@ export function 知识面(属性: {
 export function 自动化面(属性: { on打开会话: (会话id: string) => void; 嵌入?: boolean }) {
   const [概览, 设概览] = useState<定时概览 | null>(null)
   const [面板开, 设面板开] = useState(false)
-  const [提示, 设提示] = useState('')
-  const [提示态, 设提示态] = useState<'成' | '信' | '错'>('信')
+  // 反馈统一走全局提示条
+  const 设提示 = (文本: string) => 反馈提示(文本)
+  // 反馈统一走全局提示条：保留“设提示 + 设提示态”写法，级别按文案推断
+  const 设提示态 = (_态: '成' | '信' | '错') => {}
   const [载入, 设载入] = useState(true)
   const [载入错误, 设载入错误] = useState('')
   const [刷新中, 设刷新中] = useState(false)
@@ -640,7 +684,6 @@ export function 自动化面(属性: { on打开会话: (会话id: string) => voi
         </div>
       </div>
 
-      {提示 ? <div className="x-资源提示" data-态={提示态} role={提示态 === '错' ? 'alert' : 'status'}>{提示}</div> : null}
       {载入 && !载入错误 ? <载入占位 标题="正在读取定时任务…" 说明="后台执行器状态与任务列表会一起回来。" /> : null}
       {!载入 && 载入错误 ? (
         <加载失败

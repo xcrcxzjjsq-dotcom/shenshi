@@ -119,11 +119,12 @@ function 收集(根: string, 上限: number): { 文件们: string[]; 被截断: 
  * 索引一个文件夹。传 进度 回调即可在扫描/解析过程中汇报进度。
  * 同名文档按 title（相对路径）覆盖，重复索引同一文件夹是幂等的。
  */
-export async function 索引文件夹(根: string, 进度?: (状态: 索引进度) => void): Promise<索引结果> {
+export async function 索引文件夹(根: string, 进度?: (状态: 索引进度) => void, 信号?: AbortSignal): Promise<索引结果> {
   const 规范根 = path.resolve(根)
   if (!fs.existsSync(规范根) || !fs.statSync(规范根).isDirectory()) {
     throw new Error('这个路径不是可读的文件夹')
   }
+  if (信号?.aborted) throw new Error('索引已取消')
   const { 文件们, 被截断 } = 收集(规范根, 文件上限)
   const 跳过: 索引结果['跳过'] = []
   const 集合 = path.basename(规范根).trim() || '默认'
@@ -133,10 +134,12 @@ export async function 索引文件夹(根: string, 进度?: (状态: 索引进�
   进度?.({ 阶段: '扫描完成', 已处理: 0, 总数: 文件们.length, 当前: 规范根 })
 
   for (let i = 0; i < 文件们.length; i += 1) {
+    if (信号?.aborted) throw new Error('索引已取消')
     const 绝对 = 文件们[i]
     const 相对 = path.relative(规范根, 绝对)
     进度?.({ 阶段: '解析中', 已处理: i, 总数: 文件们.length, 当前: 相对 })
     try {
+      if (信号?.aborted) throw new Error('索引已取消')
       const 大小 = fs.statSync(绝对).size
       const 后缀 = path.extname(绝对).toLowerCase()
       if (文本后缀.has(后缀) && 大小 > 文本上限) {
@@ -148,6 +151,7 @@ export async function 索引文件夹(根: string, 进度?: (状态: 索引进�
         continue
       }
       const 正文 = (await 抽正文(绝对)).trim()
+      if (信号?.aborted) throw new Error('索引已取消')
       if (!正文) {
         跳过.push({ 路径: 相对, 原因: '没有抽取到文本（可能是扫描件或空文件）' })
         continue

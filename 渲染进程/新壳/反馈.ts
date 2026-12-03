@@ -25,5 +25,12 @@ export function 错误文本(错误: unknown): string {
     return '上游服务暂时不可用：请稍后重试'
   }
   if (/timeout|timed out|超时/i.test(净)) return '请求超时：请检查网络或稍后重试'
+  // 内部安全 / 运行时异常：不向用户暴露技术细节，统一给可执行提示
+  if (/拒绝来自未知页面|未知页面|IPC|ipcMain|contextBridge|webContents/i.test(净)) {
+    return '当前操作未能完成，请重启应用后重试'
+  }
+  if (/Cannot read properties|is not a function|is not defined|undefined is not|null is not|Cannot set properties/i.test(净)) {
+    return '操作遇到问题，请稍后重试；若反复出现请重启应用'
+  }
   return 净
 }

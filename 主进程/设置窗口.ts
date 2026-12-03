@@ -17,6 +17,8 @@ export function 打开设置窗口(选项?: { 页?: string; 模型id?: string })
     if (主.isDestroyed()) return
     try {
       主.webContents.send('设置窗口:打开抽屉', { 页, 模型id })
+      // 抽屉内的页面可能已经打开；定位事件负责把当前页/子页切过去，避免只打开首页。
+      主.webContents.send('设置窗口:定位', { 页, 模型id })
     } catch {
       // 窗口销毁中，不阻塞调用方
     }

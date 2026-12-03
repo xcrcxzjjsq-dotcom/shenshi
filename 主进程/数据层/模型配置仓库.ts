@@ -1,16 +1,22 @@
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { 获取数据库 } from './数据库'
+import { 获取数据库, 落盘全部数据库 } from './数据库'
+import { 数据子目录, 数据根目录 } from './数据根'
 import { 读取密钥, 保存密钥, 删除密钥, 模型密钥键, 凭据密钥键 } from './密钥仓库'
-import { 读取设置, 保存设置, 合法运行器 } from './设置仓库'
+import { 读取设置, 保存设置, 合法运行器, 读取元数据, 写入元数据 } from './设置仓库'
 import { 解析生效运行器 } from '../模型/运行器选择'
 import { 本地日期 } from '../本地日期'
 import { 读取键用量 } from './网关用量仓库'
 import { 测试模型连接, 拉取模型列表 } from '../模型/客户端'
+import { 读取活跃请求 } from '../模型/实时负载'
+import { 读取模型额度 } from '../模型/额度快照'
+import { 查询供应商余额, 读取供应商余额缓存, 写入供应商余额缓存 } from '../模型/供应商余额'
+import { 计算消耗速度, 计算成功率, 计算负载等级 } from '../../共享/模型指标'
 import { 清理本地模型文件 } from '../本地模型/文件清理'
 import { 测试本地模型 } from '../本地模型/运行时'
 import { 转中文错误 } from '../../共享/中文错误'
+import { 供应商地址键 } from '../../共享/供应商地址'
 import type {
   应用设置,
   供应商保存输入,
@@ -21,6 +27,7 @@ import type {
   模型库条目,
   模型库状态,
   供应商信息,
+  供应商余额,
   供应商凭据保存输入,
   供应商凭据切换输入,
   模型来源,
@@ -193,6 +200,50 @@ function 迁移供应商实体(): void {
   }
 }
 
+/** 云端模型名称必须就是供应商返回的 model ID，保留原始大小写；只迁移一次 */
+function 对齐云端模型名称(): void {
+  const 标记 = '模型名称已对齐供应商原始ID'
+  if (读取元数据(标记) === '1') return
+  const 云端 = 全部行().filter((行) => 行.source_kind !== '本地' && 行.model)
+  for (const 行 of 云端) {
+    if (行.name !== 行.model) {
+      获取数据库().prepare('UPDATE 模型配置表 SET name = ? WHERE id = ?').run(行.model, 行.id)
+    }
+  }
+  const 设置 = 读取设置()
+  const 分组 = new Map<string, 模型行[]>()
+  for (const 行 of 云端) {
+    const 键 = `${String(行.base_url || '').trim()}::${行.model}`
+    const 列表 = 分组.get(键) || []
+    列表.push(行)
+    分组.set(键, 列表)
+  }
+  const 有重复 = [...分组.values()].some((列表) => 列表.length > 1)
+  if (有重复) {
+    落盘全部数据库()
+    const 备份 = 数据子目录('备份')
+    const 时间 = new Date().toISOString().replace(/[:.]/g, '-')
+    for (const [子目录, 文件] of [
+      ['数据', '小M.db'],
+      ['设置', '设置.db'],
+    ] as const) {
+      const 源 = path.join(数据根目录(), 子目录, 文件)
+      if (fs.existsSync(源)) fs.copyFileSync(源, path.join(备份, `模型库去重-${时间}-${文件}`))
+    }
+  }
+  for (const 列表 of 分组.values()) {
+    if (列表.length <= 1) continue
+    const 保留 =
+      列表.find((行) => 行.id === 设置.当前模型配置id) ||
+      列表.slice().sort((甲, 乙) => Number(乙.enabled) - Number(甲.enabled) || Number(乙.last_used_at) - Number(甲.last_used_at) || Number(乙.updated_at) - Number(甲.updated_at))[0]
+    for (const 行 of 列表) {
+      if (行.id === 保留.id) continue
+      获取数据库().prepare('DELETE FROM 模型配置表 WHERE id = ?').run(行.id)
+      删除密钥(模型密钥键(行.id))
+    }
+  }  写入元数据(标记, '1')
+}
+
 function 解密密钥(行: 模型行): string {
   const 凭据 = 凭据密钥(行.credential_id)
   if (凭据) return 凭据
@@ -254,18 +305,28 @@ function 状态(行: 模型行, 当前id: string): 模型库状态 {
   return '待机'
 }
 
-function 今日直连用量(model: string): { tokens: number; requests: number; lastAt: number } {
-  // 直连用量按模型资源聚合，而不是只看“当前模型”：模型库需要展示每个模型今天的真实消耗。
+function 用量服务商(baseUrl: string): string {
+  try {
+    return new URL(String(baseUrl || '').trim()).host
+  } catch {
+    return ''
+  }
+}
+
+function 今日直连用量(baseUrl: string, model: string): { tokens: number; requests: number; lastAt: number } {
+  // 用量按“供应商地址 + 模型 ID”聚合，避免两家供应商同名模型被合并统计。
   if (!model) return { tokens: 0, requests: 0, lastAt: 0 }
+  const 主机 = 用量服务商(baseUrl)
+  const 匹配 = 主机 ? `AND (provider = ? OR provider = ?)` : ''
   const 行 = 获取数据库()
     .prepare(
       `SELECT COALESCE(SUM(total_tokens), 0) AS tokens,
               COUNT(*) AS requests,
               COALESCE(MAX(created_at), 0) AS last_at
        FROM 模型用量表
-       WHERE day = ? AND model = ?`
+       WHERE day = ? AND model = ? ${匹配}`
     )
-    .get(本地日期(), model) as { tokens?: number; requests?: number; last_at?: number } | undefined
+    .get(本地日期(), model, ...(主机 ? [主机, `自有网关 / ${主机}`] : [])) as { tokens?: number; requests?: number; last_at?: number } | undefined
   return {
     tokens: Math.max(0, Number(行?.tokens) || 0),
     requests: Math.max(0, Number(行?.requests) || 0),
@@ -273,9 +334,41 @@ function 今日直连用量(model: string): { tokens: number; requests: number; 
   }
 }
 
+function 近期直连用量(baseUrl: string, model: string, 分钟 = 5): { tokens: number; requests: number; success: number; avgMs: number } {
+  if (!model) return { tokens: 0, requests: 0, success: 0, avgMs: 0 }
+  const 起点 = Date.now() - Math.max(1, 分钟) * 60_000
+  const 主机 = 用量服务商(baseUrl)
+  const 匹配 = 主机 ? `AND (provider = ? OR provider = ?)` : ''
+  const 行 = 获取数据库()
+    .prepare(
+      `SELECT COALESCE(SUM(total_tokens), 0) AS tokens,
+              COUNT(*) AS requests,
+              COALESCE(SUM(CASE WHEN status = '成功' THEN 1 ELSE 0 END), 0) AS success,
+              COALESCE(AVG(duration_ms), 0) AS avg_ms
+       FROM 模型用量表
+       WHERE created_at >= ? AND model = ? ${匹配}`
+    )
+    .get(起点, model, ...(主机 ? [主机, `自有网关 / ${主机}`] : [])) as { tokens?: number; requests?: number; success?: number; avg_ms?: number } | undefined
+  return {
+    tokens: Math.max(0, Number(行?.tokens) || 0),
+    requests: Math.max(0, Number(行?.requests) || 0),
+    success: Math.max(0, Number(行?.success) || 0),
+    avgMs: Math.max(0, Math.round(Number(行?.avg_ms) || 0))
+  }
+}
+
 function 映射条目(行: 模型行, 当前id: string, 明文: string): 模型库条目 {
   const 网关用量 = 读取键用量(行.id, 本地日期())
-  const 直连 = 今日直连用量(行.model)
+  const 直连 = 今日直连用量(行.base_url, 行.model)
+  const 近期 = 近期直连用量(行.base_url, 行.model, 5)
+  const 今日tokens = Math.max(网关用量.tokens, 直连.tokens)
+  const 今日请求 = Math.max(网关用量.requests, 直连.requests)
+  const 活跃 = 行.source_kind === '本地' ? 0 : 读取活跃请求(行.base_url, 行.model)
+  const 余额 = 行.source_kind === '本地'
+    ? { 状态: '未提供' as const, 来源: '本机模型', 余额: null, 币种: '', 说明: '本机模型没有账户余额', 查询时间: 0 }
+    : 读取供应商余额缓存(行.provider_id || `地址:${行.base_url}`)
+  const 额度 = 行.source_kind === '本地' ? null : 读取模型额度(行.base_url, 行.model)
+  const 本机日剩余 = 行.daily_token_cap > 0 ? Math.max(0, 行.daily_token_cap - 今日tokens) : null
   const 生效运行器 = 解析生效运行器(行.runner, 行.local_file, 行.base_url)
   const 用途 = String(行.purpose || '').replace(/llama\.cpp(?:\s*服务)?/gi, '内置 GGUF')
   return {
@@ -307,8 +400,21 @@ function 映射条目(行: 模型行, 当前id: string, 明文: string): 模型�
     凭据id: 行.credential_id || '',
     凭据名称: (行.credential_id ? 读凭据(行.provider_id).find((项) => 项.id === 行.credential_id)?.name : '') || '',
     凭据数量: 行.provider_id ? 读凭据(行.provider_id).length : 0,
-    今日tokens: 网关用量.tokens || 直连.tokens,
-    今日请求: 网关用量.requests || 直连.requests,
+    今日tokens,
+    今日请求,
+    实时: {
+      近5分钟tokens: 近期.tokens,
+      近5分钟请求: 近期.requests,
+      消耗速度: 计算消耗速度(近期.tokens, 5),
+      请求速度: Math.round((近期.requests / 5) * 10) / 10,
+      活跃请求: 活跃,
+      平均耗时: 近期.avgMs,
+      成功率: 计算成功率(近期.success, 近期.requests),
+      负载等级: 计算负载等级(活跃, 近期.requests, 今日请求, 行.daily_request_cap)
+    },
+    额度,
+    本机日剩余,
+    供应商余额: 余额,
     最后使用: Math.max(行.last_used_at, 网关用量.lastAt, 直连.lastAt),
     最后测试时间: 行.last_test_at,
     最后测试成功: 行.last_test_ok === null ? null : Boolean(行.last_test_ok),
@@ -386,6 +492,7 @@ export function 确保模型库(): string {
     当前id = 插入种子(设置)
     保存设置({ 当前模型配置id: 当前id })
     迁移供应商实体()
+    对齐云端模型名称()
     return 当前id
   }
   const 当前行 = 当前id ? 找行(当前id) : null
@@ -415,6 +522,7 @@ export function 确保模型库(): string {
     if (设置.运行模式 !== 应模式) 保存设置({ 运行模式: 应模式 })
   }
   迁移供应商实体()
+  对齐云端模型名称()
   return 当前id
 }
 
@@ -434,6 +542,7 @@ export function 读取供应商列表(): 供应商信息[] {
         模型数: 行们.filter((行) => 行.base_url === 地址).length,
         供应商预设: 供应商.provider_preset,
         当前凭据id: 当前?.id || '',
+        余额: 读取供应商余额缓存(供应商.id),
         凭据们: 凭据们.map((项) => ({
           id: 项.id,
           名称: 项.name,
@@ -461,6 +570,37 @@ export function 读取模型库(): 模型库概览 {
   }
 }
 
+let 余额刷新中: Promise<模型库概览> | null = null
+
+/**
+ * 主动查询供应商官方余额并写缓存。只调用已知的官方接口；
+ * 没有官方接口的供应商会缓存为“未提供”，不会编造余额。
+ */
+export function 刷新供应商余额(): Promise<模型库概览> {
+  if (余额刷新中) return 余额刷新中
+  余额刷新中 = (async () => {
+    const 概览 = 读取模型库()
+    await Promise.allSettled(
+      概览.供应商列表.map(async (供应商) => {
+        const 行 = 全部行().find((项) => 项.provider_id === 供应商.id && 项.source_kind !== '本地')
+        const 凭据 = 当前凭据(供应商.id) || 读凭据(供应商.id)[0] || null
+        const apiKey = 凭据 ? 凭据密钥(凭据.id) : 行 ? 解密密钥(行) : ''
+        const 余额: 供应商余额 = await 查询供应商余额({
+          名称: 供应商.名称,
+          baseUrl: 供应商.baseUrl,
+          apiKey,
+          modelHeaders: 行?.model_headers || ''
+        })
+        写入供应商余额缓存(供应商.id, 余额)
+      })
+    )
+    return 读取模型库()
+  })()
+  return 余额刷新中.finally(() => {
+    余额刷新中 = null
+  })
+}
+
 /** 读取单个模型及其明文 Key；只供主进程发出请求使用 */
 export function 读取模型私密(id: string): 模型配置私密 | null {
   const 行 = 找行(id)
@@ -483,11 +623,13 @@ export function 列出可路由模型(): 模型配置私密[] {
 }
 
 export function 保存模型配置(输入: 模型库保存输入): 模型库概览 {
-  const 名称 = String(输入.名称 || '').trim()
-  if (!名称) throw new Error('模型名称不能为空')
+  const 名称输入 = String(输入.名称 || '').trim()
   const 模型来源: 模型来源 = 输入.模型来源 === '本地' ? '本地' : '云端'
   const baseUrl = 模型来源 === '本地' ? 'local://内置GGUF' : String(输入.baseUrl || '').trim()
   const model = String(输入.model || '').trim()
+  // 云端模型名称直接使用供应商 model ID，保留原始大小写；本地模型才允许自定义显示名
+  const 名称 = 模型来源 === '云端' ? model : 名称输入
+  if (!名称) throw new Error('模型名称不能为空')
   if (模型来源 === '云端') {
     if (!/^https?:\/\//i.test(baseUrl)) throw new Error('接口地址必须以 http:// 或 https:// 开头')
     if (!model) throw new Error('模型 ID 不能为空')
@@ -694,7 +836,7 @@ export function 保存供应商(输入: 供应商保存输入): 模型库概览 
            WHERE id=?`
         )
         .run(
-          已有.name || 项.名称 || 项.model,
+          项.model,
           服务商,
           模型路径 || 已有.model_path,
           模型列表路径 || 已有.models_path,
@@ -728,7 +870,7 @@ export function 保存供应商(输入: 供应商保存输入): 模型库概览 
       )
       .run(
         id,
-        项.名称 || 项.model,
+        项.model,
         服务商,
         baseUrl,
         项.model,
@@ -786,8 +928,11 @@ export async function 拉取供应商模型(输入: 供应商拉取输入): Prom
 export function 删除供应商(baseUrl: string): 模型库概览 {
   const 地址 = String(baseUrl || '').trim()
   if (!/^https?:\/\//i.test(地址)) throw new Error('供应商接口地址不合法')
-  const 行们 = 全部行().filter((行) => 行.source_kind !== '本地' && 行.base_url === 地址)
-  if (行们.length === 0) throw new Error('这个供应商下没有可删除的模型')
+  const 目标 = 供应商地址键(地址)
+  const 行们 = 全部行().filter((行) => 行.source_kind !== '本地' && 供应商地址键(行.base_url) === 目标)
+  const 供应商们 = (获取数据库().prepare('SELECT * FROM 供应商表').all() as 供应商行[])
+    .filter((项) => 供应商地址键(项.base_url) === 目标)
+  if (行们.length === 0 && 供应商们.length === 0) throw new Error('这个供应商下没有可删除的模型或配置')
   const ids = new Set(行们.map((行) => 行.id))
   const 设置 = 读取设置()
   const 当前被删 = Boolean(设置.当前模型配置id && ids.has(设置.当前模型配置id))
@@ -795,8 +940,7 @@ export function 删除供应商(baseUrl: string): 模型库概览 {
     获取数据库().prepare('DELETE FROM 模型配置表 WHERE id = ?').run(行.id)
     删除密钥(模型密钥键(行.id))
   }
-  const 供应商 = 读供应商(地址)
-  if (供应商) {
+  for (const 供应商 of 供应商们) {
     for (const 凭据 of 读凭据(供应商.id)) 删除密钥(凭据密钥键(凭据.id))
     获取数据库().prepare('DELETE FROM 供应商凭据表 WHERE provider_id = ?').run(供应商.id)
     获取数据库().prepare('DELETE FROM 供应商表 WHERE id = ?').run(供应商.id)

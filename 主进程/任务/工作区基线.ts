@@ -176,6 +176,38 @@ function 安全路径(根: string, 相对: string): string | null {
   return 完整
 }
 
+/** 撤销单个文件到基线：新增文件删除，修改/删除按前内容恢复；不动其它文件和基线本身。 */
+export function 回滚单个文件(会话id: string, 相对路径: string): 任务回滚结果 {
+  const 键 = String(会话id || '').trim()
+  const 相对 = String(相对路径 || '').replace(/\\/g, '/').trim()
+  const 基线 = 基线表.get(键)
+  if (!基线) return { ok: false, 已恢复: 0, 已删除: 0, 跳过: 0, message: '本轮没有可回滚的基线' }
+  if (!相对) return { ok: false, 已恢复: 0, 已删除: 0, 跳过: 0, message: '缺少文件路径' }
+  try {
+    const 当前 = 取快照(基线.目录, { 最多文件: 3000, 最大内容字节: 256 * 1024, 最多总字节: 32 * 1024 * 1024, 最大深度: 8 })
+    const 差异 = 对比快照(基线.快照, 当前)
+    const 项 = [...差异.新增, ...差异.修改, ...差异.删除].find((条) => 条.相对路径.replace(/\\/g, '/') === 相对)
+    if (!项) return { ok: false, 已恢复: 0, 已删除: 0, 跳过: 0, message: '本轮没有这个文件的变化，可能已撤销或未改动' }
+    const 目标 = 安全路径(基线.目录, 项.相对路径)
+    if (!目标) return { ok: false, 已恢复: 0, 已删除: 0, 跳过: 1, message: '文件路径越界，已拒绝撤销' }
+    if (项.类型 === '新增') {
+      if (!fs.existsSync(目标) || !fs.statSync(目标).isFile()) {
+        return { ok: false, 已恢复: 0, 已删除: 0, 跳过: 1, message: '新增文件已经不在工作区，无需撤销' }
+      }
+      fs.unlinkSync(目标)
+      return { ok: true, 已恢复: 0, 已删除: 1, 跳过: 0, message: `已撤销新增文件：${相对}` }
+    }
+    if (项.二进制 || 项.前内容 === null) {
+      return { ok: false, 已恢复: 0, 已删除: 0, 跳过: 1, message: `二进制文件不支持逐文件撤销：${相对}` }
+    }
+    fs.mkdirSync(path.dirname(目标), { recursive: true })
+    fs.writeFileSync(目标, 项.前内容, 'utf8')
+    return { ok: true, 已恢复: 1, 已删除: 0, 跳过: 0, message: `已撤销改动：${相对}` }
+  } catch (错误) {
+    return { ok: false, 已恢复: 0, 已删除: 0, 跳过: 0, message: `撤销失败：${错误 instanceof Error ? 错误.message : String(错误)}` }
+  }
+}
+
 /** 把工作区恢复到基线。只处理文本/可还原内容，二进制跳过，避免误删大文件。 */
 export function 回滚工作区(会话id: string): 任务回滚结果 {
   const 键 = String(会话id || '').trim()

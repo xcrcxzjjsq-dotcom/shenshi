@@ -1,7 +1,8 @@
-import { 列出已挂载技能, 读取技能, 保存技能, 记录技能使用, 运行技能脚本 } from '../技能/技能库'
+import path from 'node:path'
+import { 列出已挂载技能, 列出技能, 读取技能, 保存技能, 记录技能使用, 运行技能脚本, 技能脚本目录, 技能资源目录 } from '../技能/技能库'
 import type { 工具上下文, 工具结果 } from './类型'
 import { 取文本 } from './类型'
-import type { 技能脚本 } from '../../共享/类型'
+import type { 技能脚本, 工具权限开关 } from '../../共享/类型'
 
 function 读取脚本参数(参数: Record<string, unknown>): 技能脚本[] | undefined {
   const 原值 = 参数.scripts
@@ -24,6 +25,39 @@ export function 列出技能工具(): 工具结果 {
   return { ok: true, content: `技能库共 ${列表.length} 个技能：\n${行.join('\n')}` }
 }
 
+/** SKILL.md 里 allowed-tools 的常见叫法到本机能力开关的映射 */
+const 工具依赖映射: Array<[RegExp, keyof 工具权限开关]> = [
+  [/^(bash|shell|command|terminal|exec|run_command|powershell|pwsh|zsh|sh)$/i, '执行命令'],
+  [/^(read|glob|grep|ls|list|notebookread|read_file|list_directory|search_files|coding_read|coding_list|coding_search)$/i, '文件读取'],
+  [/^(write|edit|multiedit|notebookedit|write_file|append_file|coding_write|coding_patch)/i, '文件写入'],
+  [/^(delete|remove|coding_delete)$/i, '文件删除'],
+  [/(web|http|fetch|browser|search|url)/i, '联网访问'],
+  [/(computer|desktop|screen|screenshot|mouse|keyboard)/i, '桌面控制'],
+  [/(memory|记忆)/i, '长期记忆'],
+  [/(script|脚本)/i, '技能脚本']
+]
+
+function 依赖状态(依赖: string[], 上下文?: 工具上下文): string {
+  const 开关 = 上下文?.设置?.工具权限
+  if (!开关) return ''
+  const 缺: string[] = []
+  const 有: string[] = []
+  for (const 项 of 依赖) {
+    const 命中 = 工具依赖映射.find(([规则]) => 规则.test(项))
+    if (!命中) {
+      有.push(`${项}（本机无同名开关，按技能正文自行判断）`)
+      continue
+    }
+    const 键 = 命中[1]
+    if (开关[键]) 有.push(`${项} → ${键}=开`)
+    else 缺.push(`${项} → ${键}=关`)
+  }
+  if (有.length === 0 && 缺.length === 0) return ''
+  const 行 = [`依赖工具：${有.join('；') || '无'}`]
+  if (缺.length) 行.push(`⚠ 以下依赖当前是关闭的，照技能跑会失败：${缺.join('；')}。请先请用户在设置里打开，或改用不需要该能力的步骤。`)
+  return 行.join('\n')
+}
+
 /** 读取技能全文（调用即视为复用）；记录本轮载入，供结束后回写成败 */
 export function 调用技能工具(参数: Record<string, unknown>, ctx?: 工具上下文): 工具结果 {
   const 标识 = 取文本(参数, 'name', true).trim()
@@ -36,14 +70,41 @@ export function 调用技能工具(参数: Record<string, unknown>, ctx?: 工具
       content: `❌ 没有找到技能「${标识}」。可先调用 list_skills 查看现有技能，或用 create_skill 新建。`
     }
   }
+  // 停用中的技能不挂载；直接按名字载入等于绕过「停用」，这里必须拦住
+  const 状态 = 列出技能().find((项) => 项.file === 技能.file)
+  if (状态 && (!状态.installed || !状态.enabled)) {
+    return {
+      ok: false,
+      content: `⛔ 技能「${技能.name}」${状态.installed ? '已停用' : '尚未安装'}，不能载入。请先在「能力 → 功法」里启用它，或改用其它技能。`
+    }
+  }
 
   记录技能使用(技能.file)
   if (ctx?.本轮状态) {
     if (!ctx.本轮状态.载入技能.includes(技能.file)) ctx.本轮状态.载入技能.push(技能.file)
   }
+  const 附加: string[] = []
+  if (技能.scripts?.length) {
+    附加.push(
+      `配套脚本（只有高权限会话能用 run_skill_script 执行，脚本名：${技能.scripts.join('、')}）\n脚本目录：${技能脚本目录(技能.file)}`
+    )
+  }
+  if (技能.resources?.length) {
+    const 目录 = 技能资源目录(技能.file)
+    附加.push(
+      `参考资料（技能正文里提到的 references/assets 等文件，直接用 read_file 读这些路径）：\n${技能.resources
+        .slice(0, 40)
+        .map((项) => `- ${path.join(目录, ...项.split('/'))}`)
+        .join('\n')}`
+    )
+  }
+  const 依赖 = 技能.allowedTools?.length ? 依赖状态(技能.allowedTools, ctx) : ''
+  if (依赖) 附加.push(依赖)
   return {
     ok: true,
-    content: `✅ 已载入技能：${技能.name}\n用途：${技能.description || '无描述'}\n\n--- 技能正文 ---\n${技能.content}`
+    content: `✅ 已载入技能：${技能.name}\n用途：${技能.description || '无描述'}\n\n--- 技能正文 ---\n${技能.content}${
+      附加.length ? `\n\n--- 配套与依赖 ---\n${附加.join('\n\n')}` : ''
+    }`
   }
 }
 
@@ -92,7 +153,12 @@ export async function 创建技能工具(参数: Record<string, unknown>, ctx: �
 /** 运行技能配套脚本；需要高权限会话，并且每次执行前确认 */
 export async function 运行技能脚本工具(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
   if ((ctx.权限 ?? '标准') !== '高权限') {
-    return { ok: false, content: '⛔ 运行技能脚本需要「高权限」会话；脚本可以读写本机文件，不能在标准权限下执行' }
+    return {
+      ok: false,
+      content:
+        '⛔ 运行技能脚本需要「高权限」会话：请先把本次对话的权限切到「高权限」，并在设置 → 能力里打开「技能脚本」开关。' +
+        '脚本能以当前用户身份读写本机文件，因此默认双重关闭；如果只是想看脚本内容，可以直接用 read_file 读脚本目录。'
+    }
   }
   const 技能 = 取文本(参数, 'skill', true).trim()
   const 脚本 = 取文本(参数, 'script', true).trim()

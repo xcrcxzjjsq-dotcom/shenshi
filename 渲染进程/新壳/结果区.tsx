@@ -8,6 +8,8 @@ import type {
   文件预览结果
 } from '../../共享/类型'
 import { 桥 } from '../接口/桥接'
+import { 确认 } from '../组件/确认框'
+import { 内联预览, 预览纯文本 } from './预览内容'
 import { 错误文本 } from './反馈'
 
 interface 结果区属性 {
@@ -53,98 +55,6 @@ function 差异行(内容: string | null): string[] {
   return 内容.replace(/\r\n/g, '\n').split('\n').slice(0, 160)
 }
 
-function 预览文字(值: 文件预览结果 | null): string {
-  if (!值) return ''
-  if (值.类型 === '文本' || 值.类型 === 'Word') return 值.文本 || ''
-  return ''
-}
-
-function 预览纯文本(值: 文件预览结果 | null): string {
-  if (!值 || !值.成功) return ''
-  const 文字 = 预览文字(值)
-  if (文字) return 文字
-  if (值.类型 === '表格' && 值.表格) return 值.表格.map((行) => 行.join('\t')).join('\n')
-  if (值.类型 === '幻灯片' && 值.幻灯片) {
-    return 值.幻灯片.map((页) => `第 ${页.页码} 页\n${页.文本}`).join('\n\n')
-  }
-  return ''
-}
-
-function 内联预览({
-  数据,
-  on全屏,
-  on系统打开,
-  on办公打开,
-  on复制
-}: {
-  数据: 文件预览结果 | null
-  on全屏: () => void
-  on系统打开: () => void
-  on办公打开: () => void
-  on复制: () => void
-}) {
-  if (!数据) return <div className="x-结果空">选择一个产物或文件开始预览</div>
-  if (!数据.成功) {
-    return (
-      <div className="x-结果空">
-        <span>{数据.说明 || '这个文件暂时不能预览'}</span>
-        <button type="button" className="x-按钮 x-小钮" onClick={on系统打开}>系统打开</button>
-      </div>
-    )
-  }
-  return (
-    <div className="x-结果预览体">
-      <div className="x-结果预览头">
-        <div>
-          <strong>{数据.名称 || '产物预览'}</strong>
-          <span className="x-小字">{数据.类型}{数据.大小 ? ` · ${大小(数据.大小)}` : ''}</span>
-        </div>
-        <div className="x-结果预览钮">
-          {预览纯文本(数据) ? (
-            <button type="button" className="x-按钮 x-小钮" onClick={on复制}>复制内容</button>
-          ) : null}
-          <button type="button" className="x-按钮 x-小钮" onClick={on全屏}>全屏</button>
-          {['Word', '表格', '幻灯片'].includes(数据.类型) ? (
-            <button type="button" className="x-按钮 x-小钮" onClick={on办公打开}>办公窗口</button>
-          ) : null}
-          <button type="button" className="x-按钮 x-小钮" onClick={on系统打开}>系统打开</button>
-        </div>
-      </div>
-      {数据.类型 === '图片' && 数据.数据 ? <img className="x-结果预览图" src={数据.数据} alt={数据.名称 || '产物'} /> : null}
-      {数据.类型 === '视频' && 数据.数据 ? <video className="x-结果预览视频" src={数据.数据} controls preload="metadata" /> : null}
-      {数据.类型 === 'PDF' && 数据.数据 ? <iframe className="x-结果预览pdf" src={数据.数据} title={数据.名称 || 'PDF'} /> : null}
-      {数据.类型 === '文本' || 数据.类型 === 'Word' ? <pre className="x-结果预览文本">{预览文字(数据)}</pre> : null}
-      {数据.类型 === '表格' && 数据.表格 ? (
-        <div className="x-结果表格包">
-          <div className="x-小字">{数据.说明 || `工作表「${数据.工作表 || 'Sheet1'}」`}</div>
-          <div className="x-结果表格滚动">
-            <table className="x-结果表格">
-              <tbody>
-                {数据.表格.map((行, 行号) => (
-                  <tr key={行号}>
-                    {行.map((单元, 列号) => <td key={列号}>{单元}</td>)}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : null}
-      {数据.类型 === '幻灯片' && 数据.幻灯片 ? (
-        <div className="x-结果幻灯片包">
-          <div className="x-小字">{数据.说明 || '只提取页面文字，不还原版式'}</div>
-          {数据.幻灯片.map((页) => (
-            <section key={页.页码} className="x-结果幻灯片">
-              <div className="x-结果幻灯片题">第 {页.页码} 页</div>
-              <pre className="x-结果幻灯片文">{页.文本}</pre>
-            </section>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
 export function 结果区(属性: 结果区属性) {
   const [页签, 设页签] = useState<结果页签>('概览')
   const [文件, 设文件] = useState<任务工作区文件结果 | null>(null)
@@ -159,6 +69,7 @@ export function 结果区(属性: 结果区属性) {
   const [提示, 设提示] = useState('')
   const [回滚确认, 设回滚确认] = useState(false)
   const [回滚中, 设回滚中] = useState(false)
+  const [撤销中, 设撤销中] = useState('')
   const [操作中, 设操作中] = useState(false)
   const 请求号 = useRef(0)
   const 预览号 = useRef(0)
@@ -319,6 +230,26 @@ export function 结果区(属性: 结果区属性) {
       window.setTimeout(() => 设提示((旧) => (旧 === 消息 ? '' : 旧)), 1800)
     } catch {
       设提示('复制失败，请改用“系统打开”')
+    }
+  }
+
+  /** 逐文件撤销：只恢复这一个文件，其它改动保持原样 */
+  async function 撤销文件(相对路径: string) {
+    if (撤销中) return
+    const 成 = await 确认(`撤销「${相对路径}」本轮的改动？只恢复这一个文件，其它文件不受影响。`, {
+      确认文字: '撤销改动',
+      危险: true
+    })
+    if (!成) return
+    设撤销中(相对路径)
+    try {
+      const 值 = await 桥.任务.回滚工作区文件(属性.会话id, 相对路径)
+      设提示(值.message)
+      await 刷新全部()
+    } catch (错误) {
+      设提示(`撤销失败：${错误文本(错误)}`)
+    } finally {
+      设撤销中('')
     }
   }
 
@@ -643,7 +574,20 @@ export function 结果区(属性: 结果区属性) {
                   <details key={项.相对路径} className="x-结果变更加" data-类={项.类型}>
                     <summary>
                       <span className="x-变更标">{项.类型}</span>
-                      <span title={项.相对路径}>{项.相对路径}</span>
+                      <span className="x-变更路" title={项.相对路径}>{项.相对路径}</span>
+                      <button
+                        type="button"
+                        className="x-变更撤销"
+                        title={`只撤销 ${项.相对路径} 本轮的改动`}
+                        disabled={撤销中 === 项.相对路径}
+                        onClick={(事件) => {
+                          事件.preventDefault()
+                          事件.stopPropagation()
+                          void 撤销文件(项.相对路径)
+                        }}
+                      >
+                        {撤销中 === 项.相对路径 ? '撤销中…' : '撤销'}
+                      </button>
                     </summary>
                     {!项.二进制 ? (
                       <div className="x-结果差异">

@@ -158,6 +158,13 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
     ? Git.变更.filter((项) => 项.暂存 !== ' ' && 项.暂存 !== '?' && 项.暂存 !== '!').length
     : 0
   const 未暂存 = Git ? Git.变更.filter((项) => 项.暂存 === ' ' || 项.暂存 === '?') : []
+  /** AI 最近一批改动的文件路径：用于在 Git 变更列表里打 AI 标签 */
+  const AI路径 = useMemo(() => new Set((变更记录?.文件 || []).map((项) => 项.相对路径)), [变更记录])
+  /** Git 没列出的 AI 改动（例如工作区不是 Git 仓库）也并进同一列表 */
+  const 仅AI改动 = useMemo(
+    () => (变更记录?.文件 || []).filter((项) => !Git?.变更.some((条目) => 条目.相对路径 === 项.相对路径)),
+    [变更记录, Git]
+  )
 
   function 报错(错误值: unknown) {
     设错误(错误文本(错误值))
@@ -546,9 +553,9 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
           </p>
         </div>
         <div className="x-页头操作">
-          {概览加载 || 概览?.已选择 || 概览错误 ? (
+          {概览?.已选择 ? (
             <button type="button" className="x-资源次钮" onClick={() => void 选择目录()} disabled={概览加载 || Boolean(忙)}>
-              选择文件夹
+              切换文件夹
             </button>
           ) : null}
           <button type="button" className="x-资源次钮" onClick={() => void 刷新概览()} disabled={概览加载 || Boolean(忙)}>
@@ -798,36 +805,70 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
                     全部暂存
                   </button>
                   <span className="x-小字">{已暂存数} 个已暂存</span>
+                  {变更记录 ? (
+                    <button
+                      type="button"
+                      className="x-小按钮"
+                      data-危="是"
+                      title={`撤回最近一批 AI 改动（${变更记录.文件.length} 个文件，替换 ${变更记录.替换总数} 处）`}
+                      onClick={请求撤回最近变更}
+                      disabled={Boolean(忙) || 变更记录.状态 !== '可撤回'}
+                    >
+                      撤回 AI 改动
+                    </button>
+                  ) : null}
                 </div>
 
-                <div className="x-编码变更列 x-滚动" aria-label="Git 变更">
-                  {Git.变更.length ? (
-                    Git.变更.map((项) => (
-                      <div className="x-编码变更行" key={`${项.相对路径}:${项.暂存}:${项.工作区}`}>
-                        <div className="x-编码变更文">
-                          <span className="x-编码变更路" title={项.相对路径}>
-                            {项.相对路径}
-                          </span>
-                          <span className="x-编码药" data-态={状态类(项.状态)}>
-                            {项.状态}
-                          </span>
-                        </div>
-                        <div className="x-编码变更钮">
-                          {项.暂存 === ' ' || 项.暂存 === '?' ? (
-                            <button type="button" className="x-小按钮" onClick={() => void 暂存([项.相对路径])} disabled={Boolean(忙)}>
-                              暂存
+                <div className="x-编码变更列 x-滚动" aria-label="工作区变更">
+                  {Git.变更.length || 仅AI改动.length ? (
+                    <>
+                      {Git.变更.map((项) => (
+                        <div className="x-编码变更行" key={`${项.相对路径}:${项.暂存}:${项.工作区}`}>
+                          <div className="x-编码变更文">
+                            <span className="x-编码变更路" title={项.相对路径}>
+                              {项.相对路径}
+                            </span>
+                            <span className="x-编码药" data-态={状态类(项.状态)}>
+                              {项.状态}
+                            </span>
+                            {AI路径.has(项.相对路径) ? (
+                              <span className="x-编码药" data-态="AI" title="最近一次由 AI 修改">
+                                AI
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="x-编码变更钮">
+                            {项.暂存 === ' ' || 项.暂存 === '?' ? (
+                              <button type="button" className="x-小按钮" onClick={() => void 暂存([项.相对路径])} disabled={Boolean(忙)}>
+                                暂存
+                              </button>
+                            ) : (
+                              <button type="button" className="x-小按钮" onClick={() => void 取消暂存([项.相对路径])} disabled={Boolean(忙)}>
+                                取消
+                              </button>
+                            )}
+                            <button type="button" className="x-小按钮" onClick={() => void 查看差异(项)} disabled={Boolean(忙)}>
+                              差异
                             </button>
-                          ) : (
-                            <button type="button" className="x-小按钮" onClick={() => void 取消暂存([项.相对路径])} disabled={Boolean(忙)}>
-                              取消
-                            </button>
-                          )}
-                          <button type="button" className="x-小按钮" onClick={() => void 查看差异(项)} disabled={Boolean(忙)}>
-                            差异
-                          </button>
+                          </div>
                         </div>
-                      </div>
-                    ))
+                      ))}
+                      {仅AI改动.map((项) => (
+                        <div className="x-编码变更行" key={`ai:${项.相对路径}`}>
+                          <div className="x-编码变更文">
+                            <span className="x-编码变更路" title={项.相对路径}>
+                              {项.相对路径}
+                            </span>
+                            <span className="x-编码药" data-态="AI" title="最近一次由 AI 修改；Git 未列出该文件">
+                              AI
+                            </span>
+                          </div>
+                          <div className="x-编码变更钮">
+                            <span className="x-小字">{项.撤回状态 || '未提交'}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </>
                   ) : (
                     <div className="x-编码树空">工作区干净</div>
                   )}
@@ -856,7 +897,7 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
               <div className="x-编码树空">{概览?.已选择 ? '正在读取 Git…' : '选择工作区后读取 Git'}</div>
             ) : null}
 
-            {变更记录 ? (
+            {变更记录 && !Git ? (
               <div className="x-编码最近">
                 <div className="x-编码最近头">
                   <span>AI 批量改动 · {变更记录.文件.length} 个文件</span>

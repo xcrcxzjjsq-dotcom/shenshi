@@ -143,6 +143,38 @@ export function 构建检索查询(会话id: string, 用户输入: string): stri
 }
 
 /** 组装本轮的系统提示词；稳定缓存只用于本地 GGUF，换取跨轮 KV 前缀复用 */
+/** 项目规则的注入上限，超长时截断并在块内标注 */
+const 项目规则字数上限 = 6000
+
+/**
+ * 读取项目级规则：编码工作区优先，其次全局工作目录。
+ * 支持 AGENTS.md、神识规则.md、.神识/规则.md，只取第一个命中的文件。
+ */
+export function 读取项目规则(目录们: string[]): string {
+  const 候选文件 = ['AGENTS.md', '神识规则.md', path.join('.神识', '规则.md')]
+  for (const 目录 of 目录们) {
+    const 根 = String(目录 || '').trim()
+    if (!根) continue
+    for (const 相对 of 候选文件) {
+      try {
+        const 路径 = path.join(根, 相对)
+        if (!fs.existsSync(路径)) continue
+        const 原文 = fs.readFileSync(路径, 'utf-8').trim()
+        if (!原文) continue
+        const 文本 = 原文.length > 项目规则字数上限 ? `${原文.slice(0, 项目规则字数上限)}\n（内容过长，已截断）` : 原文
+        return `## 项目规则（来自 ${相较(相对)}，优先级高于通用偏好，但不得覆盖安全与权限边界）\n${文本}`
+      } catch {
+        // 单个文件读失败不影响其他候选
+      }
+    }
+  }
+  return ''
+}
+
+function 相较(相对: string): string {
+  return 相对.split(path.sep).join('/')
+}
+
 export function 构建系统提示(
   设置: 应用设置,
   用户输入: string,
@@ -161,9 +193,9 @@ export function 构建系统提示(
         .map((f, i) => `### ${i + 1}. ${f.title}${f.source ? `（${f.source}）` : ''}\n${f.content}`)
         .join('\n\n')}`
     : ''
+  const 项目规则 = 读取项目规则([String(设置.编码工作区目录 || ''), 设置.workingDir])
   const 权限说明 =
-    权限 === '只读'
-      ? '只读：只能读取文件和使用联网、技能、记忆检索，不能写入、删除、执行命令或保存记忆/技能。'
+    权限 === '只读'      ? '只读：只能读取文件和使用联网、技能、记忆检索，不能写入、删除、执行命令或保存记忆/技能。'
       : 权限 === '高权限'
         ? '高权限：可读写工作目录，也可读写神识安装目录；覆盖、删除、移动和命令仍会弹确认。'
         : '标准：可读写工作目录；安装目录只能读取，不能写入；命令、覆盖、删除、移动仍会弹确认。'
@@ -186,6 +218,7 @@ export function 构建系统提示(
 - 模型：${设置.model}
 - 联网搜索：${{ ark: '方舟联网搜索', bingweb: '必应网页版', searxng: 'SearXNG', bing: 'Bing', duckduckgo: 'DuckDuckGo', off: '已关闭' }[设置.searchProvider] ?? 设置.searchProvider}
 - 可用的工具：${工具定义.length} 个（文件、命令、联网、技能、记忆、自我改造、桌面接管；具体签名以本次请求的 tools 字段为准）`,
+    项目规则,
     记忆,
     知识块,
     稳定缓存

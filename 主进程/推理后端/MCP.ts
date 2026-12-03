@@ -226,14 +226,33 @@ class 进程客户端 {
       clientInfo: { name: 'xiaom', version: '1.0.0' }
     })
     this.通知('notifications/initialized')
-    const 结果 = (await this.发送('tools/list', {})) as { tools?: Array<{ name: string; description?: string; inputSchema?: Record<string, unknown> }> }
-    this.工具 = (结果?.tools || []).map((项) => ({
-      服务器: this.名称,
-      名称: 安全名(this.名称, 项.name),
-      原始名称: 项.name,
-      描述: 项.description || '',
-      参数结构: 项.inputSchema || { type: 'object', properties: {} }
-    }))
+    this.工具 = await this.读取工具清单((游标) => this.发送('tools/list', 游标 ? { cursor: 游标 } : {}))
+  }
+
+  /** tools/list 支持分页；只取第一页会让工具多的服务器丢工具 */
+  private async 读取工具清单(
+    拉取: (游标?: string) => Promise<unknown>
+  ): Promise<MCP工具条目[]> {
+    const 结果: MCP工具条目[] = []
+    let 游标 = ''
+    for (let 页 = 0; 页 < 10; 页 += 1) {
+      const 数据 = (await 拉取(游标 || undefined)) as {
+        tools?: Array<{ name: string; description?: string; inputSchema?: Record<string, unknown> }>
+        nextCursor?: string
+      } | undefined
+      for (const 项 of 数据?.tools || []) {
+        结果.push({
+          服务器: this.名称,
+          名称: 安全名(this.名称, 项.name),
+          原始名称: 项.name,
+          描述: 项.description || '',
+          参数结构: 项.inputSchema || { type: 'object', properties: {} }
+        })
+      }
+      游标 = String(数据?.nextCursor || '')
+      if (!游标) break
+    }
+    return 结果
   }
 
   async 调用(原始名称: string, 参数: Record<string, unknown>): Promise<unknown> {
@@ -291,6 +310,7 @@ class HTTP客户端 {
   }
 
  private async 请求(方法: string, 参数: Record<string, unknown>, 超时 = 20_000): Promise<unknown> {
+    const 编号 = this.序号++
     const 响应 = await fetch(this.地址, {
       method: 'POST',
       headers: {
@@ -300,37 +320,54 @@ class HTTP客户端 {
         ...(this.协议版本 ? { 'MCP-Protocol-Version': this.协议版本 } : {}),
         ...(this.会话id ? { 'Mcp-Session-Id': this.会话id } : {})
       },
-      body: JSON.stringify({ jsonrpc: '2.0', id: this.序号++, method: 方法, params: 参数 }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 编号, method: 方法, params: 参数 }),
       signal: AbortSignal.timeout(超时)
     })
     const 新会话 = String(响应.headers.get('mcp-session-id') || '').trim()
     if (新会话) this.会话id = 新会话
     const 类型 = String(响应.headers.get('content-type') || '')
+    if (类型.includes('text/event-stream')) return this.读取SSE响应(响应, 编号, this.名称)
     const 原文 = await 响应.text()
     if (!响应.ok) throw new Error(`${this.名称} 返回 HTTP ${响应.status}：${原文.slice(0, 160) || '无响应内容'}`)
-    if (类型.includes('text/event-stream')) {
-      const 数据 = 原文
-        .split(/\r?\n/)
-        .filter((项) => 项.startsWith('data:'))
-        .map((项) => 项.slice(5).trim())
-        .filter(Boolean)
-      if (数据.length === 0) throw new Error(`${this.名称} 的 SSE 响应没有 data 行`)
-      let 最后: { result?: unknown; error?: { message?: string } } | null = null
-      for (const 行 of 数据) {
-        try {
-          const 消息 = JSON.parse(行) as { result?: unknown; error?: { message?: string } }
-          if (消息.error) throw new Error(消息.error.message || `${this.名称} 返回错误`)
-          最后 = 消息
-        } catch (错误) {
-          if (错误 instanceof Error && 错误.message.includes(this.名称)) throw 错误
-        }
-      }
-      return 最后?.result
-    }
     if (!原文.trim()) return undefined
     const 消息 = JSON.parse(原文) as { result?: unknown; error?: { message?: string } }
     if (消息.error) throw new Error(消息.error.message || `${this.名称} 返回错误`)
     return 消息.result
+  }
+
+  /**
+   * Streamable HTTP 允许用 SSE 返回单次响应，且连接可能一直保持。
+   * 不能等整个流结束，要逐块读、拿到 id 匹配的响应就取消读取，否则每个请求都要卡到超时。
+   */
+  private async 读取SSE响应(响应: Response, 编号: number, 服务器名: string): Promise<unknown> {
+    if (!响应.body) {
+      if (!响应.ok) throw new Error(`${服务器名} 返回 HTTP ${响应.status}：无响应内容`)
+      return undefined
+    }
+    const 读 = 响应.body.getReader()
+    const 解码 = new TextDecoder()
+    let 缓冲 = ''
+    try {
+      for (;;) {
+        const { done, value } = await 读.read()
+        if (done) break
+        缓冲 += 解码.decode(value, { stream: true })
+        const 结果 = 取出SSE结果(缓冲, 编号, 服务器名, false)
+        if (结果.命中) return 结果.值
+        缓冲 = 结果.剩余
+      }
+      缓冲 += 解码.decode()
+      const 结果 = 取出SSE结果(缓冲, 编号, 服务器名, true)
+      if (结果.命中) return 结果.值
+      if (!响应.ok) throw new Error(`${服务器名} 返回 HTTP ${响应.status}：${缓冲.slice(0, 160)}`)
+      throw new Error(`${服务器名} 的 SSE 响应里没有匹配的 JSON-RPC 结果`)
+    } finally {
+      try {
+        await 读.cancel()
+      } catch {
+        // 取消失败不影响已拿到的结果
+      }
+    }
   }
 
   /** MCP 通知没有 id，也不等待 JSON-RPC 结果；HTTP 服务通常返回 202 空响应。 */
@@ -349,8 +386,16 @@ class HTTP客户端 {
     })
     const 新会话 = String(响应.headers.get('mcp-session-id') || '').trim()
     if (新会话) this.会话id = 新会话
-    const 原文 = await 响应.text()
-    if (!响应.ok) throw new Error(`${this.名称} 返回 HTTP ${响应.status}：${原文.slice(0, 160) || '无响应内容'}`)
+    if (!响应.ok) {
+      const 原文 = await 响应.text()
+      throw new Error(`${this.名称} 返回 HTTP ${响应.status}：${原文.slice(0, 160) || '无响应内容'}`)
+    }
+    // 通知不需要响应体；直接掐断，否则 SSE 长连接会把通知卡到超时
+    try {
+      await 响应.body?.cancel()
+    } catch {
+      // 已结束的流取消失败可以忽略
+    }
   }
 
   async 初始化(): Promise<void> {
@@ -361,14 +406,32 @@ class HTTP客户端 {
     })) as { protocolVersion?: string } | undefined
     if (结果?.protocolVersion && typeof 结果.protocolVersion === 'string') this.协议版本 = 结果.protocolVersion
     await this.通知('notifications/initialized', {})
-    const 列表 = (await this.请求('tools/list', {})) as { tools?: Array<{ name: string; description?: string; inputSchema?: Record<string, unknown> }> }
-    this.工具 = (列表?.tools || []).map((项) => ({
-      服务器: this.名称,
-      名称: 安全名(this.名称, 项.name),
-      原始名称: 项.name,
-      描述: 项.description || '',
-      参数结构: 项.inputSchema || { type: 'object', properties: {} }
-    }))
+    this.工具 = await this.读取工具清单((游标) => this.请求('tools/list', 游标 ? { cursor: 游标 } : {}))
+  }
+
+  private async 读取工具清单(
+    拉取: (游标?: string) => Promise<unknown>
+  ): Promise<MCP工具条目[]> {
+    const 结果: MCP工具条目[] = []
+    let 游标 = ''
+    for (let 页 = 0; 页 < 10; 页 += 1) {
+      const 数据 = (await 拉取(游标 || undefined)) as {
+        tools?: Array<{ name: string; description?: string; inputSchema?: Record<string, unknown> }>
+        nextCursor?: string
+      } | undefined
+      for (const 项 of 数据?.tools || []) {
+        结果.push({
+          服务器: this.名称,
+          名称: 安全名(this.名称, 项.name),
+          原始名称: 项.name,
+          描述: 项.description || '',
+          参数结构: 项.inputSchema || { type: 'object', properties: {} }
+        })
+      }
+      游标 = String(数据?.nextCursor || '')
+      if (!游标) break
+    }
+    return 结果
   }
 
   async 调用(原始名称: string, 参数: Record<string, unknown>): Promise<unknown> {
@@ -382,9 +445,54 @@ class HTTP客户端 {
 
 type 客户端 = 进程客户端 | HTTP客户端
 
+/** 从 SSE 缓冲里取出 id 匹配的 JSON-RPC 结果；未命中时返回剩余未处理的缓冲 */
+function 取出SSE结果(
+  缓冲: string,
+  编号: number,
+  服务器名: string,
+  最终: boolean
+): { 命中: boolean; 值?: unknown; 剩余: string } {
+  let 剩余 = 缓冲
+  for (;;) {
+    const 分隔 = 剩余.match(/\r?\n\r?\n/)
+    if (!分隔 || 分隔.index === undefined) break
+    const 事件 = 剩余.slice(0, 分隔.index)
+    剩余 = 剩余.slice(分隔.index + 分隔[0].length)
+    const 结果 = 解析SSE事件(事件, 编号, 服务器名)
+    if (结果.命中) return { 命中: true, 值: 结果.值, 剩余 }
+  }
+  if (最终 && 剩余.trim()) {
+    const 结果 = 解析SSE事件(剩余, 编号, 服务器名)
+    return { 命中: 结果.命中, 值: 结果.值, 剩余: '' }
+  }
+  return { 命中: false, 剩余 }
+}
+
+function 解析SSE事件(事件: string, 编号: number, 服务器名: string): { 命中: boolean; 值?: unknown } {
+  const 数据 = 事件
+    .split(/\r?\n/)
+    .filter((行) => 行.startsWith('data:'))
+    .map((行) => 行.slice(5).trim())
+    .filter(Boolean)
+    .join('\n')
+  if (!数据) return { 命中: false }
+  let 消息: { id?: unknown; result?: unknown; error?: { message?: string }; method?: string }
+  try {
+    消息 = JSON.parse(数据) as typeof 消息
+  } catch {
+    // 半截事件或服务器心跳，跳过继续读
+    return { 命中: false }
+  }
+  if (消息.method) return { 命中: false }
+  if (消息.error) throw new Error(消息.error.message || `${服务器名} 返回错误`)
+  if (消息.id === 编号) return { 命中: true, 值: 消息.result }
+  return { 命中: false }
+}
+
 let 客户端们: 客户端[] = []
 let 最近错误 = ''
 let 重载中: Promise<MCP状态> | null = null
+let 待重载 = false
 
 const MCP日志上限 = 200
 let 日志们: MCP连接日志项[] | null = null
@@ -478,7 +586,11 @@ function 解析配置(文本: string): MCP服务器条目[] {
 
 /** 按设置重载全部 MCP 连接；失败只记录，不抛出 */
 export async function 重载MCP(设置 = 读取设置()): Promise<MCP状态> {
-  if (重载中) return 重载中
+  if (重载中) {
+    // 重载期间又来了新配置（比如刚启用插件）：记下来，本轮结束后再按最新设置重跑一次
+    待重载 = true
+    return 重载中
+  }
   const 起点 = Date.now()
   重载中 = (async () => {
     await 关闭MCP()
@@ -517,12 +629,34 @@ export async function 重载MCP(设置 = 读取设置()): Promise<MCP状态> {
         await 项.关闭()
       }
     }
+    去重工具名()
     return 读取MCP状态()
   })()
   try {
     return await 重载中
   } finally {
     重载中 = null
+    if (待重载) {
+      待重载 = false
+      void 重载MCP(读取设置()).catch(() => undefined)
+    }
+  }
+}
+
+/** 不同服务器的同名工具会被安全名压成同一个函数名；这里统一加后缀，避免调用时永远命中第一个 */
+function 去重工具名(): void {
+  const 已用 = new Set<string>()
+  for (const 客 of 客户端们) {
+    for (const 工具 of 客.工具) {
+      let 名称 = 工具.名称
+      let 序 = 2
+      while (已用.has(名称.toLowerCase())) {
+        名称 = `${工具.名称.slice(0, 56)}_${序}`
+        序 += 1
+      }
+      已用.add(名称.toLowerCase())
+      工具.名称 = 名称
+    }
   }
 }
 

@@ -8,6 +8,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { 记忆条目, 提醒条目, 进化记录, 任务运行记录, 任务统计 } from '../../共享/类型'
 import { 错误文本 } from './反馈'
+import { 确认 } from '../组件/确认框'
+import { 反馈提示 } from '../组件/提示框'
+import type { 智能体调用树节点 } from '../../共享/智能体'
 import { 加载失败, 载入占位 } from './状态块'
 
 type 页签 = '记忆' | '进化' | '待办'
@@ -69,7 +72,8 @@ function 记忆页(属性: { on变更: () => void }) {
   const [内容, 设内容] = useState('')
   const [分类, 设分类] = useState('事实')
   const [标签, 设标签] = useState('')
-  const [提示, 设提示] = useState('')
+  // 反馈统一走全局提示条
+  const 设提示 = (文本: string) => 反馈提示(文本)
   const [忙, 设忙] = useState(false)
   const [载入, 设载入] = useState(true)
   const [载入错误, 设载入错误] = useState('')
@@ -118,7 +122,7 @@ function 记忆页(属性: { on变更: () => void }) {
   }
 
   const 删除 = async (条目: 记忆条目) => {
-    if (!window.confirm(`删除这条记忆？\n\n${条目.content.slice(0, 120)}`)) return
+    if (!(await 确认('删除这条记忆？', { 说明: 条目.content.slice(0, 120), 危险: true, 确认文字: '删除' }))) return
     设忙(true)
     try {
       await window.小M.记忆.删除(条目.id)
@@ -176,7 +180,6 @@ function 记忆页(属性: { on变更: () => void }) {
             记住
           </button>
         </div>
-        {提示 ? <div className="x-成长提示" data-态={/失败|错误|不可用|无法|不能/.test(提示) ? '错' : '成'} role="status">{提示}</div> : null}
       </div>
 
       {载入 && !载入错误 ? <载入占位 标题="正在读取记忆…" 说明="长期事实、偏好与约定会在这里汇总。" 紧凑 /> : null}
@@ -223,7 +226,8 @@ function 进化页() {
   const [记录们, 设记录们] = useState<进化记录[]>([])
   const [心跳, 设心跳] = useState<{ 最后心跳: number; 次数: number; 失败案例: number; 进化版本: number } | null>(null)
   const [后台, 设后台] = useState<{ 支持: boolean; 已安装: boolean; 任务名: string; 说明: string } | null>(null)
-  const [提示, 设提示] = useState('')
+  // 反馈统一走全局提示条
+  const 设提示 = (文本: string) => 反馈提示(文本)
   const [进度, 设进度] = useState('')
   const [展开, 设展开] = useState(0)
   const [忙, 设忙] = useState('')
@@ -316,7 +320,6 @@ function 进化页() {
       </div>
 
       {进度 ? <div className="x-成长提示" role="status">{进度}</div> : null}
-      {提示 ? <div className="x-成长提示" data-态={/失败|错误|不可用|无法|不能/.test(提示) ? '错' : '成'} role="status">{提示}</div> : null}
 
       {载入 && !载入错误 ? <载入占位 标题="正在读取进化状态…" 说明="复盘记录、心跳与运行状态会一起回来。" 紧凑 /> : null}
       {!载入 && 载入错误 ? (
@@ -389,7 +392,8 @@ function 待办页(属性: { on变更: () => void }) {
   const [标题, 设标题] = useState('')
   const [备注, 设备注] = useState('')
   const [到期, 设到期] = useState(默认到期())
-  const [提示, 设提示] = useState('')
+  // 反馈统一走全局提示条
+  const 设提示 = (文本: string) => 反馈提示(文本)
   const [忙, 设忙] = useState(false)
   const [载入, 设载入] = useState(true)
   const [载入错误, 设载入错误] = useState('')
@@ -452,7 +456,7 @@ function 待办页(属性: { on变更: () => void }) {
   }
 
   const 删除 = async (条目: 提醒条目) => {
-    if (!window.confirm(`删除待办「${条目.title}」？`)) return
+    if (!(await 确认(`删除待办「${条目.title}」？`, { 危险: true, 确认文字: '删除' }))) return
     设忙(true)
     try {
       await window.小M.提醒.删除(条目.id)
@@ -493,7 +497,6 @@ function 待办页(属性: { on变更: () => void }) {
           </button>
         </div>
         <input className="x-输入小" placeholder="备注（可选）" value={备注} onChange={(事件) => 设备注(事件.target.value)} />
-        {提示 ? <div className="x-成长提示" data-态={/失败|错误|不可用|无法|不能/.test(提示) ? '错' : '成'} role="status">{提示}</div> : null}
       </div>
 
       {载入 && !载入错误 ? <载入占位 标题="正在读取待办…" 说明="复盘生成的待办和手动添加的提醒会一起回来。" 紧凑 /> : null}
@@ -545,12 +548,14 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
   const [任务们, 设任务们] = useState<任务运行记录[]>([])
   const [统计, 设统计] = useState<任务统计 | null>(null)
   const [详情, 设详情] = useState<任务运行记录 | null>(null)
-  const [提示, 设提示] = useState('')
+  // 反馈统一走全局提示条
+  const 设提示 = (文本: string) => 反馈提示(文本)
   const [忙, 设忙] = useState('')
   const [筛选, 设筛选] = useState<'全部' | '成功' | '失败' | '运行中'>('全部')
   const [载入, 设载入] = useState(true)
   const [载入错误, 设载入错误] = useState('')
   const [刷新中, 设刷新中] = useState(false)
+  const [树, 设树] = useState<Record<string, 智能体调用树节点 | '载入' | '错误'>>({})
   const 刷新锁 = useRef(false)
 
   const 刷新 = async (通知 = true, 显示载入 = false) => {
@@ -618,6 +623,48 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
 
   const 显示 = 筛选 === '全部' ? 任务们 : 任务们.filter((项) => 状态文案(项.status) === 筛选)
 
+  const 切换调用树 = async (任务: 任务运行记录) => {
+    const 现有 = 树[任务.id]
+    if (现有 && 现有 !== '错误') {
+      设树((旧) => {
+        const 新 = { ...旧 }
+        delete 新[任务.id]
+        return 新
+      })
+      return
+    }
+    设树((旧) => ({ ...旧, [任务.id]: '载入' }))
+    try {
+      const 根 = await window.小M.任务.调用树(任务.id)
+      设树((旧) => ({ ...旧, [任务.id]: 根 }))
+    } catch (错误) {
+      设树((旧) => ({ ...旧, [任务.id]: '错误' }))
+      设提示(`读取调用树失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 删除任务 = async (任务: 任务运行记录) => {
+    if (忙) return
+    const 确定 = await 确认(`删除任务记录「${取任务标题(任务)}」？`, {
+      说明: '只删除本机运行记录、步骤与调用树，不影响会话和已产出的文件。',
+      危险: true,
+      确认文字: '删除'
+    })
+    if (!确定) return
+    设忙('删除')
+    try {
+      await window.小M.任务.删除(任务.id)
+      if (详情?.id === 任务.id) 设详情(null)
+      设提示('任务记录已删除')
+      await 刷新()
+      属性.on变更?.()
+    } catch (错误) {
+      设提示(`删除任务失败：${错误文本(错误)}`)
+    } finally {
+      设忙('')
+    }
+  }
+
   return (
     <div className="x-成长页">
       <div className="x-成长工具条">
@@ -635,7 +682,6 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
         <span className="x-小字">{刷新中 ? '正在刷新…' : 载入 ? '正在读取…' : `最近 ${任务们.length} 条`}</span>
       </div>
 
-      {提示 ? <div className="x-成长提示" data-态={/失败|错误|不可用|无法|不能/.test(提示) ? '错' : '成'} role="status">{提示}</div> : null}
 
       {载入 && !载入错误 && !统计 ? <载入占位 标题="正在读取任务记录…" 说明="运行结果、步骤与统计会一起回来。" 紧凑 /> : null}
       {!载入 && 载入错误 ? (
@@ -779,14 +825,31 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
                       <div className="x-成长空行">该任务还没有检查点，续跑和恢复暂不可用。</div>
                     )}
                   </div>
+                  <div className="x-成长分区">
+                    <div className="x-成长分区题">
+                      调用树 · {树[任务.id] && 树[任务.id] !== '载入' && 树[任务.id] !== '错误' ? '已展开' : '未展开'}
+                      <button type="button" className="x-按钮 x-小钮" onClick={() => void 切换调用树(任务)}>
+                        {树[任务.id] === '载入' ? '读取中…' : 树[任务.id] && 树[任务.id] !== '错误' ? '收起' : '展开'}
+                      </button>
+                    </div>
+                    {树[任务.id] === '载入' ? (
+                      <div className="x-成长空行">正在读取调用树…</div>
+                    ) : 树[任务.id] === '错误' ? (
+                      <div className="x-成长空行">调用树读取失败，可再点一次重试。</div>
+                    ) : 树[任务.id] ? (
+                      <调用树支 节点={树[任务.id] as 智能体调用树节点} 深度={0} />
+                    ) : (
+                      <div className="x-成长空行">展开后查看本轮的 run / step / tool 层级与状态。</div>
+                    )}
+                  </div>
                   <div className="x-成长脚">
                     {任务.status === '失败' ? (
                       <button
                         type="button"
                         className="x-按钮 x-小钮"
                         disabled={Boolean(忙)}
-                        onClick={() => {
-                          if (!window.confirm('重新发送该任务所在会话的最后一条消息？')) return
+                        onClick={async () => {
+                          if (!(await 确认('重新发送该任务所在会话的最后一条消息？', { 确认文字: '重新发送' }))) return
                           void 动作('重试', () => window.小M.任务.重试(任务.id))
                         }}
                       >
@@ -804,6 +867,9 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
                       </button>
                     ) : null}
                     <span className="x-小字">会话：{任务.conversationTitle || 任务.conversationId}</span>
+                    <button type="button" className="x-按钮 x-小钮" disabled={Boolean(忙)} onClick={() => void 删除任务(任务)}>
+                      {忙 === '删除' ? '删除中…' : '删除记录'}
+                    </button>
                   </div>
                 </div>
               ) : null}
@@ -811,6 +877,22 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
           )
         })}
       </div>
+    </div>
+  )
+}
+
+/** 调用树：run → step → tool，按层级缩进展示状态 */
+function 调用树支({ 节点, 深度 }: { 节点: 智能体调用树节点; 深度: number }) {
+  return (
+    <div>
+      <div className="x-成长事件行" style={{ paddingLeft: 深度 * 14 }}>
+        <span className="x-成长事件序">{节点.kind}</span>
+        <span className="x-成长事件型">{节点.label}</span>
+        <span className="x-小字">{节点.status}</span>
+      </div>
+      {节点.children?.length
+        ? 节点.children.map((子) => <调用树支 key={子.id} 节点={子} 深度={深度 + 1} />)
+        : null}
     </div>
   )
 }

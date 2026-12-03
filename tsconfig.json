@@ -13,7 +13,7 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "useDefineForClassFields": true,
-    "types": ["vite/client"]
+    "types": ["vite/client", "node"]
   },
   "include": ["渲染进程/**/*.ts", "渲染进程/**/*.tsx", "共享/**/*.ts"],
   "exclude": ["node_modules", "dist-main", "dist-renderer"]

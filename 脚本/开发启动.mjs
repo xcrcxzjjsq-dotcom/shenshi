@@ -17,7 +17,7 @@ const 地址 = 服务.resolvedUrls?.local?.[0] ?? 'http://127.0.0.1:5273/'
 console.log(`[小M] 渲染进程开发服务已启动：${地址}`)
 
 const electronPath = require('electron')
-const 子进程 = spawn(electronPath, ['.'], {
+const 子进程 = spawn(electronPath, ['.', '--remote-debugging-port=9223'], {
   cwd: 项目根,
   stdio: 'inherit',
   env: {

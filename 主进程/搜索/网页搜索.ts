@@ -263,16 +263,33 @@ async function 方舟搜索(设置: 应用设置, 查询: string, 数量: number
   throw new Error('方舟联网搜索没有返回结果')
 }
 
-/** 统一搜索入口 */
-export async function 搜索网页(设置: 应用设置, 查询: string, 数量?: number): Promise<搜索结果[]> {
-  const 词 = 查询.trim()
-  if (!词) throw new Error('搜索关键词不能为空')
-  const 默认条数 = Number.isFinite(设置.searchMaxResults) ? 设置.searchMaxResults : 6
-  const 条数 = Math.min(10, Math.max(1, Math.floor(数量 ?? 默认条数)))
+/** 最近 10 分钟的搜索结果，键里带上端点和语言；换实例或语言后不会拿到旧结果 */
+const 结果缓存 = new Map<string, { 时间: number; 结果: 搜索结果[] }>()
+const 缓存时长 = 10 * 60 * 1000
+const 缓存上限 = 200
 
-  switch (设置.searchProvider) {
-    case 'off':
-      throw new Error('联网搜索已在设置中关闭')
+/** 清掉过期项；条目超过上限时按时间从旧到新裁掉，避免长会话里只增不减 */
+function 清理结果缓存(): void {
+  const 现在 = Date.now()
+  for (const [键, 项] of 结果缓存) {
+    if (现在 - 项.时间 >= 缓存时长) 结果缓存.delete(键)
+  }
+  if (结果缓存.size <= 缓存上限) return
+  const 按时间 = [...结果缓存.entries()].sort((甲, 乙) => 甲[1].时间 - 乙[1].时间)
+  for (const [键] of 按时间.slice(0, 结果缓存.size - 缓存上限)) 结果缓存.delete(键)
+}
+
+/** 首选失败后按顺序回退；免 Key 的源放前面，保证断网/额度不足时还能搜到东西 */
+function 回退链(首选: string): string[] {
+  const 链 = [首选]
+  for (const 备 of ['bingweb', 'duckduckgo']) {
+    if (备 !== 首选) 链.push(备)
+  }
+  return 链
+}
+
+async function 按提供方搜索(设置: 应用设置, 提供方: string, 词: string, 条数: number): Promise<搜索结果[]> {
+  switch (提供方) {
     case 'ark':
       return 方舟搜索(设置, 词, 条数)
     case 'bingweb':
@@ -282,9 +299,46 @@ export async function 搜索网页(设置: 应用设置, 查询: string, 数量?
     case 'searxng':
       return searxng搜索(设置, 词, 条数)
     case 'duckduckgo':
+      return duckduckgo搜索(设置, 词, 条数)
     default:
       return duckduckgo搜索(设置, 词, 条数)
   }
+}
+
+/** 统一搜索入口 */
+export async function 搜索网页(设置: 应用设置, 查询: string, 数量?: number): Promise<搜索结果[]> {
+  const 词 = 查询.trim()
+  if (!词) throw new Error('搜索关键词不能为空')
+  if (设置.searchProvider === 'off') throw new Error('联网搜索已在设置中关闭')
+  const 默认条数 = Number.isFinite(设置.searchMaxResults) ? 设置.searchMaxResults : 6
+  const 条数 = Math.min(10, Math.max(1, Math.floor(数量 ?? 默认条数)))
+
+  const 缓存键 = [
+    设置.searchProvider,
+    设置.searchEndpoint.trim(),
+    搜索语言(设置),
+    设置.searchSafe ? '安全' : '全量',
+    词,
+    条数
+  ].join('|')
+  const 命中 = 结果缓存.get(缓存键)
+  if (命中 && Date.now() - 命中.时间 < 缓存时长) return 命中.结果
+  清理结果缓存()
+
+  let 最后错误: unknown = null
+  for (const 提供方 of 回退链(设置.searchProvider)) {
+    try {
+      const 结果 = await 按提供方搜索(设置, 提供方, 词, 条数)
+      if (结果.length > 0) {
+        结果缓存.set(缓存键, { 时间: Date.now(), 结果 })
+        return 结果
+      }
+      最后错误 = new Error(`${提供方} 没有返回结果`)
+    } catch (错误) {
+      最后错误 = 错误
+    }
+  }
+  throw 最后错误 instanceof Error ? 最后错误 : new Error('搜索失败：所有提供方都没有返回结果')
 }
 
 /** 把搜索结果整理成给模型看的文本 */

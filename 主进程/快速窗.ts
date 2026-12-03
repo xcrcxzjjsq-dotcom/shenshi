@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { app, BrowserWindow, ipcMain, screen } from 'electron'
-import { 广播, 频道 } from './事件总线'
+import { 广播, 频道, 获取主窗口 } from './事件总线'
 
 let 窗口: BrowserWindow | null = null
 
@@ -52,7 +52,16 @@ export function 隐藏快速窗(): void {
 export function 注册快速窗Ipc(): void {
   ipcMain.handle('快速窗:提交', (_事件, 文本: unknown) => {
     const 内容 = String(文本 ?? '').trim()
-    if (内容) 广播(频道.快速提问, 内容)
+    if (内容) {
+      // 先把主窗口带到前台；否则提交成功但用户看不到输入/发送结果。
+      const 主 = 获取主窗口()
+      if (主 && !主.isDestroyed()) {
+        if (主.isMinimized()) 主.restore()
+        主.show()
+        主.focus()
+      }
+      广播(频道.快速提问, 内容)
+    }
     隐藏快速窗()
     return { ok: true }
   })
