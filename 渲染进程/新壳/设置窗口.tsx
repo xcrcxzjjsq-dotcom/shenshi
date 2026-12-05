@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { 桥 } from '../接口/桥接'
 import { 卡, 行, 开关钮, 选择框, 分段, 读设置缓存, 写设置缓存, 读设置路径, 逐项默认上下文, 数字设置, 文本设置, 密钥设置, 写路径补丁 } from './设置/零件'
+import { 设置图标, type 设置图标名 } from './设置/图标'
 import { 本地工具卡, 自改造卡 } from './设置/服务卡'
 import { 错误文本 } from './反馈'
 import { 忽略全局键 } from './按键范围'
@@ -50,6 +51,20 @@ import { 安全页, 运行环境页 } from './设置窗口-安全环境'
 import { 设置页, 解析设置页, 导航项们, 组顺序, 应用字号, 当前字号, 实际主题, 页面默认键, 行默认键, 取路径值 } from './设置窗口-共享'
 export { 设置索引 } from './设置窗口-安全环境'
 
+/** 左侧导航图标：与页面语义一一对应，取不到名字时退回圆点 */
+const 导航图标: Record<string, 设置图标名> = {
+  通用: '通用',
+  外观: '外观',
+  快捷键: '快捷键',
+  对话流: '对话',
+  智能体: '智能体',
+  记忆与进化: '记忆',
+  模型: '模型',
+  安全: '安全',
+  运行环境: '运行环境',
+  数据: '数据'
+}
+
 export function 设置窗口(属性: {
   初始页?: string
   初始模型id?: string
@@ -75,6 +90,7 @@ export function 设置窗口(属性: {
   const [定位模型id, 设定位模型id] = useState(String(属性.初始模型id || ''))
   const [系统深色, 设系统深色] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
   const [提示, 设提示] = useState<{ 类型: '成功' | '错误'; 文本: string } | null>(null)
+  const [搜索, 设搜索] = useState('')
 
   const 刷新设置 = async () => {
     if (!设置值) 设设置读取中(true)
@@ -162,6 +178,8 @@ export function 设置窗口(属性: {
       // 设置在确认框之上时（例如删除确认），Esc 与 Tab 归确认框，不能把设置窗一起关掉
       if (忽略全局键(事件)) return
       if (事件.key === 'Escape') {
+        // 二级设置弹窗打开时，Esc 只关弹窗，不把整个设置窗一起关掉
+        if (document.querySelector('.x-设弹遮罩')) return
         事件.preventDefault()
         事件.stopPropagation()
         关闭()
@@ -364,77 +382,119 @@ export function 设置窗口(属性: {
     >
       <section className="x-设置抽屉" data-页={页} role="dialog" aria-modal="true" aria-label="设置" ref={抽屉引用}>
         <div className="x-设置窗">
-          <header className="x-设置窗头">
-            <div className="x-设置窗牌">
-              <span className="x-设置窗标">神识</span>
-              <span className="x-设置窗题">设置</span>
-            </div>
-            <div className="x-设置窗钮组">
-              <button
-                type="button"
-                className="x-设置恢复"
-                disabled={!默认设置值 || !(页面默认键[页] || []).length}
-                title="只恢复当前页的配置，其他页保持不变"
-                onClick={() => void 恢复本页()}
-              >
-                恢复本页
+          <div className="x-设置窗体">
+            <aside className="x-设置侧">
+              <button type="button" className="x-侧返回" onClick={() => 属性.on关闭?.()}>
+                <span className="x-侧返回箭" aria-hidden="true">←</span>
+                <span>返回应用</span>
               </button>
-              <button type="button" className="x-窗口钮" aria-label="关闭设置" onClick={() => 属性.on关闭?.()}>✕</button>
-            </div>
-          </header>
+              <label className="x-侧搜索">
+                <span className="x-侧搜索图标" aria-hidden="true"><设置图标 名="选择" 尺寸={14} /></span>
+                <input
+                  type="search"
+                  value={搜索}
+                  placeholder="搜索设置…"
+                  aria-label="搜索设置"
+                  onChange={(事件) => 设搜索(事件.target.value)}
+                />
+                {搜索 ? (
+                  <button type="button" className="x-侧搜索清" aria-label="清空搜索" onClick={() => 设搜索('')}>✕</button>
+                ) : null}
+              </label>
+              <div className="x-设置侧滚">
+                {组顺序.map((组) => {
+                  const 词 = 搜索.trim().toLowerCase()
+                  const 项们 = 导航项们
+                    .filter((项) => 项.组 === 组)
+                    .filter((项) => {
+                      if (!词) return true
+                      const 池 = [项.id, 项.显示名 || '', 项.说明 || '', ...((项.关键词 as string[] | undefined) || [])].join(' ').toLowerCase()
+                      return 池.includes(词)
+                    })
+                  if (!项们.length) return null
+                  return (
+                    <div key={组} className="x-设置组">
+                      <span className="x-设置组名">{组}</span>
+                      {项们.map((项) => (
+                        <button
+                          key={项.id}
+                          type="button"
+                          className="x-设置导航项"
+                          data-选={页 === 项.id ? '是' : '否'}
+                          onClick={() => 跳页(项.id)}
+                        >
+                          <span className="x-设置导航点" aria-hidden="true">
+                            <设置图标 名={导航图标[项.id] || '点'} />
+                          </span>
+                          <b className="x-设置导航名">{项.显示名 || 项.id}</b>
+                        </button>
+                      ))}
+                    </div>
+                  )
+                })}
+                {搜索.trim() && !导航项们.some((项) => {
+                  const 词 = 搜索.trim().toLowerCase()
+                  return [项.id, 项.显示名 || '', 项.说明 || '', ...((项.关键词 as string[] | undefined) || [])].join(' ').toLowerCase().includes(词)
+                }) ? (
+                  <p className="x-侧空">没有匹配「{搜索.trim()}」的设置</p>
+                ) : null}
+              </div>
+            </aside>
 
-      <div className="x-设置窗体">
-        <aside className="x-设置侧">
-          {组顺序.map((组) => (
-            <div key={组} className="x-设置组">
-              <span className="x-设置组名">{组}</span>
-              {导航项们.filter((项) => 项.组 === 组).map((项) => (
-                <button
-                  key={项.id}
-                  type="button"
-                  className="x-设置导航项"
-                  data-选={页 === 项.id ? '是' : '否'}
-                  onClick={() => 跳页(项.id)}
-                >
-                  <span className="x-设置导航点" />
-                  <span className="x-设置导航文案">
-                    <b>{项.显示名 || 项.id}</b>
-                    <small>{项.说明}</small>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ))}
-        </aside>
-
-        <main className="x-设置主">
-          <div className="x-设置工具栏">
-            <div className="x-设置位置">
-              <b>{导航项们.find((项) => 项.id === 页)?.显示名 || 页}</b>
-              <span>{导航项们.find((项) => 项.id === 页)?.说明 || ''}</span>
-            </div>
+            <main className="x-设置主">
+              <div className="x-设置工具栏">
+                <div className="x-设置位置">
+                  <b>{导航项们.find((项) => 项.id === 页)?.显示名 || 页}</b>
+                  <span>{导航项们.find((项) => 项.id === 页)?.说明 || ''}</span>
+                </div>
+                <div className="x-设置工具钮组">
+                  <button
+                    type="button"
+                    className="x-设置圆钮"
+                    title="重新读取本机设置"
+                    aria-label="重新读取本机设置"
+                    onClick={() => {
+                      void 刷新设置()
+                      void 刷新权限()
+                    }}
+                  >
+                    ⟳
+                  </button>
+                  <button
+                    type="button"
+                    className="x-设置恢复"
+                    disabled={!默认设置值 || !(页面默认键[页] || []).length}
+                    title="只恢复当前页的配置，其他页保持不变"
+                    onClick={() => void 恢复本页()}
+                  >
+                    恢复本页
+                  </button>
+                  <button type="button" className="x-窗口钮" aria-label="关闭设置" onClick={() => 属性.on关闭?.()}>✕</button>
+                </div>
+              </div>
+              <div className="x-设置主滚动">
+                <div className="x-设置页身">
+                  <逐项默认上下文.Provider
+                    value={{
+                      页,
+                      默认: 默认设置值,
+                      当前: 设置值,
+                      找路径: (标题) => 行默认键[页]?.[标题],
+                      恢复: 恢复单项
+                    }}
+                  >
+                    {渲染页()}
+                  </逐项默认上下文.Provider>
+                </div>
+              </div>
+            </main>
           </div>
-          <div className="x-设置主滚动">
-            <逐项默认上下文.Provider
-              value={{
-                页,
-                默认: 默认设置值,
-                当前: 设置值,
-                找路径: (标题) => 行默认键[页]?.[标题],
-                恢复: 恢复单项
-              }}
-            >
-              {渲染页()}
-            </逐项默认上下文.Provider>
-          </div>
-        </main>
-      </div>
 
-      {提示 ? (
-        <div className="x-设置提示条" data-类型={提示.类型}>
-          {提示.文本}
-        </div>
-      ) : null}
+          {提示 ? (
+            <div className="x-设置提示条" data-类型={提示.类型}>
+              {提示.文本}
+            </div>
+          ) : null}
         </div>
       </section>
     </div>

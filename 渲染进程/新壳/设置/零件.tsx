@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, Fragment, isValidElement, useContext, useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import type { 应用设置 } from '../../../共享/类型'
+import { 设置图标, type 设置图标名 } from './图标'
 
 /** 设置抽屉共用的卡片、行、开关与选择控件；卡片始终展开，不再提供折叠。 */
 
@@ -40,8 +41,8 @@ export function 写设置缓存(键: string, 值: string): void {
   }
 }
 
-function 读折叠(键: string): boolean {
-  return 读设置缓存(键, '开') !== '关'
+function 读折叠(键: string, 默认: string = '开'): boolean {
+  return 读设置缓存(键, 默认) !== '关'
 }
 
 export function 开关钮(属性: { 开: boolean; 改: (值: boolean) => void; 禁用?: boolean }) {
@@ -58,24 +59,57 @@ export function 开关钮(属性: { 开: boolean; 改: (值: boolean) => void; �
   )
 }
 
-export function 行(属性: { 标题: string; 说明?: string; 控件: ReactNode }) {
+/** 从控件里找到第一个真正的元素，跳过 Fragment 与字符串 */
+function 首元素(节: ReactNode): ReactElement | null {
+  if (Array.isArray(节)) {
+    for (const 项 of 节) {
+      const 找 = 首元素(项)
+      if (找) return 找
+    }
+    return null
+  }
+  if (!isValidElement(节)) return null
+  if (节.type === Fragment) {
+    return 首元素((节.props as { children?: ReactNode }).children)
+  }
+  return 节
+}
+
+/** 按右侧控件的类型自动挑图标，页面里不必逐行声明 */
+function 猜图标(控件: ReactNode): 设置图标名 {
+  const 元素 = 首元素(控件)
+  if (!元素) return '点'
+  const 类型 = 元素.type
+  if (类型 === 开关钮) return '开关'
+  if (类型 === 选择框) return '选择'
+  if (类型 === 分段) return '分段'
+  if (类型 === 数字设置) return '数字'
+  if (类型 === 文本设置) return '文本'
+  if (类型 === 密钥设置) return '密钥'
+  return '点'
+}
+
+export function 行(属性: { 标题: string; 说明?: string; 控件: ReactNode; 图标?: 设置图标名 }) {
   const 环境 = useContext(逐项默认上下文)
   const 路径 = 环境 ? 环境.找路径(属性.标题) : undefined
   const 路径们 = 路径 ? (Array.isArray(路径) ? 路径 : [路径]) : []
   const 可恢复 =
     环境 && 环境.默认 && 环境.当前 && 路径们.some((项) => 读设置路径(环境.默认, 项) !== 读设置路径(环境.当前, 项))
   return (
-    <div className="x-设置行">
-      <div className="x-设置行文案">
-        <span className="x-设置行标题">{属性.标题}</span>
-        {属性.说明 ? <span className="x-设置行说明">{属性.说明}</span> : null}
+    <div className="x-行">
+      <span className="x-行图标" aria-hidden="true">
+        <设置图标 名={属性.图标 || 猜图标(属性.控件)} />
+      </span>
+      <div className="x-行文案">
+        <span className="x-行标题">{属性.标题}</span>
+        {属性.说明 ? <span className="x-行说明">{属性.说明}</span> : null}
       </div>
-      <div className="x-设置行控件">
+      <div className="x-行控件">
         {属性.控件}
         {可恢复 ? (
           <button
             type="button"
-            className="x-设置行恢复"
+            className="x-行恢复"
             title="把这一项恢复为默认"
             aria-label={`恢复「${属性.标题}」为默认`}
             onClick={() => 环境?.恢复(路径!)}
@@ -88,49 +122,47 @@ export function 行(属性: { 标题: string; 说明?: string; 控件: ReactNode
   )
 }
 
+/** 右侧「设置 ›」，用于把多字段组合收进弹窗 */
+export function 设置入口(属性: { 文案?: string; 开: () => void; 摘要?: string }) {
+  return (
+    <button type="button" className="x-行设置钮" onClick={属性.开} title={属性.摘要 || '打开设置'}>
+      <span>{属性.摘要 || 属性.文案 || '设置'}</span>
+      <span className="x-行设置角" aria-hidden="true">›</span>
+    </button>
+  )
+}
+
 export function 卡(属性: {
   标题: string
   说明?: string
   右?: ReactNode
   children?: ReactNode
-  /** 可折叠：卡头变成抽屉开关，默认收起，避免长页一次铺满 */
+  /** 可折叠：组标题右侧出现收起箭头，默认展开 */
   可折叠?: boolean
   /** 折叠卡首次打开时的默认状态；之后记住用户上次选择 */
   默认可?: boolean
 }) {
-  const [开, 设开] = useState(() => 读设置缓存(`x-设置卡-${属性.标题}`, 属性.默认可 === false ? '关' : '开') !== '关')
+  const [开, 设开] = useState(() => 读折叠(`x-设置卡-${属性.标题}`, 属性.默认可 === false ? '关' : '开'))
   const 切 = () => {
     const 新 = !开
     设开(新)
     写设置缓存(`x-设置卡-${属性.标题}`, 新 ? '开' : '关')
   }
-  if (属性.可折叠) {
-    return (
-      <section className="x-设置卡" data-折叠={开 ? '开' : '关'}>
-        <div className="x-设置卡头">
-          <button type="button" className="x-设置折叠钮" aria-expanded={开} onClick={切}>
-            <span className="x-设置折叠文">
-              <span className="x-设置卡题">{属性.标题}</span>
-              {属性.说明 ? <span className="x-设置卡说">{属性.说明}</span> : null}
-            </span>
-            <span className="x-设置折叠角" aria-hidden="true">›</span>
-          </button>
-          {属性.右 ? <div className="x-设置卡右">{属性.右}</div> : null}
-        </div>
-        {开 ? <div className="x-设置卡体">{属性.children}</div> : null}
-      </section>
-    )
-  }
   return (
-    <section className="x-设置卡">
-      <div className="x-设置卡头">
-        <div className="x-设置折叠文">
-          <span className="x-设置卡题">{属性.标题}</span>
-          {属性.说明 ? <span className="x-设置卡说">{属性.说明}</span> : null}
+    <section className="x-组" data-折叠={属性.可折叠 ? (开 ? '开' : '关') : '无'}>
+      <header className="x-组题">
+        <div className="x-组题文">
+          <h3 className="x-组题名">{属性.标题}</h3>
+          {属性.说明 ? <p className="x-组题说">{属性.说明}</p> : null}
         </div>
-        {属性.右 ? <div className="x-设置卡右">{属性.右}</div> : null}
-      </div>
-      <div className="x-设置卡体">{属性.children}</div>
+        {属性.右 ? <div className="x-组题右">{属性.右}</div> : null}
+        {属性.可折叠 ? (
+          <button type="button" className="x-组折叠" aria-expanded={开} aria-label={开 ? '收起' : '展开'} onClick={切}>
+            <span aria-hidden="true">›</span>
+          </button>
+        ) : null}
+      </header>
+      {!属性.可折叠 || 开 ? <div className="x-组卡">{属性.children}</div> : null}
     </section>
   )
 }

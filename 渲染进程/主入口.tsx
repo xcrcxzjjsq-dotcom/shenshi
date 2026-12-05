@@ -27,6 +27,7 @@ import './新壳/内库.css'
 import './新壳/新壳-对话输入.css'
 import './新壳/新壳-调色板.css'
 import './新壳/新壳-色值令牌.css'
+import './新壳/新壳-设置重排.css'
 
 const 容器 = document.getElementById('root')
 const 是浮窗 = new URLSearchParams(window.location.search).get('浮窗') === '1'
