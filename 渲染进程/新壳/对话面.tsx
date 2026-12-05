@@ -1,19 +1,14 @@
 import {
-  isValidElement,
-  memo,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type DragEvent,
   type ClipboardEvent,
   type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type ReactNode
+  type MouseEvent as ReactMouseEvent
 } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { createPortal } from 'react-dom'
 import { 桥 } from '../接口/桥接'
 import { 确认 } from '../组件/确认框'
 import { 提示 } from '../组件/提示框'
@@ -27,26 +22,20 @@ import type {
   专家团信息,
   对话队列状态,
   确认请求,
-  工具调用请求,
   附件内容,
-  模型库概览,
   项目,
   技能信息,
   连接器信息,
   AI权限
 } from '../../共享/类型'
-import { 模型快速选择 } from './模型配置'
 import { use全局队列 } from './队列状态'
 import { 错误文本 } from './反馈'
 import { 额度胶囊 } from './额度胶囊'
-import { 加载失败 } from './状态块'
 import { 结果区 } from './结果区'
-import { 交互内容 } from './交互内容'
-import { 跟进推荐条 } from './跟进推荐'
-import { 提示词增强弹层 } from './提示词增强'
 import { 播放提示音 } from './音频'
-import { 编码录音Wav, 音频对象地址 } from './音频'
-import { 接入向导 } from './接入向导'
+import { 编码录音Wav, 音频对象地址, 释放音频地址 } from './音频'
+import { Composer } from './对话输入'
+import type { 中枢概览 } from '../../共享/模型中枢'
 import {
   本地键,
   读本地,
@@ -57,9 +46,10 @@ import {
   秒,
   多久前,
   字节大小,
-  短路径,
   复制到剪贴板,
-  估算上下文用量
+  工作区图标们,
+  工作区颜色们,
+  取工作区图标
 } from './壳工具'
 import {
   注册快速发送器,
@@ -69,7 +59,7 @@ import {
   清空快速待发文本
 } from './快速通道'
 import { 会话抽屉 } from './对话面-会话抽屉'
-import { 对话面空态 } from './对话面-空态'
+import { ChatPanel, type 工具项 } from './对话消息'
 
 /**
  * 对话主界面：会话列表、消息流、输入框、工具卡、审批条与上下文用量。
@@ -79,16 +69,6 @@ import { 对话面空态 } from './对话面-空态'
 /** 输入与附件上限，和壳层的其余常量一样固定在这里 */
 const 最大输入字数 = 20000
 const 最大附件数 = 10
-interface 工具项 {
-  id: string
-  名: string
-  状态: '运行' | '完成' | '失败'
-  参数: string
-  结果: string
-  开始: number
-  结束?: number
-}
-
 interface 流状态 {
   文本: string
   思考: string
@@ -118,77 +98,16 @@ const 空流状态: 流状态 = { 文本: '', 思考: '', 工具: [], 推理: []
 
 const 空现场 = (): 会话现场 => ({ 流: 空流状态, 工具: [], 团队进度: [], 团队说明: '' })
 
-function 消息时刻(时间?: number | null): string {
-  if (!时间) return ''
-  const 日 = new Date(时间)
-  if (Number.isNaN(日.getTime())) return ''
-  return `${String(日.getHours()).padStart(2, '0')}:${String(日.getMinutes()).padStart(2, '0')}`
-}
-
-/** 代码块：保留语言标签与一键复制，长代码只在块内横向滚动。 */
-function 代码块(属性: { children?: ReactNode }) {
-  const [已复制, 设已复制] = useState(false)
-  const 子 = 属性.children
-  let 原文 = ''
-  let 语言 = ''
-  if (isValidElement<{ children?: ReactNode; className?: string }>(子)) {
-    原文 = String(子.props.children ?? '').replace(/\n$/, '')
-    语言 = String(子.props.className || '').replace(/^language-/, '')
-  }
-  const 复制 = async () => {
-    if (!原文) return
-    const 成 = await 复制到剪贴板(原文)
-    if (!成) return
-    设已复制(true)
-    window.setTimeout(() => 设已复制(false), 1600)
-  }
-  return (
-    <div className="x-码块">
-      <div className="x-码头">
-        <span className="x-码语言">{语言 || '代码'}</span>
-        <button type="button" className="x-码复制" onClick={() => void 复制()} aria-label="复制代码块">
-          {已复制 ? '已复制' : '复制'}
-        </button>
-      </div>
-      <pre>{子}</pre>
-    </div>
-  )
-}
-
-/** 流式输出时代码围栏可能还没闭合，显示前临时补齐，避免半截代码闪成普通文本。 */
-function 补齐流式围栏(文本: string): string {
-  const 围栏数 = (文本.match(/```/g) || []).length
-  return 围栏数 % 2 === 1 ? `${文本}\n\`\`\`` : 文本
-}
-
-/**
- * 助手正文按 Markdown 渲染；用户原文保持纯文本，避免把用户输入当格式解析。
- * 用 memo 锁住「文本没变就不重解析」：流式生成时每个增量都会让整个对话面重渲染，
- * 若不拦截，界面里每一条历史消息的 Markdown 都会被重新解析一遍。
- */
-const 富文本 = memo(function 富文本(属性: { 文本: string }) {
-  return (
-    <div className="x-富文本">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          a: ({ href, children }) => (
-            <a href={href} target="_blank" rel="noreferrer">
-              {children}
-            </a>
-          ),
-          pre: ({ children }) => <代码块>{children}</代码块>
-        }}
-      >
-        {属性.文本}
-      </ReactMarkdown>
-    </div>
-  )
-})
-
 function 附件署名(附件: 附件内容[]): string {
   return 附件.map((项) => `${项.name}（${字节大小(项.size)}）`).join('、')
 }
+
+/** F10：首次使用引导的三步指引；localStorage 标记 shenshi_onboarded 后不再出现 */
+const 引导步骤 = [
+  { 题: '① 选一个模型', 文: '打开「设置 → 模型」，添加并选中一个可用模型；模型不可用时，神识无法回复你。' },
+  { 题: '② 建一个工作区', 文: '在左侧会话列表点「新建工作区」，选一个文件夹作为工作目录，对话产出的文件都会保存到这里。' },
+  { 题: '③ 发出第一条消息', 文: '回到对话，输入一句话按 Enter 发送；右侧工作区会同步展示任务进度与产物。' }
+]
 
 /* ============================== 对话 ============================== */
 
@@ -200,8 +119,11 @@ export function 对话面(属性: {
   自动朗读?: boolean
   on去任务页?: () => void
   on当前会话?: (id: string) => void
-  会话抽屉开: boolean
-  on关会话抽屉: () => void
+  神识展开: boolean
+  神识列表宿主: HTMLDivElement | null
+  结果区宿主: HTMLDivElement | null
+  on结果展开: (开: boolean) => void
+  顶栏对话宿主: HTMLDivElement | null
 }) {
   const [会话列表, 设会话列表] = useState<会话[]>([])
   const [会话载入, 设会话载入] = useState(true)
@@ -209,23 +131,15 @@ export function 对话面(属性: {
   const 会话请求序号 = useRef(0)
   const [当前, 设当前] = useState(属性.初会话 || '')
   const [消息们, 设消息们] = useState<消息[]>([])
-  /** 消息列表首屏只挂最近这些条，避免几百条长会话一进来就卡住；向上翻可继续加批 */
-  const [可见条数, 设可见条数] = useState(80)
-  const [上下文预算, 设上下文预算] = useState(0)
-  useEffect(() => {
-    const 读预算 = () => {
-      void 桥.设置
-        .读取()
-        .then((项) => 设上下文预算(Number(项.contextTokenBudget) || 0))
-        .catch(() => {})
-    }
-    读预算()
-    window.addEventListener('focus', 读预算)
-    return () => window.removeEventListener('focus', 读预算)
-  }, [])
+  /** 首屏只取最近一段，长会话不再整表读入；值为本会话已向库里请求的条数 */
+  const [消息载入条数, 设消息载入条数] = useState(300)
+  /** 会话在库里的真实总条数；大于已载入条数时说明前面还有更早的消息 */
+  const [会话消息总数, 设会话消息总数] = useState(0)
   /** 对话里是否展示工具调用与思考片段：由设置项驱动，设置保存后即时生效 */
   const [显示工具调用, 设显示工具调用] = useState(true)
   const [显示思考过程, 设显示思考过程] = useState(true)
+  const [显示跟进推荐, 设显示跟进推荐] = useState(true)
+  const [显示区块导航, 设显示区块导航] = useState(true)
   useEffect(() => {
     const 读显示设置 = () => {
       void 桥.设置
@@ -233,6 +147,8 @@ export function 对话面(属性: {
         .then((项) => {
           设显示工具调用(项.开放爪.常规.聊天显示工具调用 !== false)
           设显示思考过程(项.开放爪.常规.聊天显示思考 !== false)
+          设显示跟进推荐(项.开放爪.常规.聊天显示跟进推荐 !== false)
+          设显示区块导航(项.开放爪.常规.聊天显示区块导航 !== false)
         })
         .catch(() => {})
     }
@@ -289,19 +205,57 @@ export function 对话面(属性: {
   const 忙 = Boolean(当前 && 忙集合.has(当前))
   const 忙引用 = useRef(false)
   const 当前引用 = useRef('')
-  const [聊天错误, 设聊天错误] = useState('')
-  const [展开工具, 设展开工具] = useState('')
-  /** 长工具输出单独展开全文，避免默认 600 字截断后看不到关键报错 */
-  const [工具全文, 设工具全文] = useState('')
+  const [聊天错误, 设聊天错误原始] = useState('')
+  /** 所有挂起的错误相关计时器（过渡 + 自动清除），统一管理避免旧定时器误清新错误 */
+  const 错误计时们 = useRef<Set<number>>(new Set())
+  const 设聊天错误 = (消息: string) => {
+    错误计时们.current.forEach((id) => window.clearTimeout(id))
+    错误计时们.current.clear()
+    设聊天错误原始(消息)
+  }
+  /** U2：错误提示前的"正在连接模型…"过渡态与计时器 */
+  const 设聊天错误带过渡 = (消息: string) => {
+    设聊天错误('正在连接模型…')
+    const id = window.setTimeout(() => {
+      错误计时们.current.delete(id)
+      设聊天错误(消息)
+    }, 500)
+    错误计时们.current.add(id)
+  }
+  const 清聊天错误计时 = () => {
+    错误计时们.current.forEach((id) => window.clearTimeout(id))
+    错误计时们.current.clear()
+  }
+  /** 自动清除错误条（毫秒后清空），登记到计时器集合避免误清新错误 */
+  const 自动清错误 = (毫秒: number) => {
+    const id = window.setTimeout(() => { 错误计时们.current.delete(id); 设聊天错误('') }, 毫秒)
+    错误计时们.current.add(id)
+  }
   const [工具复制, 设工具复制] = useState('')
   const [工具记录, 设工具记录] = useState<工具项[]>([])
   const [待确认, 设待确认] = useState<确认请求 | null>(null)
+  /** 结构化提问（ask_user_question 工具）弹窗 */
+  const [待提问, 设待提问] = useState<{
+    id: string
+    question: string
+    options: string[]
+    allow_custom: boolean
+    multiple: boolean
+    default_text?: string
+    会话id: string
+  } | null>(null)
+  const [提问选中集, 设提问选中集] = useState<Set<string>>(new Set())
+  const [提问单选, 设提问单选] = useState('')
+  const [提问自定义, 设提问自定义] = useState('')
   /** 「本会话都允许」需要点两次才生效，避免手滑把权限授予整个会话 */
   const [确认持久, 设确认持久] = useState(false)
   const [划词, 设划词] = useState<{ x: number; y: number; 文本: string } | null>(null)
   const [划词开, 设划词开] = useState(true)
   const [跟进方式, 设跟进方式] = useState<'引导' | '队列'>('队列')
   const 待发队列 = useRef<Record<string, Array<{ 会话id: string; 文本: string; 附件: 附件内容[]; 团队id?: string }>>>({})
+  /** 发送成功后待清理的草稿会话id与附件（失败时恢复，避免用户输入丢失） */
+  const 待清草稿会话id = useRef<string | null>(null)
+  const 待清附件们 = useRef<附件内容[]>([])
   const 发送引用 = useRef<((传入?: { 会话id?: string; 文本: string; 附件: 附件内容[]; 团队id?: string }) => Promise<void>) | null>(null)
   const [队列数, 设队列数] = useState(0)
   const [队列恢复提示, 设队列恢复提示] = useState('')
@@ -312,11 +266,9 @@ export function 对话面(属性: {
   const [任务步, 设任务步] = useState<任务运行记录 | null>(null)
   const [任务总览, 设任务总览] = useState<任务运行记录[]>([])
   const [任务产物, 设任务产物] = useState<任务产物总览项[]>([])
-  const [结果开, 设结果开] = useState(() => window.innerWidth >= 1440 && 读本地(本地键.结果区) !== '收')
+  const [结果开, 设结果开] = useState(() => 读本地(本地键.结果区) === '开')
+  const [工作区视图请求, 设工作区视图请求] = useState<{ 视图: '结果' | '客卿' | '浏览器'; 键: number } | null>(null)
   const 结果开自动 = useRef(false)
-  const [窄窗, 设窄窗] = useState(() => window.innerWidth < 1440)
-  const [环境开, 设环境开] = useState(false)
-  const [高级开, 设高级开] = useState(false)
   const [已载会话, 设已载会话] = useState('')
   const [消息读取错误, 设消息读取错误] = useState('')
   const 任务已打开 = useRef('')
@@ -324,21 +276,25 @@ export function 对话面(属性: {
   const 跟随底 = useRef(true)
   const 恢复锁 = useRef(false)
   const 待恢复滚动 = useRef<number | null>(null)
-  const 滚动保存器 = useRef<number | null>(null)
   const [任务展开, 设任务展开] = useState(false)
   const [归档会话, 设归档会话] = useState<会话[]>([])
   const [归档开, 设归档开] = useState(false)
   const [批量, 设批量] = useState(false)
   const [选中任务, 设选中任务] = useState<Set<string>>(() => new Set())
   const [任务菜单, 设任务菜单] = useState<{ id: string; x: number; y: number } | null>(null)
+  // 项目（工作项目）行右键菜单与重命名
+  const [项目菜单, 设项目菜单] = useState<{ id: string; x: number; y: number } | null>(null)
+  const [改名项目, 设改名项目] = useState<{ id: string; 值: string } | null>(null)
+  const [标题菜单开, 设标题菜单开] = useState(false)
   const [改名任务, 设改名任务] = useState<{ id: string; 值: string } | null>(null)
   const [删除任务们, 设删除任务们] = useState<string[]>([])
   const [保存中, 设保存中] = useState(false)
   const [任务模板们, 设任务模板们] = useState<任务模板[]>([])
   const [项目们, 设项目们] = useState<项目[]>([])
+  const [工作区弹窗, 设工作区弹窗] = useState<{ 名: string; 文件夹: string; 图标: string; 颜色: string; 索引: boolean } | null>(null)
+  const [工作区创建中, 设工作区创建中] = useState(false)
   const [技能们, 设技能们] = useState<技能信息[]>([])
   const [连接器们, 设连接器们] = useState<连接器信息[]>([])
-  const [能力开, 设能力开] = useState(false)
   const [会话权限, 设会话权限] = useState<AI权限>('标准')
   const [专家团队, 设专家团队] = useState<专家团信息[]>([])
   const [召集团队, 设召集团队] = useState('')
@@ -350,23 +306,23 @@ export function 对话面(属性: {
   const 输入引用 = useRef<HTMLTextAreaElement | null>(null)
   const 历史游标 = useRef(-1)
   const 历史底稿 = useRef('')
-  const [增强开, 设增强开] = useState(false)
-  const [增强原文, 设增强原文] = useState('')
-  const [推荐隐藏, 设推荐隐藏] = useState(false)
-  const [拖拽中, 设拖拽中] = useState(false)
-  const [思考展开集, 设思考展开集] = useState<Set<string>>(new Set())
   const [任务步展开, 设任务步展开] = useState(false)
-  const [输入焦点, 设输入焦点] = useState(false)
-  const [模型库, 设模型库] = useState<模型库概览 | null>(null)
-  const [向导开, 设向导开] = useState(false)
-  const 向导已提示 = useRef(false)
+  const [模型库, 设模型库] = useState<中枢概览 | null>(null)
   const 确认队列 = useRef<确认请求[]>([])
   const 底 = useRef<HTMLDivElement | null>(null)
   const [录音中, 设录音中] = useState(false)
   const [语音提示, 设语音提示] = useState('')
-  const [回底, 设回底] = useState(false)
   const [复制了, 设复制了] = useState('')
   const [编辑消息, 设编辑消息] = useState<{ id: string; 值: string } | null>(null)
+  /** F10：首次使用引导；localStorage 标记 shenshi_onboarded 后不再出现 */
+  const [引导步, 设引导步] = useState(0)
+  const [引导已完, 设引导已完] = useState(() => {
+    try {
+      return window.localStorage.getItem('shenshi_onboarded') === '1'
+    } catch {
+      return true
+    }
+  })
   const [语音失败, 设语音失败] = useState<{ 音频: string; 时长毫秒: number } | null>(null)
   const [, 设自动朗读] = useState(false)
   const [朗读中, 设朗读中] = useState(false)
@@ -404,14 +360,30 @@ export function 对话面(属性: {
   useEffect(() => {
     当前引用.current = 当前
     属性.on当前会话?.(当前)
+    设标题菜单开(false)
     历史游标.current = -1
     历史底稿.current = ''
+    // 切走会话时不能只把审批条藏起来：主进程仍在等这次确认，会白占该会话的运行槽位到 5 分钟超时。
+    // 逐条拒绝不属于当前会话的确认（含排队中的），属于当前会话的再补上来。
+    const 跨会话确认 = [待确认, ...确认队列.current].filter(
+      (项): 项 is 确认请求 => Boolean(项 && 项.会话id && 项.会话id !== 当前)
+    )
+    if (跨会话确认.length) {
+      跨会话确认.forEach((项) => { void 桥.确认回复(项.id, false).catch(() => {}) })
+      确认队列.current = 确认队列.current.filter((项) => !跨会话确认.includes(项))
+      if (待确认 && 跨会话确认.includes(待确认)) 设待确认(确认队列.current.shift() ?? null)
+    }
+    if (待提问 && 待提问.会话id !== 当前) {
+      void 桥.结构化提问取消(待提问.id).catch(() => {})
+      设待提问(null)
+    }
     if (!当前) {
       设已载会话('')
       return
     }
     设草稿(读本地(`${本地键.草稿}${当前}`))
-    设推荐隐藏(false)
+    设附件们([])
+    清聊天错误计时()
     设聊天错误('')
     设已载会话('')
     const 存滚动 = 读本地(`${本地键.滚动}${当前}`)
@@ -421,33 +393,6 @@ export function 对话面(属性: {
     待看新任务.current = false
     任务已打开.current = ''
   }, [当前])
-
-  useLayoutEffect(() => {
-    const 框 = 输入引用.current
-    if (!框) return
-    框.style.height = 'auto'
-    const 目标 = Math.min(200, Math.max(44, 框.scrollHeight))
-    框.style.height = `${目标}px`
-    框.style.overflowY = 框.scrollHeight > 200 ? 'auto' : 'hidden'
-  }, [草稿, 当前])
-
-  useEffect(() => {
-    const 处理宽度 = () => {
-      const 窄 = window.innerWidth < 1440
-      设窄窗(窄)
-      if (窄) {
-        结果开自动.current = true
-        设结果开(false)
-        设环境开(false)
-      } else if (读本地(本地键.结果区) !== '收') {
-        结果开自动.current = true
-        设结果开(true)
-      }
-    }
-    处理宽度()
-    window.addEventListener('resize', 处理宽度)
-    return () => window.removeEventListener('resize', 处理宽度)
-  }, [])
 
   useEffect(() => {
     const 任务id = 任务步?.id || ''
@@ -475,33 +420,20 @@ export function 对话面(属性: {
     }
     写本地(本地键.结果区, 结果开 ? '开' : '收')
   }, [结果开])
-
   useEffect(() => {
-    if (!窄窗 || !结果开) return
-    const 按键 = (事件: KeyboardEvent) => {
-      if (事件.key === 'Escape') { 结果开自动.current = true; 设结果开(false) }
-    }
-    window.addEventListener('keydown', 按键)
-    return () => window.removeEventListener('keydown', 按键)
-  }, [窄窗, 结果开])
+    属性.on结果展开(结果开)
+  }, [结果开, 属性.on结果展开])
+  useEffect(() => () => 属性.on结果展开(false), [])
 
+  // 导航栏「浏览器」：把右侧工作区铺开并切到浏览器视图
   useEffect(() => {
-    if (!环境开) return
-    const 按键 = (事件: KeyboardEvent) => {
-      if (事件.key !== 'Escape') return
-      设环境开(false)
+    const 处理 = () => {
+      设结果开(true)
+      设工作区视图请求({ 视图: '浏览器', 键: Date.now() })
     }
-    const 点外 = (事件: PointerEvent) => {
-      const 目标 = 事件.target as Element | null
-      if (!目标?.closest('.x-环境组')) 设环境开(false)
-    }
-    window.addEventListener('keydown', 按键)
-    document.addEventListener('pointerdown', 点外, true)
-    return () => {
-      window.removeEventListener('keydown', 按键)
-      document.removeEventListener('pointerdown', 点外, true)
-    }
-  }, [环境开])
+    window.addEventListener('神识:打开浏览器工作区', 处理)
+    return () => window.removeEventListener('神识:打开浏览器工作区', 处理)
+  }, [])
 
   useEffect(() => {
     let 取消 = false
@@ -587,9 +519,18 @@ export function 对话面(属性: {
     }
   }
 
+  const 概览时刻 = useRef(0)
+  // 挂载与窗口 focus 都会触发概览；1.5 秒内只发一次，避免重复请求
+  const 刷新模型概览 = () => {
+    const 现在 = Date.now()
+    if (现在 - 概览时刻.current < 1500) return
+    概览时刻.current = 现在
+    void 桥.模型中枢.概览().then(设模型库).catch(() => undefined)
+  }
+
   useEffect(() => {
     void 拉会话(true)
-    void 桥.模型库.概览().then(设模型库).catch(() => undefined)
+    void 刷新模型概览()
     void 桥.项目.列表().then(设项目们).catch(() => 设项目们([]))
     void 桥.任务.模板().then(设任务模板们).catch(() => 设任务模板们([]))
     void 桥.任务.列表(120).then(设任务总览).catch(() => 设任务总览([]))
@@ -598,12 +539,13 @@ export function 对话面(属性: {
     void 桥.任务.产物总览(200).then(设任务产物).catch(() => {})
   }, [属性.模型刷新键])
 
-  // 没有任何模型时主动引导接入：首屏只有一个发不出去的输入框，用户会以为软件坏了
   useEffect(() => {
-    if (!模型库 || 模型库.模型列表.length > 0 || 向导已提示.current) return
-    向导已提示.current = true
-    设向导开(true)
-  }, [模型库])
+    const 刷新模型 = () => {
+      刷新模型概览()
+    }
+    window.addEventListener('focus', 刷新模型)
+    return () => window.removeEventListener('focus', 刷新模型)
+  }, [])
 
   // 队列面板/工作台在对话页内部切换会话时，父级只更新 初会话；这里跟随切换，
   // 否则已经停留在对话页时点击队列项不会真正跳转。
@@ -616,7 +558,7 @@ export function 对话面(属性: {
   const 切换模型 = async (id: string) => {
     if (忙) return
     try {
-      const 概览 = await 桥.模型库.设为当前(id)
+      const 概览 = await 桥.模型中枢.设为当前(id)
       设模型库(概览)
       设聊天错误('')
     } catch (原因) {
@@ -624,20 +566,38 @@ export function 对话面(属性: {
     }
   }
 
-  const 载入消息 = async (会话id: string) => {
+  const 载入消息 = async (会话id: string, 条数 = 消息载入条数) => {
     设消息读取错误('')
     设已载会话('')
     try {
-      const 列表 = await 桥.消息.列表(会话id)
+      const [列表, 总数] = await Promise.all([
+        桥.消息.列表(会话id, 条数),
+        桥.消息.总数(会话id).catch(() => 0)
+      ])
       if (当前引用.current !== 会话id) return
-      设消息们(列表)
+      // 合并乐观消息：DB 列表不含 本地_ 前缀的乐观 id 时保留，避免整表替换抹掉刚追加的用户消息
+      const 乐观保留 = 消息们.length > 0
+        ? 消息们.filter((项) => 项.id.startsWith('本地_') && !列表.some((db) => db.id === 项.id))
+        : []
+      设消息们([...乐观保留, ...列表])
+      设会话消息总数(Number(总数) || 列表.length)
+      设消息载入条数(条数)
       设已载会话(会话id)
     } catch (错误) {
       if (当前引用.current !== 会话id) return
       设消息们([])
+      设会话消息总数(0)
       设已载会话(会话id)
       设消息读取错误(错误文本(错误))
     }
+  }
+
+  /** 「载入更早」：库里的还没取完就先扩大请求条数，否则交给面板只放开本地已取的部分 */
+  const 取更早消息 = () => {
+    if (!当前) return
+    const 下一次 = Math.min(会话消息总数 || 消息载入条数 + 300, 消息载入条数 + 300)
+    if (下一次 <= 消息载入条数) return
+    void 载入消息(当前, 下一次)
   }
 
   // 现场快照始终跟上最新状态，切会话时才有东西可存
@@ -656,6 +616,14 @@ export function 对话面(属性: {
     const 上一 = 前会话.current
     if (上一 !== 当前) {
       前会话.current = 当前
+      冲出增量()
+      // 同步构造快照：冲出增量的 setState 是异步的，effect 尚未执行，
+      // 直接从缓冲读取最新值存入现场缓存，避免切回时丢失最后一段已刷新文本
+      const 快照流 = { ...现场快照.current.流 }
+      if (增缓冲.current.文本) 快照流.文本 += 增缓冲.current.文本
+      if (增缓冲.current.思考) 快照流.思考 += 增缓冲.current.思考
+      if (增缓冲.current.推理.length) 快照流.推理 = [...快照流.推理, ...增缓冲.current.推理]
+      现场快照.current = { 流: 快照流, 工具: 工具记录, 团队进度, 团队说明 }
       增缓冲.current.文本 = ''
       增缓冲.current.思考 = ''
       增缓冲.current.推理 = []
@@ -679,9 +647,8 @@ export function 对话面(属性: {
     }
     // 切换会话时先清掉上一条会话的消息，避免在载入期间看到不属于当前会话的内容。
     设消息们([])
-    设可见条数(80)
     设编辑消息(null)
-    void 载入消息(当前)
+    void 载入消息(当前, 300)
   }, [当前])
 
   useEffect(() => {
@@ -713,18 +680,31 @@ export function 对话面(属性: {
     }
   }, [当前, 会话列表])
 
+  const 任务提示计时 = useRef<number | null>(null)
+  /** 统一管理任务提示的自动退场：连续操作时先撤掉旧计时，避免上一条提示把新提示提前清掉 */
+  const 安排清任务提示 = (毫秒: number) => {
+    if (任务提示计时.current) window.clearTimeout(任务提示计时.current)
+    任务提示计时.current = window.setTimeout(() => {
+      任务提示计时.current = null
+      设任务目录提示('')
+    }, 毫秒)
+  }
+  const 提示任务 = (消息: string, 毫秒 = 2600) => {
+    设任务目录提示(消息)
+    安排清任务提示(毫秒)
+  }
+
   const 切执行模式 = async (模式: '自动' | '规划' | '问答') => {
     if (!当前 || 模式 === 执行模式) return
     const 原来 = 执行模式
     设执行模式(模式)
     try {
       const 结果 = await 桥.任务.设执行模式(当前, 模式)
-      设任务目录提示(结果.message)
+      提示任务(结果.message, 2400)
     } catch (错误) {
       设执行模式(原来)
-      设任务目录提示(`执行方式切换失败：${错误文本(错误)}`)
+      提示任务(`执行方式切换失败：${错误文本(错误)}`, 2400)
     }
-    window.setTimeout(() => 设任务目录提示(''), 2400)
   }
 
   const 切权限 = async (权限: AI权限) => {
@@ -734,17 +714,11 @@ export function 对话面(属性: {
     try {
       await 桥.会话.设置权限(当前, 权限)
       设会话列表((旧) => 旧.map((项) => (项.id === 当前 ? { ...项, permission: 权限 } : 项)))
-      设任务目录提示(`本会话已切换为${权限}权限`)
+      提示任务(`本会话已切换为${权限}权限`, 2400)
     } catch (错误) {
-      设任务目录提示(`权限切换失败：${错误文本(错误)}`)
+      提示任务(`权限切换失败：${错误文本(错误)}`, 2400)
       设会话权限(会话列表.find((项) => 项.id === 当前)?.permission || '标准')
     }
-    window.setTimeout(() => 设任务目录提示(''), 2400)
-  }
-
-  const 提示任务 = (消息: string) => {
-    设任务目录提示(消息)
-    window.setTimeout(() => 设任务目录提示(''), 2600)
   }
 
   const 切换置顶 = async (项: 会话) => {
@@ -760,8 +734,10 @@ export function 对话面(属性: {
   const 归档任务 = async (项: 会话, 归档 = true) => {
     设任务菜单(null)
     try {
+      const 下一个 = 会话列表.find((会话项) => 会话项.id !== 项.id && !会话项.archived)?.id || ''
       await 桥.会话.归档(项.id, 归档)
       await 拉会话()
+      if (归档 && 当前引用.current === 项.id) 设当前(下一个)
       提示任务(归档 ? '任务已归档，可在归档箱恢复' : `已恢复「${项.title || '未命名'}」`)
     } catch (错误) {
       提示任务(`归档失败：${错误文本(错误)}`)
@@ -800,6 +776,26 @@ export function 对话面(属性: {
     }
   }
 
+  const 导出当前对话 = async () => {
+    if (!当前) return
+    try {
+      const 结果 = await 桥.数据.导出会话(当前, 'md')
+      提示任务(结果.message)
+    } catch (错误) {
+      提示任务(`导出失败：${错误文本(错误)}`)
+    }
+  }
+
+  /** F10：结束引导并写入 localStorage 标记，下次启动不再出现 */
+  const 结束引导 = () => {
+    try {
+      window.localStorage.setItem('shenshi_onboarded', '1')
+    } catch {
+      // 本地存储不可用时仅本次会话不再显示
+    }
+    设引导已完(true)
+  }
+
   const 保存到工作空间 = async (id: string) => {
     if (保存中) return
     设任务菜单(null)
@@ -821,8 +817,9 @@ export function 对话面(属性: {
   }
 
   const 打开任务菜单 = (x源: number, y源: number, 项: 会话) => {
-    const 宽 = 320
-    const 高 = 400
+    // 与 CSS 保持一致：宽 208px、高度按条目自适应（这里按 320 估上限，避免菜单被挤出窗口）
+    const 宽 = 208
+    const 高 = 320
     const x = Math.max(8, Math.min(window.innerWidth - 宽 - 8, x源))
     const y = Math.max(34, Math.min(window.innerHeight - 高 - 8, y源))
     设任务菜单({ id: 项.id, x, y })
@@ -884,10 +881,12 @@ export function 对话面(属性: {
     const 名单 = 删除任务们
     if (!名单.length) return
     try {
+      const 下一个 = 会话列表.find((项) => !名单.includes(项.id) && !项.archived)?.id || ''
       await 桥.会话.删除多个(名单)
       设删除任务们([])
       退出批量()
       await 拉会话()
+      if (名单.includes(当前引用.current)) 设当前(下一个)
       提示任务(`已删除 ${名单.length} 个任务`)
     } catch (错误) {
       提示任务(`删除失败：${错误文本(错误)}`)
@@ -921,37 +920,47 @@ export function 对话面(属性: {
     }
   }, [任务菜单])
 
-  const 插入技能 = (名: string) => {
-    写草稿((旧) => `${旧}${旧 && !旧.endsWith(' ') ? ' ' : ''}@${名} `)
-    设能力开(false)
-    window.setTimeout(() => 输入引用.current?.focus(), 0)
-  }
-
-  const 插入连接器 = (名: string) => {
-    写草稿((旧) => `${旧}${旧 && !旧.endsWith(' ') ? ' ' : ''}请优先用 search_connectors 检索连接器「${名}」的条目。`)
-    设能力开(false)
-    window.setTimeout(() => 输入引用.current?.focus(), 0)
-  }
-
-  const 选任务目录 = async () => {
-    if (!当前) return
-    const 结果 = await 桥.任务.选工作区(当前)
-    if (结果.ok && 结果.目录) {
-      设任务目录(结果.目录)
-      写本地(本地键.上次目录, 结果.目录)
+  useEffect(() => {
+    if (!项目菜单) return
+    const 点外 = (事件: MouseEvent) => {
+      const 目标 = 事件.target instanceof HTMLElement ? 事件.target : null
+      if (目标?.closest('.x-任务菜单')) return
+      设项目菜单(null)
     }
-    设任务目录提示(结果.message)
-    window.setTimeout(() => 设任务目录提示(''), 2200)
-  }
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key !== 'Escape') return
+      const id = 项目菜单.id
+      设项目菜单(null)
+      window.setTimeout(() => {
+        document.querySelector<HTMLButtonElement>(`[data-项目id="${id}"]`)?.focus()
+      }, 0)
+    }
+    const 滚动 = () => 设项目菜单(null)
+    window.addEventListener('pointerdown', 点外)
+    window.addEventListener('keydown', 按键)
+    window.addEventListener('scroll', 滚动, true)
+    return () => {
+      window.removeEventListener('pointerdown', 点外)
+      window.removeEventListener('keydown', 按键)
+      window.removeEventListener('scroll', 滚动, true)
+    }
+  }, [项目菜单])
 
-  const 清任务目录 = async () => {
-    if (!当前) return
-    const 结果 = await 桥.任务.设工作区(当前, '')
-    设任务目录('')
-    写本地(本地键.上次目录, '')
-    设任务目录提示(结果.message)
-    window.setTimeout(() => 设任务目录提示(''), 2200)
-  }
+  useEffect(() => {
+    if (!标题菜单开) return
+    const 点外 = (事件: PointerEvent) => {
+      if (!(事件.target as Element | null)?.closest?.('.x-顶对话')) 设标题菜单开(false)
+    }
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key === 'Escape') 设标题菜单开(false)
+    }
+    window.addEventListener('pointerdown', 点外)
+    window.addEventListener('keydown', 按键)
+    return () => {
+      window.removeEventListener('pointerdown', 点外)
+      window.removeEventListener('keydown', 按键)
+    }
+  }, [标题菜单开])
 
   const 刷新任务步 = async () => {
     const 会话id = 当前引用.current
@@ -996,6 +1005,7 @@ export function 对话面(属性: {
   const 当前排队位 = 全局队列.排队.findIndex((项) => 项.conversationId === 当前) + 1
   // 确认请求带会话 id：别的会话的审批不能盖在当前会话上，否则用户会误以为是在审批眼前的对话
   const 确认可见 = Boolean(待确认 && (!待确认.会话id || 待确认.会话id === 当前))
+  const 提问可见 = Boolean(待提问 && 待提问.会话id === 当前)
 
   const 任务状态映射 = useMemo(() => {
     const 映射 = new Map<string, string>()
@@ -1029,7 +1039,7 @@ export function 对话面(属性: {
     const 结果 = await 桥.队列.取消(会话id)
     if (!结果.ok) {
       设聊天错误(结果.message)
-      window.setTimeout(() => 设聊天错误(''), 2200)
+      自动清错误(2200)
     }
   }
 
@@ -1069,6 +1079,17 @@ export function 对话面(属性: {
           }
         ])
         void 刷新任务步()
+      } else if (事件.type === '结构化提问') {
+        // 模型通过 ask_user_question 工具发起的结构化提问
+        设待提问({
+          id: 事件.id,
+          question: 事件.question,
+          options: 事件.options,
+          allow_custom: 事件.allow_custom,
+          multiple: 事件.multiple,
+          default_text: 事件.default_text,
+          会话id
+        })
       } else if (事件.type === '工具结束') {
         设工具记录((旧) =>
           旧.map((项) =>
@@ -1108,7 +1129,7 @@ export function 对话面(属性: {
         if (会话id === 当前引用.current) {
           设消息们((旧) => 旧.filter((项) => !(项.id.startsWith('本地_') && 项.conversationId === 会话id)))
           设聊天错误(事件.message)
-          window.setTimeout(() => 设聊天错误(''), 2200)
+          自动清错误(2200)
         }
       } else if (是收尾) {
         设忙集合((旧) => {
@@ -1118,23 +1139,27 @@ export function 对话面(属性: {
           return 新
         })
         if (事件.type === '错误' && 会话id === 当前引用.current) {
-          设聊天错误(事件.message || '本轮失败，但没有返回具体原因')
+          // U2：先给约 500ms 的“正在连接模型…”加载过渡，再切换为错误提示
+          设聊天错误带过渡(事件.message || '本轮失败，但没有返回具体原因')
         }
         const 下一条 = 待发队列.current[会话id]?.shift()
         设队列数(Object.values(待发队列.current).reduce((总, 队) => 总 + 队.length, 0))
         if (下一条) window.setTimeout(() => { void 发送引用.current?.(下一条) }, 0)
-        void 桥.消息.列表(会话id).then((列表) => {
-          if (会话id !== 当前引用.current) return
-          设消息们(列表)
-          // 后端已把错误落成 assistant 消息时，撤掉输入框上方的兜底条，避免同一句错误显示两遍
-          if (事件.type === '错误' && 列表.some((项) => 项.role === 'assistant' && String(项.content || '').includes(事件.message))) {
-            设聊天错误('')
-          }
-          if (事件.type === '完成' && 自动朗读参考.current) {
-            const 最后 = [...列表].reverse().find((项) => 项.role === 'assistant' && String(项.content || '').trim())
-            if (最后) window.setTimeout(() => { void 朗读文本(String(最后.content || '')) }, 60)
-          }
-        })
+        void 桥.消息.列表(会话id, 消息载入条数)
+          .then((列表) => {
+            if (会话id !== 当前引用.current) return
+            设消息们(列表)
+            // 后端已把错误落成 assistant 消息时，撤掉输入框上方的兜底条，避免同一句错误显示两遍
+            if (事件.type === '错误' && 列表.some((项) => 项.role === 'assistant' && String(项.content || '').includes(事件.message))) {
+              清聊天错误计时()
+              设聊天错误('')
+            }
+            if (事件.type === '完成' && 自动朗读参考.current) {
+              const 最后 = [...列表].reverse().find((项) => 项.role === 'assistant' && String(项.content || '').trim())
+              if (最后) window.setTimeout(() => { void 朗读文本(String(最后.content || '')) }, 60)
+            }
+          })
+          .catch(() => {})
         void 刷新任务步()
         void 桥.任务.产物总览(200).then(设任务产物).catch(() => {})
         void 桥.任务.列表(120).then(设任务总览).catch(() => {})
@@ -1190,7 +1215,6 @@ export function 对话面(属性: {
   }, [消息们, 流, 工具记录.length, 当前, 已载会话])
 
   useEffect(() => {
-    设回底(false)
     设复制了('')
   }, [当前])
 
@@ -1242,62 +1266,18 @@ export function 对话面(属性: {
     const 单 = 待确认
     if (!单) return
     设确认持久(false)
-    await 桥.确认回复(单.id, 同意, 范围)
+    try {
+      await 桥.确认回复(单.id, 同意, 范围)
+    } catch (错误) {
+      设聊天错误(`确认回复失败：${错误文本(错误)}`)
+    }
+    // 无论成功失败都要推进队列，否则审批条永久卡死
     设待确认(确认队列.current.shift() ?? null)
   }
 
   useEffect(() => {
     设确认持久(false)
   }, [待确认])
-
-  /**
-   * 历史消息里的工具调用也要还原成卡片：
-   * assistant(toolCalls) + 紧随其后的 role=tool 结果消息，按调用 id 配对。
-   * 结果是历史记录，没有 ok 字段，只能据正文判断「补记的未执行」；不臆造成功/失败。
-   */
-  type 渲染项 =
-    | { 类型: '消息'; id: string; 消息: 消息 }
-    | { 类型: '工具组'; id: string; 调用: 工具调用请求[]; 结果: Record<string, 消息> }
-
-  const 渲染项们 = useMemo<渲染项[]>(() => {
-    const 结果索引 = new Map<string, 消息>()
-    for (const 项 of 消息们) {
-      if (项.role === 'tool' && 项.toolCallId) 结果索引.set(项.toolCallId, 项)
-    }
-    const 列表: 渲染项[] = []
-    // 只渲染最近的一段消息，长会话不再把几百条一起挂到 DOM 上；
-    // 更早的部分由「载入更早的消息」按钮按 60 条一批往前扩
-    const 可见 = 消息们.length > 可见条数 ? 消息们.slice(-可见条数) : 消息们
-    for (const 项 of 可见) {
-      if (项.role === 'tool') continue
-      if (项.role === 'assistant' && 项.toolCalls && 项.toolCalls.length > 0) {
-        if (项.content || 项.reasoning) 列表.push({ 类型: '消息', id: 项.id, 消息: 项 })
-        const 结果: Record<string, 消息> = {}
-        for (const 调用 of 项.toolCalls) {
-          const 记录 = 结果索引.get(调用.id)
-          if (记录) 结果[调用.id] = 记录
-        }
-        列表.push({ 类型: '工具组', id: `组_${项.id}`, 调用: 项.toolCalls, 结果 })
-        continue
-      }
-      列表.push({ 类型: '消息', id: 项.id, 消息: 项 })
-    }
-    return 列表
-  }, [消息们, 可见条数])
-
-  const 最后用户消息id = useMemo(() => {
-    for (let 序 = 消息们.length - 1; 序 >= 0; 序 -= 1) {
-      if (消息们[序].role === 'user') return 消息们[序].id
-    }
-    return ''
-  }, [消息们])
-
-  const 最后助手消息id = useMemo(() => {
-    for (let 序 = 消息们.length - 1; 序 >= 0; 序 -= 1) {
-      if (消息们[序].role === 'assistant') return 消息们[序].id
-    }
-    return ''
-  }, [消息们])
 
   const 最近回复 = useMemo(() => {
     for (let 序 = 消息们.length - 1; 序 >= 0; 序 -= 1) {
@@ -1330,7 +1310,7 @@ export function 对话面(属性: {
     朗读音频.current = null
     if (音频) {
       音频.pause()
-      if (音频.src.startsWith('blob:')) URL.revokeObjectURL(音频.src)
+      if (音频.src.startsWith('blob:')) 释放音频地址(音频.src)
     }
     设朗读中(false)
     if (语音提示.startsWith('正在朗读')) 设语音提示('')
@@ -1349,7 +1329,7 @@ export function 对话面(属性: {
       const 地址 = 结果.音频地址 || 音频对象地址(结果.音频, 结果.mimeType || 'audio/wav')
       const 音频 = new Audio(地址)
       const 收尾 = () => {
-        if (地址.startsWith('blob:')) URL.revokeObjectURL(地址)
+        if (地址.startsWith('blob:')) 释放音频地址(地址)
         if (朗读音频.current === 音频) {
           朗读音频.current = null
           设朗读中(false)
@@ -1486,6 +1466,172 @@ export function 对话面(属性: {
     设会话权限(继承权限)
   }
 
+  /** 打开新建工作区弹窗；先带出上次目录作为默认源文件夹 */
+  const 新建工作区 = () => {
+    设工作区弹窗({ 名: '', 文件夹: '', 图标: 'folder', 颜色: '绿', 索引: true })
+  }
+
+  const 选择工作区文件夹 = async () => {
+    if (!工作区弹窗) return
+    try {
+      const 设置 = await 桥.设置.读取()
+      const 目录 = await 桥.系统.选择工作目录(工作区弹窗.文件夹 || 设置.workingDir || '')
+      if (!目录) return
+      const 末段 = 目录.split(/[\\/]/).filter(Boolean).pop() || ''
+      设工作区弹窗((旧) => (旧 ? { ...旧, 文件夹: 目录, 名: 旧.名.trim() ? 旧.名 : 末段 } : 旧))
+    } catch (错误) {
+      提示任务(`选择文件夹失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 提交新建工作区 = async () => {
+    if (!工作区弹窗 || 工作区创建中) return
+    const 名称 = 工作区弹窗.名.trim()
+    if (!名称) {
+      提示任务('请先填写工作区名称')
+      return
+    }
+    设工作区创建中(true)
+    try {
+      const 项目 = await 桥.项目.新建(名称, 工作区弹窗.文件夹, {
+        color: 工作区弹窗.颜色,
+        icon: 工作区弹窗.图标,
+        index: 工作区弹窗.索引
+      })
+      设项目们(await 桥.项目.列表())
+      设工作区弹窗(null)
+      提示任务(`工作区「${项目.name}」已创建`)
+      // 工作区索引：把源文件夹里的文档切词入库，后续对话可检索到这些上下文
+      if (工作区弹窗.索引 && 工作区弹窗.文件夹) {
+        提示任务(`正在为「${项目.name}」建立工作区索引…`)
+        void 桥.知识库
+          .索引文件夹(工作区弹窗.文件夹)
+          .then((结果) => {
+            const 跳过 = 结果.跳过.length ? `，跳过 ${结果.跳过.length} 个文件` : ''
+            提示任务(`「${项目.name}」索引完成：入库 ${结果.入库} 个文件${跳过}`)
+          })
+          .catch((错误) => 提示任务(`工作区索引失败：${错误文本(错误)}`))
+      }
+    } catch (错误) {
+      提示任务(`新建工作区失败：${错误文本(错误)}`)
+    } finally {
+      设工作区创建中(false)
+    }
+  }
+
+  const 新建工作任务 = async (项目id: string) => {
+    const 工作区 = 项目们.find((项) => 项.id === 项目id)
+    if (!工作区) return
+    let 新会话: 会话 | null = null
+    try {
+      新会话 = await 桥.会话.新建('新工作任务', 项目id)
+      if (工作区.folder) {
+        const 结果 = await 桥.任务.设工作区(新会话.id, 工作区.folder)
+        if (!结果.ok) throw new Error(结果.message)
+      }
+      设会话列表((旧) => [新会话 as 会话, ...旧])
+      设当前(新会话.id)
+      设任务目录(工作区.folder || '')
+      设结果开(true)
+      提示任务(`已在「${工作区.name}」新建工作任务`)
+    } catch (错误) {
+      if (新会话) await 桥.会话.删除(新会话.id).catch(() => undefined)
+      提示任务(`新建工作任务失败：${错误文本(错误)}`)
+    }
+  }
+
+  /** 点击工作项目行：进入该项目最近一条任务；没有任务就新建一条工作任务 */
+  const 选中项目 = (项目id: string) => {
+    const 项 = 会话列表
+      .filter((会话项) => 会话项.项目id === 项目id && !会话项.archived)
+      .sort((甲, 乙) => 乙.updatedAt - 甲.updatedAt)
+    if (项.length) {
+      设当前(项[0].id)
+      设结果开(true)
+      return
+    }
+    void 新建工作任务(项目id)
+  }
+
+  const 打开项目菜单 = (id: string, 位置: { x: number; y: number }) => {
+    设项目菜单({ id, x: 位置.x, y: 位置.y })
+  }
+
+  const 提交项目改名 = async () => {
+    if (!改名项目) return
+    const 值 = 改名项目.值.trim()
+    if (!值) {
+      提示任务('项目名称不能为空')
+      return
+    }
+    try {
+      await 桥.项目.重命名(改名项目.id, 值)
+      设项目们(await 桥.项目.列表())
+      设改名项目(null)
+      提示任务('已重命名项目')
+    } catch (错误) {
+      提示任务(`重命名项目失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 删除项目 = async (项目项: 项目) => {
+    const 可 = await 确认(`删除项目「${项目项.name}」？项目里的任务会保留，并移出到未分组。`, {
+      确认文字: '删除'
+    })
+    if (!可) return
+    try {
+      await 桥.项目.删除(项目项.id)
+      设项目们(await 桥.项目.列表())
+      await 拉会话()
+      提示任务(`已删除项目「${项目项.name}」`)
+    } catch (错误) {
+      提示任务(`删除项目失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 选择任务目录 = async () => {
+    try {
+      const 设置 = await 桥.设置.读取()
+      const 目录 = await 桥.系统.选择工作目录(任务目录 || 设置.workingDir || '')
+      if (!目录) return
+      let id = 当前
+      let 新会话: 会话 | null = null
+      if (!id) {
+        新会话 = await 桥.会话.新建('新会话')
+        id = 新会话.id
+      }
+      const 结果 = await 桥.任务.设工作区(id, 目录)
+      if (!结果.ok) throw new Error(结果.message)
+      if (新会话) {
+        设会话列表((旧) => [新会话 as 会话, ...旧])
+        设当前(id)
+      }
+      设任务目录(目录)
+      写本地(本地键.上次目录, 目录)
+      提示任务('任务已绑定到本地文件夹')
+    } catch (错误) {
+      提示任务(`选择工作目录失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 选择文件夹附件 = async () => {
+    try {
+      追加附件(await 桥.系统.选择文件夹附件())
+    } catch (错误) {
+      设聊天错误(`读取文件夹失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 打开当前浮窗 = () => {
+    if (!当前) return
+    void 桥.浮窗.打开(当前).then((结果) => {
+      if (!结果.ok) {
+        设聊天错误(结果.message)
+        自动清错误(2200)
+      }
+    }).catch((异常) => 设聊天错误(异常 instanceof Error ? 异常.message : String(异常)))
+  }
+
   const 追加附件 = (列表: 附件内容[]) => {
     if (!列表.length) return
     const 剩余 = Math.max(0, 最大附件数 - 附件们.length)
@@ -1540,7 +1686,7 @@ export function 对话面(属性: {
     const 本轮附件 = 传入?.附件 ?? 附件们
     const 本轮团队 = 传入?.团队id ?? 召集团队
     if (!文本 && !本轮附件.length) return
-    if ((传入?.文本 ?? 草稿).length > 最大输入字数) {
+    if ([...(传入?.文本 ?? 草稿)].length > 最大输入字数) {
       设聊天错误(`输入内容超过 ${最大输入字数} 字，请精简后再发送`)
       return
     }
@@ -1552,6 +1698,14 @@ export function 对话面(属性: {
         设队列数(Object.values(待发队列.current).reduce((总, 条) => 总 + 条.length, 0))
         清草稿(会话id)
         设附件们([])
+        return
+      }
+      // 补发场景（传入非空）且忙：把消息放回队列而非丢弃
+      if (传入 && 会话id) {
+        const 队 = 待发队列.current[会话id] || (待发队列.current[会话id] = [])
+        队.unshift({ 会话id, 文本, 附件: 本轮附件, 团队id: 本轮团队 })
+        设队列数(Object.values(待发队列.current).reduce((总, 条) => 总 + 条.length, 0))
+        设聊天错误('当前会话仍在生成，消息已放回队列，本轮结束后自动发送')
         return
       }
       设聊天错误('当前会话仍在生成，可切换到其他会话并行，或先停止本轮。')
@@ -1569,9 +1723,11 @@ export function 对话面(属性: {
       }
     }
     if (!传入) {
-      清草稿(会话id)
-      设附件们([])
+      // 发送成功后才清草稿/附件；失败时恢复，避免用户输入丢失
+      待清草稿会话id.current = 会话id
+      待清附件们.current = [...本轮附件]
     }
+    清聊天错误计时()
     设聊天错误('')
     待看新任务.current = true
     跟随底.current = true
@@ -1583,25 +1739,29 @@ export function 对话面(属性: {
     if (增缓冲.current.帧) window.cancelAnimationFrame(增缓冲.current.帧)
     增缓冲.current.帧 = 0
     现场缓存.current.delete(会话id)
-    if (会话id === 当前引用.current) 设流(空流状态)
-    设工具记录([])
-    设团队进度([])
-    设团队说明(本轮团队 ? '专家团准备中…' : '')
-    const 本地id = `本地_${Date.now()}`
-    设消息们((旧) => [
-      ...旧,
-      {
-        id: 本地id,
-        conversationId: 会话id,
-        role: 'user',
-        content: `${文本}${本轮附件.length ? `\n\n随附：${附件署名(本轮附件)}` : ''}`.trim(),
-        reasoning: null,
-        toolCalls: null,
-        toolCallId: null,
-        toolName: null,
-        createdAt: Date.now()
+    const 本地id = 会话id === 当前引用.current ? `本地_${Date.now()}` : null
+    if (会话id === 当前引用.current) {
+      设流(空流状态)
+      设工具记录([])
+      设团队进度([])
+      设团队说明(本轮团队 ? '专家团准备中…' : '')
+      if (本地id) {
+      设消息们((旧) => [
+        ...旧,
+        {
+          id: 本地id,
+          conversationId: 会话id,
+          role: 'user',
+          content: `${文本}${本轮附件.length ? `\n\n随附：${附件署名(本轮附件)}` : ''}`.trim(),
+          reasoning: null,
+          toolCalls: null,
+          toolCallId: null,
+          toolName: null,
+          createdAt: Date.now()
+        }
+      ])
       }
-    ])
+    }
     // 发送通路本身可能抛异常（主进程崩溃、IPC 断开、序列化失败），
     // 旧版没有兜住：忙锁不释放、乐观消息留在界面上，等于这条会话被永久卡住。
     let 结果: { ok: boolean; message?: string }
@@ -1617,10 +1777,24 @@ export function 对话面(属性: {
         return 新
       })
       // 发送被主进程拒绝时，本地乐观插入的用户消息不是一次真实发送，必须撤回；
-      // 不能把它伪装成一条 assistant 回答，否则会出现“假的错误回答”。
-      设消息们((旧) => 旧.filter((项) => 项.id !== 本地id))
-      设聊天错误(结果.message || '发送失败')
+      // 不能把它伪装成一条 assistant 回答，否则会出现"假的错误回答"。
+      if (本地id) 设消息们((旧) => 旧.filter((项) => 项.id !== 本地id))
+      // 失败时恢复草稿和附件，避免用户输入丢失
+      if (待清草稿会话id.current) {
+        写草稿(文本)
+        设附件们([...待清附件们.current])
+        待清草稿会话id.current = null
+        待清附件们.current = []
+      }
+      设聊天错误带过渡(结果.message || '发送失败')
     } else {
+      // 发送成功后清理草稿和附件
+      if (待清草稿会话id.current) {
+        清草稿(待清草稿会话id.current)
+        设附件们([])
+        待清草稿会话id.current = null
+        待清附件们.current = []
+      }
       window.setTimeout(() => void 刷新任务步(), 800)
     }
   }
@@ -1636,6 +1810,11 @@ export function 对话面(属性: {
       注册新建会话器(null)
       if (增缓冲.current.帧) window.cancelAnimationFrame(增缓冲.current.帧)
       增缓冲.current.帧 = 0
+      清聊天错误计时()
+      if (任务提示计时.current) {
+        window.clearTimeout(任务提示计时.current)
+        任务提示计时.current = null
+      }
     }
   }, [])
 
@@ -1665,7 +1844,18 @@ export function 对话面(属性: {
   const 停止 = async () => {
     const 会话id = 当前
     if (!会话id) return
-    await 桥.聊天.停止(会话id)
+    try {
+      await 桥.聊天.停止(会话id)
+    } catch (错误) {
+      // 停止调用失败也要释放忙锁，否则输入框永久显示“正在生成”
+      设聊天错误(`停止失败：${错误文本(错误)}`)
+      设忙集合((旧) => {
+        const 新 = new Set(旧)
+        新.delete(会话id)
+        return 新
+      })
+      return
+    }
     // 主进程要等运行循环 finally 才真正释放“运行中”。停止后短暂轮询，
     // 只有确认空闲才解除前端忙状态，避免立即再发送被拒绝。
     const 截止 = Date.now() + 5000
@@ -1693,7 +1883,7 @@ export function 对话面(属性: {
     if (类型 === '复制') {
       void 复制到剪贴板(文本).then((成) => {
         设聊天错误(成 ? '已复制选中文字' : '复制失败：剪贴板不可用')
-        window.setTimeout(() => 设聊天错误(''), 1800)
+        自动清错误(1800)
       })
       return
     }
@@ -1705,30 +1895,13 @@ export function 对话面(属性: {
     window.setTimeout(() => 输入引用.current?.focus(), 0)
   }
 
-  /** 往前扩一批历史消息，并把滚动位置钉在原来那条上，避免内容突然跳走 */
-  const 载入更早 = () => {
-    const 体 = 底.current
-    const 旧高 = 体?.scrollHeight ?? 0
-    const 旧顶 = 体?.scrollTop ?? 0
-    恢复锁.current = true
-    跟随底.current = false
-    设可见条数((旧) => 旧 + 60)
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        const 新体 = 底.current
-        if (新体) 新体.scrollTop = 旧顶 + (新体.scrollHeight - 旧高)
-        恢复锁.current = false
-      })
-    })
-  }
-
   const 复制消息 = async (id: string, 文本: string) => {
     if (await 复制到剪贴板(文本)) {
       设复制了(id)
       window.setTimeout(() => 设复制了((旧) => (旧 === id ? '' : 旧)), 1500)
     } else {
       设聊天错误('复制失败：剪贴板不可用')
-      window.setTimeout(() => 设聊天错误(''), 1800)
+      自动清错误(1800)
     }
   }
 
@@ -1768,10 +1941,10 @@ export function 对话面(属性: {
           return 新
         })
         设聊天错误(结果.message || '重新生成失败')
-        window.setTimeout(() => 设聊天错误(''), 2600)
+        自动清错误(2600)
         return
       }
-      const 列表 = await 桥.消息.列表(会话id)
+      const 列表 = await 桥.消息.列表(会话id, 消息载入条数)
       if (当前引用.current === 会话id) 设消息们(列表)
     } catch (错误) {
       设忙集合((旧) => {
@@ -1780,7 +1953,7 @@ export function 对话面(属性: {
         return 新
       })
       设聊天错误(`重新生成失败：${错误文本(错误)}`)
-      window.setTimeout(() => 设聊天错误(''), 2600)
+      自动清错误(2600)
     }
   }
 
@@ -1789,7 +1962,7 @@ export function 对话面(属性: {
     const 文本 = 编辑消息.值.trim()
     if (!文本) {
       设聊天错误('编辑后的内容不能为空')
-      window.setTimeout(() => 设聊天错误(''), 2000)
+      自动清错误(2000)
       return
     }
     const 会话id = 当前
@@ -1805,11 +1978,11 @@ export function 对话面(属性: {
           return 新
         })
         设聊天错误(结果.message || '编辑重发失败')
-        window.setTimeout(() => 设聊天错误(''), 2600)
+        自动清错误(2600)
         return
       }
       设编辑消息(null)
-      const 列表 = await 桥.消息.列表(会话id)
+      const 列表 = await 桥.消息.列表(会话id, 消息载入条数)
       if (当前引用.current === 会话id) 设消息们(列表)
     } catch (错误) {
       设忙集合((旧) => {
@@ -1818,7 +1991,7 @@ export function 对话面(属性: {
         return 新
       })
       设聊天错误(`编辑重发失败：${错误文本(错误)}`)
-      window.setTimeout(() => 设聊天错误(''), 2600)
+      自动清错误(2600)
     }
   }
 
@@ -1831,7 +2004,7 @@ export function 对话面(属性: {
       const 结果 = await 桥.聊天.撤回本轮(会话id, 消息id)
       if (!结果.ok) {
         设聊天错误(结果.message || '撤回失败')
-        window.setTimeout(() => 设聊天错误(''), 2400)
+        自动清错误(2400)
         return
       }
       if (当前引用.current === 会话id) {
@@ -1845,10 +2018,52 @@ export function 对话面(属性: {
         设附件们(结果.恢复消息.attachments ?? [])
       }
       设聊天错误(`已撤回这一轮提问，删除 ${结果.已删除} 条消息`)
-      window.setTimeout(() => 设聊天错误(''), 2400)
+      自动清错误(2400)
     } catch (错误) {
       设聊天错误(`撤回失败：${错误文本(错误)}`)
-      window.setTimeout(() => 设聊天错误(''), 2400)
+      自动清错误(2400)
+    }
+  }
+
+  const 删除回复 = async (消息id: string) => {
+    if (!当前 || 忙) return
+    if (!(await 确认('删除这条回复？此操作不能撤销。', { 确认文字: '删除' }))) return
+    const 会话id = 当前
+    try {
+      const 结果 = await 桥.聊天.删除消息(会话id, 消息id)
+      if (!结果.ok) {
+        设聊天错误(结果.message || '删除失败')
+        return
+      }
+      设消息们((旧) => 旧.filter((项) => 项.id !== 消息id))
+      void 拉会话()
+    } catch (错误) {
+      设聊天错误(`删除失败：${错误文本(错误)}`)
+    }
+  }
+
+  /** 从某条消息分叉：新会话带上这条（含）之前的历史，切过去接着聊 */
+  const 从消息分叉 = async (消息id: string) => {
+    if (!当前 || !消息id) return
+    const 分叉消息 = 消息们.find((项) => 项.id === 消息id)
+    try {
+      const 结果 = await 桥.会话.分叉(当前, 消息id)
+      if (!结果.ok || !结果.会话id) {
+        提示任务(结果.message || '分叉失败')
+        return
+      }
+      设当前(结果.会话id)
+      await 拉会话()
+      提示任务(结果.message || '已分叉到新会话')
+      // 从提问处分叉时，新会话里只有问题没有回答：自动补一条回答，避免看起来像空白
+      if (分叉消息?.role === 'user') {
+        const 新id = 结果.会话id
+        window.setTimeout(() => {
+          void 桥.聊天.重新生成(新id).catch(() => undefined)
+        }, 500)
+      }
+    } catch (错误) {
+      提示任务(`分叉失败：${错误文本(错误)}`)
     }
   }
 
@@ -1941,409 +2156,93 @@ export function 对话面(属性: {
   const 菜单任务 = 任务菜单 ? 会话列表.find((项) => 项.id === 任务菜单.id) || null : null
   const 归档显示 = 归档会话
   const 当前会话项 = 会话列表.find((项) => 项.id === 当前)
-  const 当前标题 = 当前会话项?.title || (当前 ? '当前任务' : '新任务')
-  const 当前上下文 = 任务步?.goal || 当前会话项?.preview || '输入一句话开始，结果会进右侧抽屉'
+  const 当前标题 = 当前会话项?.title || (当前 ? '当前对话' : '新对话')
+  const 当前上下文 = 任务步?.goal || 当前会话项?.preview || '输入一句话开始，结果会进入右侧工作区'
   const 用户历史 = useMemo(
     () => 消息们.filter((项) => 项.role === 'user').map((项) => String(项.content || '').trim()).filter(Boolean).reverse(),
     [消息们, 当前]
   )
-  const 输入字数 = 草稿.length
+  const 输入字数 = [...草稿].length
   const 输入可发 = Boolean(草稿.trim() || 附件们.length) && 输入字数 <= 最大输入字数
-  const 载入会话中 = Boolean(当前) && 已载会话 !== 当前
 
   return (
     <div className="x-对话">
+      {属性.顶栏对话宿主 ? createPortal(
+        <div className="x-顶对话管理">
+          <button
+            type="button"
+            className="x-顶对话钮"
+            disabled={!当前 || !当前会话项}
+            aria-haspopup="menu"
+            aria-expanded={标题菜单开}
+            title={当前 ? `管理当前对话：${当前标题}` : '新对话'}
+            onClick={() => 设标题菜单开((旧) => !旧)}
+          >
+            <span>{当前标题}</span>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+          </button>
+          {标题菜单开 && 当前会话项 ? (
+            <div className="x-顶对话菜单" role="menu" aria-label="当前对话管理">
+              <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); void 打开任务文件夹(当前) }}>打开所在文件夹</button>
+              <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); 打开当前浮窗() }}>打开独立浮窗</button>
+              <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); 设改名任务({ id: 当前, 值: 当前会话项.title || '' }) }}>重命名</button>
+              <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); void 导出当前对话() }}>导出</button>
+              <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); void 归档任务(当前会话项, true) }}>归档</button>
+              <button type="button" role="menuitem" data-危="是" onClick={() => { 设标题菜单开(false); 设删除任务们([当前]) }}>永久删除</button>
+            </div>
+          ) : null}
+        </div>,
+        属性.顶栏对话宿主
+      ) : null}
 
       <div className="x-主区">
-        {忙 && !确认可见 ? (
-          <div className="x-后台态" role="status" aria-live="polite">
-            <span className="x-后台脉冲" aria-hidden="true" />
-            <span className="x-后台文案">神识正在后台推进</span>
-            <span className="x-后台数">{工具记录.length ? `${工具记录.length} 项工具` : '准备中'}</span>
-          </div>
-        ) : null}
-        <div
-          className="x-对话体 x-滚动"
+        <ChatPanel
           ref={底}
-          onMouseUp={() => {
-            if (!划词开) return
-            window.setTimeout(() => {
-              const 选 = window.getSelection()
-              const 文本 = String(选?.toString() || '').trim()
-              if (!文本 || 文本.length < 2 || 文本.length > 1200 || !选?.rangeCount) {
-                设划词(null)
-                return
-              }
-              const 范围 = 选.getRangeAt(0).getBoundingClientRect()
-              if (!范围.width) {
-                设划词(null)
-                return
-              }
-              设划词({
-                x: Math.min(window.innerWidth - 190, Math.max(190, 范围.left + 范围.width / 2)),
-                y: Math.max(64, 范围.top - 10),
-                文本
-              })
-            }, 0)
+          当前={当前}
+          已载会话={已载会话}
+          消息们={消息们}
+          消息读取错误={消息读取错误}
+          on重试载入={() => void 载入消息(当前)}
+          库里还有更早={会话消息总数 > 消息载入条数}
+          on取更早={取更早消息}
+          任务模板们={任务模板们}
+          显示工具调用={显示工具调用}
+          显示思考过程={显示思考过程}
+          流={流}
+          工具记录={工具记录}
+          工具复制={工具复制}
+          忙={忙}
+          编辑消息={编辑消息}
+          on编辑消息={设编辑消息}
+          on提交编辑={() => void 提交编辑()}
+          on填入={(文本) => {
+            写草稿(文本)
+            window.setTimeout(() => 输入引用.current?.focus(), 0)
           }}
-          onMouseDown={() => 设划词(null)}
-          onScroll={(事件) => {
-            const 体 = 事件.currentTarget
-            const 范围 = Math.max(1, 体.scrollHeight - 体.clientHeight)
-            const 离底 = 体.scrollTop < 范围 - 160
-            设回底((旧) => (旧 === 离底 ? 旧 : 离底))
-            if (恢复锁.current) return
-            跟随底.current = 体.scrollTop >= 范围 - 80
-            document.documentElement.style.setProperty('--x-滚动', (体.scrollTop / 范围).toFixed(3))
-            if (当前) {
-              if (滚动保存器.current === null) {
-                滚动保存器.current = window.setTimeout(() => {
-                  写本地(`${本地键.滚动}${当前}`, String(体.scrollTop))
-                  滚动保存器.current = null
-                }, 180)
-              }
-            }
-          }}
-        >
-          {载入会话中 ? (
-            <div className="x-会话载入" role="status" aria-live="polite">
-              <span>正在载入会话…</span>
-            </div>
-          ) : 消息读取错误 ? (
-            <加载失败
-              标题="会话内容读取失败"
-              详情={消息读取错误}
-              重试={() => void 载入消息(当前)}
-            />
-          ) : 消息们.length === 0 && !流.文本 && 流.推理.length === 0 && 工具记录.length === 0 ? (
-            <对话面空态
-              on发送={(文本) => void 发送({ 文本, 附件: [] })}
-              on写草稿={(文本) => {
-                写草稿(文本)
-                window.setTimeout(() => 输入引用.current?.focus(), 0)
-              }}
-              模板们={任务模板们}
-            />
-          ) : (
-            <div className="x-消息列">
-              {消息们.length > 可见条数 ? (
-                <button type="button" className="x-载入更早" onClick={载入更早}>
-                  载入更早的消息（还有 {消息们.length - 可见条数} 条）
-                </button>
-              ) : null}
-              {渲染项们.filter((项) => 显示工具调用 || 项.类型 !== '工具组').map((项) =>
-                项.类型 === '消息' ? (
-                  <div key={项.id} className="x-消息" data-角色={项.消息.role === 'user' ? 'user' : 'assistant'}>
-                    {项.消息.role !== 'user' ? (
-                      <div className="x-消息签">
-                        <span className="x-消息徽" aria-hidden="true">识</span>
-                        <span className="x-消息名">神识</span>
-                        <time className="x-消息时">{消息时刻(项.消息.createdAt)}</time>
-                      </div>
-                    ) : null}
-                    {显示思考过程 && 项.消息.reasoning ? (
-                      <div
-                        className="x-思考行"
-                        data-展开={思考展开集.has(项.id) ? '是' : '否'}
-                        onClick={() => 设思考展开集((旧) => {
-                          const 新 = new Set(旧)
-                          if (新.has(项.id)) 新.delete(项.id); else 新.add(项.id)
-                          return 新
-                        })}
-                      >
-                        {思考展开集.has(项.id) ? 项.消息.reasoning : 项.消息.reasoning.slice(0, 400)}
-                      </div>
-                    ) : null}
-                    {项.消息.content ? (
-                      <div className="x-气泡">
-                        {项.消息.role === 'assistant' ? (
-                          <交互内容
-                            文本={String(项.消息.content)}
-                            渲染正文={(文本) => <富文本 文本={文本} />}
-                            on填入={(文本) => {
-                              写草稿(文本)
-                              window.setTimeout(() => 输入引用.current?.focus(), 0)
-                            }}
-                            on发送={(文本) => void 发送({ 文本, 附件: [] })}
-                          />
-                        ) : 编辑消息?.id === 项.消息.id ? (
-                          <div className="x-消息编辑">
-                            <textarea
-                              value={编辑消息.值}
-                              aria-label="编辑这条提问"
-                              onChange={(事件) => 设编辑消息({ id: 项.消息.id, 值: 事件.target.value })}
-                              onKeyDown={(事件) => {
-                                const 原生 = 事件.nativeEvent as globalThis.KeyboardEvent & { isComposing?: boolean; keyCode?: number }
-                                if (原生.isComposing || 原生.keyCode === 229) return
-                                if (事件.key === 'Escape') {
-                                  设编辑消息(null)
-                                } else if (事件.key === 'Enter' && !事件.shiftKey) {
-                                  事件.preventDefault()
-                                  void 提交编辑()
-                                }
-                              }}
-                              autoFocus
-                            />
-                            <div className="x-消息编辑脚">
-                              <button type="button" className="x-消息编辑取消" onClick={() => 设编辑消息(null)}>
-                                取消
-                              </button>
-                              <button type="button" className="x-消息编辑提交" disabled={忙 || !编辑消息.值.trim()} onClick={() => void 提交编辑()}>
-                                保存并重发
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="x-用户原文">{项.消息.content}</span>
-                        )}
-                        {项.消息.role === 'assistant' ? (
-                          <div className="x-气泡脚">
-                            <button
-                              type="button"
-                              className="x-气泡朗读"
-                              title={朗读中 ? '停止当前朗读' : '用本机系统语音朗读这条回复'}
-                              aria-label={朗读中 ? '停止朗读' : '朗读'}
-                              onClick={() => {
-                                if (朗读中) 停止朗读()
-                                else void 朗读文本(String(项.消息.content || ''))
-                              }}
-                            >
-                              {朗读中 ? (
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>
-                              ) : (
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              className="x-气泡复制"
-                              title="复制这条回复的正文"
-                              aria-label={复制了 === 项.id ? '已复制' : '复制'}
-                              onClick={() => void 复制消息(项.id, String(项.消息.content || ''))}
-                            >
-                              {复制了 === 项.id ? (
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
-                              ) : (
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
-                              )}
-                            </button>
-                            {项.消息.id === 最后助手消息id ? (
-                              <button
-                                type="button"
-                                className="x-气泡重生成"
-                                title="按同一轮提问重新生成"
-                                disabled={忙}
-                                onClick={() => void 重新生成回答()}
-                              >
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>
-                                重新生成
-                              </button>
-                            ) : null}
-                            {String(项.消息.content).includes('4100') ? (
-                              <button
-                                type="button"
-                                className="x-气泡配置"
-                                title="前往模型配置"
-                                aria-label="前往配置"
-                                onClick={() => 属性.on去设置模型(模型库?.当前模型id)}
-                              >
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                                前往配置
-                              </button>
-                            ) : null}
-                            <span className="x-气泡时刻">{消息时刻(项.消息.createdAt)}</span>
-                          </div>
-                        ) : null}
-                      </div>
-                    ) : null}
-                    {项.消息.role === 'user' ? (
-                      <div className="x-用户操作">
-                        {编辑消息?.id === 项.消息.id ? null : (
-                          <>
-                            <button
-                              type="button"
-                              className="x-用户操作钮"
-                              title="复制这条提问"
-                              onClick={() => void 复制消息(项.id, String(项.消息.content || ''))}
-                            >
-                              {复制了 === 项.id ? '已复制' : '复制'}
-                            </button>
-                            {!忙 ? (
-                              <button
-                                type="button"
-                                className="x-用户操作钮"
-                                title="编辑这条提问并重新发送"
-                                onClick={() => 设编辑消息({ id: 项.消息.id, 值: String(项.消息.content || '') })}
-                              >
-                                编辑
-                              </button>
-                            ) : null}
-                            {!忙 && 项.消息.id === 最后用户消息id ? (
-                              <button
-                                type="button"
-                                className="x-用户操作钮"
-                                title="撤回最后一轮提问"
-                                onClick={() => void 撤回提问(项.消息.id)}
-                              >
-                                撤回
-                              </button>
-                            ) : null}
-                          </>
-                        )}
-                        <time className="x-用户时刻">{消息时刻(项.消息.createdAt)}</time>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : (
-                  <div key={项.id} className="x-工具组">
-                    {项.调用.map((调用) => {
-                      const 记录 = 项.结果[调用.id]
-                      const 未执行 = !记录 || 记录.content.startsWith('⛔')
-                      const 展开 = 展开工具 === `史_${调用.id}`
-                      return (
-                        <div key={调用.id} className="x-工具卡" data-状态={未执行 ? '失败' : '完成'}>
-                          <button
-                            type="button"
-                            className="x-工具卡头"
-                            onClick={() => 设展开工具((旧) => (旧 === `史_${调用.id}` ? '' : `史_${调用.id}`))}
-                          >
-                            <span className="x-导航点" />
-                            <span className="x-工具卡名">{调用.name}</span>
-                            <span className="x-工具卡态">{未执行 ? '未执行' : '完成'} · 历史</span>
-                            <span className="x-工具卡箭">{展开 ? '收起' : '展开'}</span>
-                          </button>
-                          {展开 ? (
-                            <div className="x-工具卡体">
-                              <span className="x-小字">参数</span>
-                              <pre className="x-代码块">{调用.arguments}</pre>
-                              {记录 ? (
-                                <>
-                                  <span className="x-小字">结果（前 600 字）</span>
-                                  <pre className="x-代码块">{记录.content.slice(0, 600)}</pre>
-                                </>
-                              ) : (
-                                <span className="x-小字">这次调用没有留下结果记录</span>
-                              )}
-                            </div>
-                          ) : null}
-                        </div>
-                      )
-                    })}
-                  </div>
-                )
-              )}
-              {(显示工具调用 ? 工具记录 : []).map((项) => (
-                <div key={项.id} className="x-工具卡" data-状态={项.状态}>
-                  <button
-                    type="button"
-                    className="x-工具卡头"
-                    onClick={() => 设展开工具((旧) => (旧 === 项.id ? '' : 项.id))}
-                  >
-                    <span className="x-导航点" />
-                    <span className="x-工具卡名">{项.名}</span>
-                    <span className="x-工具卡态">
-                      {项.状态}
-                      {项.结束 ? ` · ${((项.结束 - 项.开始) / 1000).toFixed(1)}s` : ' · 进行中'}
-                    </span>
-                    <span className="x-工具卡箭">{展开工具 === 项.id ? '收起' : '展开'}</span>
-                  </button>
-                  {展开工具 === 项.id ? (
-                    <div className="x-工具卡体">
-                      <div className="x-工具体头">
-                        <span className="x-小字">参数</span>
-                      </div>
-                      <pre className="x-代码块">{项.参数}</pre>
-                      {项.结果 ? (
-                        <>
-                          <div className="x-工具体头">
-                            <span className="x-小字">
-                              结果{项.结果.length > 600 ? `（共 ${项.结果.length} 字）` : ''}
-                            </span>
-                            <div className="x-工具作">
-                              <button type="button" onClick={() => void 复制工具输出(项)}>
-                                {工具复制 === 项.id ? '已复制' : '复制'}
-                              </button>
-                              <button type="button" onClick={() => 引用工具输出(项)}>
-                                引用到对话
-                              </button>
-                              {项.结果.length > 600 ? (
-                                <button
-                                  type="button"
-                                  onClick={() => 设工具全文((旧) => (旧 === 项.id ? '' : 项.id))}
-                                >
-                                  {工具全文 === 项.id ? '收起' : '展开全文'}
-                                </button>
-                              ) : null}
-                            </div>
-                          </div>
-                          <pre className="x-代码块">{工具全文 === 项.id ? 项.结果 : 项.结果.slice(0, 600)}</pre>
-                        </>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-              ))}
-              {流.推理.length > 0 ? (
-                <div className="x-推理条">
-                  {流.推理.map((行, 序) => (
-                    <div key={`${序}_${行.slice(0, 20)}`} className="x-推理条项">
-                      {行}
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-              {忙 && !流.文本 ? (
-                <div className="x-消息" data-角色="assistant" data-思考="是">
-                  <div className="x-消息签">
-                    <span className="x-消息徽" aria-hidden="true">识</span>
-                    <span className="x-消息名">神识</span>
-                    <span className="x-流态" role="status">正在思考</span>
-                    <span className="x-流点" aria-hidden="true" />
-                  </div>
-                  <div className="x-思考占位">正在准备回复…</div>
-                </div>
-              ) : null}
-              {流.文本 ? (
-                <div className="x-消息" data-角色="assistant" data-流="是">
-                  <div className="x-消息签">
-                    <span className="x-消息徽" aria-hidden="true">识</span>
-                    <span className="x-消息名">神识</span>
-                    <span className="x-流态" role="status">正在生成</span>
-                    <span className="x-流点" aria-hidden="true" />
-                  </div>
-                  <div className="x-气泡"><富文本 文本={补齐流式围栏(流.文本)} /></div>
-                </div>
-              ) : null}
-            </div>
-          )}
-          {回底 && 消息们.length ? (
-            <button
-              type="button"
-              className="x-回底"
-              onClick={() => {
-                跟随底.current = true
-                设回底(false)
-                const 体 = 底.current
-                体?.scrollTo({ top: 体.scrollHeight, behavior: 'smooth' })
-              }}
-            >
-              回到最新 <span aria-hidden="true">↓</span>
-            </button>
-          ) : null}
-        </div>
+          on发送={(文本) => void 发送({ 文本, 附件: [] })}
+          朗读中={朗读中}
+          on朗读={(文本) => void 朗读文本(文本)}
+          on停止朗读={停止朗读}
+          复制了={复制了}
+          on复制消息={(id, 文本) => void 复制消息(id, 文本)}
+          on重新生成={() => void 重新生成回答()}
+          on去设置模型={() => 属性.on去设置模型(模型库?.当前模型id)}
+          on撤回提问={(消息id) => void 撤回提问(消息id)}
+          on删除回复={(消息id) => void 删除回复(消息id)}
+          on从这里分叉={(消息id) => void 从消息分叉(消息id)}
+          on导出会话={() => void 导出当前对话()}
+          on复制工具输出={(项) => void 复制工具输出(项)}
+          on引用工具输出={引用工具输出}
+          显示跟进推荐={显示跟进推荐}
+          显示区块导航={显示区块导航}
+          草稿为空={!草稿.trim()}
+          任务总览数={任务总览.length}
+          划词开={划词开}
+          on划词变化={设划词}
+          跟随底={跟随底}
+          恢复锁={恢复锁}
+        />
 
-        {向导开 ? (
-          <接入向导
-            on关闭={() => 设向导开(false)}
-            on完成={() => {
-              设向导开(false)
-              void 桥.模型库
-                .概览()
-                .then(设模型库)
-                .catch(() => undefined)
-            }}
-          />
-        ) : null}
         {划词 ? (
           <div className="x-划词条" style={{ left: 划词.x, top: 划词.y }} onMouseDown={(事件) => 事件.preventDefault()}>
             <button type="button" title="解释" aria-label="解释" onClick={() => 划词操作('解释')}>
@@ -2403,6 +2302,92 @@ export function 对话面(属性: {
                   <button type="button" className="x-按钮" data-危险="是" onClick={() => void 回复确认(true)}>
                     允许这一次
                   </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+          {/* 结构化提问弹窗（ask_user_question 工具） */}
+          {提问可见 && 待提问 ? (
+            <div className="x-提问卡" role="dialog" aria-label="神识在问你">
+              <div className="x-提问头">
+                <span className="x-提问标">神识在问</span>
+                <button
+                  type="button"
+                  className="x-提问关"
+                  title="取消回答，告诉神识你不想回答这个问题"
+                  aria-label="取消"
+                  onClick={() => {
+                    void 桥.结构化提问取消(待提问.id).catch(() => {})
+                    设待提问(null)
+                  }}
+                >×</button>
+              </div>
+              <div className="x-提问题干">{待提问.question}</div>
+              <div className="x-提问选项" role={待提问.multiple ? 'group' : 'radiogroup'}>
+                {待提问.options.map((选项, 序) => {
+                  const 选中 = 待提问.multiple ? (提问选中集.has(选项) ? '是' : '否') : (提问单选 === 选项 ? '是' : '否')
+                  return (
+                    <button
+                      key={序}
+                      type="button"
+                      className="x-提问项"
+                      data-选={选中}
+                      onClick={() => {
+                        if (待提问.multiple) {
+                          const 新 = new Set(提问选中集)
+                          if (新.has(选项)) 新.delete(选项); else 新.add(选项)
+                          设提问选中集(新)
+                        } else {
+                          设提问单选(选项)
+                        }
+                      }}
+                    >{选项}</button>
+                  )
+                })}
+              </div>
+              {待提问.allow_custom ? (
+                <input
+                  type="text"
+                  className="x-提问自选"
+                  placeholder={待提问.default_text || '或者直接输入…'}
+                  value={提问自定义}
+                  onChange={(事件) => 设提问自定义(事件.target.value)}
+                />
+              ) : null}
+              <div className="x-提问底">
+                {待提问.multiple ? (
+                  <span className="x-小字">勾选多项后点确认</span>
+                ) : (
+                  <span className="x-小字">选一项后点确认</span>
+                )}
+                <div className="x-提问底作">
+                  <button
+                    type="button"
+                    className="x-按钮"
+                    onClick={() => {
+                      void 桥.结构化提问取消(待提问.id).catch(() => {})
+                      设待提问(null)
+                    }}
+                  >跳过</button>
+                  <button
+                    type="button"
+                    className="x-按钮 x-主"
+                    disabled={!待提问.multiple && !提问单选 && !提问自定义}
+                    onClick={() => {
+                      if (!待提问) return
+                      const 回答 = 待提问.multiple ? Array.from(提问选中集) : (提问单选 || 提问自定义)
+                      if (Array.isArray(回答) && 回答.length === 0 && !提问自定义) return
+                      void 桥.结构化提问回复(
+                        待提问.id,
+                        Array.isArray(回答) && 回答.length ? 回答 : (提问单选 || 提问自定义 || ''),
+                        提问自定义 || undefined
+                      ).catch(() => {})
+                      设待提问(null)
+                      设提问选中集(new Set())
+                      设提问单选('')
+                      设提问自定义('')
+                    }}
+                  >确认</button>
                 </div>
               </div>
             </div>
@@ -2470,266 +2455,48 @@ export function 对话面(属性: {
               ) : null}
             </div>
           ) : null}
-          {高级开 ? (
-          <div className="x-任务栏" role="group" aria-label="发送选项">
-            <div className="x-任务栏题">
-              发送选项
-              <span>只影响这一轮</span>
-            </div>
-            <div className="x-任务栏行">
-              <span className="x-任务栏名">
-                专家团
-                <small>先跑成员意见，再由团长汇总</small>
-              </span>
-              <select
-                className="x-团队选"
-                value={召集团队}
-                title="选中后本轮先跑成员意见，再由团长或主 Agent 汇总"
-                onChange={(事件) => 设召集团队(事件.target.value)}
-              >
-                <option value="">不召唤</option>
-                {专家团队.map((项) => (
-                  <option key={项.id} value={项.id}>
-                    {项.名称} · {项.编排}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="x-任务栏行">
-              <span className="x-任务栏名">
-                浮窗
-                <small>把这段对话放到独立窗口继续</small>
-              </span>
-              <button
-                type="button"
-                className="x-按钮 x-小钮"
-                disabled={!当前}
-                title={当前 ? '在独立浮窗中继续这段对话' : '先打开一个会话'}
-                onClick={() => {
-                  if (!当前) return
-                  void 桥.浮窗.打开(当前).then((结果) => {
-                    if (!结果.ok) {
-                      设聊天错误(结果.message)
-                      window.setTimeout(() => 设聊天错误(''), 2200)
-                    }
-                  }).catch((异常) => 设聊天错误(异常 instanceof Error ? 异常.message : String(异常)))
-                }}
-              >
-                打开浮窗
-              </button>
-            </div>
-            {推荐隐藏 ? (
-              <div className="x-任务栏行">
-                <span className="x-任务栏名">
-                  跟进建议
-                  <small>输入框下方的推荐已隐藏</small>
-                </span>
-                <button type="button" className="x-按钮 x-小钮" onClick={() => 设推荐隐藏(false)} title="重新显示跟进建议">
-                  恢复显示
-                </button>
-              </div>
-            ) : null}
-          </div>
-          ) : null}
-          {能力开 ? (
-            <div className="x-能力弹" role="dialog" aria-label="引用功法或灵脉">
-              <div className="x-能力弹头">
-                <div>
-                  <strong>把能力带进这一轮</strong>
-                  <span>功法会写成 @技能名，灵脉会要求优先检索它的本地条目。</span>
-                </div>
-                <button type="button" className="x-图标钮" onClick={() => 设能力开(false)}>×</button>
-              </div>
-              <div className="x-能力弹体">
-                <section>
-                  <div className="x-能力弹题">功法 <span>{技能们.length}</span></div>
-                  <div className="x-能力弹列">
-                    {技能们.length === 0 ? <span className="x-能力空">还没有启用的功法，去「内阁 → 功法」安装或启用。</span> : null}
-                    {技能们.slice(0, 8).map((项) => (
-                      <button key={项.file} type="button" className="x-能力项" onClick={() => 插入技能(项.name)} title={项.description}>
-                        <span className="x-能力项名">{项.name}</span>
-                        <span className="x-能力项文">{项.description || 项.tags}</span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-                <section>
-                  <div className="x-能力弹题">灵脉 <span>{连接器们.length}</span></div>
-                  <div className="x-能力弹列">
-                    {连接器们.length === 0 ? <span className="x-能力空">还没有灵脉，去「内阁 → 灵脉」添加 RSS、WebDAV、IMAP 等。</span> : null}
-                    {连接器们.slice(0, 6).map((项) => (
-                      <button key={项.id} type="button" className="x-能力项" onClick={() => 插入连接器(项.名称)} title={项.地址}>
-                        <span className="x-能力项名">{项.名称}</span>
-                        <span className="x-能力项文">{项.类型} · {项.条目数} 条 · {项.启用 ? '已启用' : '停用'}</span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              </div>
-            </div>
-          ) : null}
           {任务目录提示 ? <div className="x-任务栏提示" data-态={/失败|错误|不可用|无法|不能/.test(任务目录提示) ? '错' : '成'} role="status">{任务目录提示}</div> : null}
-          {当前 ? (
-            <跟进推荐条
-              会话id={当前}
-              刷新键={`${已载会话}:${消息们.length}:${任务总览.length}:${忙 ? 1 : 0}`}
-              on填入={(文本) => {
-                写草稿(文本)
-                window.setTimeout(() => 输入引用.current?.focus(), 0)
-              }}
-              隐藏={推荐隐藏}
-              on显示切换={设推荐隐藏}
-            />
-          ) : null}
-          <div
-            className="x-输入卡"
-            data-高级={高级开 ? '开' : '合'}
-            data-焦点={输入焦点 ? '是' : '否'}
-            data-拖拽={拖拽中 ? '是' : '否'}
-            onDragEnter={(事件) => {
-              if (Array.from(事件.dataTransfer?.types || []).includes('Files')) 设拖拽中(true)
+          <Composer
+            会话id={当前}
+            草稿={草稿}
+            on草稿={(值) => {
+              历史游标.current = -1
+              写草稿(值)
             }}
-            onDragOver={(事件) => {
-              事件.preventDefault()
-              事件.dataTransfer.dropEffect = 'copy'
-            }}
-            onDragLeave={(事件) => {
-              const 下个 = 事件.relatedTarget as Node | null
-              if (!下个 || !事件.currentTarget.contains(下个)) 设拖拽中(false)
-            }}
-            onDrop={(事件) => {
-              设拖拽中(false)
-              void 拖入附件(事件)
-            }}
-          >
-            {附件们.length ? (
-              <div className="x-附件行">
-                {附件们.map((项, 序) => (
-                  <span key={`${项.name}_${序}`} className="x-附件片">
-                    <span className="x-附件名">{项.name}</span>
-                    <span className="x-附件量">{字节大小(项.size)}</span>
-                    <button
-                      type="button"
-                      className="x-附件删"
-                      aria-label={`移除 ${项.name}`}
-                      onClick={() => 设附件们((旧) => 旧.filter((_, 位) => 位 !== 序))}
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-            ) : null}
-            <div className="x-输入栏">
-              <div className="x-分段" data-组="权限" role="group" aria-label="会话权限">
-                {(['只读', '标准', '高权限'] as AI权限[]).map((权限) => (
-                  <button
-                    key={权限}
-                    type="button"
-                    className="x-分段按钮"
-                    data-选={会话权限 === 权限 ? '是' : '否'}
-                    data-权限={权限}
-                    title={`会话权限：${权限 === '只读' ? '只读访问，不能改文件或运行命令' : 权限 === '标准' ? '标准权限，可读可写可运行常规命令' : '高权限，允许执行敏感操作'}`}
-                    onClick={() => void 切权限(权限)}
-                  >
-                    {权限}
-                  </button>
-                ))}
-              </div>
-              <div className="x-分段" data-组="执行" role="group" aria-label="执行模式">
-                {(['自动', '规划', '问答'] as Array<'自动' | '规划' | '问答'>).map((模式) => (
-                  <button
-                    key={模式}
-                    type="button"
-                    className="x-分段按钮"
-                    data-选={执行模式 === 模式 ? '是' : '否'}
-                    title={模式 === '自动' ? '直接动手，遇到边界会停下来问你' : 模式 === '规划' ? '先出计划，你确认后再执行' : '只回答和分析，不执行任何操作'}
-                    onClick={() => void 切执行模式(模式)}
-                  >
-                    {模式}
-                  </button>
-                ))}
-              </div>
-              <span className="x-分隔" aria-hidden="true" />
-              <button
-                type="button"
-                className="x-工作目录"
-                title={任务目录 ? `当前工作目录：${任务目录}（点击选择）` : '跟随全局工作目录（点击选择）'}
-                onClick={() => void 选任务目录()}
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
-                <span>{任务目录 ? 短路径(任务目录) : '全局目录'}</span>
-              </button>
-              <span className="x-分隔" aria-hidden="true" />
-              <额度胶囊 />
-              <button
-                type="button"
-                className="x-环境胶囊"
-                aria-haspopup="dialog"
-                aria-expanded={环境开}
-                title="工作目录管理"
-                onClick={() => 设环境开((旧) => !旧)}
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-              </button>
-              {环境开 ? (
-                <div className="x-环境浮层" role="dialog" aria-label="工作目录">
-                  <div className="x-环境浮题">
-                    <strong>工作目录</strong>
-                    <span>选择、打开或跟随全局设置</span>
-                  </div>
-                  <div className="x-环境节">
-                    <div className="x-环境目组">
-                      <span className="x-环境目录文" title={任务目录 || '跟随设置里的全局工作目录'}>
-                        {任务目录 || '跟随设置里的全局工作目录'}
-                      </span>
-                      <button type="button" className="x-环境小钮" onClick={() => void 选任务目录()}>
-                        选择
-                      </button>
-                      {任务目录 ? (
-                        <>
-                          <button type="button" className="x-环境小钮" onClick={() => void 桥.系统.打开路径(任务目录)}>
-                            打开
-                          </button>
-                          <button type="button" className="x-环境小钮" onClick={() => void 清任务目录()}>
-                            跟随全局
-                          </button>
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="x-环境设置"
-                    onClick={() => {
-                      设环境开(false)
-                      属性.on去设置页?.('运行环境')
-                    }}
-                  >
-                    打开运行环境设置 →
-                  </button>
-                </div>
-              ) : null}
-            </div>
-            <textarea
-              className="x-输入框"
-              ref={输入引用}
-              rows={1}
-              aria-label="输入任务"
-              aria-describedby={输入字数 > 1000 ? 'x-输入字数' : undefined}
-              placeholder="描述你的任务…"
-              value={草稿}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(事件) => {
-                历史游标.current = -1
-                写草稿(事件.target.value)
-              }}
-              onPaste={(事件) => void 粘贴附件(事件)}
-              onFocus={() => 设输入焦点(true)}
-              onBlur={() => 设输入焦点(false)}
-              onKeyDown={输入按键}
-            />
+            附件={附件们}
+            on添加附件={追加附件}
+            on删除附件={(序) => 设附件们((旧) => 旧.filter((_, 位) => 位 !== 序))}
+            on删除附件名={(名称) => 设附件们((旧) => {
+              const 序 = 旧.findIndex((项) => 项.name === 名称)
+              return 序 < 0 ? 旧 : 旧.filter((_, 位) => 位 !== 序)
+            })}
+            on选择附件={() => void 选择附件()}
+            on选择文件夹附件={() => void 选择文件夹附件()}
+            on拖入={(事件) => void 拖入附件(事件)}
+            on粘贴={(事件) => void 粘贴附件(事件)}
+            on按键={输入按键}
+            输入引用={输入引用}
+            模型库={模型库}
+            on选择模型={(id) => void 切换模型(id)}
+            on去设置模型={属性.on去设置模型}
+            录音中={录音中}
+            on语音={() => void (录音中 ? 停止录音() : 开始录音())}
+            忙={忙}
+            可发送={输入可发}
+            on发送={() => void 发送()}
+            on停止={() => void 停止()}
+            工作目录={任务目录}
+            on选择目录={() => void 选择任务目录()}
+            权限={会话权限}
+            on权限={(权限) => void 切权限(权限)}
+            执行模式={执行模式}
+            on执行模式={(模式) => void 切执行模式(模式)}
+            团队id={召集团队}
+            团队={专家团队}
+            技能={技能们}
+            连接器={连接器们}
+            on团队={设召集团队}
+            状态区={<>
             {输入字数 > 1000 ? (
               <div className="x-输入字数" id="x-输入字数" data-超={输入字数 > 最大输入字数 ? '是' : '否'}>
                 {输入字数 > 最大输入字数
@@ -2737,18 +2504,41 @@ export function 对话面(属性: {
                   : `${输入字数.toLocaleString()} / ${最大输入字数.toLocaleString()}`}
               </div>
             ) : null}
-            {拖拽中 ? (
-              <div className="x-拖入盖" aria-hidden="true">
-                <span className="x-拖入框">松开以添加附件</span>
-              </div>
-            ) : null}
             {队列数 > 0 ? (
               <div className="x-语音行">
                 <span className="x-小字">已加入发送队列：{队列数} 条；本轮结束后会依次发送。</span>
               </div>
             ) : null}
+            {/* F7：多会话并行生成提示——仅当有其他会话在后台生成时显示 */}
+            {(() => {
+              const 其他运行中 = 全局队列.运行中.filter((id) => id !== 当前)
+              if (其他运行中.length === 0) return null
+              return (
+                <div className="x-并行条" role="status">
+                  <span className="x-并行标">
+                    {其他运行中.length > 1
+                      ? `${其他运行中.length} 个会话正在并行生成`
+                      : '另一个会话正在生成'}
+                  </span>
+                  {其他运行中.map((id) => {
+                    const 项 = 会话列表.find((i) => i.id === id)
+                    return 项 ? (
+                      <button
+                        key={id}
+                        type="button"
+                        className="x-并行片"
+                        title="切换到该会话查看生成进度"
+                        onClick={() => 设当前(id)}
+                      >
+                        {项.title || '未命名对话'}
+                      </button>
+                    ) : null
+                  })}
+                </div>
+              )
+            })()}
             {聊天错误 ? (
-              <div className="x-聊天错" role="alert">
+              <div className="x-聊天错" role="alert" data-连接中={聊天错误 === '正在连接模型…' ? '是' : '否'}>
                 <span className="x-聊天错标" aria-hidden="true">!</span>
                 <span className="x-聊天错文">{聊天错误}</span>
                 {聊天错误.includes('4100') && 模型库?.当前模型id ? (
@@ -2764,13 +2554,14 @@ export function 对话面(属性: {
                   type="button"
                   className="x-按钮 x-小钮"
                   onClick={() => {
+                    清聊天错误计时()
                     void navigator.clipboard.writeText(聊天错误).then(() => 设聊天错误('错误详情已复制')).catch(() => undefined)
-                    window.setTimeout(() => 设聊天错误(''), 1600)
+                    自动清错误(1600)
                   }}
                 >
                   复制详情
                 </button>
-                <button type="button" className="x-图标钮 x-聊天错关" aria-label="收起提示" onClick={() => 设聊天错误('')}>
+                <button type="button" className="x-图标钮 x-聊天错关" aria-label="收起提示" onClick={() => { 清聊天错误计时(); 设聊天错误('') }}>
                   ×
                 </button>
               </div>
@@ -2789,134 +2580,46 @@ export function 对话面(属性: {
                 ) : null}
               </div>
             ) : null}
-            {当前 && 上下文预算 > 0 ? (
-            <div className="x-上下文用量" data-紧张={估算上下文用量(消息们) / 上下文预算 >= 0.8 ? '是' : '否'}>
-              <div className="x-上下文轨">
-                <i
-                  style={{
-                    width: `${Math.min(100, Math.round((估算上下文用量(消息们) / 上下文预算) * 100))}%`
-                  }}
-                />
-              </div>
-              <span className="x-上下文文" title="按消息字符粗略估算，实际计费以模型返回为准">
-                上下文约 {Math.round(估算上下文用量(消息们) / 100) / 10}k / {Math.round(上下文预算 / 1000)}k
-                {估算上下文用量(消息们) / 上下文预算 >= 0.8 ? ' · 较早轮次将被折叠为要点' : ''}
-              </span>
-            </div>
-            ) : null}
-            <div className="x-输入脚">
-              <button type="button" className="x-产物入口" title="添加文件、图片或文档" onClick={() => void 选择附件()}>
-                <span aria-hidden="true">＋</span> 附件
-              </button>
-              <button
-                type="button"
-                className="x-产物入口 x-引用入口"
-                title="引用功法、灵脉或客卿团能力"
-                aria-expanded={能力开}
-                onClick={() => 设能力开((旧) => !旧)}
-              >
-                @ 引用
-              </button>
-              <button
-                type="button"
-                className="x-产物入口 x-增强入口"
-                title={草稿.trim() ? '优化这条提示词' : '先输入内容，再增强提示词'}
-                disabled={!草稿.trim()}
-                onClick={() => {
-                  if (!草稿.trim()) return
-                  设增强原文(草稿)
-                  设增强开(true)
-                }}
-              >
-                <span className="x-入口文">✦ 增强</span>
-              </button>
-              <button
-                type="button"
-                className="x-产物入口 x-更多入口"
-                aria-expanded={高级开}
-                title="专家团与更多发送选项"
-                onClick={() => 设高级开((旧) => !旧)}
-              >
-                更多 {高级开 ? '▴' : '▾'}
-              </button>
-              <模型快速选择
-                模型列表={模型库?.模型列表 || []}
-                供应商列表={模型库?.供应商列表 || []}
-                当前模型id={模型库?.当前模型id || ''}
-                on选择={(id) => void 切换模型(id)}
-                on去配置={属性.on去设置模型}
-              />
-              <div className="x-语音组">
-                <button
-                  type="button"
-                  className="x-语音钮"
-                  aria-label={录音中 ? '停止语音输入' : '开始语音输入'}
-                  title={录音中 ? '停止语音输入' : '语音输入'}
-                  disabled={忙}
-                  data-录={录音中 ? '是' : '否'}
-                  onClick={() => void (录音中 ? 停止录音() : 开始录音())}
-                >
-                  {录音中 ? (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
-                  ) : (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/><path d="M8 22h8"/></svg>
-                  )}
-                </button>
-              </div>
-              {忙 ? (
-                <button type="button" className="x-按钮 x-停止生成" onClick={() => void 停止()}>
-                  停止
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="x-发送"
-                  aria-label="发送消息"
-                  title={输入字数 > 最大输入字数 ? `超过 ${最大输入字数} 字，无法发送` : '发送消息'}
-                  disabled={!输入可发}
-                  onClick={() => void 发送()}
-                >
-                  ↑
-                </button>
-              )}
-            </div>
-          </div>
+            </>}
+            辅助信息={<>
+              {忙 && !确认可见 ? (
+                <span className="x-后台条" role="status" aria-live="polite">
+                  <span className="x-后台脉冲" aria-hidden="true" />
+                  <span>正在后台推进{工具记录.length ? ` · ${工具记录.length} 项` : ''}</span>
+                </span>
+              ) : null}
+              <额度胶囊 />
+              <span className="x-作曲快捷键">Enter 发送 · Shift+Enter 换行</span>
+            </>}
+          />
         </div>
       </div>
-      {增强开 ? (
-        <提示词增强弹层
-          原文={增强原文}
-          on关闭={() => {
-            设增强开(false)
-            window.setTimeout(() => 输入引用.current?.focus(), 0)
-          }}
-          on应用={(文本) => {
-            写草稿(文本)
-            设增强开(false)
-            window.setTimeout(() => 输入引用.current?.focus(), 0)
-          }}
-        />
-      ) : null}
-      {窄窗 && 结果开 ? (
-        <button type="button" className="x-结果遮罩" aria-label="关闭任务结果" onClick={() => 设结果开(false)} />
-      ) : null}
-      {结果开 ? (
+      {结果开 && 属性.结果区宿主 ? createPortal(
         <结果区
           会话id={当前}
           任务={任务步}
           产物={任务产物}
           工作区={任务目录}
           on打开任务页={属性.on去任务页}
-          on收起={() => { if (窄窗) 结果开自动.current = true; 设结果开(false) }}
-        />
-      ) : (
-        <button type="button" className="x-结果抽屉" title="打开任务结果区" onClick={() => 设结果开(true)}>
-          <span>结果</span>
+          on打开会话={设当前}
+          on选择工作区={() => void 选择任务目录()}
+          on收起={() => 设结果开(false)}
+          视图请求={工作区视图请求 ?? undefined}
+          on视图请求消费={() => 设工作区视图请求(null)}
+        />,
+        属性.结果区宿主
+      ) : null}
+      {!结果开 ? (
+        <button type="button" className="x-结果抽屉" title="打开右侧工作区" aria-label="打开右侧工作区" onClick={() => 设结果开(true)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
+            <path d="m14 8-4 4 4 4" />
+          </svg>
           {任务产物.length ? <i className="x-结果数">{任务产物.length}</i> : null}
         </button>
-      )}
+      ) : null}
 
-      {任务菜单 && 菜单任务 ? (
+      {任务菜单 && 菜单任务 ? createPortal(
         <div
           className="x-任务菜单"
           role="menu"
@@ -2961,6 +2664,20 @@ export function 对话面(属性: {
           >
             重命名
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              设任务菜单(null)
+              void 桥.浮窗.打开(菜单任务.id)
+                .then((结果) => {
+                  if (!结果.ok) 设聊天错误(结果.message)
+                })
+                .catch((异常) => 设聊天错误(异常 instanceof Error ? 异常.message : String(异常)))
+            }}
+          >
+            打开独立浮窗
+          </button>
           <button type="button" role="menuitem" onClick={() => void 保存到工作空间(菜单任务.id)}>
             保存到工作空间
           </button>
@@ -2979,6 +2696,95 @@ export function 对话面(属性: {
           >
             删除任务
           </button>
+        </div>,
+        document.body
+      ) : null}
+
+      {项目菜单 ? (() => {
+        const 菜单项目 = 项目们.find((项) => 项.id === 项目菜单.id)
+        if (!菜单项目) return null
+        return createPortal(
+          <div
+            className="x-任务菜单"
+            role="menu"
+            aria-label={`${菜单项目.name} 的项目操作`}
+            style={{ left: 项目菜单.x, top: 项目菜单.y }}
+          >
+            <div className="x-任务菜单头">
+              <span>工作项目</span>
+              <strong title={菜单项目.name}>{菜单项目.name}</strong>
+            </div>
+            <button
+              type="button"
+              role="menuitem"
+              autoFocus
+              onClick={() => {
+                设项目菜单(null)
+                void 新建工作任务(菜单项目.id)
+              }}
+            >
+              新建工作任务
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                设项目菜单(null)
+                设改名项目({ id: 菜单项目.id, 值: 菜单项目.name })
+              }}
+            >
+              重命名项目
+            </button>
+            <div className="x-任务菜单线" />
+            <button
+              type="button"
+              role="menuitem"
+              data-危="是"
+              onClick={() => {
+                设项目菜单(null)
+                void 删除项目(菜单项目)
+              }}
+            >
+              删除项目
+            </button>
+          </div>,
+          document.body
+        )
+      })() : null}
+
+      {改名项目 ? (
+        <div
+          className="x-轻遮罩"
+          onMouseDown={(事件) => {
+            if (事件.target === 事件.currentTarget) 设改名项目(null)
+          }}
+          onKeyDown={(事件) => {
+            if (事件.key === 'Escape') 设改名项目(null)
+          }}
+        >
+          <form
+            className="x-轻模态"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="x-项目改名标题"
+            onSubmit={(事件) => {
+              事件.preventDefault()
+              void 提交项目改名()
+            }}
+          >
+            <h3 id="x-项目改名标题">重命名工作项目</h3>
+            <p>只改项目名称，任务、文件和产物都不动。</p>
+            <input
+              autoFocus
+              value={改名项目.值}
+              maxLength={40}
+              onChange={(事件) => 设改名项目((旧) => (旧 ? { ...旧, 值: 事件.target.value } : 旧))}
+            />
+            <div className="x-轻模态钮">
+              <button type="button" onClick={() => 设改名项目(null)}>取消</button>
+              <button type="submit">保存</button>
+            </div>
+          </form>
         </div>
       ) : null}
 
@@ -3041,10 +2847,155 @@ export function 对话面(属性: {
         </div>
       ) : null}
 
-      {属性.会话抽屉开 ? (
+      {工作区弹窗 ? createPortal(
+        <div
+          className="x-工作区遮罩"
+          onMouseDown={(事件) => {
+            if (事件.target === 事件.currentTarget && !工作区创建中) 设工作区弹窗(null)
+          }}
+          onKeyDown={(事件) => {
+            if (事件.key === 'Escape' && !工作区创建中) 设工作区弹窗(null)
+          }}
+        >
+          <form
+            className="x-工作区弹窗"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="x-工作区标题"
+            onSubmit={(事件) => {
+              事件.preventDefault()
+              void 提交新建工作区()
+            }}
+          >
+            <header className="x-工作区头">
+              <h3 id="x-工作区标题">新建工作区</h3>
+              <button type="button" aria-label="关闭" disabled={工作区创建中} onClick={() => 设工作区弹窗(null)}>×</button>
+            </header>
+
+            <div className="x-工作区体">
+              <label className="x-工作区字段">
+                <span className="x-工作区题">文件所在位置</span>
+                <span className="x-工作区位置">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="4.5" width="18" height="12" rx="1.6" />
+                    <path d="M9 20.5h6M12 16.5v4" />
+                  </svg>
+                  此电脑
+                  <svg className="x-工作区位置箭" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+                </span>
+              </label>
+
+              <div className="x-工作区字段">
+                <span className="x-工作区题">源文件夹</span>
+                <button type="button" className="x-工作区源" data-有={工作区弹窗.文件夹 ? '是' : '否'} onClick={() => void 选择工作区文件夹()}>
+                  {工作区弹窗.文件夹 ? (
+                    <>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M2 5.4c0-.8.6-1.4 1.4-1.4h4.6l1.8 2h8.4c.8 0 1.4.6 1.4 1.4v9.2c0 .8-.6 1.4-1.4 1.4H3.4C2.6 18 2 17.4 2 16.6V5.4Z" />
+                      </svg>
+                      <span className="x-工作区源路径" title={工作区弹窗.文件夹}>{工作区弹窗.文件夹}</span>
+                      <span className="x-工作区源换">更换</span>
+                    </>
+                  ) : (
+                    <>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M2 5.4c0-.8.6-1.4 1.4-1.4h4.6l1.8 2h8.4c.8 0 1.4.6 1.4 1.4v9.2c0 .8-.6 1.4-1.4 1.4H3.4C2.6 18 2 17.4 2 16.6V5.4Z" />
+                      </svg>
+                      点击添加可读写文件夹
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <label className="x-工作区字段">
+                <span className="x-工作区题">工作区名称</span>
+                <input
+                  className="x-工作区输入"
+                  autoFocus
+                  value={工作区弹窗.名}
+                  maxLength={40}
+                  placeholder="输入名称…"
+                  onChange={(事件) => 设工作区弹窗((旧) => (旧 ? { ...旧, 名: 事件.target.value } : 旧))}
+                />
+              </label>
+
+              <div className="x-工作区字段">
+                <span className="x-工作区题">工作区图标</span>
+                <div className="x-工作区图标组" role="radiogroup" aria-label="工作区图标">
+                  {工作区图标们.map((项) => (
+                    <button
+                      key={项.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={工作区弹窗.图标 === 项.id}
+                      aria-label={项.名}
+                      title={项.名}
+                      className="x-工作区图标"
+                      data-选={工作区弹窗.图标 === 项.id ? '是' : '否'}
+                      style={{ color: 工作区弹窗.图标 === 项.id ? 'var(--x-主)' : 'var(--x-次)' }}
+                      onClick={() => 设工作区弹窗((旧) => (旧 ? { ...旧, 图标: 项.id } : 旧))}
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d={项.路径} />
+                      </svg>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="x-工作区字段">
+                <span className="x-工作区题">工作区颜色</span>
+                <div className="x-工作区色组" role="radiogroup" aria-label="工作区颜色">
+                  {工作区颜色们.map((项) => (
+                    <button
+                      key={项.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={工作区弹窗.颜色 === 项.id}
+                      aria-label={项.id}
+                      title={项.id}
+                      className="x-工作区色"
+                      data-选={工作区弹窗.颜色 === 项.id ? '是' : '否'}
+                      style={{ background: `var(${项.变量})` }}
+                      onClick={() => 设工作区弹窗((旧) => (旧 ? { ...旧, 颜色: 项.id } : 旧))}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="x-工作区分割" />
+
+              <label className="x-工作区索引">
+                <span>
+                  <strong>工作区索引</strong>
+                  <em>建立工作区索引可增强上下文理解能力，从而提升智能体回复准确性。</em>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={工作区弹窗.索引}
+                  disabled={!工作区弹窗.文件夹}
+                  onChange={(事件) => 设工作区弹窗((旧) => (旧 ? { ...旧, 索引: 事件.target.checked } : 旧))}
+                />
+                <i className="x-工作区开关" aria-hidden="true" />
+              </label>
+            </div>
+
+            <footer className="x-工作区脚">
+              <button type="button" disabled={工作区创建中} onClick={() => 设工作区弹窗(null)}>取消</button>
+              <button type="submit" data-主="是" disabled={工作区创建中 || !工作区弹窗.名.trim()}>
+                {工作区创建中 ? '创建中…' : '创建'}
+              </button>
+            </footer>
+          </form>
+        </div>,
+        document.body
+      ) : null}
+
+      {属性.神识展开 && 属性.神识列表宿主 ? createPortal(
         <会话抽屉
-          开={属性.会话抽屉开}
-          关={属性.on关会话抽屉}
+          嵌入
+          开
+          关={() => {}}
           会话列表={会话列表}
           归档会话={归档会话}
           当前={当前}
@@ -3052,12 +3003,15 @@ export function 对话面(属性: {
           会话读取错误={会话读取错误}
           项目们={项目们}
           任务总览={任务总览}
+          运行中id集合={new Set(全局队列.运行中)}
           任务展开={任务展开}
           归档开={归档开}
           批量={批量}
           选中任务={选中任务}
           on切会话={(id) => 设当前(id)}
           on新建={() => void 新建()}
+          on新建工作区={() => void 新建工作区()}
+          on新建工作任务={(项目id) => void 新建工作任务(项目id)}
           on重试拉取={() => void 拉会话(true)}
           on切换任务展开={() => 设任务展开((旧) => !旧)}
           on切换归档开={() => 设归档开((旧) => !旧)}
@@ -3076,6 +3030,9 @@ export function 对话面(属性: {
             const 项 = 归档会话.find((i) => i.id === id)
             if (项) void 归档任务(项, false)
           }}
+          当前项目id={会话列表.find((项) => 项.id === 当前)?.项目id || ''}
+          on选中项目={(id) => 选中项目(id)}
+          on打开项目菜单={(id, 位置) => 打开项目菜单(id, 位置)}
           on切换置顶={(id) => {
             const 项 = 会话列表.find((i) => i.id === id)
             if (项) void 切换置顶(项)
@@ -3086,7 +3043,43 @@ export function 对话面(属性: {
           }}
           on请求打开文件夹={打开任务文件夹}
           on请求保存工作空间={保存到工作空间}
-        />
+        />,
+        属性.神识列表宿主
+      ) : null}
+
+      {/* F10：首次使用引导浮层；完成后写入 localStorage 标记 */}
+      {!引导已完 && 引导步 < 3 ? (
+        <div
+          className="x-引导遮罩"
+          role="dialog"
+          aria-modal="true"
+          aria-label="首次使用引导"
+          tabIndex={-1}
+          ref={(el) => { if (el) el.focus() }}
+          onMouseDown={(事件) => {
+            if (事件.target === 事件.currentTarget) 结束引导()
+          }}
+          onKeyDown={(事件) => {
+            if (事件.key === 'Escape') 结束引导()
+          }}
+        >
+          <div className="x-引导卡">
+            <div className="x-引导步">第 {引导步 + 1} / 3 步</div>
+            <h3>{引导步骤[引导步].题}</h3>
+            <p>{引导步骤[引导步].文}</p>
+            {引导步 === 1 ? (
+              <button type="button" className="x-引导去" onClick={() => void 新建工作区()}>去建工作区</button>
+            ) : null}
+            <div className="x-引导脚">
+              <button type="button" onClick={结束引导}>跳过</button>
+              {引导步 < 2 ? (
+                <button type="button" data-主="是" onClick={() => 设引导步((旧) => 旧 + 1)}>下一步</button>
+              ) : (
+                <button type="button" data-主="是" onClick={结束引导}>开始使用</button>
+              )}
+            </div>
+          </div>
+        </div>
       ) : null}
     </div>
   )

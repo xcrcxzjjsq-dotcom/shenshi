@@ -7,34 +7,21 @@ import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, Notifi
 import mammoth from 'mammoth'
 import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
-import { 读取设置, 保存设置, 归一化设置, 默认设置, 重置推理服务令牌 } from './数据层/设置仓库'
+import { 读取设置, 读取设置供界面, 保存设置, 归一化设置, 默认设置, 重置推理服务令牌 } from './数据层/设置仓库'
+import { 删除密钥, 密钥键 } from './数据层/密钥仓库'
+import { 校验通道参数 } from './ipc校验'
+import { 审计统计, 读取审计, 校验审计链, 审计设置变更, 审计目录, 追加审计 } from './数据层/审计链'
+import { 最近版本, 回到改动前, 回到时间点, 版本目录 } from './数据层/版本库'
 import { 列出定义, 保存定义, 删除定义, 列出运行, 列出悬赏, 建编排表, 列出定义版本, 回滚版本 } from './编排/仓库'
 import { 执行编排, 停止编排 } from './编排/执行'
 import { 获取可用工具定义, 取工具权限清单, 取专家工具清单, 权限诊断 } from './工具/注册'
 import { 立即派单, 审批悬赏, 删悬赏, 自动派单开着, 切换自动派单, 启动心跳, 取修为档案 } from './编排/悬赏'
 import { 列出会话, 新建会话, 重命名会话, 删除会话, 删除多个会话, 归档会话, 设置会话标签, 搜索会话, 设置置顶, 设置会话权限, 列出项目, 新建项目, 重命名项目, 删除项目, 设置会话项目 } from './数据层/会话仓库'
-import { 列出消息, 最后用户消息, 取消息, 删除消息及之后 } from './数据层/消息仓库'
+import { 列出消息, 消息总数, 最后用户消息, 取消息, 删除消息, 删除消息及之后, 分叉到新会话 } from './数据层/消息仓库'
 import { 触碰会话 } from './数据层/会话仓库'
 import { 读取用量概览 } from './数据层/用量仓库'
-import { 读取模型库, 确保模型库, 保存模型配置, 保存供应商, 拉取供应商模型, 删除供应商, 设置模型启用, 删除模型配置, 移除模型配置, 设为当前模型, 测试模型配置, 新增供应商凭据, 切换供应商凭据, 删除供应商凭据, 刷新供应商余额 } from './数据层/模型配置仓库'
-import {
-  读取本地模型概览,
-  解析本地模型选择,
-  添加本地模型,
-  扫描目录候选,
-  加载本地模型,
-  卸载本地模型,
-  删除本地模型,
-  应用本地性能,
-  实测本地模型条目,
-  读取本地推理诊断,
-  跑当前本地基准,
-  预热本地模型,
-  打开本地模型根目录,
-  打开本地模型目录
-} from './本地模型/管理器'
-import { 读取接入向导快照, 生成接入方案, 应用接入 } from './本地模型/接入向导'
-import { 读取硬件预算 } from './本地模型/硬件预算'
+import { 注册模型中枢通道 } from './模型中枢/ipc'
+import { 读取模型根目录 } from './模型中枢/仓库'
 import { 列出记忆, 检索记忆, 删除记忆, 记忆条数, 解释记忆召回 } from './数据层/记忆仓库'
 import { 列表提醒, 新增提醒, 完成提醒, 删除提醒 } from './数据层/提醒仓库'
 import { 任务列表, 会话任务列表, 取任务, 任务统计, 删除任务, 任务产物总览 } from './数据层/任务仓库'
@@ -61,6 +48,7 @@ import { 获取主窗口, 广播全部, 频道 } from './事件总线'
 import { 列文档, 添加文档, 删除文档, 清空知识库, 检索知识库, 重建概念索引, 列集合, 新建集合, 设文档集合, 删除集合 } from './数据层/知识库仓库'
 import { 索引文件夹 } from './知识/扫描'
 import { 记住 } from './记忆/记忆引擎'
+import { 列出规范, 新增规范, 更新规范, 删除规范, 规范提示块 } from './记忆/规范'
 import { 列出技能, 读取技能, 删除技能, 保存技能, 导入技能路径, 导入技能文件夹, 导入技能压缩包, 导入技能原文, 列出技能脚本, 运行技能脚本, 技能脚本风险, 回滚技能版本, 安装技能, 卸载技能, 设置技能启用 } from './技能/技能库'
 import { 搜索技能市场, 安装市场技能, 搜索专家市场, 安装市场专家, 安装市场专家团, 搜索插件市场, 安装市场插件, 列出外部市场, 保存外部市场, 删除外部市场, 测试外部市场, 接入外部市场, 开始安装进度, 结束安装进度, 设置安装进度监听 } from './市场/外部市场'
 import { 资源汇聚概览, 开始资源采集, 取消资源采集, 保存资源爬取规则, 安装汇聚资源, 删除资源站点, 删除汇聚资源 } from './市场/资源整合'
@@ -98,7 +86,6 @@ import { 运行对话, 停止生成, 是否生成中, 重新生成回答, 编辑
 import { 设置对话执行器, 提交对话, 停止对话, 取消排队, 队列状态, 是否排队或运行中, 重排对话队列, 恢复对话队列 } from './任务/对话队列'
 import { 建立恢复视图, 构建调用树 } from './智能体/恢复器'
 import { 测试模型连接, 拉取模型列表 } from './模型/客户端'
-import { 并排对比 } from './模型/对比对话'
 import { 搜索网页 } from './搜索/网页搜索'
 import { 回复确认 } from './确认管理'
 import { 数据目录, 默认工作目录, 获取数据库, 关闭数据库, 落盘全部数据库 } from './数据层/数据库'
@@ -106,6 +93,7 @@ import { 数据根信息 as 读取数据根信息, 复制数据根到, 保存数
 import { 是否允许打开 } from './安全/路径白名单'
 import { 同步原生主题, 应用标题栏主题 } from './界面/原生主题'
 import { 解析附件文件, 解析附件缓冲 } from './附件/解析附件'
+import { 检索对话上下文, 读取上下文附件 } from './上下文检索'
 import {
   打开内置浏览器,
   设置内置浏览器边界,
@@ -193,27 +181,6 @@ function IPC来源可信(事件: IpcMainInvokeEvent): boolean {
 }
 
 /** 所有 IPC 统一经过来源校验，避免逐个 handler 漏掉安全检查 */
-import {
-  读取快照 as 读取推理快照,
-  预校验 as 推理预校验,
-  生成计划 as 生成推理计划,
-  应用计划 as 应用推理计划,
-  拉起后端 as 拉起推理后端,
-  关掉后端 as 关掉推理后端,
-  打开兼容服务,
-  关闭兼容服务,
-  检查MCP as 检查推理MCP,
-  连接浏览器 as 连接推理浏览器,
-  浏览器操作 as 推理浏览器操作,
-  断开浏览器 as 断开推理浏览器,
-  跑多智能体,
-  实测 as 推理实测,
-  并发 as 推理并发统计
-} from './推理后端/索引'
-import { 读取后端状态 as 读取推理后端状态 } from './推理后端/后端'
-import { 兼容服务状态 as 读取兼容服务状态 } from './推理后端/服务'
-import { MCP工具定义 as 读取MCP工具定义, MCP调用工具 as 调用MCP工具 } from './推理后端/MCP'
-import { 读取CDP状态 } from './推理后端/CDP'
 
 function 注册通道(
   通道: string,
@@ -222,6 +189,7 @@ function 注册通道(
 ): void {
   ipcMain.handle(通道, (事件, ...参数) => {
     if (!(额外可信?.(事件) || IPC来源可信(事件))) throw new Error('拒绝来自未知页面的请求')
+    校验通道参数(通道, 参数)
     return 处理(事件, ...参数)
   })
 }
@@ -329,7 +297,7 @@ function 应用桌宠窗口(开启: boolean, 缩放 = 100): void {
     backgroundColor: '#00000000',
     webPreferences: {
       contextIsolation: true,
-      sandbox: false,
+      sandbox: true,
       nodeIntegration: false,
       preload: path.join(__dirname, '桌宠预加载.js')
     }
@@ -399,12 +367,67 @@ export function 应用开放爪设置(设置: 应用设置): void {
   }
 }
 
+// 挂起的延迟重启定时器：用户手动退出时取消，避免退出流程里又触发 relaunch
+let 挂起的重启定时器: ReturnType<typeof setTimeout> | null = null
+let 正在退出 = false
+app.on('before-quit', () => {
+  正在退出 = true
+  if (挂起的重启定时器) {
+    clearTimeout(挂起的重启定时器)
+    挂起的重启定时器 = null
+  }
+})
+
+function 取消挂起的重启(): void {
+  if (挂起的重启定时器) {
+    clearTimeout(挂起的重启定时器)
+    挂起的重启定时器 = null
+  }
+}
+
+/** 界面读取的密钥字段永远是空串；空串/占位符表示“不修改”，不能覆盖真实密钥 */
+function 去空密钥(部分: Partial<应用设置> | undefined): Partial<应用设置> {
+  const 补丁: Partial<应用设置> = { ...(部分 || {}) }
+  for (const 键 of ['apiKey', 'searchApiKey', '图像ApiKey', '视频ApiKey'] as const) {
+    if (补丁[键] === '' || 补丁[键] === '已保存') delete 补丁[键]
+  }
+  return 补丁
+}
+
 export function 注册IPC(): void {
   设置对话执行器(运行对话, 停止生成)
+  // 统一模型中枢：供应商、模型、运行时与一键设置
+  注册模型中枢通道(注册通道)
   // ---------- 设置 ----------
-  注册通道('设置:读取', () => 读取设置())
+  注册通道('设置:读取', () => 读取设置供界面())
   注册通道('设置:默认', () => 默认设置())
   注册通道('快捷键:状态', () => 取快捷键状态())
+
+  // ---------- 软件内核审计区（只追加 + 哈希链 + 双锚） ----------
+  注册通道('审计:统计', () => 审计统计())
+  注册通道('审计:最近', (_事件, 条数?: number) => 读取审计(Number(条数) || 20))
+  注册通道('审计:校验', () => 校验审计链())
+  注册通道('审计:打开目录', async () => {
+    try {
+      await shell.openPath(审计目录())
+      return true
+    } catch {
+      return false
+    }
+  })
+
+  // ---------- 文件版本与时间点回溯 ----------
+  注册通道('版本:最近', (_事件, 条数?: number) => 最近版本(Number(条数) || 20))
+  注册通道('版本:回到改动前', (_事件, 序号: number) => 回到改动前(Number(序号)))
+  注册通道('版本:回到时间点', (_事件, 序号: number) => 回到时间点(Number(序号)))
+  注册通道('版本:打开目录', async () => {
+    try {
+      await shell.openPath(版本目录())
+      return true
+    } catch {
+      return false
+    }
+  })
 
   注册通道('设置:保存', async (_事件, 部分: Partial<应用设置>) => {
     const 旧设置 = 读取设置()
@@ -424,11 +447,27 @@ export function 注册IPC(): void {
       if (确认.response !== 0) throw new Error('已取消修改工作目录')
     }
 
-    const 结果 = 保存设置(部分)
-    同步原生主题()
+    // 界面拿不到真实 Key：空串表示“不修改”，清除密钥必须走单独的 设置:清除密钥
+    const 补丁 = 去空密钥(部分)
+
+    const 结果 = 保存设置(补丁)
+    // 落库之后的副作用各自兜底：任一抛错都不能让 handler reject，否则渲染层显示的仍是旧设置
+    try {
+      同步原生主题()
+    } catch (错误) {
+      console.warn('同步原生主题失败', 错误)
+    }
     应用开放爪设置(结果)
-    重排对话队列()
-    if (部分?.快捷键 || 部分?.开放爪?.常规?.全局热键 !== undefined) 重新注册快捷键(结果.快捷键)
+    try {
+      重排对话队列()
+    } catch (错误) {
+      console.warn('重排对话队列失败', 错误)
+    }
+    try {
+      if (部分?.快捷键 || 部分?.开放爪?.常规?.全局热键 !== undefined) 重新注册快捷键(结果.快捷键)
+    } catch (错误) {
+      console.warn('重新注册快捷键失败', 错误)
+    }
     if (
       旧设置.开放爪.权限.MCP服务器 !== 结果.开放爪.权限.MCP服务器 ||
       旧设置.推理MCP配置 !== 结果.推理MCP配置 ||
@@ -442,13 +481,74 @@ export function 注册IPC(): void {
       // 目录创建失败不阻断保存，后续文件操作会给出明确报错
     }
     try {
-      fs.mkdirSync(结果.本地模型目录, { recursive: true })
+      const 模型目录 = 读取模型根目录()
+      if (模型目录) fs.mkdirSync(模型目录, { recursive: true })
     } catch {
-      // 本地模型目录不可写时，读取本地模型页会给出明确报错
+      // 模型目录不可写时，模型中枢页会给出明确报错
     }
     // 只保存不广播会让设置抽屉、能力页继续吃旧值；所有入口写入后统一通知。
     广播设置变更()
-    return 结果
+    // 设置变更进审计区：密钥类值一律不记；档位/目录/开关这类决定边界的值记「旧→新」，
+    // 否则只留键名，事后无法回答「什么时候把门槛从按需改成了 ROOT」。
+    const 变更键: string[] = []
+    for (const [键, 值] of Object.entries((部分 || {}) as Record<string, unknown>)) {
+      if (值 && typeof 值 === 'object' && !Array.isArray(值)) {
+        for (const 子键 of Object.keys(值 as Record<string, unknown>)) 变更键.push(`${键}.${子键}`)
+      } else {
+        变更键.push(键)
+      }
+    }
+    const 审计明细: Record<string, { 旧: string; 新: string }> = {}
+    const 审计值 = (键: string, 值: unknown): string => {
+      if (键 === 'workingDir') return String(值 || '').split(/[\\/]+/).filter(Boolean).slice(-2).join('\\') || '（空）'
+      if (typeof 值 === 'boolean' || typeof 值 === 'number' || typeof 值 === 'string') return String(值)
+      return JSON.stringify(值).slice(0, 60)
+    }
+    const 记差异 = (键: string, 旧值: unknown, 新值: unknown): void => {
+      const 甲 = 审计值(键, 旧值)
+      const 乙 = 审计值(键, 新值)
+      if (甲 !== 乙) 审计明细[键] = { 旧: 甲.slice(0, 80), 新: 乙.slice(0, 80) }
+    }
+    for (const 键 of ['操作询问级别', 'defaultPermission', 'workingDir', '推理MCP启用']) {
+      if (键 in (部分 || {})) {
+        记差异(键, (旧设置 as unknown as Record<string, unknown>)[键], (结果 as unknown as Record<string, unknown>)[键])
+      }
+    }
+    if (部分?.工具权限 && typeof 部分.工具权限 === 'object') {
+      for (const [键, 值] of Object.entries(部分.工具权限)) {
+        记差异(`工具权限.${键}`, (旧设置.工具权限 as unknown as Record<string, unknown>)[键], 值)
+      }
+    }
+    if (部分?.开放爪 && typeof 部分.开放爪 === 'object') {
+      const 新爪 = 部分.开放爪
+      if (新爪.权限 && typeof 新爪.权限 === 'object') {
+        const 旧权限 = (旧设置.开放爪.权限 || {}) as unknown as Record<string, unknown>
+        const 新权限 = 新爪.权限 as unknown as Record<string, unknown>
+        for (const 键 of Object.keys(新权限)) 记差异(`开放爪.权限.${键}`, 旧权限[键], 新权限[键])
+      }
+      if (新爪.沙盒 && typeof 新爪.沙盒 === 'object') {
+        for (const 键 of ['操作系统沙箱', '剪贴板'] as const) {
+          if (键 in 新爪.沙盒) 记差异(`开放爪.沙盒.${键}`, 旧设置.开放爪.沙盒[键], 新爪.沙盒[键])
+        }
+      }
+    }
+    审计设置变更({ 变更键, 变更明细: 审计明细 })
+    return 读取设置供界面()
+  })
+
+  注册通道('设置:清除密钥', (_事件, 键: string) => {
+    const 映射: Record<string, string> = {
+      apiKey: 密钥键.模型,
+      searchApiKey: 密钥键.搜索,
+      图像ApiKey: 密钥键.图像,
+      视频ApiKey: 密钥键.视频
+    }
+    const 目标 = 映射[String(键 || '')]
+    if (!目标) throw new Error('未知的密钥字段')
+    删除密钥(目标)
+    审计设置变更({ 变更键: [`密钥.${键}`], 变更明细: {} })
+    广播设置变更()
+    return 读取设置供界面()
   })
 
   注册通道('设置:选择工作目录', async () => {
@@ -462,17 +562,17 @@ export function 注册IPC(): void {
   })
 
   注册通道('设置:测试连接', async (_事件, 部分: Partial<应用设置>) => {
-    const 合并 = 归一化设置({ ...读取设置(), ...(部分 || {}) })
+    const 合并 = 归一化设置({ ...读取设置(), ...去空密钥(部分) })
     return 测试模型连接(合并)
   })
 
   注册通道('设置:拉取模型', async (_事件, 部分: Partial<应用设置>) => {
-    const 合并 = 归一化设置({ ...读取设置(), ...(部分 || {}) })
+    const 合并 = 归一化设置({ ...读取设置(), ...去空密钥(部分) })
     return 拉取模型列表(合并)
   })
 
   注册通道('设置:测试搜索', async (_事件, 部分: Partial<应用设置>) => {
-    const 合并 = 归一化设置({ ...读取设置(), ...(部分 || {}) })
+    const 合并 = 归一化设置({ ...读取设置(), ...去空密钥(部分) })
     if (合并.searchProvider === 'off') return { ok: false, message: '联网搜索已关闭，请先选择搜索提供方' }
     try {
       const 结果 = await 搜索网页(合并, '神识 联网测试', 3)
@@ -506,10 +606,11 @@ export function 注册IPC(): void {
   })
   注册通道('会话:删除多个', (_事件, ids: string[]) => {
     if (!Array.isArray(ids)) return
-    for (const id of ids) {
+    const 有效id = ids.filter((id): id is string => typeof id === 'string')
+    for (const id of 有效id) {
       停止生成(id)
     }
-    删除多个会话(ids.filter((项) => typeof 项 === 'string'))
+    删除多个会话(有效id)
   })
   注册通道('会话:归档', (_事件, id: string, 归档: boolean) => {
     归档会话(id, Boolean(归档))
@@ -527,7 +628,11 @@ export function 注册IPC(): void {
 
   // ---------- 项目 ----------
   注册通道('项目:列表', () => 列出项目())
-  注册通道('项目:新建', (_事件, 名称?: string, 文件夹?: string) => 新建项目(名称, 文件夹))
+  注册通道(
+    '项目:新建',
+    (_事件, 名称?: string, 文件夹?: string, 选项?: { color?: string; icon?: string; index?: boolean }) =>
+      新建项目(名称, 文件夹, 选项)
+  )
   注册通道('项目:重命名', (_事件, id: string, 名称: string) => {
     重命名项目(id, String(名称 || ''))
   })
@@ -536,7 +641,19 @@ export function 注册IPC(): void {
   })
 
   // ---------- 消息 ----------
-  注册通道('消息:列表', (_事件, 会话id: string) => 列出消息(会话id))
+  注册通道('消息:列表', (_事件, 会话id: string, 最近条数?: number) => 列出消息(会话id, 最近条数))
+  注册通道('消息:总数', (_事件, 会话id: string) => 消息总数(会话id))
+  注册通道('会话:分叉', (_事件, 会话id: string, 消息id: string) => {
+    if (!会话id || !消息id) return { ok: false, message: '缺少会话或消息 id' }
+    const 结果 = 分叉到新会话(会话id, 消息id)
+    if (!结果) return { ok: false, message: '这条消息已经不存在，无法分叉' }
+    return {
+      ok: true,
+      会话id: 结果.会话id,
+      复制条数: 结果.复制条数,
+      message: `已分叉到新会话，带入 ${结果.复制条数} 条历史消息`
+    }
+  })
   注册通道('交互:解析', (_事件, 文本: string) => 解析交互内容(String(文本 ?? '')))
   注册通道('交互:复制文本', (_事件, 文本: string) => {
     clipboard.writeText(String(文本 ?? ''))
@@ -604,147 +721,25 @@ export function 注册IPC(): void {
       message: 已删除 > 0 ? `已撤回这一轮提问，删除 ${已删除} 条消息` : '没有删除任何消息'
     }
   })
+  注册通道('聊天:删除消息', (_事件, 会话id: string, 消息id: string) => {
+    if (!会话id || !消息id) return { ok: false, message: '缺少会话或消息 id' }
+    if (是否生成中(会话id) || 是否排队或运行中(会话id)) {
+      return { ok: false, message: '当前会话还在生成，请先停止后再删除' }
+    }
+    const 原消息 = 取消息(会话id, 消息id)
+    if (!原消息) return { ok: false, message: '这条回复已经不存在' }
+    if (原消息.role !== 'assistant') return { ok: false, message: '这里只能删除助手回复' }
+    删除消息(消息id)
+    触碰会话(会话id)
+    return { ok: true, message: '已删除这条回复' }
+  })
   注册通道('聊天:停止', (_事件, 会话id: string) => {
     停止对话(会话id)
   })
   注册通道('用量:概览', () => {
-    确保模型库()
     const 设置 = 读取设置()
     return 读取用量概览(设置, 设置.model)
   })
-
-  // ---------- 模型库 ----------
-  注册通道('模型库:概览', () => {
-    确保模型库()
-    return 读取模型库()
-  })
-  注册通道('模型库:刷新余额', () => {
-    确保模型库()
-    return 刷新供应商余额()
-  })
-  注册通道('模型库:保存', (_事件, 输入) => {
-    if (!输入 || typeof 输入 !== 'object') throw new Error('模型配置参数不合法')
-    确保模型库()
-    return 保存模型配置(输入)
-  })
-  注册通道('模型库:保存供应商', (_事件, 输入) => {
-    if (!输入 || typeof 输入 !== 'object') throw new Error('供应商参数不合法')
-    确保模型库()
-    return 保存供应商(输入)
-  })
-  注册通道('模型库:拉取供应商', async (_事件, 输入) => {
-    if (!输入 || typeof 输入 !== 'object') throw new Error('请填写供应商接口地址')
-    确保模型库()
-    return 拉取供应商模型(输入)
-  })
-  注册通道('模型库:删除供应商', (_事件, baseUrl: string) => {
-    if (!String(baseUrl || '').trim()) throw new Error('请选择要删除的供应商')
-    return 删除供应商(String(baseUrl))
-  })
-  注册通道('模型库:新增凭据', (_事件, 输入) => {
-    if (!输入 || typeof 输入 !== 'object') throw new Error('凭据参数不合法')
-    return 新增供应商凭据(输入)
-  })
-  注册通道('模型库:切换凭据', (_事件, 输入) => {
-    if (!输入 || typeof 输入 !== 'object') throw new Error('凭据参数不合法')
-    return 切换供应商凭据(输入)
-  })
-  注册通道('模型库:删除凭据', (_事件, providerId: string, credentialId: string) => {
-    if (!String(providerId || '').trim() || !String(credentialId || '').trim()) throw new Error('凭据参数不合法')
-    return 删除供应商凭据(String(providerId), String(credentialId))
-  })
-  注册通道('模型库:设置启用', (_事件, id: string, 启用: boolean) => {
-    return 设置模型启用(String(id || ''), Boolean(启用))
-  })
-  注册通道('模型库:删除', async (_事件, id: string) => {
-    const 库 = 读取模型库()
-    const 项 = 库.模型列表.find((模型) => 模型.id === String(id || ''))
-    if (项?.模型来源 === '本地') {
-      const 结果 = await 删除本地模型(项.id)
-      return 结果.模型库 ?? 读取模型库()
-    }
-    return 删除模型配置(String(id || ''))
-  })
-  注册通道('模型库:移除', (_事件, id: string) => {
-    return 移除模型配置(String(id || ''))
-  })
-  注册通道('模型库:设为当前', (_事件, id: string) => {
-    return 设为当前模型(String(id || ''))
-  })
-  注册通道('模型库:测试', (_事件, 输入) => {
-    if (!输入 || typeof 输入 !== 'object') throw new Error('模型配置参数不合法')
-    return 测试模型配置(输入)
-  })
-  注册通道('模型库:对比', (_事件, 问题: string, 模型ids: string[]) => {
-    const 文本 = String(问题 || '').trim()
-    if (!文本) throw new Error('对比问题不能为空')
-    if (!Array.isArray(模型ids) || 模型ids.length === 0) throw new Error('请至少选择一个模型')
-    return 并排对比(文本, 模型ids.map((项) => String(项)))
-  })
-
-  // ---------- 本地模型 ----------
-  注册通道('本地模型:概览', () => 读取本地模型概览())
-  注册通道('本地模型:选择文件', async (事件) => {
-    const 父窗口 = BrowserWindow.fromWebContents(事件.sender)
-    const 选项: OpenDialogOptions = {
-      title: '选择本地 GGUF 模型',
-      properties: ['openFile'],
-      filters: [{ name: 'GGUF 模型', extensions: ['gguf'] }]
-    }
-    const 结果 = 父窗口
-      ? await dialog.showOpenDialog(父窗口, 选项)
-      : await dialog.showOpenDialog(选项)
-    if (结果.canceled || !结果.filePaths[0]) return null
-    return 解析本地模型选择(结果.filePaths[0])
-  })
-  注册通道('本地模型:添加路径', async (_事件, 输入) => {
-    if (!输入 || typeof 输入 !== 'object' || !String(输入.文件路径 || '').trim()) {
-      throw new Error('本地模型路径不能为空')
-    }
-    return 添加本地模型({
-      文件路径: String(输入.文件路径),
-      名称: String(输入.名称 || '').trim() || undefined,
-      设为当前: Boolean(输入.设为当前),
-      移入仓库: Boolean(输入.移入仓库),
-      用途: String(输入.用途 || '').trim() || undefined,
-      启用: 输入.启用 !== false
-    })
-  })
-  注册通道('本地模型:扫描目录', async (_事件, 目录: string) => {
-    const 根 = String(目录 || '').trim()
-    if (!根) throw new Error('请先选择要扫描的文件夹')
-    return 扫描目录候选(根)
-  })
-  注册通道('本地模型:加载', async (_事件, id: string) => 加载本地模型(String(id || '')))
-  注册通道('本地模型:卸载', async () => 卸载本地模型())
-  注册通道('本地模型:删除', async (_事件, id: string) => 删除本地模型(String(id || '')))
-  注册通道('本地模型:打开根目录', async () => {
-    await 打开本地模型根目录()
-  })
-  注册通道('本地模型:打开模型目录', async (_事件, 文件夹: string) => {
-    await 打开本地模型目录(String(文件夹 || ''))
-  })
-  注册通道('本地模型:应用性能参数', async (_事件, 输入) => {
-    if (!输入 || typeof 输入 !== 'object') throw new Error('性能参数不合法')
-    return 应用本地性能(输入)
-  })
-  注册通道('本地模型:硬件预算', () => 读取硬件预算())
-  注册通道('本地模型:实测', (_事件, id: string) => 实测本地模型条目(String(id || '')))
-  注册通道('本地模型:诊断', () => 读取本地推理诊断())
-  注册通道('本地模型:基准', () => 跑当前本地基准())
-  注册通道('本地模型:预热', () => 预热本地模型())
-  注册通道('模型接入:快照', (_事件, 强制?: boolean) => 读取接入向导快照(Boolean(强制)))
-  注册通道('模型接入:方案', (_事件, 输入) => {
-    if (!输入 || typeof 输入 !== 'object') throw new Error('接入参数不合法')
-    return 生成接入方案(输入)
-  })
-  注册通道('模型接入:应用', (_事件, 输入) => {
-    if (!输入 || typeof 输入 !== 'object') throw new Error('接入参数不合法')
-    return 应用接入(输入)
-  })
-
-  // ---------- 模型运行器 ----------
-  // 本地 GGUF 只有内置运行器；外部工具通过 OpenAI 兼容模型条目接入，不再暴露外部引擎通道。
 
   // ---------- 记忆 ----------
   注册通道('记忆:列表', () => 列出记忆())
@@ -756,6 +751,17 @@ export function 注册IPC(): void {
   注册通道('记忆:新增', (_事件, 内容: string, 分类?: string, 标签?: string) =>
     记住({ content: 内容, category: 分类, tags: 标签, importance: 4 })
   )
+
+  // ---------- 用户规范 ----------
+  注册通道('规范:列表', () => 列出规范())
+  注册通道('规范:新增', (_事件, 内容: string) => 新增规范({ 内容: String(内容 || ''), 来源: '用户手填' }))
+  注册通道('规范:更新', (_事件, id: number, 输入: { 内容?: string; 启用?: boolean }) => {
+    更新规范(Number(id), 输入 || {})
+  })
+  注册通道('规范:删除', (_事件, id: number) => {
+    删除规范(Number(id))
+  })
+  注册通道('规范:提示块', () => 规范提示块())
 
   // ---------- 待办提醒 ----------
   注册通道('提醒:列表', () => 列表提醒())
@@ -879,16 +885,23 @@ export function 注册IPC(): void {
     return {
       ...沙箱环境快照(),
       操作系统沙箱: 沙盒.操作系统沙箱,
-      允许互联网: 沙盒.允许互联网,
       命令超时毫秒: 沙盒.命令超时毫秒,
-      最大输出字节: 沙盒.最大输出字节,
-      安全级别: 沙盒.安全级别
+      最大输出字节: 沙盒.最大输出字节
     }
   })
   注册通道('定时:保存', (_事件, 输入: Partial<import('../共享/类型').定时任务> & { id?: string }) => 保存定时任务(输入 || {}))
   注册通道('定时:删除', async (_事件, id: string) => {
     删除定时任务(String(id || ''))
-    const 结果 = await 删除后台任务(String(id || ''))
+    let 结果: { ok: boolean; message: string }
+    try {
+      结果 = await 删除后台任务(String(id || ''))
+    } catch (错误) {
+      // 系统计划清理抛错时走失败分支：配置已删除，但明确告知用户计划清理失败
+      return {
+        ok: false,
+        message: `任务配置已删除，但系统计划清理失败：${错误 instanceof Error ? 错误.message : String(错误)}`
+      }
+    }
     return 结果.ok
       ? { ok: true, message: '已删除定时任务及其系统计划' }
       : { ok: false, message: `任务配置已删除，但系统计划清理失败：${结果.message}` }
@@ -954,7 +967,7 @@ export function 注册IPC(): void {
   注册通道('浏览器:书签', () => 读取书签())
   注册通道('浏览器:加书签', () => 添加书签())
   注册通道('浏览器:删书签', (_事件, id: string) => 删除书签(id))
-  注册通道('浏览器:答复权限', (_事件, 允许: boolean, 记住: boolean) => 答复浏览器权限(允许, 记住))
+  注册通道('浏览器:答复权限', (_事件, 允许: boolean, 记住: boolean) => 答复浏览器权限(Boolean(允许), Boolean(记住)))
   注册通道('浏览器:权限们', () => 读取浏览器权限())
   注册通道('浏览器:撤销权限', (_事件, 来源: string, 键?: string) => 撤销浏览器权限(来源, 键))
   注册通道('浏览器:下载目录', () => 读取浏览器下载目录())
@@ -1352,7 +1365,12 @@ export function 注册IPC(): void {
   注册通道('专家团:保存', (_事件, 输入: Parameters<typeof 保存专家团>[0]) => 保存专家团(输入))
   注册通道('专家团:删除', (_事件, id: string) => {
     const 结果 = 删除专家团(String(id || ''))
-    删除累计用量(String(id || ''))
+    try {
+      删除累计用量(String(id || ''))
+    } catch (错误) {
+      // 用量清理失败不阻断删除结果，但留下警告便于排查孤儿用量
+      console.warn('删除专家团累计用量失败', 错误)
+    }
     return 结果
   })
   注册通道('专家团:运行记录', (_事件, 团队id?: string) => 列出专家团运行记录(String(团队id || '')))
@@ -1457,6 +1475,15 @@ export function 注册IPC(): void {
     })
     if (结果.canceled || 结果.filePaths.length === 0) return [] as 附件内容[]
     return [await 解析附件文件(结果.filePaths[0])]
+  })
+
+  注册通道('系统:检索上下文', (_事件, 目录: string, 查询: string, 类型: import('../共享/类型').对话上下文类型) => {
+    if (!['file', 'folder', 'gitCommit'].includes(类型)) throw new Error('不支持的上下文类型')
+    return 检索对话上下文(String(目录 || ''), String(查询 || ''), 类型)
+  })
+
+  注册通道('系统:读取上下文附件', (_事件, 目录: string, 条目: import('../共享/类型').对话上下文条目) => {
+    return 读取上下文附件(String(目录 || ''), 条目)
   })
 
   注册通道('系统:解析拖拽附件', async (_事件, 名称: string, 数据: Uint8Array) => {
@@ -1645,6 +1672,9 @@ export function 注册IPC(): void {
     }
     const 文本类型 = ['.txt', '.md', '.markdown', '.json', '.csv', '.log', '.html', '.htm', '.css', '.js', '.ts', '.tsx', '.yml', '.yaml', '.xml']
     if (文本类型.includes(后缀)) {
+      if (信息.size > 50 * 1024 * 1024) {
+        return { 成功: false, 类型: '文本', 名称, 大小: 信息.size, 说明: '文本文件超过 50MB，请用系统程序打开' }
+      }
       const 文本 = fs.readFileSync(候选, 'utf8')
       return {
         成功: true,
@@ -1683,6 +1713,8 @@ export function 注册IPC(): void {
     const 窗口 = BrowserWindow.fromWebContents(事件.sender)
     if (!窗口) throw new Error('找不到截图窗口')
     截图前全屏.set(窗口.id, 窗口.isFullScreen())
+    // 窗口在截图过程中被关闭时清理条目，避免 Map 泄漏
+    窗口.once('closed', () => 截图前全屏.delete(窗口.id))
     窗口.hide()
     await new Promise((解决) => setTimeout(解决, 260))
     try {
@@ -1707,8 +1739,12 @@ export function 注册IPC(): void {
         高: 图.getSize().height
       }
     } catch (错误) {
-      窗口.setFullScreen(截图前全屏.get(窗口.id) ?? false)
-      窗口.show()
+      // 截图过程中窗口可能已被销毁（关窗/退出），此时不能再操作窗口
+      if (窗口.isDestroyed()) 截图前全屏.delete(窗口.id)
+      else {
+        窗口.setFullScreen(截图前全屏.get(窗口.id) ?? false)
+        窗口.show()
+      }
       throw 错误
     }
   })
@@ -1768,7 +1804,16 @@ export function 注册IPC(): void {
       return { ok: false, message: `数据已复制到 ${目标}，但定位文件写入失败：${错误 instanceof Error ? 错误.message : String(错误)}` }
     }
 
-    setTimeout(() => {
+    // 300ms 后才重启，期间先重开数据库，避免数据库处于关闭态无法服务
+    try {
+      获取数据库()
+    } catch {
+      // 重开失败不阻断重启，重启后由启动流程重建
+    }
+    取消挂起的重启()
+    挂起的重启定时器 = setTimeout(() => {
+      挂起的重启定时器 = null
+      if (正在退出) return
       app.relaunch()
       app.exit(0)
     }, 300)
@@ -1805,11 +1850,11 @@ export function 注册IPC(): void {
         可修改: true
       },
       {
-        键: '本地模型目录',
-        名称: '本地模型目录',
-        路径: 设置.本地模型目录,
-        说明: '本地 GGUF 模型根目录，每个模型一个子文件夹',
-        可修改: true
+        键: '模型目录',
+        名称: '模型目录',
+        路径: 读取模型根目录() || '未设置（在模型中枢里扫描目录后自动记录）',
+        说明: '本地 GGUF 模型根目录，由模型中枢管理',
+        可修改: false
       },
       {
         键: '导出目录',
@@ -1996,6 +2041,87 @@ export function 注册IPC(): void {
     if (窗口) 应用标题栏主题(窗口, Boolean(深色))
   })
 
+  const 外侧窗口状态 = new Map<number, { 基准: ReturnType<BrowserWindow['getBounds']>; 左: number; 右: number }>()
+  注册通道('系统:设置外侧面板', (事件, 左值: number, 右值: number) => {
+    const 窗口 = BrowserWindow.fromWebContents(事件.sender)
+    if (!窗口) return { 左: 0, 右: 0 }
+    const 左请求 = Math.min(560, Math.max(0, Math.round(Number(左值) || 0)))
+    const 右请求 = Math.min(720, Math.max(0, Math.round(Number(右值) || 0)))
+    const 已有 = 外侧窗口状态.get(窗口.id)
+    if (!左请求 && !右请求) {
+      if (已有) {
+        if (窗口.isMaximized()) 窗口.unmaximize()
+        窗口.setBounds(已有.基准)
+        外侧窗口状态.delete(窗口.id)
+      }
+      return { 左: 0, 右: 0 }
+    }
+    if (窗口.isMaximized()) 窗口.unmaximize()
+    const 基准 = 已有?.基准 ?? 窗口.getNormalBounds()
+    const 工作区 = screen.getDisplayMatching(基准).workArea
+    const 可扩展 = Math.max(0, 工作区.width - 基准.width)
+    const 请求总宽 = 左请求 + 右请求
+    const 比例 = 请求总宽 > 可扩展 && 请求总宽 > 0 ? 可扩展 / 请求总宽 : 1
+    const 左 = Math.floor(左请求 * 比例)
+    const 右 = Math.floor(右请求 * 比例)
+    const 宽 = 基准.width + 左 + 右
+    let x = 基准.x - 左
+    if (x < 工作区.x) x = 工作区.x
+    if (x + 宽 > 工作区.x + 工作区.width) x = 工作区.x + 工作区.width - 宽
+    窗口.setBounds({ x: Math.max(工作区.x, x), y: 基准.y, width: 宽, height: 基准.height })
+    外侧窗口状态.set(窗口.id, { 基准, 左, 右 })
+    // 窗口关闭时清理条目，避免 Map 泄漏
+    窗口.once('closed', () => 外侧窗口状态.delete(窗口.id))
+    return { 左, 右 }
+  })
+
+  // 拖动神识列表右沿：窗口向左扩展，面板与聊天区此消彼长，分割线跟手。
+  注册通道('系统:调整左外侧宽', (事件, 左值: number) => {
+    const 窗口 = BrowserWindow.fromWebContents(事件.sender)
+    const 已有 = 窗口 ? 外侧窗口状态.get(窗口.id) : undefined
+    if (!窗口 || !已有) return { 左: 0, 右: 0 }
+    const 请求 = Math.min(560, Math.max(240, Math.round(Number(左值) || 0)))
+    const 旧 = 窗口.getBounds()
+    // 聊天区至少留 720，左侧面板外还要容纳右侧工作区
+    let 可用 = 旧.width - 720 - 已有.右
+    if (请求 > 可用) {
+      const 工作区 = screen.getDisplayMatching(旧).workArea
+      const 可增 = Math.max(0, 旧.x - 工作区.x)
+      const 增 = Math.min(请求 - 可用, 可增)
+      if (增 > 0) {
+        窗口.setBounds({ x: 旧.x - 增, y: 旧.y, width: 旧.width + 增, height: 旧.height })
+        可用 += 增
+      }
+    }
+    const 实际左 = Math.max(240, Math.min(请求, 可用))
+    已有.左 = 实际左
+    return { 左: 实际左, 右: 已有.右 }
+  })
+
+  // 拖动结果工作区左沿：窗口原地不动，面板与聊天区此消彼长，分割线跟手。
+  // 窗口装不下时再往右侧扩展，仍不够就停在屏内上限。
+  注册通道('系统:调整右外侧宽', (事件, 右值: number) => {
+    const 窗口 = BrowserWindow.fromWebContents(事件.sender)
+    const 已有 = 窗口 ? 外侧窗口状态.get(窗口.id) : undefined
+    if (!窗口 || !已有) return { 左: 0, 右: 0 }
+    const 请求 = Math.min(720, Math.max(320, Math.round(Number(右值) || 0)))
+    const 旧 = 窗口.getBounds()
+    // 聊天区至少留 720，保证拖动时主界面还有可用宽度
+    let 可用 = 旧.width - 720
+    if (请求 > 可用) {
+      const 工作区 = screen.getDisplayMatching(旧).workArea
+      const 可增 = Math.max(0, 工作区.x + 工作区.width - (旧.x + 旧.width))
+      const 增 = Math.min(请求 - 可用, 可增)
+      if (增 > 0) {
+        窗口.setBounds({ x: 旧.x, y: 旧.y, width: 旧.width + 增, height: 旧.height })
+        可用 += 增
+      }
+    }
+    const 实际右 = Math.max(320, Math.min(请求, 可用))
+    已有.右 = 实际右
+    return { 左: 已有.左, 右: 实际右 }
+  })
+
   注册通道('系统:窗口最小化', (事件) => {
     BrowserWindow.fromWebContents(事件.sender)?.minimize()
   })
@@ -2049,11 +2175,13 @@ export function 注册IPC(): void {
     if (主.isMinimized()) 主.restore()
     主.show()
     主.focus()
+    // 页面名/子页来自渲染进程：JSON.stringify 后再转义反引号与 ${，避免拼进脚本时被解析
+    const 安全脚本字符串 = (值: string) => JSON.stringify(值).replace(/`/g, '\\`').replace(/\${/g, '\\${')
     return await 主.webContents
       .executeJavaScript(
         `(async()=>{
-          const 面=${JSON.stringify(目标面)};
-          const 子=${JSON.stringify(子页 || '')};
+          const 面=${安全脚本字符串(目标面)};
+          const 子=${安全脚本字符串(子页 || '')};
           let 按钮=document.querySelector('.x-导航按钮[data-面="'+面+'"]');
           if(!按钮&&面==='浏览器') 按钮=[...document.querySelectorAll('.x-导航按钮')].find((b)=>(b.textContent||'').trim()==='浏览器');
           if(!按钮) return false;
@@ -2089,13 +2217,12 @@ export function 注册IPC(): void {
   注册通道('开放爪:诊断导出状态', () => 诊断导出状态())
 
   注册通道('系统:检查程序更新', async (_事件, 更新源?: string) => {
-    const 设置 = 读取设置()
-    if (typeof 更新源 === 'string') 设置.程序更新源 = 更新源.trim()
-    return 检查程序更新(设置)
+    // 更新源必须真正落库：改读取设置的临时对象永远不会保存，渲染层下次读设置还是旧源
+    if (typeof 更新源 === 'string') 保存设置({ 程序更新源: 更新源.trim() })
+    return 检查程序更新(读取设置())
   })
   注册通道('系统:安装程序更新', async (_事件, 更新源?: string) => {
-    const 设置 = 读取设置()
-    if (typeof 更新源 === 'string') 设置.程序更新源 = 更新源.trim()
+    if (typeof 更新源 === 'string') 保存设置({ 程序更新源: 更新源.trim() })
     const 确认 = await dialog.showMessageBox({
       type: 'warning',
       title: '安装程序更新',
@@ -2107,7 +2234,7 @@ export function 注册IPC(): void {
       noLink: true
     })
     if (确认.response !== 0) return { ok: false, message: '已取消安装更新' }
-    return 安装程序更新(设置)
+    return 安装程序更新(读取设置())
   })
 
   // ---------- 数据导出与备份 ----------
@@ -2188,7 +2315,10 @@ export function 注册IPC(): void {
     const 结果 = 恢复备份(选择.filePaths[0])
     if (结果.ok && 结果.重启) {
       // 等界面把成功提示显示出来再重启，避免用户以为程序崩了
-      setTimeout(() => {
+      取消挂起的重启()
+      挂起的重启定时器 = setTimeout(() => {
+        挂起的重启定时器 = null
+        if (正在退出) return
         app.relaunch()
         app.exit(0)
       }, 1600)
@@ -2200,44 +2330,8 @@ export function 注册IPC(): void {
     await shell.openPath(崩溃日志目录())
   })
 
-  // ---------- 推理后端 ----------
-  注册通道('推理:快照', () => 读取推理快照())
-  注册通道('推理:预校验', () => 推理预校验())
-  注册通道('推理:生成计划', (_事件, 模式?: '自动' | '手动') => 生成推理计划(读取设置(), 模式 === '手动' ? '手动' : '自动'))
-  注册通道('推理:应用计划', (_事件, 计划: any) => 应用推理计划(计划))
-  注册通道('推理:后端状态', () => 读取推理后端状态(读取设置()))
-  注册通道('推理:拉起后端', () => 拉起推理后端())
-  注册通道('推理:关掉后端', () => 关掉推理后端())
-  注册通道('推理:服务状态', () => 读取兼容服务状态())
-  注册通道('推理:重置令牌', () => {
-    重置推理服务令牌()
-    return 读取兼容服务状态()
-  })
-  注册通道('推理:打开服务', () => 打开兼容服务())
-  注册通道('推理:关闭服务', () => 关闭兼容服务())
-  注册通道('推理:MCP状态', () => 检查推理MCP())
-  注册通道('推理:MCP工具', () => 读取MCP工具定义())
-  注册通道('推理:MCP调用', (_事件, 名称: string, 参数: Record<string, unknown>) => 调用MCP工具(名称, 参数))
-  注册通道('推理:CDP状态', () => 读取CDP状态())
-  注册通道('推理:连接浏览器', (_事件, 端口?: number) => 连接推理浏览器(端口))
-  注册通道('推理:浏览器操作', (_事件, 动作: string, 参数: Record<string, unknown>) => 推理浏览器操作(动作, 参数))
-  注册通道('推理:断开浏览器', () => 断开推理浏览器())
-  注册通道('推理:并发', () => 推理并发统计())
-  注册通道('推理:多智能体', (_事件, 目标: string) => 跑多智能体(目标))
-  注册通道('推理:实测', () => 推理实测())
-
-  // ---------- 逐工具授权 ----------
-  注册通道('工具权限:清单', () => 取工具权限清单(读取设置()))
-  注册通道('工具权限:保存', (_事件, 授权: Record<string, string>) => {
-    const 当前 = 读取设置()
-    const 合法: Record<string, '允许' | '询问' | '拒绝'> = { ...(当前.工具授权 || {}) }
-    for (const [名称, 值] of Object.entries(授权 || {})) {
-      if (!名称) continue
-      if (值 === '允许' || 值 === '询问' || 值 === '拒绝') 合法[名称.slice(0, 80)] = 值
-    }
-    保存设置({ 工具授权: 合法 })
-    return 取工具权限清单(读取设置())
-  })
+  // ---------- 工具清单 ----------
+  注册通道('工具权限:清单', () => 取工具权限清单())
   注册通道('权限:诊断', (_事件, 工具: string, 会话权限?: string) =>
     权限诊断(
       String(工具 || ''),
@@ -2255,6 +2349,19 @@ export function 注册IPC(): void {
   // ---------- 二次确认 ----------
   注册通道('确认:回复', (_事件, id: string, 同意: boolean, 范围?: '一次' | '本会话') => {
     回复确认(id, 同意, 范围 ?? '一次')
+  })
+
+  // ---------- 结构化提问（ask_user_question 工具） ----------
+  注册通道(
+    '结构化提问:回复',
+    (_事件, id: string, 回答: string | string[], 自定义输入?: string) => {
+      const { 处理结构化提问回答 } = require('./结构化提问') as typeof import('./结构化提问')
+      处理结构化提问回答({ id, 回答, 自定义输入 })
+    }
+  )
+  注册通道('结构化提问:取消', (_事件, id: string) => {
+    const { 处理结构化提问回答 } = require('./结构化提问') as typeof import('./结构化提问')
+    处理结构化提问回答({ id, 回答: [] })
   })
 
   // ---------- 编排与悬赏（批 A） ----------

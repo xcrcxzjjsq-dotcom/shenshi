@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { 获取数据库 } from './数据库'
+import { 新建会话, 取会话权限 } from './会话仓库'
 import type { 消息, 工具调用请求, 会话角色, 附件内容, 知识来源 } from '../../共享/类型'
 
 interface 消息行 {
@@ -83,7 +84,14 @@ function 映射(行: 消息行): 消息 {
   }
 }
 
-export function 列出消息(会话id: string): 消息[] {
+/**
+ * 列出会话消息。
+ * 传 最近条数 时只取最近一段（长会话首屏不再整表读入内存），
+ * 更早的内容由界面「载入更早」按需扩大条数再取。
+ */
+export function 列出消息(会话id: string, 最近条数?: number): 消息[] {
+  const 限制 = Number(最近条数)
+  if (Number.isFinite(限制) && 限制 > 0) return 最近消息(会话id, Math.floor(限制))
   const 行 = 获取数据库()
     .prepare('SELECT * FROM 消息表 WHERE conversation_id = ? ORDER BY created_at ASC, rowid ASC')
     .all(会话id) as 消息行[]
@@ -243,4 +251,55 @@ export function 消息总数(会话id: string): number {
     .prepare('SELECT COUNT(*) AS n FROM 消息表 WHERE conversation_id = ?')
     .get(会话id) as { n: number }
   return 结果.n
+}
+
+/**
+ * 从某条消息分叉：新建会话，把这条消息（含）之前的历史原样复制过去。
+ * 只带到分叉点，分叉点之后的内容不复制，方便在同一段前提上另起一条思路。
+ * 返回空表示源会话或该消息已不存在。
+ */
+export function 分叉到新会话(源会话id: string, 消息id: string): { 会话id: string; 复制条数: number } | null {
+  const 库 = 获取数据库()
+  const 源会话 = 库
+    .prepare('SELECT title, permission, project_id FROM 会话表 WHERE id = ?')
+    .get(源会话id) as { title?: string | null; permission?: string | null; project_id?: string | null } | undefined
+  if (!源会话) return null
+  const 目标 = 库
+    .prepare('SELECT rowid AS 行号 FROM 消息表 WHERE id = ? AND conversation_id = ?')
+    .get(消息id, 源会话id) as { 行号: number } | undefined
+  if (!目标) return null
+  const 源消息 = 库
+    .prepare('SELECT * FROM 消息表 WHERE conversation_id = ? AND rowid <= ? ORDER BY rowid ASC')
+    .all(源会话id, 目标.行号) as 消息行[]
+  const 插入 = 库.prepare(
+    `INSERT INTO 消息表
+     (id, conversation_id, role, content, reasoning, tool_calls, tool_call_id, tool_name, attachments, sources, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+  let 新会话id = ''
+  const 事务 = 库.transaction(() => {
+    const 新会话 = 新建会话(
+      `${String(源会话.title || '对话').slice(0, 30)} · 分叉`,
+      取会话权限(源会话id),
+      String(源会话.project_id ?? '')
+    )
+    新会话id = 新会话.id
+    for (const 行 of 源消息) {
+      插入.run(
+        crypto.randomUUID(),
+        新会话.id,
+        行.role,
+        行.content,
+        行.reasoning,
+        行.tool_calls,
+        行.tool_call_id,
+        行.tool_name,
+        行.attachments || '[]',
+        行.sources || '[]',
+        行.created_at
+      )
+    }
+  })
+  事务()
+  return { 会话id: 新会话id, 复制条数: 源消息.length }
 }

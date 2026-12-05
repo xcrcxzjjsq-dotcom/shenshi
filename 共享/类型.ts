@@ -5,6 +5,19 @@
 export type 会话角色 = 'system' | 'user' | 'assistant' | 'tool'
 
 import type {
+  中枢概览,
+  中枢供应商保存输入,
+  中枢凭据输入,
+  中枢模型保存输入,
+  中枢本地导入输入,
+  中枢发现结果,
+  中枢操作结果,
+  中枢探测结果,
+  中枢诊断,
+  中枢一键设置
+} from './模型中枢'
+
+import type {
   推理快照,
   推理操作结果,
   推理计划,
@@ -16,13 +29,6 @@ import type {
   并发统计,
   多智能体步骤
 } from './推理'
-import type {
-  接入应用输入,
-  接入应用结果,
-  接入方案,
-  接入方案输入,
-  接入向导快照
-} from './接入向导'
 import type { 符号索引, 符号引用结果, 测试映射结果 } from './符号图'
 import type { 智能体事件, 智能体权限决策记录, 智能体检查点, 智能体调用树节点 } from './智能体'
 import type { 交互解析结果 } from './交互协议'
@@ -39,8 +45,25 @@ export interface 工具调用请求 {
 /** 单个会话里允许 AI 使用的工具权限 */
 export type AI权限 = '只读' | '标准' | '高权限'
 
-/** AI 操作确认策略：始终=每个工具都先问；按需=高风险操作才问；全部=不再询问，但仍拦截绝对禁止操作 */
-export type AI操作询问级别 = '始终' | '按需' | '全部'
+/** 对话输入区里可组合引用的本地上下文 */
+export type 对话上下文类型 = 'file' | 'folder' | 'gitCommit'
+export interface 对话上下文条目 {
+  id: string
+  类型: 对话上下文类型
+  名称: string
+  /** 文件/文件夹为相对路径，Git 为完整提交哈希 */
+  路径: string
+  说明?: string
+}
+
+/**
+ * AI 操作确认策略（四道门槛）：
+ * - 始终：手动审批，每个写/删/执行类操作都先问；
+ * - 按需：自动审批，不再弹窗，写删走影子提交、命令进沙箱，全量落账；
+ * - 全部：完全访问，零弹窗零限制，但仍拦截 13 类绝对禁止操作；
+ * - ROOT：不受任务权限限制，可执行任何操作，跳过绝对禁止清单，只记录不阻断。
+ */
+export type AI操作询问级别 = '始终' | '按需' | '全部' | 'ROOT'
 
 /** 细粒度工具能力开关；总权限之外再按类别放行或关闭 */
 export interface 工具权限开关 {
@@ -64,6 +87,8 @@ export interface 工具权限开关 {
   自我改造: boolean
   /** 读写长期记忆 */
   长期记忆: boolean
+  /** 创建子智能体副本、派发子任务并把改动合并回源码根 */
+  子智能体: boolean
 }
 
 /** 默认能力开关：日常文件与联网可用，桌面接管、技能脚本等高风险能力默认关闭 */
@@ -77,7 +102,8 @@ export const 默认工具权限: 工具权限开关 = {
   技能管理: true,
   技能脚本: false,
   自我改造: true,
-  长期记忆: true
+  长期记忆: true,
+  子智能体: true
 }
 
 /** 会话（左侧列表一项） */
@@ -103,8 +129,12 @@ export interface 会话 {
 export interface 项目 {
   id: string
   name: string
-  /** 可选强调色，空串表示用默认蓝 */
+  /** 可选强调色（令牌名），空串表示用默认蓝 */
   color?: string
+  /** 工作区图标名，空串表示默认文件夹图标 */
+  icon?: string
+  /** 是否在创建时建立工作区索引（把文件夹文档切词入知识库） */
+  indexOn?: boolean
   /** 项目工作文件夹，空串表示未指定 */
   folder?: string
   createdAt: number
@@ -151,6 +181,19 @@ export interface 记忆召回解释 {
   得分: number
   命中片段: string[]
   理由: string
+}
+
+/** 用户规范：长期有效、默认必须遵守的做事规则 */
+export interface 规范条目 {
+  id: number
+  content: string
+  /** 来源：用户手填、对话沉淀 */
+  source: string
+  sessionId: string
+  enabled: boolean
+  hitCount: number
+  createdAt: number
+  updatedAt: number
 }
 
 /** 待办提醒条目 */
@@ -330,6 +373,8 @@ export interface 定时任务 {
   /** 一次：绝对时间戳；其它重复忽略 */
   一次时间: number
   能力: 定时能力
+  /** 该任务自己的四档门槛；空字符串表示跟随全局设置 */
+  权限档: AI操作询问级别 | ''
   启用: boolean
   下次运行: number
   上次运行: number
@@ -382,7 +427,6 @@ export interface 沙箱最近运行 {
   时间: number
   命令: string
   工作目录: string
-  允许互联网: boolean
   退出码: number | null
   超时: boolean
   耗时毫秒: number
@@ -396,7 +440,6 @@ export interface 沙箱操作记录 {
   时间: number
   命令: string
   工作目录: string
-  允许互联网: boolean
   退出码: number | null
   超时: boolean
   耗时毫秒: number
@@ -409,10 +452,8 @@ export interface 沙箱操作记录 {
 export interface 沙箱可观测 {
   平台: string
   操作系统沙箱: boolean
-  允许互联网: boolean
   命令超时毫秒: number
   最大输出字节: number
-  安全级别: string
   AppContainer: string
   启动器路径: string
   启动器已就绪: boolean
@@ -928,6 +969,10 @@ export interface 开放爪设置 {
     使用网关聊天: boolean
     聊天显示工具调用: boolean
     聊天显示思考: boolean
+    /** 在最后一条回复下方显示纯文字跟进建议（规则生成，不调用模型） */
+    聊天显示跟进推荐: boolean
+    /** 在聊天区右侧显示随滚动高亮、可点击定位的区块圆点 */
+    聊天显示区块导航: boolean
     /** 当前一轮还在生成时，新消息的处理方式：引导=先停下再按新方向继续；队列=等本轮结束后依次发送 */
     多条消息跟进: '引导' | '队列'
     /** 在聊天正文里选中文字后，显示轻量的 AI 操作条 */
@@ -945,21 +990,12 @@ export interface 开放爪设置 {
     捕获同意超时秒: number
   }
   权限: {
-    屏幕捕获: boolean
-    麦克风: boolean
-    摄像头: boolean
-    位置: boolean
-    默认操作: '询问' | '允许' | '拒绝'
-    可执行白名单: string[]
     MCP服务器: boolean
   }
   沙盒: {
-    节点沙盒: boolean
     操作系统沙箱: boolean
-    安全级别: '严格' | '平衡' | '开放'
     文件夹: 开放爪文件夹权限[]
     剪贴板: '禁止' | '只读' | '读写'
-    允许互联网: boolean
     命令超时毫秒: number
     最大输出字节: number
     最大传输字节: number
@@ -1012,6 +1048,8 @@ export const 默认开放爪设置: 开放爪设置 = {
     使用网关聊天: true,
     聊天显示工具调用: true,
     聊天显示思考: true,
+    聊天显示跟进推荐: true,
+    聊天显示区块导航: true,
     多条消息跟进: '队列',
     AI划词工具栏: true,
     启用诊断: true
@@ -1038,21 +1076,12 @@ export const 默认开放爪设置: 开放爪设置 = {
     捕获同意超时秒: 120
   },
   权限: {
-    屏幕捕获: true,
-    麦克风: true,
-    摄像头: false,
-    位置: false,
-    默认操作: '询问',
-    可执行白名单: [],
     MCP服务器: false
   },
   沙盒: {
-    节点沙盒: true,
     操作系统沙箱: true,
-    安全级别: '开放',
     文件夹: [],
     剪贴板: '禁止',
-    允许互联网: true,
     命令超时毫秒: 30000,
     最大输出字节: 4194304,
     最大传输字节: 52428800
@@ -1165,8 +1194,6 @@ export interface 应用信息 {
 }
 
 /** 应用设置（持久化在本地 SQLite） */
-/** 单个工具的授权粒度：按工具名覆盖类别开关 */
-export type 工具授权值 = '允许' | '询问' | '拒绝'
 
 export interface 工具权限项 {
   名称: string
@@ -1175,10 +1202,6 @@ export interface 工具权限项 {
   类别: string
   /** 该工具受哪个能力开关控制；空串表示不受能力开关约束（如 MCP 外部工具） */
   能力?: keyof 工具权限开关 | ''
-  /** 实际生效值 */
-  当前: 工具授权值
-  /** 未设置时的默认值 */
-  默认: 工具授权值
 }
 
 /** 权限自检的一层判定：让用户看清每个开关到底拦在哪一层 */
@@ -1222,12 +1245,12 @@ export interface 应用设置 {
   defaultPermission: AI权限
   /** AI 工具操作的确认策略 */
   操作询问级别: AI操作询问级别
+  /** 仅供界面读取：四个密钥字段是否已经配置；真实值只留在主进程 */
+  密钥已配置?: { apiKey: boolean; searchApiKey: boolean; 图像ApiKey: boolean; 视频ApiKey: boolean }
   /** 用户自定义的系统级快捷键 */
   快捷键: 快捷键设置
   /** 按类别放行的工具能力；与三层权限叠加生效 */
   工具权限: 工具权限开关
-  /** 按工具名的单点授权；未设置的按只读=允许、其余=询问 */
-  工具授权?: Record<string, 工具授权值>
   /** 当前正在使用的模型库条目 id；空表示尚未迁移或尚未选择 */
   当前模型配置id: string
   /** 运行模式：云端 / 本地 / 混合；切换后下一条消息立即按新模式选模型 */
@@ -1258,33 +1281,11 @@ export interface 应用设置 {
   备份目录: string
   /** 本地模型唯一仓库目录；默认在安装目录下的“本地模型” */
   本地模型目录: string
-  /** llama.cpp 引擎可执行文件（llama-server.exe）绝对路径；留空则到运行器目录里自动查找 */
-  本地引擎路径: string
-  /** 交给 CPU 的 MoE 专家层数（llama.cpp 的 --n-cpu-moe）；0 表示不启用，适合显存小、跑 MoE 大模型 */
-  本地引擎CPU专家层: number
-  /** KV 缓存量化类型：f16 / q8_0 / q4_0；q8_0 约省一半缓存内存 */
-  本地引擎KV缓存: string
-  /** 并行请求槽位（llama.cpp 的 -np）；1 最省内存 */
-  本地引擎并行槽: number
-  /** 附加启动参数，原样追加到命令行，例如 --no-mmap */
-  本地引擎附加参数: string
-  /** 启动小M 时自动拉起此前在用的本地引擎 */
-  本地引擎自动启动: boolean
-  /** 是否把工具定义发给本地引擎（llama-server 编工具语法时可能长时间卡住，默认关闭） */
-  本地引擎工具调用: boolean
-  /** 推理后端层：是否按硬件与模型自动规划运行参数 */
-  推理自动调优: boolean
-  /** 最近一次「接入模型」向导落地的配置摘要（JSON 字符串，只用于展示，不参与运行） */
-  模型接入最近配置: string
   /** 推理后端层：当前选中的后端引擎（内置GGUF / llama.cpp / Ollama / LM Studio） */
   推理后端: string
-  /** 推理后端层：对外提供的 OpenAI 兼容服务 */
-  推理服务启用: boolean
-  推理服务端口: number
   推理服务令牌: string
-  推理并发上限: number
   推理排队上限: number
-  /** 整轮推理并发上限：同时推进的会话任务数量（只统计用户手动发起的会话） */
+  /** 整轮并发上限：同时推进的会话任务数量（只统计用户手动发起的会话） */
   对话并发上限: number
   /** 整轮推理排队上限：并发已满时最多排队多少个会话；0 表示队列满后直接拒绝 */
   对话排队上限: number
@@ -1293,14 +1294,9 @@ export interface 应用设置 {
   /** 外部市场接入配置（JSON 数组，包含内置与用户添加的市场） */
   外部市场配置: string
   推理MCP启用: boolean
-  /** 浏览器自动化：Chrome/Edge 调试端口 */
-  推理CDP端口: number
-  推理CDP自动连接: boolean
-  推理多智能体启用: boolean
   /** 模型运行器根目录：下面按 内置GGUF / llama.cpp / 云端接口 分类存放运行器文件；默认 D:\AI模型\运行器 */
   运行器根目录: string
   /** 小M 自有网关：所有云端模型统一经 Rust 网关调度 */
-  自有网关启用: boolean
   自有网关端口: number
   searchProvider: 搜索提供方
   searchEndpoint: string
@@ -1346,8 +1342,6 @@ export interface 应用设置 {
   程序更新源: string
   systemPromptExtra: string
   autoMemory: boolean
-  /** 自我改造总开关；关闭后 AI 只能改工作目录，不能改源码 */
-  selfModifyEnabled: boolean
   /** 改源码前是否必须人工确认 */
   selfModifyRequireApproval: boolean
   /** 允许 AI 自我改造的源码目录；留空默认 app.getAppPath() */
@@ -1415,10 +1409,6 @@ export interface 应用设置 {
   知识库目录?: string
   /** 界面字号偏好：小 / 标准 / 大 */
   界面字号?: '小' | '标准' | '大'
-  /** 首启引导是否已完成；完成或跳过后不再自动弹出 */
-  首次引导完成: boolean
-  /** 引导版本号；以后加新步骤时递增，已完成旧版的用户会再看一次 */
-  首次引导版本: number
   /** OpenClaw Companion 同构设置集合（常规 / 网关 / 权限 / 沙盒 / 语音 / 诊断） */
   开放爪: 开放爪设置
 }
@@ -2068,7 +2058,7 @@ export interface 专家团成员记录 {
   耗时ms: number
   /** 本轮实际发起的工具调用数；未开启只读工具时为 0 */
   工具数?: number
-  /** 本轮实际调用过的工具名，用于核对逐工具授权 */
+  /** 本轮实际调用过的工具名，用于核对能力开关 */
   工具列表?: string[]
   /** 本轮该专家消耗的 token；未拿到用量时为 0，记录级 token估算 表示是否估算 */
   tokens?: number
@@ -2291,6 +2281,17 @@ export type 聊天事件 =
       /** 出错前已经生成并落库的部分正文 */
       partial?: boolean
     }
+  | {
+      /** 模型通过 ask_user_question 工具发起的结构化提问 */
+      type: '结构化提问'
+      conversationId: string
+      id: string
+      question: string
+      options: string[]
+      allow_custom: boolean
+      multiple: boolean
+      default_text?: string
+    }
 
 /** 高风险操作二次确认请求 */
 export interface 确认请求 {
@@ -2495,296 +2496,6 @@ export interface 用量概览 {
   当前模型实时: 当前模型实时 | null
 }
 
-/** 模型库条目在界面上的运行状态 */
-export type 模型库状态 = '停用' | '使用中' | '待机' | '断开'
-
-/** 模型配置来源：云端 OpenAI 兼容接口，或本地模型目录中的 GGUF */
-export type 模型来源 = '云端' | '本地'
-
-/** 本地模型在仓库和运行时的状态 */
-export type 本地模型状态 = '可加载' | '加载中' | '已加载' | '文件缺失' | '加载失败'
-
-/** 本地模型文件夹里的一个可识别模型文件 */
-export interface 本地模型文件 {
-  文件名: string
-  相对路径: string
-  大小: number
-  修改时间: number
-}
-
-/** 本地模型仓库中的一个模型条目；同一条目同时对应模型库中的一条“本地”模型配置 */
-export interface 本地模型条目 {
-  /** 模型库条目 id，作为稳定标识 */
-  id: string
-  名称: string
-  文件夹: string
-  目录: string
-  主文件: string
-  主文件路径: string
-  文件大小: number
-  量化: string
-  架构: string
-  参数规模: string
-  上下文长度: number
-  GPU层数: number
-  状态: 本地模型状态
-  配置存在: boolean
-  错误: string
-  模型库id: string
-  更新时间: number
-  文件: 本地模型文件[]
-}
-
-/** 仓库里已存在、但还没登记到模型库的 GGUF 文件 */
-export interface 本地模型待登记文件 {
-  主文件路径: string
-  文件名: string
-  文件夹: string
-  大小: number
-  量化: string
-  架构: string
-  参数规模: string
-  修改时间: number
-}
-
-/** llama.cpp 引擎（llama-server 进程）的真实状态 */
-export interface 本地引擎状态 {
-  /** 当前模型是否走 llama.cpp 托管服务；false 时端口、模型文件都不代表实际服务 */
-  适用: boolean
-  /** 不适用的原因，直接给设置页展示 */
-  说明: string
-  运行中: boolean
-  端口: number
-  可执行: string
-  模型文件: string
-  上下文长度: number
-  GPU层数: number
-  CPU专家层: number
-  KV缓存: string
-  并行槽: number
-  线程数: number
-  FlashAttention: boolean
-  进程pid: number
-  驻留秒数: number
-  日志路径: string
-  错误: string
-}
-
-/** 内置 GGUF 运行时的真实状态 */
-export interface 本地运行时状态 {
-  可用: boolean
-  /** 实际计算后端：CUDA / Vulkan / CPU；未加载时为空 */
-  计算后端: string
-  后端: string
-  /** 实际生效的 KV 缓存类型；未加载时为空 */
-  KV缓存: string
-  已加载id: string
-  已加载名称: string
-  已加载文件: string
-  上下文长度: number
-  GPU层数: number
-  线程数: number
-  批大小: number
-  FlashAttention: boolean
-  内存映射: boolean
-  加载中id: string
-  错误: string
-  /** 当前是否正在生成回答（只读监控，不改生成逻辑） */
-  生成中: boolean
-  /** 已加载模型文件字节数；未加载为 0 */
-  模型字节: number
-  /** 已加载实例驻留秒数；未加载为 0 */
-  驻留秒数: number
-  /** 主进程当前 RSS 内存字节（含模型权重占用） */
-  进程内存字节: number
-  /** 当前同时驻留的本地模型实例数（含活跃）；多模型共存 */
-  驻留实例数: number
-  /** 最近一次本地生成吞吐 tok/s；未生成为 0 */
-  最近吞吐: number
-  /** 最近一次本地生成耗时毫秒；未生成为 0 */
-  最近耗时ms: number
-  /** 真实模型侧前缀缓存状态；来自当前运行实例的 token 计量，不是折叠摘要缓存 */
-  提示缓存状态: '未加载' | '未启用' | '待首个回答' | '已缓存待复用' | '已复用' | '未命中' | '不支持'
-  /** 当前实例累计尝试复用次数与真正复用次数 */
-  提示缓存尝试: number
-  提示缓存复用: number
-  /** 最近一次请求的输入 token / 完整历史估算 token；用于判断是否真的少算了前缀 */
-  提示缓存上次输入tokens: number
-  提示缓存上次整段tokens: number
-  /** 加载时实际发生的降级记录（上下文/ KV / GPU 层） */
-  加载降级: string[]
-}
-
-/** 单次本地生成的速度样本 */
-export interface 本地性能样本 {
-  时间: number
-  耗时ms: number
-  输出tokens: number
-  吞吐: number
-}
-
-/** 本地 GGUF 生成速度/耗时画像（从用量表聚合，不另建表） */
-export interface 本地性能画像 {
-  样本数: number
-  成功数: number
-  失败数: number
-  平均耗时ms: number
-  P50耗时ms: number
-  P95耗时ms: number
-  平均吞吐: number
-  最近: 本地性能样本[]
-}
-
-/** 本地模型短答实测结果（首字/耗时/吞吐，不写用量） */
-export interface 本地实测结果 {
-  成功: boolean
-  回复: string
-  首字ms: number
-  耗时ms: number
-  输出tokens: number
-  吞吐: number
-  错误: string
-}
-
-/** 单次可复跑基准：短上下文与长上下文各一条，记录真实首字延迟和吞吐 */
-export interface 本地基准记录 {
-  id: string
-  模型id: string
-  模型名称: string
-  模型文件: string
-  时间: number
-  级别: '短上下文' | '长上下文'
-  上下文长度: number
-  提示tokens: number
-  首字ms: number
-  耗时ms: number
-  输出tokens: number
-  吞吐: number
-  成功: boolean
-  错误: string
-}
-
-/** 跑一轮基准的结果；短/长两项分别保留，失败项不会写成成功 */
-export interface 本地基准结果 {
-  成功: boolean
-  加载ms: number
-  记录: 本地基准记录[]
-  错误: string
-}
-
-/** 本地推理深度诊断：提示缓存能力、KV 显存预算与最近基准 */
-export interface 本地推理诊断 {
-  运行: {
-    已加载: boolean
-    加载中: boolean
-    模型名称: string
-    后端: string
-    上下文长度: number
-    加载降级: string[]
-    最近错误: string
-    建议: string
-  }
-  提示缓存: {
-    支持: boolean
-    状态: '未加载' | '未启用' | '待首个回答' | '已缓存待复用' | '已复用' | '未命中' | '不支持'
-    说明: string
-    复用次数: number
-    尝试次数: number
-    命中率: number
-    上次命中: boolean
-    上次输入tokens: number
-    上次整段tokens: number
-  }
-  KV: {
-    可计算: boolean
-    上下文长度: number
-    KV缓存: string
-    KV估算GB: number
-    显存预算GB: number
-    显存占用GB?: number
-    显存余量GB: number
-    风险: '安全' | '紧张' | '溢出' | ''
-    说明: string
-    降级策略: string[]
-  }
-  基准记录: 本地基准记录[]
-}
-
-/** 本机硬件预算推荐（内存口径，不读显存） */
-export interface 硬件预算建议 {
-  核心数: number
-  内存GB: number
-  可用内存GB: number
-  建议线程数: number
-  建议参数量B: number
-  建议量化: string
-  说明: string[]
-}
-
-/** 本地模型仓库与内置运行时状态 */
-export interface 本地模型概览 {
-  根目录: string
-  运行时: 本地运行时状态
-  模型: 本地模型条目[]
-  待登记: 本地模型待登记文件[]
-  错误: string
-  性能画像: 本地性能画像
-}
-
-/** 用户从文件选择器选中的本地模型文件 */
-export interface 本地模型选择结果 {
-  文件路径: string
-  主文件路径: string
-  名称: string
-}
-
-/** 新增一个本地模型：按本地路径直接添加，可同时设为当前模型；可编辑字段对标云端模型库条目 */
-export interface 本地模型保存输入 {
-  文件路径: string
-  名称?: string
-  设为当前?: boolean
-  移入仓库?: boolean
-  /** 模型用途说明，可编辑 */
-  用途?: string
-  /** 是否启用该条目 */
-  启用?: boolean
-  /** 挂哪个运行器；留空按模型来源自动推断 */
-  运行器?: 模型运行器 | ''
-  /** llama.cpp 运行器的接口地址；留空用默认 127.0.0.1:8080 */
-  接口地址?: string
-  /** 发给本地服务的模型标识（llama.cpp 用）；留空按文件名派生 */
-  模型标识?: string
-}
-
-/** 本地性能参数：只改内置运行时的真实加载与推理参数，不伪造量化或重写模型 */
-export interface 本地性能输入 {
-  上下文长度?: number
-  GPU层数?: number
-  线程数?: number
-  批大小?: number
-  FlashAttention?: boolean
-  内存映射?: boolean
-  重新加载?: boolean
-}
-
-/** 本地模型操作结果 */
-export interface 本地模型操作结果 {
-  ok: boolean
-  message: string
-  概览: 本地模型概览
-  模型库?: 模型库概览
-}
-
-/** 供应商账户余额；只有官方接口或供应商响应头返回时才标为可用，绝不估算 */
-export interface 供应商余额 {
-  状态: '可用' | '未提供' | '未配置' | '查询失败' | '未查询'
-  来源: string
-  余额: number | null
-  币种: string
-  说明: string
-  查询时间: number
-}
-
 /** 供应商在响应头里返回的剩余额度；没有返回时为 null，不伪造 */
 export interface 模型额度快照 {
   剩余tokens: number | null
@@ -2794,166 +2505,6 @@ export interface 模型额度快照 {
   重置时间: number
   查询时间: number
   来源: string
-}
-
-/** 本机实时观测到的模型负载；不是供应商全局负载 */
-export interface 模型实时指标 {
-  近5分钟tokens: number
-  近5分钟请求: number
-  消耗速度: number
-  请求速度: number
-  活跃请求: number
-  平均耗时: number
-  成功率: number | null
-  负载等级: '空闲' | '轻载' | '中载' | '高载'
-}
-
-/** 模型库中的一条模型/Key 配置；API Key 永不返回明文 */
-export interface 模型库条目 {
-  id: string
-  名称: string
-  服务商: string
-  baseUrl: string
-  model: string
-  modelPath: string
-  modelsPath: string
-  modelHeaders: string
-  用途: string
-  启用: boolean
-  /** 云端或本地模型；本地条目会额外记录模型文件夹 */
-  模型来源: 模型来源
-  /** 该模型挂哪个运行器；空字符串表示按模型来源自动推断 */
-  运行器: 模型运行器 | ''
-  /** 实际生效的运行器（已按全局兜底算好，界面只读展示） */
-  生效运行器: 模型运行器
-  本地目录: string
-  本地文件: string
-  每日token上限: number
-  每日请求上限: number
-  /** 自定义模型能力标记与上下文预算；仅界面与接入配置使用 */
-  工具调用: boolean
-  图片输入: boolean
-  推理模式: boolean
-  自定义协议: boolean
-  上下文输入: number
-  上下文输出: number
-  供应商预设: string
-  /** 独立供应商实体；同一 baseUrl 的模型共享供应商与凭据 */
-  供应商id: string
-  凭据id: string
-  凭据名称: string
-  凭据数量: number
-  今日tokens: number
-  今日请求: number
-  最后使用: number
-  /** 本机近 5 分钟实测的消耗速度、请求速度、活跃请求与负载等级 */
-  实时: 模型实时指标
-  /** 供应商响应头返回的剩余额度；没有返回时为 null */
-  额度: 模型额度快照 | null
-  /** 本机每日 token 上限减去今日已用；上限为 0 时为 null，不代表供应商余额 */
-  本机日剩余: number | null
-  /** 该模型所属供应商的账户余额；同一供应商下的模型共享 */
-  供应商余额: 供应商余额
-  最后测试时间: number
-  最后测试成功: boolean | null
-  最后测试消息: string
-  apiKey掩码: string
-  状态: 模型库状态
-}
-
-/** 供应商一次保存的模型选择；未启用的模型也保留，方便之后在供应商详情里再打开 */
-export interface 供应商模型选择 {
-  model: string
-  名称?: string
-  启用: boolean
-  /** 新建模型时可由供应商接口返回参数或用户选择的预设补齐；已有模型不传则保留原值 */
-  工具调用?: boolean
-  图片输入?: boolean
-  推理模式?: boolean
-  上下文输入?: number
-  上下文输出?: number
-}
-
-/** 供应商下的一条独立凭据；密钥明文永不出主进程 */
-export interface 供应商凭据信息 {
-  id: string
-  名称: string
-  启用: boolean
-  当前: boolean
-  密钥掩码: string
-  创建时间: number
-}
-
-/** 独立供应商实体，不再是按 baseUrl 临时聚合 */
-export interface 供应商信息 {
-  id: string
-  名称: string
-  baseUrl: string
-  模型数: number
-  供应商预设: string
-  凭据们: 供应商凭据信息[]
-  当前凭据id: string
-  /** 官方余额接口或响应头返回的账户余额；未提供时明确显示未提供 */
-  余额: 供应商余额
-}
-
-/** 新增一条供应商凭据；providerId 或 baseUrl 二选一定位供应商 */
-export interface 供应商凭据保存输入 {
-  providerId?: string
-  baseUrl?: string
-  名称: string
-  apiKey: string
-  设为当前?: boolean
-}
-
-/** 切换供应商当前凭据 */
-export interface 供应商凭据切换输入 {
-  providerId: string
-  credentialId: string
-}
-
-/** 添加/更新一个供应商：同一 baseUrl 下的模型按 model 去重写入模型库 */
-export interface 供应商保存输入 {
-  服务商: string
-  baseUrl: string
-  apiKey?: string
-  /** 新 Key 写入哪条凭据；留空写入当前凭据 */
-  凭据名称?: string
-  /** 供应商级共用配置；留空保留已有值 */
-  modelPath?: string
-  modelsPath?: string
-  modelHeaders?: string
-  供应商预设?: string
-  模型: 供应商模型选择[]
-}
-
-/** 模型库保存输入；id 为空时新建，apiKey 为空时保留旧 Key */
-export interface 模型库保存输入 {  id?: string
-  名称: string
-  服务商: string
-  baseUrl: string
-  model: string
-  modelPath?: string
-  modelsPath?: string
-  modelHeaders?: string
-  用途?: string
-  启用?: boolean
-  模型来源?: 模型来源
-  /** 运行器；留空表示按模型来源自动推断 */
-  运行器?: 模型运行器 | ''
-  本地目录?: string
-  本地文件?: string
-  每日token上限?: number
-  每日请求上限?: number
-  apiKey?: string
-  /** 自定义模型能力标记与上下文预算 */
-  工具调用?: boolean
-  图片输入?: boolean
-  推理模式?: boolean
-  自定义协议?: boolean
-  上下文输入?: number
-  上下文输出?: number
-  供应商预设?: string
 }
 
 /** 启动进度：主窗口先出，模型库同步与网关拉起在后台推进 */
@@ -2998,15 +2549,6 @@ export interface 自有网关同步结果 {
   模型数: number
   路由: string[]
   错误: string
-}
-
-/** 模型库与当前模型快照 */
-export interface 模型库概览 {
-  当前模型id: string
-  当前模型: 模型库条目 | null
-  模型列表: 模型库条目[]
-  /** 独立供应商实体；空数组表示只有本地模型或尚未迁移 */
-  供应商列表: 供应商信息[]
 }
 
 /** 预加载脚本暴露给渲染进程的完整接口 */
@@ -3123,10 +2665,87 @@ export interface 任务状态事件 {
   系统通知: boolean
 }
 
+/* ------------------------------ 软件内核审计区 ------------------------------ */
+
+export type 审计事件类型 = '工具调用' | '权限决定' | '设置变更' | '文件快照' | '临时授权' | '预演' | '系统'
+
+export interface 审计条目 {
+  序号: number
+  时间: number
+  类型: 审计事件类型
+  主体: string
+  动作: string
+  目标: string
+  结果: string
+  摘要: string
+  前哈希: string
+  本哈希: string
+}
+
+export interface 审计统计 {
+  条数: number
+  字节: number
+  末哈希: string
+  首条时间: number
+  末条时间: number
+  文件: string
+  锚条数: number
+  锚一致: boolean
+}
+
+export interface 审计校验结果 {
+  通过: boolean
+  条数: number
+  末哈希: string
+  /** 0 表示没有断点；否则是断裂处的序号 */
+  断点: number
+  说明: string
+  锚条数: number
+  锚末哈希: string
+  锚一致: boolean
+}
+
+export interface 版本事件 {
+  序号: number
+  时间: number
+  会话: string
+  路径: string
+  相对: string
+  操作: '写' | '追加' | '删除'
+  前哈希: string
+  后哈希: string
+  字节: number
+  审计序号: number
+}
+
+export interface 版本回退结果 {
+  ok: boolean
+  恢复数: number
+  跳过数: number
+  失败: string[]
+  message: string
+}
+
 export interface 小M接口 {
+  版本: {
+    最近(条数?: number): Promise<版本事件[]>
+    /** 单文件回到这条改动之前 */
+    回到改动前(序号: number): Promise<版本回退结果>
+    /** 把此前所有被改过的文件恢复到这条记录对应的时刻 */
+    回到时间点(序号: number): Promise<版本回退结果>
+    打开目录(): Promise<boolean>
+  }
+  审计: {
+    统计(): Promise<审计统计>
+    最近(条数?: number): Promise<审计条目[]>
+    /** 重算整条链的哈希并与双锚比对 */
+    校验(): Promise<审计校验结果>
+    打开目录(): Promise<boolean>
+  }
   设置: {
     读取(): Promise<应用设置>
     保存(部分: Partial<应用设置>): Promise<应用设置>
+    清除密钥(键: 'apiKey' | 'searchApiKey' | '图像ApiKey' | '视频ApiKey'): Promise<应用设置>
     选择工作目录(): Promise<string | null>
     测试连接(部分: Partial<应用设置>): Promise<连接测试结果>
     拉取模型(部分: Partial<应用设置>): Promise<模型列表结果>
@@ -3136,8 +2755,6 @@ export interface 小M接口 {
   }
   工具权限: {
     清单(): Promise<工具权限项[]>
-    /** 只改传入的工具，其余保持不变 */
-    保存(授权: Record<string, 工具授权值>): Promise<工具权限项[]>
     /** 按真实判定链推演「某个工具在当前设置下会不会执行」，用于设置页自检 */
     诊断(工具: string, 会话权限?: AI权限): Promise<权限诊断结果>
   }
@@ -3164,15 +2781,21 @@ export interface 小M接口 {
     搜索(关键词: string): Promise<会话[]>
     请求打开(id: string): Promise<boolean>
     移到项目(id: string, 项目id: string): Promise<void>
+    分叉(id: string, 消息id: string): Promise<{ ok: boolean; 会话id?: string; 复制条数?: number; message?: string }>
   }
   项目: {
     列表(): Promise<项目[]>
-    新建(名称?: string, 文件夹?: string): Promise<项目>
+    新建(
+      名称?: string,
+      文件夹?: string,
+      选项?: { color?: string; icon?: string; index?: boolean }
+    ): Promise<项目>
     重命名(id: string, 名称: string): Promise<void>
     删除(id: string): Promise<void>
   }
   消息: {
-    列表(会话id: string): Promise<消息[]>
+    列表(会话id: string, 最近条数?: number): Promise<消息[]>
+    总数(会话id: string): Promise<number>
   }
   /** 解析助手正文中的主提问、轮播和动态 UI；主进程与界面使用同一套校验。 */
   交互: {
@@ -3205,6 +2828,7 @@ export interface 小M接口 {
     重新生成(会话id: string): Promise<操作结果>
     编辑重发(会话id: string, 消息id: string, 新内容: string): Promise<操作结果>
     撤回本轮(会话id: string, 消息id: string): Promise<撤回结果>
+    删除消息(会话id: string, 消息id: string): Promise<操作结果>
     停止(会话id: string): Promise<void>
     是否生成中(会话id: string): Promise<boolean>
   }
@@ -3216,63 +2840,36 @@ export interface 小M接口 {
   用量: {
     概览(): Promise<用量概览>
   }
-  模型库: {
-    概览(): Promise<模型库概览>
-    /** 主动查询供应商官方余额并刷新缓存；不改变当前模型 */
-    刷新余额(): Promise<模型库概览>
-    保存(输入: 模型库保存输入): Promise<模型库概览>
-    /** 按供应商批量保存它拉取到的模型；同一 baseUrl + model 更新而不是重复插入 */
-    保存供应商(输入: 供应商保存输入): Promise<模型库概览>
-    /** 从供应商的 /models 读取模型与接口实际返回的参数 */
-    拉取供应商(输入: 供应商拉取输入): Promise<模型列表结果>
-    /** 删除同一 baseUrl 下的全部云端模型及其 Key */
-    删除供应商(baseUrl: string): Promise<模型库概览>
-    /** 给供应商新增独立凭据；可立刻设为当前 */
-    新增凭据(输入: 供应商凭据保存输入): Promise<模型库概览>
-    切换凭据(输入: 供应商凭据切换输入): Promise<模型库概览>
-    删除凭据(providerId: string, credentialId: string): Promise<模型库概览>
-    删除(id: string): Promise<模型库概览>
-    /** 从模型仓库移除条目，但保留本地权重文件与投影文件 */
-    移除(id: string): Promise<模型库概览>
-    设为当前(id: string): Promise<模型库概览>
-    设置启用(id: string, 启用: boolean): Promise<模型库概览>
-    测试(输入: 模型库保存输入): Promise<连接测试结果>
-    /** 把同一个问题并行发给指定的多个云端模型，返回各自回答用于并排对比 */
-    对比(问题: string, 模型ids: string[]): Promise<对比回答条目[]>
-  }
-  模型接入: {
-    /** 读取硬件、环境、云端与本地候选、最近一次接入结果 */
-    快照(强制检测?: boolean): Promise<接入向导快照>
-    /** 针对选中的云端/本地模型生成运行方案（不写设置、不启动） */
-    方案(输入: 接入方案输入): Promise<接入方案>
-    /** 应用方案：落库、写运行参数、准备环境、按需预加载并开启保活 */
-    应用(输入: 接入应用输入): Promise<接入应用结果>
-  }
-  本地模型: {
-    概览(): Promise<本地模型概览>
-    /** 打开系统文件选择器，只选 GGUF 主权重；同目录 mmproj 会自动识别 */
-    选择文件(): Promise<本地模型选择结果 | null>
-    /** 递归扫描用户自选文件夹里的 GGUF 主权重，返回带元数据的候选（已登记的跳过） */
-    扫描目录(目录: string): Promise<本地模型待登记文件[]>
-    /** 按本地路径直接添加；同一个文件不会重复登记 */
-    添加路径(输入: 本地模型保存输入): Promise<本地模型操作结果>
-    /** 加载/切换某个本地模型到内置运行时；不写入对话设置 */
-    加载(id: string): Promise<本地模型操作结果>
-    /** 卸载当前本地模型并释放内存 */
-    卸载(): Promise<本地模型操作结果>
-    /** 删除本地模型：同时删除模型库配置、权重文件与同目录投影文件 */
-    删除(id: string): Promise<本地模型操作结果>
-    打开根目录(): Promise<void>
-    打开模型目录(文件夹: string): Promise<void>
-    /** 应用本地运行时参数；已加载的模型会按新参数重新加载 */
-    应用性能参数(输入: 本地性能输入): Promise<本地模型操作结果>
-    硬件预算(): Promise<硬件预算建议>
-    实测(id: string): Promise<本地实测结果>
-    /** 读取当前推理深度状态：真实 prompt 缓存计数、KV 预算与已保存基准 */
-    诊断(): Promise<本地推理诊断>
-    /** 跑一轮短上下文 + 长上下文基准；结果落盘，可重复对比 */
-    基准(): Promise<本地基准结果>
-    预热(): Promise<本地模型操作结果>
+  /** 统一模型中枢：唯一模型注册表与运行时入口 */
+  模型中枢: {
+    概览(强制硬件?: boolean): Promise<中枢概览>
+    发现(): Promise<中枢发现结果>
+    保存供应商(输入: 中枢供应商保存输入): Promise<中枢概览>
+    删除供应商(id: string): Promise<中枢概览>
+    凭据列表(供应商id: string): Promise<import('./模型中枢').中枢凭据[]>
+    保存凭据(输入: 中枢凭据输入): Promise<中枢概览>
+    切换凭据(供应商id: string, 凭据id: string): Promise<中枢概览>
+    删除凭据(供应商id: string, 凭据id: string): Promise<中枢概览>
+    拉取供应商模型(供应商id: string): Promise<string[]>
+    保存模型(输入: 中枢模型保存输入): Promise<中枢概览>
+    删除模型(id: string): Promise<中枢概览>
+    设置启用(id: string, 启用: boolean): Promise<中枢概览>
+    设为当前(id: string): Promise<中枢概览>
+    保存回退(ids: string[]): Promise<中枢概览>
+    导入本地(输入: 中枢本地导入输入): Promise<中枢操作结果>
+    登记目录(目录: string, 设为当前?: boolean): Promise<中枢操作结果>
+    检测(id: string): Promise<中枢探测结果>
+    一键设置(部分: Partial<中枢一键设置>): Promise<中枢操作结果>
+    一键优化(id?: string): Promise<中枢操作结果>
+    体检(): Promise<中枢诊断>
+    诊断包(): Promise<string>
+    启动本地(): Promise<中枢操作结果>
+    停止本地(): Promise<中枢操作结果>
+    设置可执行(路径: string): Promise<中枢操作结果>
+    选择模型文件(): Promise<string | null>
+    选择目录(指定?: string): Promise<string | null>
+    选择可执行(): Promise<string | null>
+    打开模型目录(目录?: string): Promise<void>
   }
   启动: {
     /** 主窗口先出之后，模型库同步 / 网关拉起的真实进度 */
@@ -3294,6 +2891,13 @@ export interface 小M接口 {
     解释召回(关键词: string): Promise<记忆召回解释[]>
     删除(id: number): Promise<void>
     新增(内容: string, 分类?: string, 标签?: string): Promise<记忆条目>
+  }
+  规范: {
+    列表(): Promise<规范条目[]>
+    新增(内容: string): Promise<{ 条目: 规范条目; 变更: '新增' | '合并' | '重复' }>
+    更新(id: number, 输入: { 内容?: string; 启用?: boolean }): Promise<void>
+    删除(id: number): Promise<void>
+    提示块(): Promise<string>
   }
   提醒: {
     列表(): Promise<提醒条目[]>
@@ -3609,6 +3213,8 @@ export interface 小M接口 {
   系统: {
     选择附件(): Promise<附件内容[]>
     选择文件夹附件(): Promise<附件内容[]>
+    检索上下文(目录: string, 查询: string, 类型: 对话上下文类型): Promise<对话上下文条目[]>
+    读取上下文附件(目录: string, 条目: 对话上下文条目): Promise<附件内容>
     解析拖拽附件(名称: string, 数据: Uint8Array): Promise<附件内容>
     打开路径(路径: string): Promise<void>
     /** 读取任务产物的内联预览；图片/PDF 返回 dataUrl，文本返回源码 */
@@ -3631,6 +3237,12 @@ export interface 小M接口 {
     复制文本(文本: string): Promise<void>
     读取剪贴板文本(): Promise<string>
     设置标题栏主题(深色: boolean): Promise<void>
+    /** 扩展主窗口左右边界，让神识列表与结果工作区连接在主窗口外侧。 */
+    设置外侧面板(左: number, 右: number): Promise<{ 左: number; 右: number }>
+    /** 锚定窗口左沿调整神识列表宽度，让拖动分割线时面板跟手 */
+    调整左外侧宽(左: number): Promise<{ 左: number; 右: number }>
+    /** 锚定窗口右沿调整右侧工作区宽度，让拖动分割线时面板跟手 */
+    调整右外侧宽(右: number): Promise<{ 左: number; 右: number }>
     /** 目录通道：列出所有读写/存储/加载/备份目录 */
     目录通道(): Promise<目录通道概览>
     /** 统一数据根目录的当前落点与分类 */
@@ -3754,29 +3366,8 @@ export interface 小M接口 {
     提交(文本: string): Promise<{ ok: boolean }>
     关闭(): Promise<{ ok: boolean }>
   }
-  推理: {
-    快照(): Promise<推理快照>
-    预校验(): Promise<推理操作结果>
-    生成计划(模式?: '自动' | '手动'): Promise<推理计划>
-    应用计划(计划: 推理计划): Promise<推理操作结果>
-    后端状态(): Promise<推理后端状态>
-    拉起后端(): Promise<推理操作结果>
-    关掉后端(): Promise<推理操作结果>
-    服务状态(): Promise<兼容服务状态>
-    重置令牌(): Promise<兼容服务状态>
-    打开服务(): Promise<推理操作结果>
-    关闭服务(): Promise<推理操作结果>
-    MCP状态(): Promise<MCP状态>
-    MCP工具(): Promise<unknown[]>
-    MCP调用(名称: string, 参数: Record<string, unknown>): Promise<unknown>
-    CDP状态(): Promise<CDP状态>
-    连接浏览器(端口?: number): Promise<推理操作结果>
-    浏览器操作(动作: string, 参数?: Record<string, unknown>): Promise<unknown>
-    断开浏览器(): Promise<void>
-    并发(): Promise<并发统计>
-    多智能体(目标: string): Promise<多智能体步骤[]>
-    实测(): Promise<{ 首token毫秒: number; 输出字符数: number; 吞吐字符每秒: number; 文本: string }>
-    事件(回调: (事件: unknown) => void): () => void
-  }
   确认回复(id: string, 同意: boolean, 范围?: '一次' | '本会话'): Promise<void>
+  /** ask_user_question 工具弹窗回传 */
+  结构化提问回复(id: string, 回答: string | string[], 自定义输入?: string): Promise<void>
+  结构化提问取消(id: string): Promise<void>
 }

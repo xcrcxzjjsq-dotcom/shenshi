@@ -58,7 +58,7 @@ export function 默认设置(): 应用设置 {
     workingDir: 默认工作目录(),
     编码工作区目录: '',
     defaultPermission: '标准',
-    操作询问级别: '按需',
+    操作询问级别: '始终',
     快捷键: {
       主窗口: 'Ctrl+Alt+Space',
       语音输入: 'Ctrl+Alt+Shift+V',
@@ -81,31 +81,15 @@ export function 默认设置(): 应用设置 {
     导出目录: '',
     备份目录: '',
     本地模型目录: '',
-    本地引擎路径: '',
-    本地引擎CPU专家层: 0,
-    本地引擎KV缓存: 'f16',
-    本地引擎并行槽: 1,
-    本地引擎附加参数: '',
-    本地引擎自动启动: false,
-    本地引擎工具调用: false,
-    推理自动调优: true,
-    模型接入最近配置: '',
     推理后端: '内置GGUF',
-    推理服务启用: false,
-    推理服务端口: 8099,
     推理服务令牌: '',
-    推理并发上限: 2,
     推理排队上限: 16,
     对话并发上限: 3,
     对话排队上限: 20,
     推理MCP配置: '{"servers":[]}',
     外部市场配置: JSON.stringify(默认外部市场),
     推理MCP启用: false,
-    推理CDP端口: 9222,
-    推理CDP自动连接: false,
-    推理多智能体启用: false,
     运行器根目录: '',
-    自有网关启用: true,
     自有网关端口: 18790,
     searchProvider: 'bingweb',
     searchEndpoint: '',
@@ -133,7 +117,6 @@ export function 默认设置(): 应用设置 {
     程序更新源: '',
     systemPromptExtra: '',
     autoMemory: true,
-    selfModifyEnabled: true,
     selfModifyRequireApproval: true,
     selfModifySourceDir: '',
     selfModifyAllowedPaths: [
@@ -158,7 +141,7 @@ export function 默认设置(): 应用设置 {
     技能进化失败率阈值: 0.5,
     技能进化最小样本: 2,
     技能进化冷却天: 7,
-    contextTokenBudget: 32000,
+    contextTokenBudget: 128000,
     上下文折叠: true,
     上下文折叠保留轮数: 4,
     推理缓存: true,
@@ -180,8 +163,6 @@ export function 默认设置(): 应用设置 {
     网络代理模式: '直连',
     知识库目录: '',
     界面字号: '标准',
-    首次引导完成: false,
-    首次引导版本: 3,
     开放爪: 归一化开放爪设置(默认开放爪设置)
   }
 }
@@ -229,13 +210,6 @@ export function 归一化开放爪设置(值: unknown): 开放爪设置 {
     if (文件夹.length >= 32) break
   }
 
-  const 白名单 = Array.isArray(权限.可执行白名单)
-    ? 权限.可执行白名单
-        .map((项) => String(项 || '').trim())
-        .filter(Boolean)
-        .slice(0, 80)
-    : []
-
   return {
     常规: {
       自动启动: 布尔(常规.自动启动, 默认.常规.自动启动),
@@ -258,6 +232,8 @@ export function 归一化开放爪设置(值: unknown): 开放爪设置 {
       使用网关聊天: 布尔(常规.使用网关聊天, 默认.常规.使用网关聊天),
       聊天显示工具调用: 布尔(常规.聊天显示工具调用, 默认.常规.聊天显示工具调用),
       聊天显示思考: 布尔(常规.聊天显示思考, 默认.常规.聊天显示思考),
+      聊天显示跟进推荐: 布尔(常规.聊天显示跟进推荐, 默认.常规.聊天显示跟进推荐),
+      聊天显示区块导航: 布尔(常规.聊天显示区块导航, 默认.常规.聊天显示区块导航),
       多条消息跟进: 常规.多条消息跟进 === '引导' ? '引导' : '队列',
       AI划词工具栏: 布尔(常规.AI划词工具栏, 默认.常规.AI划词工具栏),
       启用诊断: 布尔(常规.启用诊断, 默认.常规.启用诊断)
@@ -284,21 +260,12 @@ export function 归一化开放爪设置(值: unknown): 开放爪设置 {
       捕获同意超时秒: 数字(网关.捕获同意超时秒, 默认.网关.捕获同意超时秒, 10, 600)
     },
     权限: {
-      屏幕捕获: 布尔(权限.屏幕捕获, 默认.权限.屏幕捕获),
-      麦克风: 布尔(权限.麦克风, 默认.权限.麦克风),
-      摄像头: 布尔(权限.摄像头, 默认.权限.摄像头),
-      位置: 布尔(权限.位置, 默认.权限.位置),
-      默认操作: 权限.默认操作 === '允许' || 权限.默认操作 === '拒绝' ? 权限.默认操作 : '询问',
-      可执行白名单: 白名单,
       MCP服务器: 布尔(权限.MCP服务器, 默认.权限.MCP服务器)
     },
     沙盒: {
-      节点沙盒: 布尔(沙盒.节点沙盒, 默认.沙盒.节点沙盒),
       操作系统沙箱: 布尔(沙盒.操作系统沙箱, 默认.沙盒.操作系统沙箱),
-      安全级别: 沙盒.安全级别 === '严格' || 沙盒.安全级别 === '平衡' ? 沙盒.安全级别 : '开放',
       文件夹,
       剪贴板: 沙盒.剪贴板 === '只读' || 沙盒.剪贴板 === '读写' ? 沙盒.剪贴板 : '禁止',
-      允许互联网: 布尔(沙盒.允许互联网, 默认.沙盒.允许互联网),
       命令超时毫秒: 数字(沙盒.命令超时毫秒, 默认.沙盒.命令超时毫秒, 5000, 300000),
       最大输出字节: 数字(沙盒.最大输出字节, 默认.沙盒.最大输出字节, 1024, 64 * 1024 * 1024),
       最大传输字节: 数字(沙盒.最大传输字节, 默认.沙盒.最大传输字节, 1024, 512 * 1024 * 1024)
@@ -338,7 +305,7 @@ export function 合法权限(值: unknown): AI权限 {
 
 /** 操作询问级别归一化；旧用户和历史数据默认按需，不改变原有确认习惯 */
 export function 合法操作询问级别(值: unknown): AI操作询问级别 {
-  if (值 === '始终' || 值 === '按需' || 值 === '全部') return 值
+  if (值 === '始终' || 值 === '按需' || 值 === '全部' || 值 === 'ROOT') return 值
   return '按需'
 }
 
@@ -357,16 +324,6 @@ export function 合法工具权限(值: unknown): 工具权限开关 {
     if (typeof 原始[键] === 'boolean') 结果[键] = 原始[键] as boolean
     else if (原始[键] === 'true') 结果[键] = true
     else if (原始[键] === 'false') 结果[键] = false
-  }
-  return 结果
-}
-
-function 合法工具授权(值: unknown): Record<string, '允许' | '询问' | '拒绝'> {
-  const 原始 = (值 && typeof 值 === 'object' ? 值 : {}) as Record<string, unknown>
-  const 结果: Record<string, '允许' | '询问' | '拒绝'> = {}
-  for (const [键, 项] of Object.entries(原始)) {
-    if (!键) continue
-    if (项 === '允许' || 项 === '询问' || 项 === '拒绝') 结果[键.slice(0, 80)] = 项
   }
   return 结果
 }
@@ -420,7 +377,7 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     modelHeaders: String(合并.modelHeaders ?? '').trim(),
     modelsPath: String(合并.modelsPath ?? '').trim(),
     temperature: 数字(合并.temperature, 默认.temperature, 0, 2),
-    maxAgentSteps: 数字(合并.maxAgentSteps, 默认.maxAgentSteps, 1, 100),
+    maxAgentSteps: 数字(合并.maxAgentSteps, 默认.maxAgentSteps, 0, 200),
     智能体最大Token: 数字(合并.智能体最大Token, 默认.智能体最大Token || 0, 0, 2_000_000),
     智能体最大分钟: 数字(合并.智能体最大分钟, 默认.智能体最大分钟 || 0, 0, 1440),
     contextMessages: 数字(合并.contextMessages, 默认.contextMessages, 4, 120),
@@ -437,7 +394,6 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
       快速提问: String(合并.快捷键?.快速提问 || 默认.快捷键.快速提问).trim().slice(0, 80)
     },
     工具权限: 合法工具权限(合并.工具权限),
-    工具授权: 合法工具授权(合并.工具授权),
     当前模型配置id: String(合并.当前模型配置id ?? '').trim(),
     运行模式: 合并.运行模式 === '云端' || 合并.运行模式 === '本地' || 合并.运行模式 === '混合' ? 合并.运行模式 : 默认.运行模式,
     思考强度: 合并.思考强度 === '低' || 合并.思考强度 === '中' || 合并.思考强度 === '高' ? 合并.思考强度 : 默认.思考强度,
@@ -458,24 +414,8 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     运行器根目录: String(合并.运行器根目录 ?? '').trim()
       ? path.resolve(String(合并.运行器根目录).trim())
       : 默认.运行器根目录,
-    本地引擎路径: String(合并.本地引擎路径 ?? '').trim()
-      ? path.resolve(String(合并.本地引擎路径).trim())
-      : '',
-    本地引擎CPU专家层: 数字(合并.本地引擎CPU专家层, 默认.本地引擎CPU专家层, 0, 256),
-    本地引擎KV缓存: ['f16', 'q8_0', 'q4_0'].includes(String(合并.本地引擎KV缓存))
-      ? String(合并.本地引擎KV缓存)
-      : 默认.本地引擎KV缓存,
-    本地引擎并行槽: 数字(合并.本地引擎并行槽, 默认.本地引擎并行槽, 1, 8),
-    本地引擎附加参数: String(合并.本地引擎附加参数 ?? '').trim().slice(0, 500),
-    本地引擎自动启动: 布尔(合并.本地引擎自动启动, 默认.本地引擎自动启动),
-    本地引擎工具调用: 布尔(合并.本地引擎工具调用, 默认.本地引擎工具调用),
-    推理自动调优: 布尔(合并.推理自动调优, 默认.推理自动调优),
-    模型接入最近配置: String(合并.模型接入最近配置 ?? '').slice(0, 8000),
     推理后端: '内置GGUF',
-    推理服务启用: 布尔(合并.推理服务启用, 默认.推理服务启用),
-    推理服务端口: 数字(合并.推理服务端口, 默认.推理服务端口, 1024, 65535),
     推理服务令牌: String(合并.推理服务令牌 ?? '').trim().slice(0, 128),
-    推理并发上限: 数字(合并.推理并发上限, 默认.推理并发上限, 1, 8),
     推理排队上限: 数字(合并.推理排队上限, 默认.推理排队上限, 0, 64),
     对话并发上限: 数字(合并.对话并发上限, 默认.对话并发上限, 1, 8),
     对话排队上限: 数字(合并.对话排队上限, 默认.对话排队上限, 0, 64),
@@ -483,10 +423,6 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     推理MCP配置: String(合并.推理MCP配置 ?? 默认.推理MCP配置).slice(0, 200000),
     外部市场配置: String(合并.外部市场配置 ?? 默认.外部市场配置).slice(0, 262144),
     推理MCP启用: 布尔(合并.推理MCP启用, 默认.推理MCP启用),
-    推理CDP端口: 数字(合并.推理CDP端口, 默认.推理CDP端口, 1024, 65535),
-    推理CDP自动连接: 布尔(合并.推理CDP自动连接, 默认.推理CDP自动连接),
-    推理多智能体启用: 布尔(合并.推理多智能体启用, 默认.推理多智能体启用),
-    自有网关启用: 布尔(合并.自有网关启用, 默认.自有网关启用),
     自有网关端口: 数字(合并.自有网关端口, 默认.自有网关端口, 1024, 65535),
     searchProvider: 合法搜索提供方(合并.searchProvider),
     searchEndpoint: String(合并.searchEndpoint ?? '').trim(),
@@ -514,7 +450,6 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     程序更新源: String(合并.程序更新源 ?? '').trim(),
     systemPromptExtra: String(合并.systemPromptExtra ?? ''),
     autoMemory: 布尔(合并.autoMemory, 默认.autoMemory),
-    selfModifyEnabled: 布尔(合并.selfModifyEnabled, 默认.selfModifyEnabled),
     selfModifyRequireApproval: 布尔(合并.selfModifyRequireApproval, 默认.selfModifyRequireApproval),
     selfModifySourceDir: String(合并.selfModifySourceDir ?? '').trim(),
     selfModifyAllowedPaths: String(合并.selfModifyAllowedPaths ?? 默认.selfModifyAllowedPaths)
@@ -554,8 +489,6 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     防止系统休眠: 布尔(合并.防止系统休眠, 默认.防止系统休眠 ?? false),
     网络代理: String(合并.网络代理 ?? '').trim().slice(0, 500),
     界面字号: 合并.界面字号 === '小' || 合并.界面字号 === '标准' || 合并.界面字号 === '大' ? 合并.界面字号 : 默认.界面字号,
-    首次引导完成: 布尔(合并.首次引导完成, 默认.首次引导完成),
-    首次引导版本: 数字(合并.首次引导版本, 默认.首次引导版本, 0, 1000),
     开放爪: 归一化开放爪设置(合并.开放爪)
   }
 }
@@ -578,6 +511,24 @@ function 备份损坏设置(原文: string): void {
  */
 export function 读取设置(): 应用设置 {
   return 确保推理服务令牌(读取设置原始())
+}
+
+/** 界面专用：密钥字段只返回空串，另给“是否已配置”，避免完整 Key 进入渲染层 */
+export function 读取设置供界面(): 应用设置 {
+  const 设置 = 读取设置()
+  return {
+    ...设置,
+    密钥已配置: {
+      apiKey: Boolean(设置.apiKey),
+      searchApiKey: Boolean(设置.searchApiKey),
+      图像ApiKey: Boolean(设置.图像ApiKey),
+      视频ApiKey: Boolean(设置.视频ApiKey)
+    },
+    apiKey: '',
+    searchApiKey: '',
+    图像ApiKey: '',
+    视频ApiKey: ''
+  }
 }
 
 function 读取设置原始(): 应用设置 {
@@ -668,27 +619,31 @@ function 读取设置原始(): 应用设置 {
  * 显式清空由 保存设置 里拿到调用方传入的空值来完成，见下方。
  */
 function 写入设置(设置: 应用设置): void {
-  for (const [键, 值] of [
-    [密钥键.模型, 设置.apiKey],
-    [密钥键.搜索, 设置.searchApiKey],
-    [密钥键.图像, 设置.图像ApiKey],
-    [密钥键.视频, 设置.视频ApiKey]
-  ] as Array<[string, string | undefined]>) {
-    const 文本 = String(值 ?? '').trim()
-    if (文本) 保存密钥(键, 文本)
-  }
+  const 库 = 获取数据库()
+  const 事务 = 库.transaction(() => {
+    for (const [键, 值] of [
+      [密钥键.模型, 设置.apiKey],
+      [密钥键.搜索, 设置.searchApiKey],
+      [密钥键.图像, 设置.图像ApiKey],
+      [密钥键.视频, 设置.视频ApiKey]
+    ] as Array<[string, string | undefined]>) {
+      const 文本 = String(值 ?? '').trim()
+      if (文本) 保存密钥(键, 文本)
+    }
 
-  const 存储: 存储结构 = { ...设置, apiKey: '', searchApiKey: '', 图像ApiKey: '', 视频ApiKey: '' }
-  delete 存储.apiKey密文
-  delete 存储.searchApiKey密文
-  delete 存储.apiKey
-  delete 存储.searchApiKey
-  delete 存储.图像ApiKey
-  delete 存储.视频ApiKey
+    const 存储: 存储结构 = { ...设置, apiKey: '', searchApiKey: '', 图像ApiKey: '', 视频ApiKey: '' }
+    delete 存储.apiKey密文
+    delete 存储.searchApiKey密文
+    delete 存储.apiKey
+    delete 存储.searchApiKey
+    delete 存储.图像ApiKey
+    delete 存储.视频ApiKey
 
-  获取数据库()
-    .prepare('INSERT INTO 设置表 (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
-    .run(设置键, JSON.stringify(存储))
+    库
+      .prepare('INSERT INTO 设置表 (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .run(设置键, JSON.stringify(存储))
+  })
+  事务()
 }
 
 /**

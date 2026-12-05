@@ -21,12 +21,6 @@ import type {
   文件预览结果,
   任务保存产物结果,
   用量概览,
-  本地模型待登记文件,
-  硬件预算建议,
-  本地实测结果,
-  本地推理诊断,
-  本地基准结果,
-  本地模型操作结果,
   提醒条目,
   任务运行记录,
   任务统计,
@@ -55,9 +49,23 @@ function 订阅<T>(频道: string, 回调: (数据: T) => void): () => void {
 }
 
 const 接口: 小M接口 = {
+  版本: {
+    最近: (条数?: number) => ipcRenderer.invoke('版本:最近', 条数),
+    回到改动前: (序号: number) => ipcRenderer.invoke('版本:回到改动前', 序号),
+    回到时间点: (序号: number) => ipcRenderer.invoke('版本:回到时间点', 序号),
+    打开目录: () => ipcRenderer.invoke('版本:打开目录') as Promise<boolean>
+  },
+  审计: {
+    统计: () => ipcRenderer.invoke('审计:统计'),
+    最近: (条数?: number) => ipcRenderer.invoke('审计:最近', 条数),
+    校验: () => ipcRenderer.invoke('审计:校验'),
+    打开目录: () => ipcRenderer.invoke('审计:打开目录') as Promise<boolean>
+  },
   设置: {
     读取: () => ipcRenderer.invoke('设置:读取') as Promise<应用设置>,
     保存: (部分: Partial<应用设置>) => ipcRenderer.invoke('设置:保存', 部分) as Promise<应用设置>,
+    清除密钥: (键: 'apiKey' | 'searchApiKey' | '图像ApiKey' | '视频ApiKey') =>
+      ipcRenderer.invoke('设置:清除密钥', 键) as Promise<应用设置>,
     选择工作目录: () => ipcRenderer.invoke('设置:选择工作目录') as Promise<string | null>,
     测试连接: (部分: Partial<应用设置>) => ipcRenderer.invoke('设置:测试连接', 部分),
     拉取模型: (部分: Partial<应用设置>) => ipcRenderer.invoke('设置:拉取模型', 部分),
@@ -66,7 +74,6 @@ const 接口: 小M接口 = {
   },
   工具权限: {
     清单: () => ipcRenderer.invoke('工具权限:清单'),
-    保存: (授权: Record<string, '允许' | '询问' | '拒绝'>) => ipcRenderer.invoke('工具权限:保存', 授权),
     诊断: (工具: string, 会话权限?: string) => ipcRenderer.invoke('权限:诊断', 工具, 会话权限)
   },
   快捷键: {
@@ -90,16 +97,25 @@ const 接口: 小M接口 = {
     置顶: (id: string, 置顶: boolean) => ipcRenderer.invoke('会话:置顶', id, 置顶) as Promise<void>,
     搜索: (关键词: string) => ipcRenderer.invoke('会话:搜索', 关键词),
     请求打开: (id: string) => ipcRenderer.invoke('会话:请求打开', id) as Promise<boolean>,
-    移到项目: (id: string, 项目id: string) => ipcRenderer.invoke('会话:移到项目', id, 项目id) as Promise<void>
+    移到项目: (id: string, 项目id: string) => ipcRenderer.invoke('会话:移到项目', id, 项目id) as Promise<void>,
+    分叉: (id: string, 消息id: string) =>
+      ipcRenderer.invoke('会话:分叉', id, 消息id) as Promise<{
+        ok: boolean
+        会话id?: string
+        复制条数?: number
+        message?: string
+      }>
   },
   项目: {
     列表: () => ipcRenderer.invoke('项目:列表'),
-    新建: (名称?: string, 文件夹?: string) => ipcRenderer.invoke('项目:新建', 名称, 文件夹),
+    新建: (名称?: string, 文件夹?: string, 选项?: { color?: string; icon?: string; index?: boolean }) =>
+      ipcRenderer.invoke('项目:新建', 名称, 文件夹, 选项),
     重命名: (id: string, 名称: string) => ipcRenderer.invoke('项目:重命名', id, 名称) as Promise<void>,
     删除: (id: string) => ipcRenderer.invoke('项目:删除', id) as Promise<void>
   },
   消息: {
-    列表: (会话id: string) => ipcRenderer.invoke('消息:列表', 会话id)
+    列表: (会话id: string, 最近条数?: number) => ipcRenderer.invoke('消息:列表', 会话id, 最近条数),
+    总数: (会话id: string) => ipcRenderer.invoke('消息:总数', 会话id) as Promise<number>
   },
   交互: {
     解析: (文本: string) => ipcRenderer.invoke('交互:解析', 文本),
@@ -129,6 +145,8 @@ const 接口: 小M接口 = {
       ipcRenderer.invoke('聊天:编辑重发', 会话id, 消息id, 新内容),
     撤回本轮: (会话id: string, 消息id: string) =>
       ipcRenderer.invoke('聊天:撤回本轮', 会话id, 消息id),
+    删除消息: (会话id: string, 消息id: string) =>
+      ipcRenderer.invoke('聊天:删除消息', 会话id, 消息id) as Promise<import('../共享/类型').操作结果>,
     停止: (会话id: string) => ipcRenderer.invoke('聊天:停止', 会话id) as Promise<void>,
     是否生成中: (会话id: string) => ipcRenderer.invoke('聊天:是否生成中', 会话id) as Promise<boolean>
   },
@@ -140,45 +158,35 @@ const 接口: 小M接口 = {
   用量: {
     概览: () => ipcRenderer.invoke('用量:概览') as Promise<用量概览>
   },
-  模型库: {
-    概览: () => ipcRenderer.invoke('模型库:概览'),
-    刷新余额: () => ipcRenderer.invoke('模型库:刷新余额'),
-    保存: (输入) => ipcRenderer.invoke('模型库:保存', 输入),
-    保存供应商: (输入) => ipcRenderer.invoke('模型库:保存供应商', 输入),
-    拉取供应商: (输入) => ipcRenderer.invoke('模型库:拉取供应商', 输入),
-    删除供应商: (baseUrl: string) => ipcRenderer.invoke('模型库:删除供应商', baseUrl),
-    新增凭据: (输入) => ipcRenderer.invoke('模型库:新增凭据', 输入),
-    切换凭据: (输入) => ipcRenderer.invoke('模型库:切换凭据', 输入),
-    删除凭据: (providerId: string, credentialId: string) => ipcRenderer.invoke('模型库:删除凭据', providerId, credentialId),
-    设置启用: (id: string, 启用: boolean) => ipcRenderer.invoke('模型库:设置启用', id, 启用),
-    删除: (id: string) => ipcRenderer.invoke('模型库:删除', id),
-    移除: (id: string) => ipcRenderer.invoke('模型库:移除', id),
-    设为当前: (id: string) => ipcRenderer.invoke('模型库:设为当前', id),
-    测试: (输入) => ipcRenderer.invoke('模型库:测试', 输入),
-    对比: (问题: string, 模型ids: string[]) => ipcRenderer.invoke('模型库:对比', 问题, 模型ids)
-  },
-  本地模型: {
-    概览: () => ipcRenderer.invoke('本地模型:概览'),
-    选择文件: () => ipcRenderer.invoke('本地模型:选择文件'),
-    扫描目录: (目录: string) => ipcRenderer.invoke('本地模型:扫描目录', 目录) as Promise<本地模型待登记文件[]>,
-    添加路径: (输入) => ipcRenderer.invoke('本地模型:添加路径', 输入),
-    加载: (id: string) => ipcRenderer.invoke('本地模型:加载', id),
-    卸载: () => ipcRenderer.invoke('本地模型:卸载'),
-    删除: (id: string) => ipcRenderer.invoke('本地模型:删除', id),
-    打开根目录: () => ipcRenderer.invoke('本地模型:打开根目录') as Promise<void>,
-    打开模型目录: (文件夹: string) =>
-      ipcRenderer.invoke('本地模型:打开模型目录', 文件夹) as Promise<void>,
-    应用性能参数: (输入) => ipcRenderer.invoke('本地模型:应用性能参数', 输入),
-    硬件预算: () => ipcRenderer.invoke('本地模型:硬件预算') as Promise<硬件预算建议>,
-    实测: (id: string) => ipcRenderer.invoke('本地模型:实测', id) as Promise<本地实测结果>,
-    诊断: () => ipcRenderer.invoke('本地模型:诊断') as Promise<本地推理诊断>,
-    基准: () => ipcRenderer.invoke('本地模型:基准') as Promise<本地基准结果>,
-    预热: () => ipcRenderer.invoke('本地模型:预热') as Promise<本地模型操作结果>
-  },
-  模型接入: {
-    快照: (强制检测?: boolean) => ipcRenderer.invoke('模型接入:快照', Boolean(强制检测)),
-    方案: (输入) => ipcRenderer.invoke('模型接入:方案', 输入),
-    应用: (输入) => ipcRenderer.invoke('模型接入:应用', 输入)
+  模型中枢: {
+    概览: (强制?: boolean) => ipcRenderer.invoke('模型中枢:概览', Boolean(强制)),
+    发现: () => ipcRenderer.invoke('模型中枢:发现'),
+    保存供应商: (输入) => ipcRenderer.invoke('模型中枢:保存供应商', 输入),
+    删除供应商: (id: string) => ipcRenderer.invoke('模型中枢:删除供应商', id),
+    凭据列表: (供应商id: string) => ipcRenderer.invoke('模型中枢:凭据列表', 供应商id),
+    保存凭据: (输入) => ipcRenderer.invoke('模型中枢:保存凭据', 输入),
+    切换凭据: (供应商id: string, 凭据id: string) => ipcRenderer.invoke('模型中枢:切换凭据', 供应商id, 凭据id),
+    删除凭据: (供应商id: string, 凭据id: string) => ipcRenderer.invoke('模型中枢:删除凭据', 供应商id, 凭据id),
+    拉取供应商模型: (供应商id: string) => ipcRenderer.invoke('模型中枢:拉取供应商模型', 供应商id),
+    保存模型: (输入) => ipcRenderer.invoke('模型中枢:保存模型', 输入),
+    删除模型: (id: string) => ipcRenderer.invoke('模型中枢:删除模型', id),
+    设置启用: (id: string, 启用: boolean) => ipcRenderer.invoke('模型中枢:设置启用', id, 启用),
+    设为当前: (id: string) => ipcRenderer.invoke('模型中枢:设为当前', id),
+    保存回退: (ids: string[]) => ipcRenderer.invoke('模型中枢:保存回退', ids),
+    导入本地: (输入) => ipcRenderer.invoke('模型中枢:导入本地', 输入),
+    登记目录: (目录: string, 设为当前?: boolean) => ipcRenderer.invoke('模型中枢:登记目录', 目录, 设为当前),
+    检测: (id: string) => ipcRenderer.invoke('模型中枢:检测', id),
+    一键设置: (部分) => ipcRenderer.invoke('模型中枢:一键设置', 部分),
+    一键优化: (id?: string) => ipcRenderer.invoke('模型中枢:一键优化', id),
+    体检: () => ipcRenderer.invoke('模型中枢:体检'),
+    诊断包: () => ipcRenderer.invoke('模型中枢:诊断包'),
+    启动本地: () => ipcRenderer.invoke('模型中枢:启动本地'),
+    停止本地: () => ipcRenderer.invoke('模型中枢:停止本地'),
+    设置可执行: (路径: string) => ipcRenderer.invoke('模型中枢:设置可执行', 路径),
+    选择模型文件: () => ipcRenderer.invoke('模型中枢:选择模型文件'),
+    选择目录: (指定?: string) => ipcRenderer.invoke('模型中枢:选择目录', 指定),
+    选择可执行: () => ipcRenderer.invoke('模型中枢:选择可执行'),
+    打开模型目录: (目录?: string) => ipcRenderer.invoke('模型中枢:打开模型目录', 目录)
   },
   启动: {
     状态: () => ipcRenderer.invoke('启动:状态') as Promise<启动状态>
@@ -200,6 +208,13 @@ const 接口: 小M接口 = {
     删除: (id: number) => ipcRenderer.invoke('记忆:删除', id) as Promise<void>,
     新增: (内容: string, 分类?: string, 标签?: string) =>
       ipcRenderer.invoke('记忆:新增', 内容, 分类, 标签)
+  },
+  规范: {
+    列表: () => ipcRenderer.invoke('规范:列表'),
+    新增: (内容: string) => ipcRenderer.invoke('规范:新增', 内容),
+    更新: (id: number, 输入: { 内容?: string; 启用?: boolean }) => ipcRenderer.invoke('规范:更新', id, 输入),
+    删除: (id: number) => ipcRenderer.invoke('规范:删除', id) as Promise<void>,
+    提示块: () => ipcRenderer.invoke('规范:提示块')
   },
   提醒: {
     列表: () => ipcRenderer.invoke('提醒:列表'),
@@ -481,6 +496,10 @@ const 接口: 小M接口 = {
   系统: {
     选择附件: () => ipcRenderer.invoke('系统:选择附件') as Promise<附件内容[]>,
     选择文件夹附件: () => ipcRenderer.invoke('系统:选择文件夹附件') as Promise<附件内容[]>,
+    检索上下文: (目录: string, 查询: string, 类型: import('../共享/类型').对话上下文类型) =>
+      ipcRenderer.invoke('系统:检索上下文', 目录, 查询, 类型) as Promise<import('../共享/类型').对话上下文条目[]>,
+    读取上下文附件: (目录: string, 条目: import('../共享/类型').对话上下文条目) =>
+      ipcRenderer.invoke('系统:读取上下文附件', 目录, 条目) as Promise<附件内容>,
     解析拖拽附件: (名称: string, 数据: Uint8Array) =>
       ipcRenderer.invoke('系统:解析拖拽附件', 名称, 数据) as Promise<附件内容>,
     打开路径: (路径: string) => ipcRenderer.invoke('系统:打开路径', 路径) as Promise<void>,
@@ -499,6 +518,12 @@ const 接口: 小M接口 = {
     复制文本: (文本: string) => ipcRenderer.invoke('系统:复制文本', 文本) as Promise<void>,
     读取剪贴板文本: () => ipcRenderer.invoke('系统:读取剪贴板文本') as Promise<string>,
     设置标题栏主题: (深色: boolean) => ipcRenderer.invoke('系统:设置标题栏主题', 深色) as Promise<void>,
+    设置外侧面板: (左: number, 右: number) =>
+      ipcRenderer.invoke('系统:设置外侧面板', 左, 右) as Promise<{ 左: number; 右: number }>,
+    调整左外侧宽: (左: number) =>
+      ipcRenderer.invoke('系统:调整左外侧宽', 左) as Promise<{ 左: number; 右: number }>,
+    调整右外侧宽: (右: number) =>
+      ipcRenderer.invoke('系统:调整右外侧宽', 右) as Promise<{ 左: number; 右: number }>,
     目录通道: () => ipcRenderer.invoke('系统:目录通道'),
     数据根信息: () => ipcRenderer.invoke('系统:数据根信息'),
     自动备份目录: () => ipcRenderer.invoke('系统:自动备份目录') as Promise<string>,
@@ -651,33 +676,13 @@ const 接口: 小M接口 = {
     市场安装进度: (回调: (进度: import('../共享/类型').市场安装进度) => void) =>
       订阅<import('../共享/类型').市场安装进度>('市场:安装进度', 回调)
   },
-  推理: {
-    快照: () => ipcRenderer.invoke('推理:快照'),
-    预校验: () => ipcRenderer.invoke('推理:预校验'),
-    生成计划: (模式?: '自动' | '手动') => ipcRenderer.invoke('推理:生成计划', 模式),
-    应用计划: (计划: unknown) => ipcRenderer.invoke('推理:应用计划', 计划),
-    后端状态: () => ipcRenderer.invoke('推理:后端状态'),
-    拉起后端: () => ipcRenderer.invoke('推理:拉起后端'),
-    关掉后端: () => ipcRenderer.invoke('推理:关掉后端'),
-    服务状态: () => ipcRenderer.invoke('推理:服务状态'),
-    重置令牌: () => ipcRenderer.invoke('推理:重置令牌'),
-    打开服务: () => ipcRenderer.invoke('推理:打开服务'),
-    关闭服务: () => ipcRenderer.invoke('推理:关闭服务'),
-    MCP状态: () => ipcRenderer.invoke('推理:MCP状态'),
-    MCP工具: () => ipcRenderer.invoke('推理:MCP工具'),
-    MCP调用: (名称: string, 参数: Record<string, unknown>) => ipcRenderer.invoke('推理:MCP调用', 名称, 参数),
-    CDP状态: () => ipcRenderer.invoke('推理:CDP状态'),
-    连接浏览器: (端口?: number) => ipcRenderer.invoke('推理:连接浏览器', 端口),
-    浏览器操作: (动作: string, 参数?: Record<string, unknown>) =>
-      ipcRenderer.invoke('推理:浏览器操作', 动作, 参数 || {}),
-    断开浏览器: () => ipcRenderer.invoke('推理:断开浏览器') as Promise<void>,
-    并发: () => ipcRenderer.invoke('推理:并发'),
-    多智能体: (目标: string) => ipcRenderer.invoke('推理:多智能体', 目标),
-    实测: () => ipcRenderer.invoke('推理:实测'),
-    事件: (回调: (事件: unknown) => void) => 订阅<unknown>('推理:事件', 回调)
-  },
   确认回复: (id: string, 同意: boolean, 范围?: '一次' | '本会话') =>
-    ipcRenderer.invoke('确认:回复', id, 同意, 范围 ?? '一次') as Promise<void>
+    ipcRenderer.invoke('确认:回复', id, 同意, 范围 ?? '一次') as Promise<void>,
+  /** 结构化提问回答：供 ask_user_question 工具的弹窗回传 */
+  结构化提问回复: (id: string, 回答: string | string[], 自定义输入?: string) =>
+    ipcRenderer.invoke('结构化提问:回复', id, 回答, 自定义输入) as Promise<void>,
+  结构化提问取消: (id: string) =>
+    ipcRenderer.invoke('结构化提问:取消', id) as Promise<void>
 }
 
 contextBridge.exposeInMainWorld('小M', 接口)
