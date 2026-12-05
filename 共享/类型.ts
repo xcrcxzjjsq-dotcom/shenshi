@@ -846,7 +846,7 @@ export interface 编码Git提交结果 extends 操作结果 {
 export type 搜索提供方 = 'ark' | 'bingweb' | 'duckduckgo' | 'searxng' | 'bing' | 'off'
 
 /** 界面主题 */
-export type 界面主题 = '跟随系统' | '浅色' | '深色' | '动态' | '数码风' | '漫画风' | '极简风'
+export type 界面主题 = '跟随系统' | '浅色' | '深色' | '动态' | '数码风' | '漫画风' | '极简风' | '青竹' | '暖砂' | '雾蓝' | '墨玉' | '夜昙'
 
 /**
  * 模型运行模式：
@@ -966,6 +966,8 @@ export interface 开放爪设置 {
     通知分类: 开放爪通知分类
     桌面伙伴: boolean
     桌面伙伴缩放: number
+    /** 桌面伙伴形象：'默认' 为内置「识」字球，其余对应 资源/桌宠/<形象>.png */
+    桌面伙伴形象: '默认' | '脑波团子' | '鹿角持灯' | '御剑萌娘' | '画符萌娘'
     使用网关聊天: boolean
     聊天显示工具调用: boolean
     聊天显示思考: boolean
@@ -1045,6 +1047,7 @@ export const 默认开放爪设置: 开放爪设置 = {
     },
     桌面伙伴: false,
     桌面伙伴缩放: 100,
+    桌面伙伴形象: '脑波团子',
     使用网关聊天: true,
     聊天显示工具调用: true,
     聊天显示思考: true,
@@ -3232,7 +3235,9 @@ export interface 小M接口 {
     /** 发送一条系统通知，验证通知开关与声音设置 */
     测试通知(): Promise<操作结果>
     /** 开关桌面伙伴悬浮窗 */
-    设置桌宠(开启: boolean, 缩放?: number): Promise<操作结果>
+    设置桌宠(开启: boolean, 缩放?: number, 形象?: string): Promise<操作结果>
+    /** 取桌宠形象图片（data URL，空串表示仅默认「识」字球） */
+    伙伴形象(形象: string): Promise<{ 图: string }>
     桌宠状态(状态: string, 提示?: string): Promise<void>
     复制文本(文本: string): Promise<void>
     读取剪贴板文本(): Promise<string>

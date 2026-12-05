@@ -160,13 +160,14 @@ const 路径: Record<设置图标名, ReactNode> = {
   ),
   点: (
     <>
-      <circle cx="12" cy="12" r="2.5" />
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="2.2" />
     </>
   )
 }
 
 export function 设置图标(属性: { 名: 设置图标名; 尺寸?: number }) {
-  const 尺寸 = 属性.尺寸 || 16
+  const 尺寸 = 属性.尺寸 || 17
   return (
     <svg
       width={尺寸}
@@ -174,7 +175,7 @@ export function 设置图标(属性: { 名: 设置图标名; 尺寸?: number }) 
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

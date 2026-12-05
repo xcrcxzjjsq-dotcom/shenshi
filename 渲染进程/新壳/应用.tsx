@@ -24,6 +24,20 @@ import { 播放提示音 } from './音频'
 import { 本地键 } from './壳工具'
 import { 忽略全局键 } from './按键范围'
 import { 请求新建会话, 取快速发送器, 设快速待发文本 } from './快速通道'
+import { 应用动效偏好, 当前动效偏好, type 动效偏好 } from './设置窗口-共享'
+import type { 界面主题 } from '../../共享/类型'
+
+/** 顶栏外观面板的主题色点：底=页面底色，主=强调色，线=描边 */
+const 外观主题表: { 名: string; 底: string; 主: string; 线: string }[] = [
+  { 名: '浅色', 底: '#f8f8f7', 主: '#3157ff', 线: '#dcdcd7' },
+  { 名: '深色', 底: '#0f1110', 主: '#7d8dff', 线: '#3a413d' },
+  { 名: '跟随系统', 底: '#e9eaec', 主: '#3157ff', 线: '#cfd2d6' },
+  { 名: '青竹', 底: '#eef2ec', 主: '#2f7d5b', 线: '#ccd8c7' },
+  { 名: '暖砂', 底: '#f6f1e8', 主: '#b06a2c', 线: '#d7cbb6' },
+  { 名: '雾蓝', 底: '#eef1f6', 主: '#3a63d8', 线: '#cbd5e6' },
+  { 名: '墨玉', 底: '#0c1210', 主: '#5fbf95', 线: '#36443c' },
+  { 名: '夜昙', 底: '#0d0b12', 主: '#9b7cf0', 线: '#3b3350' }
+]
 import 神识标识 from '../../资源/神识标识.svg'
 
 type 面 = '对话' | '工作台' | '能力' | '炼神' | '知识' | '编码'
@@ -96,6 +110,9 @@ export function 新壳应用() {
   const [会话标题, 设会话标题] = useState<Record<string, string>>({})
   const [系统深色, 设系统深色] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
   const [自动朗读, 设自动朗读] = useState(false)
+  const [外观开, 设外观开] = useState(false)
+  const [外观值, 设外观值] = useState<{ 主题: string; 字号: string } | null>(null)
+  const [动效值, 设动效值] = useState<动效偏好>(() => 当前动效偏好())
   const [导航设置开, 设导航设置开] = useState(false)
   const [导航位置, 设导航位置] = useState({ x: 214, y: 52 })
   const 导航设置框 = useRef<HTMLDivElement | null>(null)
@@ -238,8 +255,14 @@ export function 新壳应用() {
         const 设置 = await 桥.设置.读取()
         if (卸载) return
         const 动态 = 设置.主题 === '动态'
-        const 实际 = 设置.主题 === '浅色' || 设置.主题 === '深色' ? 设置.主题 : 系统深色 ? '深色' : '浅色'
+        const 主题名 = String(设置.主题)
+        const 深色名 = 主题名 === '深色' || 主题名 === '墨玉' || 主题名 === '夜昙'
+        const 浅色名 = 主题名 === '浅色' || 主题名 === '青竹' || 主题名 === '暖砂' || 主题名 === '雾蓝'
+        const 实际 = 深色名 ? '深色' : 浅色名 ? '浅色' : 系统深色 ? '深色' : '浅色'
         document.documentElement.dataset.主题 = 实际
+        const 皮肤 = ['青竹', '暖砂', '雾蓝', '墨玉', '夜昙'].includes(主题名) ? 主题名 : ''
+        if (皮肤) document.documentElement.dataset.皮肤 = 皮肤
+        else delete document.documentElement.dataset.皮肤
         document.documentElement.dataset.动态主题 = 动态 ? '是' : '否'
         document.documentElement.style.colorScheme = 实际 === '深色' ? 'dark' : 'light'
         const 缩放 = 设置.界面字号 === '小' ? 0.9 : 设置.界面字号 === '大' ? 1.1 : 1
@@ -661,18 +684,29 @@ export function 新壳应用() {
           <button
             type="button"
             className="x-窗口钮 x-主题钮"
-            aria-label="切换主题"
-            title="主题：浅色 / 深色 / 跟随系统"
+            data-开={外观开 ? '是' : '否'}
+            aria-label="外观快捷设置"
+            aria-expanded={外观开}
+            title="外观：主题 / 字号 / 动效"
             onClick={async () => {
+              const 下 = !外观开
+              设外观开(下)
+              if (!下) return
+              设动效值(当前动效偏好())
               try {
                 const 设置 = await 桥.设置.读取()
-                const 当前 = 设置.主题 === '浅色' ? '深色' : 设置.主题 === '深色' ? '动态' : '浅色'
-                await 桥.设置.保存({ 主题: 当前 })
-                await 桥.设置窗口.广播变更()
-              } catch {}
+                设外观值({ 主题: String(设置.主题), 字号: String(设置.界面字号) })
+              } catch {
+                设外观值(null)
+              }
             }}
           >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.9-.9 1.5-2-.4-1.1.3-2 1.5-2H18a3 3 0 0 0 3-3 9 9 0 0 0-9-11z" />
+              <circle cx="8" cy="10" r="1.1" />
+              <circle cx="12" cy="7.6" r="1.1" />
+              <circle cx="8.6" cy="14.4" r="1.1" />
+            </svg>
           </button>
           <button type="button" className="x-窗口钮" aria-label="最小化" onClick={() => void 桥.系统.窗口控制.最小化().catch(() => {})}>
             ─
@@ -684,6 +718,92 @@ export function 新壳应用() {
             ✕
           </button>
         </div>
+        {外观开 ? (
+          <>
+            <div className="x-外观遮罩" onClick={() => 设外观开(false)} />
+            <div className="x-外观面板" role="dialog" aria-label="外观快捷设置">
+              <div className="x-外观组">
+                <span className="x-外观题">主题</span>
+                <div className="x-外观谱">
+                  {外观主题表.map((项) => (
+                    <button
+                      key={项.名}
+                      type="button"
+                      className="x-外观点"
+                      data-选={外观值?.主题 === 项.名 ? '是' : '否'}
+                      title={项.名}
+                      aria-label={项.名}
+                      style={{ background: 项.底, boxShadow: `inset 0 0 0 1px ${项.线}` }}
+                      onClick={async () => {
+                        try {
+                          await 桥.设置.保存({ 主题: 项.名 as 界面主题 })
+                          设外观值((旧) => ({ 主题: 项.名, 字号: 旧?.字号 || '标准' }))
+                          await 桥.设置窗口.广播变更()
+                        } catch (错误) {
+                          提示(错误文本(错误), '错')
+                        }
+                      }}
+                    >
+                      <span style={{ background: 项.主 }} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="x-外观组">
+                <span className="x-外观题">字号</span>
+                <div className="x-外观段">
+                  {['小', '标准', '大'].map((项) => (
+                    <button
+                      key={项}
+                      type="button"
+                      data-选={(外观值?.字号 || '标准') === 项 ? '是' : '否'}
+                      onClick={async () => {
+                        try {
+                          await 桥.设置.保存({ 界面字号: 项 as '小' | '标准' | '大' })
+                          设外观值((旧) => ({ 主题: 旧?.主题 || '跟随系统', 字号: 项 }))
+                          await 桥.设置窗口.广播变更()
+                        } catch (错误) {
+                          提示(错误文本(错误), '错')
+                        }
+                      }}
+                    >
+                      {项}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="x-外观组">
+                <span className="x-外观题">动态效果</span>
+                <div className="x-外观段">
+                  {(['跟随系统', '始终开启', '省电'] as const).map((项) => (
+                    <button
+                      key={项}
+                      type="button"
+                      data-选={动效值 === 项 ? '是' : '否'}
+                      onClick={() => {
+                        设动效值(项)
+                        应用动效偏好(项)
+                      }}
+                    >
+                      {项}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="x-外观更多"
+                onClick={() => {
+                  设外观开(false)
+                  设设置页('外观')
+                  设设置开(true)
+                }}
+              >
+                打开完整外观设置 ›
+              </button>
+            </div>
+          </>
+        ) : null}
       </div>
 
       <aside

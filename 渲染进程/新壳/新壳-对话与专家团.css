@@ -1555,3 +1555,227 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ============================================================
+   空会话起步区：标题 + 场景签 + 模板卡
+   ============================================================ */
+.x-起步 {
+  display: flex;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 6px 4px 8px;
+}
+
+.x-起步头 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.x-起步徽 {
+  padding: 3px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  background: var(--x-块);
+  color: var(--x-次);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  line-height: 18px;
+}
+
+.x-起步题 {
+  margin: 2px 0 0;
+  color: var(--x-字);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.x-起步副 {
+  max-width: 560px;
+  margin: 0;
+  color: var(--x-次);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.x-起步签行 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.x-起步签 {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  background: var(--x-面);
+  color: var(--x-次);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.x-起步签:hover {
+  border-color: var(--x-主线);
+  color: var(--x-字);
+}
+
+.x-起步签[data-选='是'] {
+  border-color: var(--x-主);
+  background: var(--x-主);
+  color: var(--x-面);
+}
+
+.x-起步网格 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.x-起步卡 {
+  display: flex;
+  min-height: 96px;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--x-线);
+  border-radius: 14px;
+  background: var(--x-面);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.x-起步卡:hover {
+  border-color: var(--x-主线);
+  box-shadow: var(--x-影);
+  transform: translateY(-2px);
+}
+
+.x-起步卡头 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.x-起步图标 {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--x-主浅);
+  color: var(--x-主);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.x-起步标签 {
+  color: var(--x-弱);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.x-起步键 {
+  margin-left: auto;
+  padding: 0 6px;
+  min-width: 20px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--x-线);
+  border-radius: 5px;
+  background: var(--x-底);
+  color: var(--x-弱);
+  font-family: inherit;
+  font-size: 10.5px;
+  line-height: 1;
+}
+
+.x-起步卡题 {
+  color: var(--x-字);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.x-起步卡文 {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.x-起步卡脚 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  color: var(--x-弱);
+  font-size: 11px;
+}
+
+.x-起步箭头 {
+  margin-left: auto;
+  color: var(--x-主);
+  font-size: 13px;
+  transition: transform 0.16s ease;
+}
+
+.x-起步卡:hover .x-起步箭头 {
+  transform: translateX(2px);
+}
+
+.x-起步换 {
+  height: 30px;
+  margin-left: 4px;
+  padding: 0 12px;
+  border: 1px dashed var(--x-线);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--x-弱);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.x-起步换:hover {
+  border-color: var(--x-主线);
+  color: var(--x-主);
+}
+
+.x-起步空 {
+  grid-column: 1 / -1;
+  padding: 26px;
+  color: var(--x-弱);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .x-起步网格 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .x-起步题 {
+    font-size: 23px;
+  }
+}

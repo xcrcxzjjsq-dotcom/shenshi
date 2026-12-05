@@ -48,7 +48,7 @@ import { 通用页, 外观页, 快捷键页 } from './设置窗口-基础'
 import { 记忆页, 智能体页 } from './设置窗口-智能'
 import { 模型页, 数据页, 应用页 } from './设置窗口-数据'
 import { 安全页, 运行环境页 } from './设置窗口-安全环境'
-import { 设置页, 解析设置页, 导航项们, 组顺序, 应用字号, 当前字号, 实际主题, 页面默认键, 行默认键, 取路径值 } from './设置窗口-共享'
+import { 设置页, 解析设置页, 导航项们, 组顺序, 应用字号, 当前字号, 实际主题, 取皮肤, 页面默认键, 行默认键, 取路径值 } from './设置窗口-共享'
 export { 设置索引 } from './设置窗口-安全环境'
 
 /** 左侧导航图标：与页面语义一一对应，取不到名字时退回圆点 */
@@ -164,9 +164,13 @@ export function 设置窗口(属性: {
 
   useEffect(() => {
     if (!设置值) return
-    const 实际 = 实际主题(String(设置值.主题), 系统深色)
+    const 主题名 = String(设置值.主题)
+    const 实际 = 实际主题(主题名, 系统深色)
     document.documentElement.dataset.主题 = 实际
-    document.documentElement.dataset.动态主题 = String(设置值.主题) === '动态' ? '是' : '否'
+    const 皮肤 = 取皮肤(主题名)
+    if (皮肤) document.documentElement.dataset.皮肤 = 皮肤
+    else delete document.documentElement.dataset.皮肤
+    document.documentElement.dataset.动态主题 = 主题名 === '动态' ? '是' : '否'
     document.documentElement.style.colorScheme = 实际 === '深色' ? 'dark' : 'light'
     void 桥.系统.设置标题栏主题(实际 === '深色').catch(() => {})
   }, [设置值?.主题, 系统深色])

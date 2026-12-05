@@ -1,6 +1,6 @@
 {
   "name": "xiaom-desktop",
-  "version": "1.10.5",
+  "version": "1.11.0",
   "private": true,
   "description": "神识 - 本地桌面 AI 助手（Electron + React + TypeScript + SQLite）",
   "author": {
@@ -90,6 +90,7 @@
       "dist-main/**/*",
       "dist-renderer/**/*",
       "资源/**/*",
+      "!资源/桌宠/原图/**/*",
       "!资源/运行时/**/*",
       "!资源/图标-[0-9]*.png",
       "!资源/图标-原始-神识.png",

@@ -2597,7 +2597,6 @@ export function 对话面(属性: {
                 </span>
               ) : null}
               <额度胶囊 />
-              <span className="x-作曲快捷键">Enter 发送 · Shift+Enter 换行</span>
             </>}
           />
         </div>

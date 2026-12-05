@@ -101,9 +101,17 @@ export function 应用动效偏好(值: 动效偏好): void {
   window.setTimeout(() => 通道.close(), 120)
 }
 
+/** 五套皮肤只在变量层替换配色，明暗仍折算成 浅色/深色，保证旧规则全部生效 */
+export const 皮肤名: string[] = ['青竹', '暖砂', '雾蓝', '墨玉', '夜昙']
+
+export function 取皮肤(主题: string): string {
+  return 皮肤名.includes(主题) ? 主题 : ''
+}
+
 /** 跟随系统与固定主题统一折算成实际明暗，供两套窗口共用 */
 export function 实际主题(主题: string, 系统深色: boolean): '浅色' | '深色' {
-  if (主题 === '浅色' || 主题 === '深色') return 主题
+  if (主题 === '深色' || 主题 === '墨玉' || 主题 === '夜昙') return '深色'
+  if (主题 === '浅色' || 主题 === '青竹' || 主题 === '暖砂' || 主题 === '雾蓝') return '浅色'
   return 系统深色 ? '深色' : '浅色'
 }
 

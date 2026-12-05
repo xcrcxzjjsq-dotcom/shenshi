@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { 任务模板 } from '../../共享/类型'
 
 /**
  * 空会话起步区：只保留场景与模板，任务统一在底部 Composer 中编辑和发送。
+ * 智能点：按真实使用次数与最近使用时间排序、按时间段换问候、数字键直选。
  */
 
 type 对话面空态Props = {
@@ -15,10 +16,46 @@ type 对话面空态Props = {
 /** 起步场景标签，和对话面原空态保持一致 */
 const 场景们 = ['全部', '办公', '研究', '代码', '生活'] as const
 
-/** 模板数量硬上限：空态区域不超过 4 张卡片 */
-const 模板上限 = 4
+/** 一屏显示 4 张卡：两行铺满，不把首屏挤出滚动条 */
+const 每批 = 4
 
-/** 无桥接数据时的 fallback 模板（4 个） */
+/** 模板数量硬上限 */
+const 模板上限 = 每批
+
+/** 使用记录存储键：{ 模板id: { 次: number, 时: number } } */
+const 使用键 = 'x-模板使用'
+
+type 使用记录 = Record<string, { 次: number; 时: number }>
+
+function 读使用记录(): 使用记录 {
+  try {
+    const 原 = localStorage.getItem(使用键)
+    if (!原) return {}
+    const 解析 = JSON.parse(原) as 使用记录
+    return 解析 && typeof 解析 === 'object' ? 解析 : {}
+  } catch {
+    return {}
+  }
+}
+
+function 写使用记录(记录: 使用记录): void {
+  try {
+    localStorage.setItem(使用键, JSON.stringify(记录))
+  } catch {
+    // 存储受限时本次排序不生效，不影响使用
+  }
+}
+
+function 问候语(): string {
+  const 时 = new Date().getHours()
+  if (时 >= 5 && 时 < 11) return '早上好'
+  if (时 >= 11 && 时 < 13) return '中午好'
+  if (时 >= 13 && 时 < 18) return '下午好'
+  if (时 >= 18 && 时 < 23) return '晚上好'
+  return '夜深了'
+}
+
+/** 无桥接数据时的 fallback 模板（6 个） */
 const fallback模板: 任务模板[] = [
   {
     id: 'fb-1',
@@ -55,6 +92,24 @@ const fallback模板: 任务模板[] = [
     标签: ['代码'],
     建议权限: '标准',
     工具: []
+  },
+  {
+    id: 'fb-5',
+    标题: '梳理一份调研提纲',
+    说明: '把一个模糊主题拆成可检索的问题清单，标注每条要找什么证据。',
+    提示词: '围绕这个主题，帮我拆一份调研提纲：核心问题、子问题、每条要找的证据来源。',
+    标签: ['研究'],
+    建议权限: '只读',
+    工具: []
+  },
+  {
+    id: 'fb-6',
+    标题: '写一份周报草稿',
+    说明: '把本周零散的事整理成有结构的周报：产出、问题、下周计划。',
+    提示词: '把这周做的事整理成周报：本周产出、遇到的问题、下周计划，语气克制。',
+    标签: ['办公'],
+    建议权限: '只读',
+    工具: []
   }
 ]
 
@@ -62,150 +117,138 @@ export function 对话面空态(props: 对话面空态Props) {
   const { on写草稿, 模板们 } = props
 
   const [场景, 设场景] = useState<(typeof 场景们)[number]>('全部')
+  const [使用, 设使用] = useState<使用记录>(() => 读使用记录())
+  const [批次, 设批次] = useState(0)
 
-  /** 根据场景过滤模板（最多 4 条），bridge 数据为空则走 fallback */
+  const 源模板 = 模板们.length > 0 ? 模板们 : fallback模板
+
+  /** 场景过滤后按「用得多、最近用」排在前面；没用过的保持原顺序 */
+  const 排序模板 = useMemo<任务模板[]>(() => {
+    const 过滤 =
+      场景 === '全部'
+        ? 源模板
+        : 源模板.filter((项) => `${项.标签.join(' ')} ${项.标题} ${项.说明}`.includes(场景))
+    const 序号 = new Map(过滤.map((项, 序) => [项.id, 序]))
+    return [...过滤]
+      .sort((甲, 乙) => {
+        const 甲记 = 使用[甲.id]
+        const 乙记 = 使用[乙.id]
+        const 甲分 = (甲记?.次 || 0) * 1e12 + (甲记?.时 || 0)
+        const 乙分 = (乙记?.次 || 0) * 1e12 + (乙记?.时 || 0)
+        if (甲分 !== 乙分) return 乙分 - 甲分
+        return (序号.get(甲.id) || 0) - (序号.get(乙.id) || 0)
+      })
+      .slice(0, 模板上限 * 2)
+  }, [源模板, 场景, 使用])
+
+  /** 当前一批：超过 4 张时按批次循环取，保证每张都能翻到 */
   const 显示模板 = useMemo<任务模板[]>(() => {
-    const 源 = 模板们.length > 0 ? 模板们 : fallback模板
-    if (场景 === '全部') return 源.slice(0, 模板上限)
-    return 源
-      .filter((项) => `${项.标签.join(' ')} ${项.标题} ${项.说明}`.includes(场景))
-      .slice(0, 模板上限)
-  }, [模板们, 场景])
+    if (排序模板.length <= 每批) return 排序模板
+    const 起 = (批次 * 每批) % 排序模板.length
+    return Array.from({ length: 每批 }, (_, 序) => 排序模板[(起 + 序) % 排序模板.length])
+  }, [排序模板, 批次])
+
+  const 可换批 = 排序模板.length > 每批
+
+  const 记使用 = (项: 任务模板) => {
+    const 新记: 使用记录 = {
+      ...使用,
+      [项.id]: { 次: (使用[项.id]?.次 || 0) + 1, 时: Date.now() }
+    }
+    设使用(新记)
+    写使用记录(新记)
+  }
+
+  /** 数字键 1–6 直选模板；焦点在输入框里时不抢键 */
+  useEffect(() => {
+    const 处理 = (事件: KeyboardEvent) => {
+      if (事件.ctrlKey || 事件.altKey || 事件.metaKey) return
+      const 目标 = 事件.target as HTMLElement | null
+      const 标签 = 目标?.tagName
+      if (标签 === 'INPUT' || 标签 === 'TEXTAREA' || 目标?.isContentEditable) return
+      const 号 = Number(事件.key)
+      if (!Number.isInteger(号) || 号 < 1 || 号 > 显示模板.length) return
+      事件.preventDefault()
+      const 项 = 显示模板[号 - 1]
+      记使用(项)
+      on写草稿(项.提示词)
+    }
+    window.addEventListener('keydown', 处理)
+    return () => window.removeEventListener('keydown', 处理)
+  }, [显示模板, on写草稿, 使用])
 
   return (
-    <div
-      className="x-空态大输入"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: '100%',
-        padding: '48px 24px',
-        gap: '32px'
-      }}
-    >
-      {/* —— 标题 —— */}
-      <div style={{ textAlign: 'center', maxWidth: 720 }}>
-        <h1
-          style={{
-            fontSize: '28px',
-            fontWeight: 600,
-            margin: 0,
-            lineHeight: 1.35
-          }}
-        >
-          今天想交付什么？
-        </h1>
+    <div className="x-起步">
+      <div className="x-起步头">
+        <span className="x-起步徽">神识 · 起步</span>
+        <h1 className="x-起步题">{问候语()}，今天想交付什么？</h1>
+        <p className="x-起步副">
+          选一个方向会先填进输入框，确认后再发送；也可以用数字键 1–{显示模板.length} 直选。
+        </p>
       </div>
 
-      {/* —— 起步建议区 —— */}
-      <div
-        className="x-空态建议"
-        style={{ width: '100%', maxWidth: 720, display: 'flex', flexDirection: 'column', gap: '16px' }}
-      >
-        {/* 场景标签 */}
-        <div
-          className="x-空态场景区"
-          role="tablist"
-          aria-label="场景分类"
-          style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}
-        >
-          {场景们.map((项) => {
-            const 选中 = 场景 === 项
-            return (
-              <button
-                key={项}
-                type="button"
-                role="tab"
-                aria-selected={选中}
-                className="x-空态场景签"
-                onClick={() => 设场景(项)}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: 999,
-                  border: 选中 ? '1px solid var(--x-主色, #1a73e8)' : '1px solid var(--x-线, #e0e0e0)',
-                  background: 选中 ? 'var(--x-主色, #1a73e8)' : 'transparent',
-                  color: 选中 ? '#fff' : 'var(--x-文字, #555)',
-                  cursor: 'pointer',
-                  fontSize: '13px',
-                  fontWeight: 选中 ? 500 : 400
-                }}
-              >
-                {项}
-              </button>
-            )
-          })}
-        </div>
+      <div className="x-起步签行" role="tablist" aria-label="场景分类">
+        {场景们.map((项) => (
+          <button
+            key={项}
+            type="button"
+            role="tab"
+            aria-selected={场景 === 项}
+            className="x-起步签"
+            data-选={场景 === 项 ? '是' : '否'}
+            onClick={() => {
+              设场景(项)
+              设批次(0)
+            }}
+          >
+            {项}
+          </button>
+        ))}
+        {可换批 ? (
+          <button
+            type="button"
+            className="x-起步换"
+            title="换一批模板"
+            onClick={() => 设批次((旧) => 旧 + 1)}
+          >
+            换一批 ↻
+          </button>
+        ) : null}
+      </div>
 
-        {/* 模板卡片（2×2 grid） */}
-        <div
-          className="x-空态模板组"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(2, 1fr)',
-            gap: '12px'
-          }}
-        >
-          {显示模板.map((项) => (
+      <div className="x-起步网格">
+        {显示模板.map((项, 位) => {
+          const 次 = 使用[项.id]?.次 || 0
+          return (
             <button
               key={项.id}
               type="button"
-              className="x-空态模板卡"
-              onClick={() => on写草稿(项.提示词)}
-              style={{
-                textAlign: 'left',
-                padding: '16px',
-                borderRadius: 8,
-                border: '1px solid var(--x-线, #e0e0e0)',
-                background: 'var(--x-面2, #f8f9ff)',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '6px',
-                transition: 'border-color 0.15s, box-shadow 0.15s, background 0.15s'
+              className="x-起步卡"
+              onClick={() => {
+                记使用(项)
+                on写草稿(项.提示词)
               }}
             >
-              <span
-                className="x-空态模板标"
-                style={{
-                  fontSize: '11px',
-                  color: 'var(--x-主色, #1a73e8)',
-                  fontWeight: 500,
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase'
-                }}
-              >
-                {项.标签[0] || '任务'}
+              <span className="x-起步卡头">
+                <span className="x-起步图标">{项.标签[0]?.slice(0, 1) || '任'}</span>
+                <span className="x-起步标签">{项.标签[0] || '任务'}</span>
+                <kbd className="x-起步键">{位 + 1}</kbd>
               </span>
-              <span
-                className="x-空态模板题"
-                style={{ fontSize: '14px', fontWeight: 600, color: 'var(--x-文字, #333)' }}
-              >
-                {项.标题}
-              </span>
-              <span
-                className="x-空态模板文"
-                style={{ fontSize: '12px', opacity: 0.65, lineHeight: 1.5 }}
-              >
-                {项.说明}
+              <span className="x-起步卡题">{项.标题}</span>
+              <span className="x-起步卡文">{项.说明}</span>
+              <span className="x-起步卡脚">
+                <span>{项.建议权限}权限</span>
+                {次 > 0 ? <span>用过 {次} 次</span> : <span>未使用</span>}
+                <span className="x-起步箭头">→</span>
               </span>
             </button>
-          ))}
-          {显示模板.length === 0 ? (
-            <div
-              style={{
-                gridColumn: '1 / -1',
-                textAlign: 'center',
-                padding: '24px',
-                opacity: 0.55,
-                fontSize: '13px'
-              }}
-            >
-              这个场景还没有模板，试试别的标签或者直接在下方输入你的需求。
-            </div>
-          ) : null}
-        </div>
+          )
+        })}
+        {显示模板.length === 0 ? (
+          <div className="x-起步空">
+            这个场景还没有模板，换个标签，或者直接在下方输入你的需求。
+          </div>
+        ) : null}
       </div>
     </div>
   )

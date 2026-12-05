@@ -86,7 +86,9 @@ function 猜图标(控件: ReactNode): 设置图标名 {
   if (类型 === 数字设置) return '数字'
   if (类型 === 文本设置) return '文本'
   if (类型 === 密钥设置) return '密钥'
-  return '点'
+  if (类型 === 'button') return '工具'
+  if (类型 === 'span' || 类型 === 'label' || 类型 === 'div') return '文本'
+  return '工具'
 }
 
 export function 行(属性: { 标题: string; 说明?: string; 控件: ReactNode; 图标?: 设置图标名 }) {
@@ -98,25 +100,25 @@ export function 行(属性: { 标题: string; 说明?: string; 控件: ReactNode
   return (
     <div className="x-行">
       <span className="x-行图标" aria-hidden="true">
-        <设置图标 名={属性.图标 || 猜图标(属性.控件)} />
+        <设置图标 名={属性.图标 || 猜图标(属性.控件)} 尺寸={18} />
       </span>
       <div className="x-行文案">
         <span className="x-行标题">{属性.标题}</span>
         {属性.说明 ? <span className="x-行说明">{属性.说明}</span> : null}
       </div>
       <div className="x-行控件">
+        <button
+          type="button"
+          className="x-行恢复"
+          data-显={可恢复 ? '是' : '否'}
+          disabled={!可恢复}
+          title="恢复默认"
+          aria-label={`恢复「${属性.标题}」为默认`}
+          onClick={() => 环境?.恢复(路径!)}
+        >
+          ↺
+        </button>
         {属性.控件}
-        {可恢复 ? (
-          <button
-            type="button"
-            className="x-行恢复"
-            title="把这一项恢复为默认"
-            aria-label={`恢复「${属性.标题}」为默认`}
-            onClick={() => 环境?.恢复(路径!)}
-          >
-            ↺
-          </button>
-        ) : null}
       </div>
     </div>
   )

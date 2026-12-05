@@ -215,21 +215,42 @@ async function 带安装进度<T>(市场id: string, 条目id: string, 任务: ()
 let 桌宠状态值 = '空闲'
 let 桌宠提示值 = ''
 let 桌宠缩放值 = 100
+let 桌宠形象值 = '默认'
+
+const 伙伴形象表 = ['默认', '脑波团子', '鹿角持灯', '御剑萌娘', '画符萌娘']
+
+/** 桌宠形象图片转成 data URL；缺失或失败时回退到默认「识」字球 */
+function 伙伴图数据(形象: string): string {
+  if (!形象 || 形象 === '默认' || !伙伴形象表.includes(形象)) return ''
+  try {
+    const 文件 = path.join(app.getAppPath(), '资源', '桌宠', `${形象}.png`)
+    if (!fs.existsSync(文件)) return ''
+    return `data:image/png;base64,${fs.readFileSync(文件).toString('base64')}`
+  } catch {
+    return ''
+  }
+}
 
 function 桌宠窗口尺寸(缩放: number): { 宽: number; 高: number; 球: number } {
   const 比例 = Math.min(2, Math.max(0.6, (Number(缩放) || 100) / 100))
-  const 球 = Math.round(82 * 比例)
-  return { 宽: Math.max(190, Math.round(210 * 比例)), 高: Math.max(120, Math.round(142 * 比例)), 球 }
+  const 球 = Math.round(96 * 比例)
+  return { 宽: Math.max(200, Math.round(220 * 比例)), 高: Math.max(132, Math.round(158 * 比例)), 球 }
 }
 
-function 应用桌宠窗口(开启: boolean, 缩放 = 100): void {
+function 应用桌宠窗口(开启: boolean, 缩放 = 100, 形象 = '默认'): void {
   if (!开启) {
     if (桌宠窗口 && !桌宠窗口.isDestroyed()) 桌宠窗口.close()
     桌宠窗口 = null
     return
   }
   桌宠缩放值 = Number(缩放) || 100
+  桌宠形象值 = 形象 || '默认'
   const 尺寸 = 桌宠窗口尺寸(桌宠缩放值)
+  const 形象已变 = 桌宠窗口 && !桌宠窗口.isDestroyed() && 桌宠窗口.getTitle() !== `桌宠-${桌宠形象值}`
+  if (形象已变) {
+    桌宠窗口?.close()
+    桌宠窗口 = null
+  }
   const 主屏 = screen.getPrimaryDisplay().workArea
   const 位置 = { x: 主屏.x + 主屏.width - 尺寸.宽 - 18, y: 主屏.y + 主屏.height - 尺寸.高 - 18 }
   if (桌宠窗口 && !桌宠窗口.isDestroyed()) {
@@ -237,6 +258,11 @@ function 应用桌宠窗口(开启: boolean, 缩放 = 100): void {
     桌宠窗口.setPosition(位置.x, 位置.y)
     return
   }
+  const 伙伴图 = 伙伴图数据(桌宠形象值)
+  const 伙伴标记 = 伙伴图 ? ` data-图="是"` : ''
+  const 伙伴体 = 伙伴图
+    ? `<img class="pic" alt="" src="${伙伴图}" draggable="false">`
+    : `<div class="logo">识</div><div class="hint">神识</div>`
   const 页面 = `<!doctype html><html><head><meta charset="utf-8"><style>
     *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden;
       font-family:Segoe UI,Microsoft YaHei UI,sans-serif;user-select:none}
@@ -250,12 +276,17 @@ function 应用桌宠窗口(开启: boolean, 缩放 = 100): void {
       align-items:center;justify-content:center;background:radial-gradient(circle at 32% 24%,#5b8cff,#1f49b5 70%);
       color:#fff;border:1px solid rgba(255,255,255,.45);cursor:pointer;
       box-shadow:0 8px 22px rgba(20,40,90,.35),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .12s}
+    .pet[data-图="是"]{background:transparent;border:0;box-shadow:none}
+    .pet .pic{width:100%;height:100%;object-fit:contain;display:block;
+      filter:drop-shadow(0 6px 14px rgba(20,40,90,.3));transition:transform .16s}
     .pet:hover{transform:scale(1.04)}.pet:active{transform:scale(.97)}
     .logo{font-size:calc(var(--ball) * .42);font-weight:800;line-height:1;text-shadow:0 1px 2px rgba(0,0,0,.18)}
     .hint{font-size:calc(var(--ball) * .11);opacity:.75;margin-top:1px}
     .ring{position:absolute;inset:-3px;border-radius:50%;border:2px solid rgba(94,166,255,.7);opacity:0}
+    .pet[data-图="是"] .ring{inset:-8px;border-color:rgba(120,170,255,.55)}
     .pet.busy .ring{opacity:1;animation:pulse 1.1s ease-in-out infinite}
     .pet.busy .logo{animation:bob 1.1s ease-in-out infinite}
+    .pet.busy .pic{animation:bob 1.4s ease-in-out infinite}
     @keyframes pulse{0%,100%{transform:scale(1);opacity:.35}50%{transform:scale(1.06);opacity:.9}}
     @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
     .actions{display:flex;gap:5px;opacity:0;transition:.15s;pointer-events:none}
@@ -265,7 +296,7 @@ function 应用桌宠窗口(开启: boolean, 缩放 = 100): void {
   </style></head><body><div class="wrap">
     <div class="bubble" id="bubble"><b id="title">神识</b><span id="text"></span></div>
     <div class="actions"><button id="chat">聊天</button><button id="settings">设置</button></div>
-    <div class="pet" id="pet" style="--ball:${尺寸.球}px"><div class="ring"></div><div class="logo">识</div><div class="hint">神识</div></div>
+    <div class="pet" id="pet"${伙伴标记} style="--ball:${尺寸.球}px"><div class="ring"></div>${伙伴体}</div>
   </div><script>
     const pet=document.getElementById('pet'),bubble=document.getElementById('bubble'),text=document.getElementById('text');
     let 状态='',提示='',拖动=null;
@@ -303,6 +334,7 @@ function 应用桌宠窗口(开启: boolean, 缩放 = 100): void {
     }
   })
   桌宠窗口.setAlwaysOnTop(true, 'floating')
+  桌宠窗口.setTitle(`桌宠-${桌宠形象值}`)
   桌宠窗口.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(页面)}`).catch(() => {})
   桌宠窗口.once('ready-to-show', () => 桌宠窗口?.showInactive())
   桌宠窗口.on('closed', () => { 桌宠窗口 = null })
@@ -361,7 +393,7 @@ export function 应用开放爪设置(设置: 应用设置): void {
   应用电源与代理(设置)
   app.emit('开放爪:重设热键' as never)
   try {
-    应用桌宠窗口(Boolean(设置.开放爪.常规.桌面伙伴), 设置.开放爪.常规.桌面伙伴缩放)
+    应用桌宠窗口(Boolean(设置.开放爪.常规.桌面伙伴), 设置.开放爪.常规.桌面伙伴缩放, 设置.开放爪.常规.桌面伙伴形象)
   } catch {
     // 桌宠启动失败只影响悬浮窗，不影响主设置
   }
@@ -1949,14 +1981,16 @@ export function 注册IPC(): void {
     }
   })
 
-  注册通道('系统:设置桌宠', (_事件, 开启: boolean, 缩放?: number) => {
+  注册通道('系统:设置桌宠', (_事件, 开启: boolean, 缩放?: number, 形象?: string) => {
     try {
-      应用桌宠窗口(Boolean(开启), Number(缩放) || 100)
+      应用桌宠窗口(Boolean(开启), Number(缩放) || 100, String(形象 || 桌宠形象值 || '默认'))
       return { ok: true, message: 开启 ? '桌面伙伴已显示' : '桌面伙伴已关闭' }
     } catch (错误) {
       return { ok: false, message: `桌面伙伴启动失败：${错误 instanceof Error ? 错误.message : String(错误)}` }
     }
   })
+
+  注册通道('系统:伙伴形象', (_事件, 形象: string) => ({ 图: 伙伴图数据(String(形象 || '')) }))
   注册通道('系统:桌宠状态', (_事件, 状态: string, 提示?: string) => {
     桌宠状态值 = String(状态 || '空闲')
     桌宠提示值 = String(提示 || '')

@@ -2287,18 +2287,18 @@
 .x-主题网格 {
   display: grid;
   max-width: 900px;
-  margin: 0 auto 14px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  margin: 0 auto 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .x-主题卡 {
   position: relative;
   display: flex;
-  min-height: 182px;
+  min-height: 104px;
   flex-direction: column;
-  gap: 7px;
-  padding: 12px;
+  gap: 6px;
+  padding: 8px;
   border: 1px solid var(--x-线);
   border-radius: var(--x-圆);
   background: var(--x-面);
@@ -2325,10 +2325,10 @@
   position: relative;
   display: block;
   width: 100%;
-  height: 94px;
-  flex: 0 0 94px;
+  height: 58px;
+  flex: 0 0 58px;
   border: 1px solid var(--x-线);
-  border-radius: 9px;
+  border-radius: 7px;
   overflow: hidden;
   background:
     radial-gradient(90% 120% at 82% 8%, var(--x-青-04), transparent 60%),

@@ -11,6 +11,7 @@ import {
   type MutableRefObject
 } from 'react'
 import { 桥 } from '../接口/桥接'
+import { 输入快捷条 } from './输入快捷条'
 import type {
   AI权限,
   附件内容,
@@ -696,6 +697,7 @@ export function Composer(属性: {
           />
         ) : null}
       </div>
+      <输入快捷条 on插入={(文本) => { 插入文本(文本); 根.current?.querySelector('textarea')?.focus() }} />
       <div className="x-作曲目录行">
         <button type="button" className="x-作曲目录" data-空={属性.工作目录 ? '否' : '是'} title={属性.工作目录 || '选择工作目录，把任务绑定到本地文件夹'} onClick={属性.on选择目录}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>

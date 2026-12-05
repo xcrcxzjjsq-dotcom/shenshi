@@ -59,16 +59,16 @@
 .x-主题预览-跟随系统 {
   --p-侧: #3157ff;
   --p-字: #20594f;
-  --p-面: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0 50%, rgba(10, 11, 14, 0.76) 50% 100%);
-  background: linear-gradient(180deg, var(--x-白-01) 0 50%, var(--x-绿-07) 50% 100%);
+  --p-面: linear-gradient(90deg, rgba(255, 255, 255, 0.76) 0 50%, rgba(10, 11, 14, 0.76) 50% 100%);
+  background: linear-gradient(90deg, var(--x-白-01) 0 50%, var(--x-绿-07) 50% 100%);
 }
 
 .x-主题预览-跟随系统 .x-预览侧 {
-  background: linear-gradient(180deg, var(--x-蓝-08) 0 50%, var(--x-青-13) 50% 100%);
+  background: linear-gradient(90deg, var(--x-蓝-08) 0 50%, var(--x-青-13) 50% 100%);
 }
 
 .x-主题预览-跟随系统 .x-预览标题 {
-  background: linear-gradient(180deg, var(--x-青-14) 0 50%, var(--x-青-15) 50% 100%);
+  background: linear-gradient(90deg, var(--x-青-14) 0 50%, var(--x-青-15) 50% 100%);
 }
 
 .x-预览光 {
@@ -160,8 +160,9 @@
 }
 
 .x-主题名 {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
 }
 
 .x-主题说明 {
