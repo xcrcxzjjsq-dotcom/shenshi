@@ -19,6 +19,10 @@ function 转能力(值: string): 定时能力 {
   return ['对话', '只读', '标准', '高权限'].includes(值) ? (值 as 定时能力) : '只读'
 }
 
+function 转权限档(值: string): 定时任务['权限档'] {
+  return 值 === '始终' || 值 === '按需' || 值 === '全部' || 值 === 'ROOT' ? 值 : ''
+}
+
 function 转状态(值: string): 定时运行状态 {
   return ['未运行', '运行中', '成功', '失败'].includes(值) ? (值 as 定时运行状态) : '未运行'
 }
@@ -34,6 +38,7 @@ function 映射(行: Record<string, unknown>): 定时任务 {
     日期: Math.max(1, Math.min(31, Number(行.month_day) || 1)),
     一次时间: Number(行.once_at) || 0,
     能力: 转能力(String(行.capability || '')),
+    权限档: 转权限档(String(行.ai_tier || '')),
     启用: Boolean(Number(行.enabled)),
     下次运行: Number(行.next_run) || 0,
     上次运行: Number(行.last_run) || 0,
@@ -114,6 +119,7 @@ export function 保存定时任务(输入: Partial<定时任务> & { id?: string
     日期: Math.max(1, Math.min(31, Number(输入.日期 ?? 现有?.日期 ?? 1))),
     一次时间: Number(输入.一次时间 ?? 现有?.一次时间 ?? 0) || 0,
     能力: 转能力(String(输入.能力 ?? 现有?.能力 ?? '只读')),
+    权限档: 转权限档(String(输入.权限档 ?? 现有?.权限档 ?? '')),
     启用: Boolean(输入.启用 ?? 现有?.启用 ?? true),
     下次运行: 0,
     上次运行: Number(现有?.上次运行) || 0,
@@ -135,13 +141,13 @@ export function 保存定时任务(输入: Partial<定时任务> & { id?: string
   连接()
     .prepare(
       `INSERT INTO 定时任务表
-       (id, title, prompt, repeat_rule, time_text, weekday, month_day, once_at, capability, enabled, next_run,
+       (id, title, prompt, repeat_rule, time_text, weekday, month_day, once_at, capability, ai_tier, enabled, next_run,
         last_run, last_status, last_result, conversation_id, run_count, fail_count, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          title=excluded.title, prompt=excluded.prompt, repeat_rule=excluded.repeat_rule,
          time_text=excluded.time_text, weekday=excluded.weekday, month_day=excluded.month_day,
-         once_at=excluded.once_at, capability=excluded.capability, enabled=excluded.enabled,
+         once_at=excluded.once_at, capability=excluded.capability, ai_tier=excluded.ai_tier, enabled=excluded.enabled,
          next_run=excluded.next_run, last_run=excluded.last_run, last_status=excluded.last_status,
          last_result=excluded.last_result, conversation_id=excluded.conversation_id,
          run_count=excluded.run_count, fail_count=excluded.fail_count, created_at=excluded.created_at`
@@ -156,6 +162,7 @@ export function 保存定时任务(输入: Partial<定时任务> & { id?: string
       任务.日期,
       任务.一次时间,
       任务.能力,
+      任务.权限档 || '',
       任务.启用 ? 1 : 0,
       任务.下次运行,
       任务.上次运行,

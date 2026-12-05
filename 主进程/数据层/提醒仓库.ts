@@ -65,7 +65,25 @@ export function 取到期未通知(now: number): 提醒条目[] {
   return 行.map(映射行)
 }
 
+/**
+ * 取已到期、未完成、尚未通知的条目，并把它们原子地标记为已通知。
+ * 查询与标记在同一事务内完成：进程在推送前崩溃重启后，同一条提醒不会重复推送。
+ */
+export function 取到期未通知并标记(now: number): 提醒条目[] {
+  const 连接值 = 连接()
+  const 行 = 连接值
+    .transaction(() => {
+      const 已到期 = 连接值
+        .prepare('SELECT id, title, note, due_at, done, created_at, notified FROM 提醒表 WHERE done = 0 AND notified = 0 AND due_at <= ? ORDER BY due_at ASC')
+        .all(now) as Array<Record<string, unknown>>
+      连接值.prepare('UPDATE 提醒表 SET notified = 1 WHERE done = 0 AND notified = 0 AND due_at <= ?').run(now)
+      return 已到期
+    })()
+  return 行.map(映射行)
+}
+
 export function 标记已通知(id: number): void {
+  // SET notified = 1 本身按 id 幂等：重复调用不会把已通知的条目再推一遍
   连接().prepare('UPDATE 提醒表 SET notified = 1 WHERE id = ?').run(id)
 }
 

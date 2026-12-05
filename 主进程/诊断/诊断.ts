@@ -14,6 +14,7 @@ import {
   退出维护模式
 } from '../数据层/数据库'
 import { 读取设置 } from '../数据层/设置仓库'
+import { 脱敏设置 } from '../../共享/脱敏'
 import { 停止所有生成 } from '../模型/代理循环'
 import { 停止常驻执行器 } from '../定时/常驻执行器'
 
@@ -64,23 +65,6 @@ export function 安装崩溃日志(): void {
   process.on('unhandledRejection', (原因) => {
     写崩溃日志('未处理的 Promise 拒绝', 原因)
   })
-}
-
-function 掩码密钥(值: string): string {
-  if (!值) return '（未配置）'
-  if (值.length <= 8) return '****'
-  return `${值.slice(0, 4)}****${值.slice(-4)}（长度 ${值.length}）`
-}
-
-/** 诊断包里的设置副本：所有密钥/令牌字段都替换成首尾掩码 */
-function 脱敏设置(设置: ReturnType<typeof 读取设置>): Record<string, unknown> {
-  return {
-    ...设置,
-    apiKey: 掩码密钥(设置.apiKey),
-    searchApiKey: 掩码密钥(设置.searchApiKey),
-    图像ApiKey: 掩码密钥(设置.图像ApiKey),
-    推理服务令牌: 掩码密钥(设置.推理服务令牌)
-  }
 }
 
 /** 数据库概况：主库与四个分类库的文件大小、各表行数、完整性检查结果 */
@@ -372,9 +356,18 @@ export function 恢复备份(备份目录: string): { ok: boolean; message: stri
     { 名称: '技能库', 文件: path.join(备份目录, '技能库'), 目录: true, 目标: path.join(数据, '技能库') },
     { 名称: '专家个性', 文件: path.join(备份目录, '专家个性'), 目录: true, 目标: path.join(数据, '专家个性') },
     { 名称: '插件', 文件: path.join(备份目录, '插件'), 目录: true, 目标: path.join(数据, '插件') },
+    { 名称: '连接器', 文件: path.join(备份目录, '连接器'), 目录: true, 目标: path.join(数据, '连接器') },
+    { 名称: '审计', 文件: path.join(备份目录, '审计'), 目录: true, 目标: path.join(数据, '审计') },
+    { 名称: '版本', 文件: path.join(备份目录, '版本'), 目录: true, 目标: path.join(数据, '版本') },
     { 名称: '进化日志', 文件: path.join(备份目录, '进化日志'), 目录: true, 目标: path.join(数据, '进化日志') },
     { 名称: '崩溃日志', 文件: path.join(备份目录, '崩溃日志'), 目录: true, 目标: path.join(数据, '崩溃日志') },
     { 名称: '自改造', 文件: path.join(备份目录, '自改造'), 目录: true, 目标: path.join(数据, '自改造') },
+    {
+      名称: '网关备份',
+      文件: path.join(备份目录, '网关备份'),
+      目录: true,
+      目标: path.join(数据, '设置', '网关', '运行', '备份')
+    },
     {
       名称: '系统提示核心.md',
       文件: path.join(备份目录, '系统提示核心.md'),

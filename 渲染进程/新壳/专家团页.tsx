@@ -591,12 +591,12 @@ export function 专家团面(属性: {
   return (
     <section className="x-ExpertHub" data-嵌入={属性.嵌入 ? '是' : '否'}>
       {属性.嵌入 ? (
-        <header className="x-能力分区头">
+        <header className="x-能力分区头 x-客卿嵌头">
           <div>
-            <strong>客卿团（专家团）</strong>
-            <span>团长汇总，成员各给独立意见；预算、只读工具与运行记录都在这里管理。</span>
+            <strong>客卿团</strong>
+            <span>{统计.团队数} 个团队 · {统计.运行数} 次运行</span>
           </div>
-          <span className="x-能力分区数">{统计.团队数} 个团队 · {统计.运行数} 次运行</span>
+          <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建</button>
         </header>
       ) : (
         <header className="x-ExpertHubHead">
@@ -894,7 +894,7 @@ export function 专家团面(属性: {
             <header className="x-ExpertHubEditorHead">
               <div>
                 <h2 id="客卿团编辑标题">{团队编辑.id ? '编辑客卿团' : '新建客卿团'}</h2>
-                <p>团长汇总，成员给独立意见；保存后可直接在本页发起一轮。</p>
+                <p>设置团长、成员与预算；保存后即可发起一轮。</p>
               </div>
               <button type="button" className="x-ExpertHubEditorClose" aria-label="关闭团队编辑" onClick={关闭团队编辑}>
                 ✕

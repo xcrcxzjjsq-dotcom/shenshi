@@ -13,7 +13,7 @@ import { 校验自更新签名 } from '../../共享/更新签名'
 import type { 更新检查结果, 操作结果, 进化事件 } from '../../共享/类型'
 
 const 默认版本 = '1.0.0'
-const 本地调试主机 = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
+const 本地调试主机 = new Set(['127.0.0.1', 'localhost', '[::1]'])
 
 interface 更新清单 {
   version?: string
@@ -128,13 +128,9 @@ async function 拉取清单(): Promise<更新清单> {
   }
   const 签名通过 = 校验自更新签名({ ...清单, version: 版本 })
   if (!签名通过) {
-    if (process.env.XIAOM_ALLOW_UNSIGNED_SELF_UPDATE !== '1') {
-      throw new Error(
-        '更新清单缺少有效的签名，已拒绝应用。自我更新会改写系统提示词与技能库，必须由发布者私钥签名；' +
-          '如只是本机调试，可临时设置环境变量 XIAOM_ALLOW_UNSIGNED_SELF_UPDATE=1。'
-      )
-    }
-    console.warn('[自更新] 已按 XIAOM_ALLOW_UNSIGNED_SELF_UPDATE=1 放行未签名清单，仅限本机调试')
+    throw new Error(
+      '更新清单缺少有效的签名，已拒绝应用。自我更新会改写系统提示词与技能库，必须由发布者私钥签名。'
+    )
   }
   return { ...清单, version: 版本 }
 }

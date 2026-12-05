@@ -38,7 +38,8 @@ export function 浮窗应用() {
   const 载入 = async () => {
     if (!会话id) return
     try {
-      const 列表 = await 桥.消息.列表(会话id)
+      // 浮窗是精简视图：只取最近一段，避免长会话把整表读进内存
+      const 列表 = await 桥.消息.列表(会话id, 200)
       设消息们(列表)
       window.setTimeout(滚到底, 40)
     } catch (异常) {
@@ -134,7 +135,7 @@ export function 浮窗应用() {
         </div>
         <div className="x-浮窗钮组">
           {顶栏按钮(置顶 ? '取消置顶' : '置顶', () => {
-            void 桥.浮窗.置顶(!置顶).then((响应) => 设置顶(响应.置顶))
+            void 桥.浮窗.置顶(!置顶).then((响应) => 设置顶(响应.置顶)).catch(() => {})
           }, '顶')}
           {顶栏按钮('主窗口', () => void 桥.浮窗.打开主窗口(), '主')}
           {顶栏按钮('最小化', () => void 桥.浮窗.最小化(), '小')}
@@ -197,7 +198,7 @@ export function 浮窗应用() {
         <div className="x-浮窗脚行">
           <span className="x-浮窗提示">与主窗口共享同一会话 · 关闭不丢进度</span>
           {忙 ? (
-            <button type="button" className="x-浮窗停" onClick={() => void 桥.聊天.停止(会话id).then(() => 设忙(false))}>
+            <button type="button" className="x-浮窗停" onClick={() => void 桥.聊天.停止(会话id).then(() => 设忙(false)).catch(() => { 设忙(false); 设错('停止失败') })}>
               停止
             </button>
           ) : null}

@@ -198,6 +198,7 @@ export function 插件市场面(属性: {
               <p>{项.简介 || '没有简介'}</p>
               <div className="x-插件元">
                 <span>{项.包类型 || 'mcp'} · {项.来源}</span>
+                <span>数据来源：市场</span>
                 {项.环境变量.length ? <span title="安装后需在设置 → MCP 中补充">需配置 {项.环境变量.join('、')}</span> : null}
                 {项.官网 ? <a href={项.官网} target="_blank" rel="noreferrer">官网</a> : null}
               </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { 桥 } from '../接口/桥接'
 import type { 任务运行记录, 提醒条目 } from '../../共享/类型'
 import { 任务运行页 } from './成长'
@@ -7,7 +7,7 @@ import { 错误文本 } from './反馈'
 import { 加载失败, 载入占位 } from './状态块'
 
 export type 任务页 = '运行记录' | '定时' | '消息' | '编排'
-type 顶页 = '运行记录' | '自动化' | '传音' | '编排'
+type 顶页 = '运行记录' | '传音' | '编排'
 
 function 时间(值: number): string {
   if (!值) return '—'
@@ -18,7 +18,6 @@ function 时间(值: number): string {
 
 export function 工作台面(属性: {
   on打开会话: (会话id: string) => void
-  定时页?: ReactNode
   定位?: { 页: 任务页; 词?: string; 键: number }
   on定位消费?: () => void
 }) {
@@ -121,20 +120,21 @@ export function 工作台面(属性: {
     return 列表.sort((甲, 乙) => 乙.时间 - 甲.时间).slice(0, 60)
   }, [任务们, 提醒])
 
-  const 顶页: 顶页 = 页 === '定时' ? '自动化' : 页 === '消息' ? '传音' : 页 === '编排' ? '编排' : '运行记录'
+  const 顶页: 顶页 = 页 === '消息' ? '传音' : 页 === '编排' ? '编排' : '运行记录'
 
   return (
     <section className="x-工作台">
-      <nav className="x-工作台页签">
-        {(['运行记录', '编排', '自动化', '传音'] as 顶页[]).map((项) => (
+      <nav className="x-工作台页签" role="tablist" aria-label="工作台页签">
+        {(['运行记录', '编排', '传音'] as 顶页[]).map((项) => (
           <button
             key={项}
             type="button"
+            role="tab"
+            aria-selected={顶页 === 项}
             data-选={顶页 === 项 ? '是' : '否'}
             onClick={() => {
               if (项 === '运行记录') 设页('运行记录')
               else if (项 === '编排') 设页('编排')
-              else if (项 === '自动化') 设页('定时')
               else 设页('消息')
             }}
           >
@@ -150,7 +150,6 @@ export function 工作台面(属性: {
 
       {页 === '运行记录' ? <任务运行页 刷新键={定位键} on变更={() => void 刷新()} /> : null}
       {页 === '编排' ? <画布 嵌入 on关闭={() => 设页('运行记录')} /> : null}
-      {页 === '定时' ? 属性.定时页 : null}
 
       {页 === '消息' ? (
         <>

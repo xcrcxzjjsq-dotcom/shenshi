@@ -294,6 +294,20 @@ function 准备转写文件(模型: string, 音频: Buffer): { 目录: string; �
   fs.mkdirSync(根, { recursive: true })
   const 信息 = fs.statSync(模型)
   const 模型目标 = path.join(根, `model-${Math.round(信息.mtimeMs)}-${信息.size}.bin`)
+  // 换模型/重复转写会让 model-*.bin 副本一直堆在临时目录：清掉历史副本，只留本次要用的这份
+  try {
+    for (const 名 of fs.readdirSync(根)) {
+      if (/^model-.*\.bin$/.test(名) && path.join(根, 名) !== 模型目标) {
+        try {
+          fs.unlinkSync(path.join(根, 名))
+        } catch {
+          // 删不掉就留着，不影响本次转写
+        }
+      }
+    }
+  } catch {
+    // 目录读不到时跳过清理
+  }
   if (!fs.existsSync(模型目标) || fs.statSync(模型目标).size !== 信息.size) {
     const 临时 = `${模型目标}.${Math.random().toString(16).slice(2)}.part`
     try {

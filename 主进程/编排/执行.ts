@@ -27,9 +27,10 @@ function 发(数据: Record<string, unknown>): void {
 }
 
 function 换引用(文本: string, 上游: Record<string, 编排节点结果>): string {
-  return String(文本 ?? '').replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_匹配, 键: string) => {
+  return String(文本 ?? '').replace(/\{\{\s*([^}]+?)\s*\}\}/g, (匹配, 键: string) => {
     const 结果 = 上游[键]
-    return 结果 ? 结果.输出 : ''
+    // 未命中的引用保留原文，不静默替换为空串（空串会让下游拿到假数据）
+    return 结果 ? 结果.输出 : 匹配
   })
 }
 
@@ -246,6 +247,8 @@ export async function 执行编排(定义id: string, 来源 = '手动', 输入 =
   const 结束时间 = Date.now()
   更新运行(运行id, { 状态, 节点结果: 结果表, 日志, 结束时间 })
   运行中的停止.delete(运行id)
+  // 信号控制器组也必须清，否则 Map 条目随运行次数泄漏
+  运行中的信号.delete(运行id)
   发({ type: '运行结束', 运行id, 状态 })
 
   return {

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
+  <title id="title">神识</title>
+  <desc id="desc">暖黄色圆角机器人，带有橙色外框和天线、两只深色圆眼与轻轻律动的橙色波形嘴。</desc>
+  <defs>
+    <linearGradient id="tile" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF2BD"/>
+      <stop offset="1" stop-color="#FFE3A0"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="32" y1="4" x2="32" y2="57" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FA965F"/>
+      <stop offset="1" stop-color="#F1844D"/>
+    </linearGradient>
+    <radialGradient id="light" cx="0" cy="0" r="1" gradientTransform="translate(19 12) rotate(48) scale(50)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFDF1" stop-opacity=".58"/>
+      <stop offset="1" stop-color="#FFFDF1" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="135%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy=".7" stdDeviation=".7" flood-color="#B86232" flood-opacity=".16"/>
+    </filter>
+    <style>
+      .wave {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: wave 3.6s ease-in-out infinite;
+      }
+      @keyframes wave {
+        0%, 100% { transform: translateY(0) scaleY(1); }
+        50% { transform: translateY(-.25px) scaleY(1.035); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .wave { animation: none; }
+      }
+    </style>
+  </defs>
+
+  <rect width="64" height="64" rx="16" fill="url(#tile)"/>
+  <rect width="64" height="64" rx="16" fill="url(#light)"/>
+
+  <g fill="none" stroke="url(#orange)" stroke-linecap="round">
+    <path d="M32 13.5V8.5" stroke-width="2.2"/>
+    <circle cx="32" cy="6" r="2.8" fill="#F98E55" stroke="none"/>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="7.5" y="13.5" width="49" height="43" rx="14" fill="#FFF0BC" fill-opacity=".46" stroke="url(#orange)" stroke-width="2.2"/>
+    <path d="M14 19.5C17 16.7 20.4 15.7 25 15.7H39" fill="none" stroke="#FFF8DB" stroke-width=".9" stroke-linecap="round" opacity=".7"/>
+    <circle cx="23" cy="27" r="1.65" fill="#453B34"/>
+    <circle cx="41" cy="27" r="1.65" fill="#453B34"/>
+    <g class="wave">
+      <path d="M10.5 38.3C13.2 36.6 15.4 35.6 17.4 36.2C18.6 36.5 19.3 37.4 20.1 38.7L22.2 42.1L26.2 31.9L30.5 42.6L34.1 36L37.4 42L41.2 34.2L45.1 40C46 41.1 47 40.4 48 39.5C50 37.8 51.6 37.2 53.5 37.1" fill="none" stroke="#F58A52" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

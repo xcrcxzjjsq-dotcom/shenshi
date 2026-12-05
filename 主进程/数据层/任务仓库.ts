@@ -232,9 +232,12 @@ export function 记录任务产物(input: {
 
 export function 删除任务(id: string): void {
   const 连接值 = 连接()
-  连接值.prepare('DELETE FROM 任务产物表 WHERE run_id = ?').run(id)
-  连接值.prepare('DELETE FROM 任务步骤表 WHERE run_id = ?').run(id)
-  连接值.prepare('DELETE FROM 任务运行表 WHERE id = ?').run(id)
+  // 三步删除必须同事务：中途崩溃会留下孤儿步骤/产物记录，运行表却已删
+  连接值.transaction(() => {
+    连接值.prepare('DELETE FROM 任务产物表 WHERE run_id = ?').run(id)
+    连接值.prepare('DELETE FROM 任务步骤表 WHERE run_id = ?').run(id)
+    连接值.prepare('DELETE FROM 任务运行表 WHERE id = ?').run(id)
+  })()
 }
 
 export function 结束任务(runId: string, status: string, summary = ''): void {
@@ -246,10 +249,10 @@ export function 结束任务(runId: string, status: string, summary = ''): void 
   // 收尾可能被异常路径重复调用；同一终态不重复写库，也不重复推通知。
   if (String(旧.status || '') === status && Number(旧.ended_at || 0) > 0) return
   const 现在 = Date.now()
+  if (status === '运行中') return
   连接值
     .prepare('UPDATE 任务运行表 SET status = ?, summary = ?, ended_at = ?, run_owner = \'\', heartbeat_at = 0 WHERE id = ?')
     .run(status, summary.slice(0, 2000), 现在, runId)
-  if (status === '运行中') return
   const 行 = 连接值
     .prepare(
       `SELECT r.goal, r.started_at, r.ended_at, COALESCE(c.title, '') AS conversation_title

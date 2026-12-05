@@ -1,17 +1,11 @@
-import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useMemo, useState } from 'react'
 import type { 任务模板 } from '../../共享/类型'
 
 /**
- * TRAE 风格首屏空态：巨大居中输入框 + 起步建议区（场景标签 + 模板卡）。
- *
- * 不持有业务状态——输入框内容和场景选择完全在组件内部用 useState 管理；
- * 真正的发送 / 写草稿通过 props 回调交给父组件（对话面.tsx）。
- * 样式类名统一用 x-空态* 前缀，Phase 2 再进 CSS 文件。
+ * 空会话起步区：只保留场景与模板，任务统一在底部 Composer 中编辑和发送。
  */
 
 type 对话面空态Props = {
-  /** 输入框发送（Enter / Ctrl+Enter）时调用，对话面负责调发送函数 */
-  on发送: (文本: string) => void
   /** 模板卡点击时调，对话面写入草稿并 focus 输入框 */
   on写草稿: (文本: string) => void
   /** 可用模板列表（从桥接取的任务模板们），空则用内置 fallback */
@@ -65,9 +59,8 @@ const fallback模板: 任务模板[] = [
 ]
 
 export function 对话面空态(props: 对话面空态Props) {
-  const { on发送, on写草稿, 模板们 } = props
+  const { on写草稿, 模板们 } = props
 
-  const [草稿, 设草稿] = useState('')
   const [场景, 设场景] = useState<(typeof 场景们)[number]>('全部')
 
   /** 根据场景过滤模板（最多 4 条），bridge 数据为空则走 fallback */
@@ -78,23 +71,6 @@ export function 对话面空态(props: 对话面空态Props) {
       .filter((项) => `${项.标签.join(' ')} ${项.标题} ${项.说明}`.includes(场景))
       .slice(0, 模板上限)
   }, [模板们, 场景])
-
-  const 可发 = Boolean(草稿.trim())
-
-  /** 输入框键盘：Enter 发 / Shift+Enter 换行 / Ctrl+Enter 发 */
-  const on按键 = (事件: ReactKeyboardEvent<HTMLTextAreaElement>) => {
-    const 原生 = 事件.nativeEvent as globalThis.KeyboardEvent & { isComposing?: boolean; keyCode?: number }
-    if (原生.isComposing || 原生.keyCode === 229) return
-    const 是回车 = 事件.key === 'Enter'
-    const Ctrl = 事件.ctrlKey || 事件.metaKey
-    if (是回车 && Ctrl) {
-      事件.preventDefault()
-      if (可发) on发送(草稿.trim())
-    } else if (是回车 && !事件.shiftKey) {
-      事件.preventDefault()
-      if (可发) on发送(草稿.trim())
-    }
-  }
 
   return (
     <div
@@ -123,77 +99,6 @@ export function 对话面空态(props: 对话面空态Props) {
         </h1>
       </div>
 
-      {/* —— 输入框 —— */}
-      <div
-        className="x-空态输入壳"
-        style={{
-          width: '100%',
-          maxWidth: 720,
-          background: 'var(--x-输入底, #ffffff)',
-          border: '1px solid var(--x-边框, #e0e0e0)',
-          borderRadius: 14,
-          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
-          padding: '16px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px'
-        }}
-      >
-        <textarea
-          className="x-空态大输入-框"
-          value={草稿}
-          onChange={(事件) => 设草稿(事件.target.value)}
-          onKeyDown={on按键}
-          placeholder="描述你想做什么…"
-          style={{
-            width: '100%',
-            minHeight: 200,
-            maxHeight: 360,
-            resize: 'vertical',
-            border: 'none',
-            outline: 'none',
-            background: 'transparent',
-            fontSize: '15px',
-            lineHeight: 1.6,
-            fontFamily: 'inherit',
-            color: 'var(--x-文字, #333)',
-            padding: 0
-          }}
-        />
-        <div
-          className="x-空态输入底"
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            fontSize: '12px',
-            opacity: 0.55
-          }}
-        >
-          <span>Enter 发送 · Shift+Enter 换行</span>
-          <button
-            type="button"
-            className="x-空态发送"
-            disabled={!可发}
-            onClick={() => {
-              if (可发) on发送(草稿.trim())
-            }}
-            style={{
-              padding: '6px 16px',
-              borderRadius: 8,
-              border: 'none',
-              background:可发 ? 'var(--x-主色, #1a73e8)' : 'var(--x-灰, #ddd)',
-              color: 可发 ? '#fff' : '#999',
-              cursor: 可发 ? 'pointer' : 'not-allowed',
-              fontSize: '13px',
-              fontWeight: 500
-            }}
-          >
-            发送
-          </button>
-        </div>
-      </div>
-
       {/* —— 起步建议区 —— */}
       <div
         className="x-空态建议"
@@ -219,7 +124,7 @@ export function 对话面空态(props: 对话面空态Props) {
                 style={{
                   padding: '6px 14px',
                   borderRadius: 999,
-                  border: 选中 ? '1px solid var(--x-主色, #1a73e8)' : '1px solid var(--x-边框, #e0e0e0)',
+                  border: 选中 ? '1px solid var(--x-主色, #1a73e8)' : '1px solid var(--x-线, #e0e0e0)',
                   background: 选中 ? 'var(--x-主色, #1a73e8)' : 'transparent',
                   color: 选中 ? '#fff' : 'var(--x-文字, #555)',
                   cursor: 'pointer',
@@ -250,15 +155,15 @@ export function 对话面空态(props: 对话面空态Props) {
               onClick={() => on写草稿(项.提示词)}
               style={{
                 textAlign: 'left',
-                padding: '14px 16px',
-                borderRadius: 12,
-                border: '1px solid var(--x-边框, #e0e0e0)',
-                background: 'var(--x-输入底, #ffffff)',
+                padding: '16px',
+                borderRadius: 8,
+                border: '1px solid var(--x-线, #e0e0e0)',
+                background: 'var(--x-面2, #f8f9ff)',
                 cursor: 'pointer',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '6px',
-                transition: 'border-color 0.15s, box-shadow 0.15s'
+                transition: 'border-color 0.15s, box-shadow 0.15s, background 0.15s'
               }}
             >
               <span
@@ -297,7 +202,7 @@ export function 对话面空态(props: 对话面空态Props) {
                 fontSize: '13px'
               }}
             >
-              这个场景还没有模板，试试别的标签或者直接在上面输入你的需求。
+              这个场景还没有模板，试试别的标签或者直接在下方输入你的需求。
             </div>
           ) : null}
         </div>

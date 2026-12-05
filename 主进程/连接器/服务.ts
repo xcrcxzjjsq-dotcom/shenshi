@@ -51,7 +51,14 @@ function 读JSON<T>(文件: string, 默认: T): T {
   try {
     if (!fs.existsSync(文件)) return 默认
     return JSON.parse(fs.readFileSync(文件, 'utf-8')) as T
-  } catch {
+  } catch (错误) {
+    // 配置损坏时先备份原文件，避免下次保存用残缺内存覆盖磁盘导致其余记录永久丢失
+    try {
+      fs.copyFileSync(文件, `${文件}.损坏-${Date.now()}`)
+    } catch {
+      // 备份失败不阻断流程
+    }
+    console.warn(`读取配置失败，已备份损坏文件：${文件}`, 错误)
     return 默认
   }
 }
@@ -238,6 +245,31 @@ export function 搜索连接器条目(关键词: string, 限制 = 8): Array<连�
   return fetch(地址, { ...选项, signal: 控制器.signal }).finally(() => clearTimeout(计时))
 }
 
+/** 读取响应正文：先看 content-length 声明，超限直接失败；声明缺失时流式累计，超过 上限 即中止 */
+async function 读取有上限正文(响应: Response, 上限: number): Promise<string> {
+  const 声明长度 = Number(响应.headers.get('content-length'))
+  if (Number.isFinite(声明长度) && 声明长度 > 上限) {
+    throw new Error(`响应体声明 ${声明长度} 字节，超过 ${上限} 字节上限`)
+  }
+  const 流 = 响应.body
+  if (!流) return ''
+  const 读取器 = 流.getReader()
+  const 块们: Buffer[] = []
+  let 已收 = 0
+  try {
+    for (;;) {
+      const { done, value: 值 } = await 读取器.read()
+      if (done) break
+      已收 += 值.byteLength
+      if (已收 > 上限) throw new Error(`响应体超过 ${上限} 字节上限`)
+      块们.push(Buffer.from(值))
+    }
+  } finally {
+    读取器.releaseLock()
+  }
+  return Buffer.concat(块们).toString('utf-8')
+}
+
 function 认证头(项: 存储记录): Record<string, string> {
   if (!项.用户名) return {}
   const 密码 = 解密密码(项.密码密文 ?? '')
@@ -393,7 +425,7 @@ async function 拉取RSS(项: 存储记录, 限制: number): Promise<连接器�
     redirect: 'follow'
   })
   if (!响应.ok) throw new Error(`HTTP ${响应.status} ${响应.statusText}`)
-  const 正文 = (await 响应.text()).slice(0, 8_000_000)
+  const 正文 = await 读取有上限正文(响应, 8_000_000)
   const 块们 =
     正文.match(/<item\b[\s\S]*?<\/item>/gi)?.slice(0, 限制) ??
     正文.match(/<entry\b[\s\S]*?<\/entry>/gi)?.slice(0, 限制) ??
@@ -716,9 +748,24 @@ function 解析IMAP邮件(行们: string[], 项: 存储记录): 连接器条目[
     try {
       if (编码.includes('base64')) 正文 = Buffer.from(正文.replace(/\s+/g, ''), 'base64').toString('utf-8')
       else if (编码.includes('quoted-printable')) {
-        正文 = 正文
-          .replace(/=\r?\n/g, '')
-          .replace(/=([0-9A-Fa-f]{2})/g, (_全: string, 码: string) => String.fromCharCode(parseInt(码, 16)))
+        // QP 是字节级编码：先按字节收集（=XX 转字节、_ 转空格、软换行丢弃），
+        // 再整体按 UTF-8 解码；直接对码点 String.fromCharCode 会让多字节 UTF-8 乱码
+        const 清理软换行 = 正文.replace(/=\r?\n/g, '')
+        const 原始 = Buffer.from(清理软换行, 'utf-8')
+        const 字节们: Buffer[] = []
+        for (let i = 0; i < 原始.length; i++) {
+          const 字节 = 原始[i]
+          if (字节 === 0x3d /* '=' */ && i + 3 <= 原始.length) {
+            const 码 = 原始.toString('hex', i + 1, i + 3)
+            if (/^[0-9A-Fa-f]{2}$/.test(码)) {
+              字节们.push(Buffer.from([parseInt(码, 16)]))
+              i += 2
+              continue
+            }
+          }
+          字节们.push(Buffer.from([字节 === 0x5f /* '_' */ ? 0x20 : 字节]))
+        }
+        正文 = Buffer.concat(字节们).toString('utf-8')
       }
     } catch {
       // 解码失败时保留原文
@@ -1114,7 +1161,7 @@ async function 拉取HTTP(项: 存储记录, 限制: number): Promise<连接器�
   const 响应 = await 超时请求(项.地址, { headers: 头 })
   if (!响应.ok) throw new Error(`HTTP ${响应.status} ${响应.statusText}`)
   const 类型 = 响应.headers.get('content-type') ?? ''
-  const 正文 = (await 响应.text()).slice(0, 8_000_000)
+  const 正文 = await 读取有上限正文(响应, 8_000_000)
   if (!类型.includes('json') && !/^[\[{]/.test(正文.trim())) {
     if (/<item\b|<entry\b/i.test(正文)) {
       const 原地址 = 项.地址
@@ -1323,6 +1370,9 @@ export async function 同步连接器(id: string, 发布 = false): Promise<连�
       : await 拉取一次(项, 最大条目)
     const 条目库 = 读条目库()
     const 旧 = 条目库.条目[id] ?? []
+    // 新增按“新条目 id 与旧 id 集合求差”计算：缓存已满时长度差恒为 0，求差不受截断影响
+    const 旧id集 = new Set(旧.map((条) => 条.id))
+    const 新增条数 = 新条目.filter((条) => !旧id集.has(条.id)).length
     const 合并 = [...新条目, ...旧]
     const 去重: 连接器条目[] = []
     const 见过 = new Set<string>()
@@ -1332,19 +1382,24 @@ export async function 同步连接器(id: string, 发布 = false): Promise<连�
       去重.push(条)
     }
     const 保留 = 去重.slice(0, 最大条目)
-    条目库.条目[id] = 保留
-    写JSON(条目文件(), 条目库)
+    // 拉取期间用户可能保存过其他连接器；写回前重读磁盘，以磁盘为基底只覆盖本次同步的条目
+    const 当前条目库 = 读条目库()
+    当前条目库.条目[id] = 保留
+    写JSON(条目文件(), 当前条目库)
     项.最近同步 = Date.now()
     项.最近结果 = 项.类型 === 'SMTP'
       ? 'SMTP 连通正常；该类型不产生条目'
-      : `同步成功，新增 ${Math.max(0, 保留.length - 旧.length)} 条，缓存 ${保留.length} 条`
+      : `同步成功，新增 ${新增条数} 条，缓存 ${保留.length} 条`
     项.最近错误 = undefined
     项.更新时间 = Date.now()
-    写JSON(配置文件(), { 版本: 1, 列表: 库.列表 })
+    const 当前库 = 读库()
+    const 同步位置 = 当前库.列表.findIndex((值) => 值.id === id)
+    if (同步位置 >= 0) 当前库.列表[同步位置] = 项
+    写JSON(配置文件(), { 版本: 1, 列表: 当前库.列表 })
     const 结果: 连接器同步结果 = {
       ok: true,
       message: 项.最近结果,
-      新增: Math.max(0, 保留.length - 旧.length),
+      新增: 新增条数,
       总数: 保留.length,
       条目: 保留.slice(0, 20)
     }
@@ -1353,8 +1408,12 @@ export async function 同步连接器(id: string, 发布 = false): Promise<连�
   } catch (错误) {
     项.最近错误 = 错误 instanceof Error ? 错误.message : String(错误)
     项.最近结果 = `同步失败（${Math.round((Date.now() - 开始) / 1000)} 秒）`
-    项.更新时间 = Date.now()
-    写JSON(配置文件(), { 版本: 1, 列表: 库.列表 })
+    // 失败不推进 更新时间：重试判定按 更新时间 间隔，失败也推进会让重试形同虚设
+    // 失败路径同样以磁盘为基底合并，避免覆盖同步期间用户保存的其他连接器
+    const 当前库 = 读库()
+    const 同步位置 = 当前库.列表.findIndex((值) => 值.id === id)
+    if (同步位置 >= 0) 当前库.列表[同步位置] = 项
+    写JSON(配置文件(), { 版本: 1, 列表: 当前库.列表 })
     const 结果: 连接器同步结果 = {
       ok: false,
       message: `同步失败：${项.最近错误}`,

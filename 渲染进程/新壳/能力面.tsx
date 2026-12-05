@@ -531,6 +531,8 @@ export function 能力面(属性: {
   const [市场总数, 设市场总数] = useState(0)
   const [下一页, 设下一页] = useState<number | null>(null)
   const [详情, 设详情] = useState<市场卡 | null>(null)
+  const 详情下载数 = 详情?.热度?.下载量 ?? 详情?.下载量 ?? 0
+  const 详情星序数 = 详情?.热度?.星标 ?? 详情?.星标 ?? 0
   const [添加开, 设添加开] = useState(false)
   const [添加选择开, 设添加选择开] = useState(false)
   const [添加工序, 设添加工序] = useState<添加工序>('')
@@ -1414,11 +1416,13 @@ export function 能力面(属性: {
   return (
     <section className="x-资源页 x-能力页 x-内库页">
       <div className="x-资源工具条 x-内库工具条">
-        <nav className="x-资源签 x-内库签">
+        <nav className="x-资源签 x-内库签" role="tablist" aria-label="能力页签">
           {页签们.map((项) => (
             <button
               key={项}
               type="button"
+              role="tab"
+              aria-selected={页签 === 项}
               data-能力签={项}
               data-选={页签 === 项 ? '是' : '否'}
               onClick={() => 切换页签(项)}
@@ -1588,6 +1592,9 @@ export function 能力面(属性: {
               <div className="x-内库卡墙">
                 {显示条目.map((项) => {
                   const 已装 = 已安装此条(项)
+                  const 下载数 = 项.热度?.下载量 ?? 项.下载量
+                  const 星序数 = 项.热度?.星标 ?? 项.星标
+                  const 有热度数据 = 下载数 > 0 || 星序数 > 0
                   return (
                     <article
                       key={项.键}
@@ -1626,8 +1633,14 @@ export function 能力面(属性: {
                       {安装中 === 项.键 ? <安装进度条 进度={安装进度} /> : null}
                       <div className="x-内库卡脚">
                         <span className="x-内库来源">{项.市场名称}</span>
-                        {项.热度?.下载量 === undefined ? null : <span>↓ {项.热度.下载量}</span>}
-                        {项.热度?.星标 === undefined ? null : <span>★ {项.热度.星标}</span>}
+                        {有热度数据 ? (
+                          <>
+                            {下载数 > 0 ? <span>↓ {下载数}</span> : null}
+                            {星序数 > 0 ? <span>★ {星序数}</span> : null}
+                          </>
+                        ) : (
+                          <span className="x-内库来源">数据来源：市场</span>
+                        )}
                       </div>
                     </article>
                   )
@@ -2012,8 +2025,9 @@ export function 能力面(属性: {
                 </div>
               ) : null}
               <div className="x-内库详情统计">
-                {详情.热度?.下载量 === undefined ? null : <span>下载 {详情.热度.下载量}</span>}
-                {详情.热度?.星标 === undefined ? null : <span>收藏 {详情.热度.星标}</span>}
+                {详情下载数 > 0 ? <span>下载 {详情下载数}</span> : null}
+                {详情星序数 > 0 ? <span>收藏 {详情星序数}</span> : null}
+                {详情下载数 === 0 && 详情星序数 === 0 ? <span>数据来源：市场</span> : null}
                 {详情.来源地址 ? <a href={详情.来源地址} target="_blank" rel="noreferrer">查看来源</a> : null}
               </div>
               {安装中 === 详情.键 || 安装中 === `${详情.键}#团` ? <安装进度条 进度={安装进度} 详细 /> : null}

@@ -6,6 +6,18 @@ function 复制文本(值: string): Promise<boolean> {
   return 桥.交互.复制文本(值).then(() => true).catch(() => false)
 }
 
+/** 动态卡片的链接只允许明确协议，避免模型输出 javascript:/data: 被点击执行 */
+function 安全外链(值: string): string {
+  const 原文 = String(值 || '').trim()
+  if (!原文) return ''
+  try {
+    const 地址 = new URL(原文)
+    return ['http:', 'https:', 'mailto:'].includes(地址.protocol) ? 地址.href : ''
+  } catch {
+    return ''
+  }
+}
+
 function 主提问卡({ 块, on填入 }: { 块: 主提问块; on填入: (文本: string) => void }) {
   return (
     <section className="x-交互-主提问" aria-label="智能体主提问">
@@ -207,15 +219,24 @@ function 动态卡({ 卡, on发送 }: { 卡: 动态卡片; on发送: (文本: st
         <div className="x-动态动作组">
           {卡.动作.map((项, 序) =>
             项.类型 === '链接' ? (
-              <a
-                key={`${序}-${项.标签}`}
-                className="x-动态动作"
-                href={项.值}
-                target="_blank"
-                rel="noreferrer noopener"
-              >
-                {项.标签} ↗
-              </a>
+              (() => {
+                const 地址 = 安全外链(项.值)
+                return 地址 ? (
+                  <a
+                    key={`${序}-${项.标签}`}
+                    className="x-动态动作"
+                    href={地址}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                  >
+                    {项.标签} ↗
+                  </a>
+                ) : (
+                  <span key={`${序}-${项.标签}`} className="x-动态动作" data-禁用="是" title="只允许 http/https/mailto 链接">
+                    {项.标签} ↗
+                  </span>
+                )
+              })()
             ) : (
               <button
                 key={`${序}-${项.标签}`}

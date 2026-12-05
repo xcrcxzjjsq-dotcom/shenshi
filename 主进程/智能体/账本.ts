@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { 获取数据库 } from '../数据层/数据库'
+import { 审计权限决定 } from '../数据层/审计链'
 import type {
   智能体事件,
   智能体事件类型,
@@ -137,6 +138,14 @@ export function 记录智能体权限(input: {
       记录.reason,
       记录.at
     )
+  // 同一条决定同时进软件内核审计区：业务库可清、审计区不可删
+  审计权限决定({
+    会话: 记录.runId,
+    动作: 记录.action,
+    目标: 记录.target,
+    决定: 记录.decision,
+    原因: 记录.reason
+  })
   return 记录
 }
 

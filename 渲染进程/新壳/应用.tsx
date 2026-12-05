@@ -5,15 +5,14 @@
  * 对话主界面已拆到「对话面.tsx」，这里只保留壳层：导航、设置抽屉、全局搜索、
  * 任务队列、主题与窗口控制。
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { 桥 } from '../接口/桥接'
 import { 提示 } from '../组件/提示框'
 import { 错误文本 } from './反馈'
 import { 对话面 } from './对话面'
 import { 悬赏面 } from './悬赏页'
-import { 浏览面 } from './浏览页'
 import { 工作台面, type 任务页 } from './工作台'
-import { 能力面, 知识面, 自动化面 } from './资源页'
+import { 能力面, 知识面 } from './资源页'
 import type { 能力页签 } from './能力面'
 import type { 知识页签 } from './资源页'
 import { 编码面 } from './编码'
@@ -25,13 +24,14 @@ import { 播放提示音 } from './音频'
 import { 本地键 } from './壳工具'
 import { 忽略全局键 } from './按键范围'
 import { 请求新建会话, 取快速发送器, 设快速待发文本 } from './快速通道'
+import 神识标识 from '../../资源/神识标识.svg'
 
 type 面 = '对话' | '工作台' | '能力' | '炼神' | '知识' | '编码'
 
 const 导航全部 = ['对话', '工作台', '能力', '炼神', '知识', '编码', '浏览器']
 const 导航可隐藏 = ['知识', '编码', '浏览器']
 const 导航显示名: Record<string, string> = {
-  对话: '会话',
+  对话: '神识',
   工作台: '阵法',
   能力: '内阁',
   炼神: '任务',
@@ -80,10 +80,8 @@ export function 新壳应用() {
     const 值 = 读本地(本地键.面)
     return 值 === '工作台' || 值 === '能力' || 值 === '炼神' || 值 === '知识' || 值 === '编码' ? 值 : '对话'
   })
-  const [版本, 设版本] = useState('1.6.1')
   const [模型刷新键, 设模型刷新键] = useState(0)
   const [初会话, 设初会话] = useState(() => 读本地(本地键.会话))
-  const [浏览开, 设浏览开] = useState(() => 读本地(本地键.浏览开) === '1')
   const [设置开, 设设置开] = useState(false)
   const [设置页, 设设置页] = useState('通用')
   const [设置模型id, 设设置模型id] = useState('')
@@ -127,7 +125,30 @@ export function 新壳应用() {
     }
   })
   const [导航收起, 设导航收起] = useState(() => 读本地(本地键.导航收起) === '1')
-  const [会话抽屉开, 设会话抽屉开] = useState(false)
+  /** 导航宽度：右侧拉手可调，160–460，记住上次 */
+  const [导航宽, 设导航宽] = useState(() => {
+    const 值 = Number(读本地(本地键.导航宽))
+    return Number.isFinite(值) && 值 >= 160 ? Math.min(460, Math.round(值)) : 216
+  })
+  const 导航宽引用 = useRef(导航宽)
+  /** 外侧工作区宽度：左（神识列表）240–560、右（结果）320–720，拖手可调并记住 */
+  const [外侧自定宽, 设外侧自定宽] = useState(() => {
+    const 左值 = Number(读本地(本地键.外侧左宽))
+    const 右值 = Number(读本地(本地键.外侧右宽))
+    return {
+      左: Number.isFinite(左值) && 左值 >= 240 ? Math.min(560, Math.round(左值)) : 292,
+      右: Number.isFinite(右值) && 右值 >= 320 ? Math.min(720, Math.round(右值)) : 420
+    }
+  })
+  const 外侧自定宽引用 = useRef(外侧自定宽)
+  const 外侧实际宽引用 = useRef({ 左: 0, 右: 0 })
+  const [神识展开, 设神识展开] = useState(false)
+  const [神识列表宿主, 设神识列表宿主] = useState<HTMLDivElement | null>(null)
+  const [结果区宿主, 设结果区宿主] = useState<HTMLDivElement | null>(null)
+  const [结果展开, 设结果展开] = useState(false)
+  const [外侧宽, 设外侧宽] = useState({ 左: 0, 右: 0 })
+  const [顶栏对话宿主, 设顶栏对话宿主] = useState<HTMLDivElement | null>(null)
+  const [程序焦点, 设程序焦点] = useState(() => document.hasFocus())
 
   useEffect(() => {
     写本地(本地键.面, 面)
@@ -142,14 +163,46 @@ export function 新壳应用() {
     写本地(本地键.导航顺序, JSON.stringify(导航顺序))
   }, [导航顺序])
   useEffect(() => {
-    写本地(本地键.浏览开, 浏览开 ? '1' : '0')
-  }, [浏览开])
+    导航宽引用.current = 导航宽
+    document.documentElement.style.setProperty('--x-导航宽', `${导航宽}px`)
+  }, [导航宽])
+  useEffect(() => {
+    外侧自定宽引用.current = 外侧自定宽
+  }, [外侧自定宽])
+  useEffect(() => {
+    const 对话可见 = 面 === '对话'
+    // 左侧会话列表改成窗口内抽屉：只给主进程传 0，不再让窗口向左扩
+    const 抽屉 = 对话可见 && 神识展开 ? 外侧自定宽引用.current.左 : 0
+    const 右 = 对话可见 && 结果展开 ? 外侧自定宽引用.current.右 : 0
+    document.documentElement.style.setProperty('--x-抽屉宽', `${抽屉}px`)
+    document.documentElement.style.setProperty('--x-外侧左', '0px')
+    if (!右) document.documentElement.style.setProperty('--x-外侧右', '0px')
+    设外侧宽((旧) => ({ 左: 抽屉, 右: 右 ? 旧.右 : 0 }))
+    let 取消 = false
+    void 桥.系统.设置外侧面板(0, 右).then((实际) => {
+      if (取消) return
+      设外侧宽({ 左: 抽屉, 右: 实际.右 })
+      外侧实际宽引用.current = { 左: 抽屉, 右: 实际.右 }
+      document.documentElement.style.setProperty('--x-外侧左', '0px')
+      document.documentElement.style.setProperty('--x-外侧右', `${实际.右}px`)
+    }).catch(() => {
+      if (!取消) 设外侧宽({ 左: 抽屉, 右: 0 })
+    })
+    return () => { 取消 = true }
+  }, [面, 神识展开, 结果展开])
   useEffect(() => {
     if (初会话) 写本地(本地键.会话, 初会话)
   }, [初会话])
 
   useEffect(() => {
-    void 桥.系统.版本().then((值) => 设版本(String(值 || '1.6.1'))).catch(() => {})
+    const 聚焦 = () => 设程序焦点(true)
+    const 失焦 = () => 设程序焦点(false)
+    window.addEventListener('focus', 聚焦)
+    window.addEventListener('blur', 失焦)
+    return () => {
+      window.removeEventListener('focus', 聚焦)
+      window.removeEventListener('blur', 失焦)
+    }
   }, [])
   useEffect(() => 桥.事件.通知声音((声音) => 播放提示音(声音)), [])
 
@@ -212,7 +265,6 @@ export function 新壳应用() {
 
   useEffect(() => {
     const 停开 = 桥.设置窗口.在打开((选项) => {
-      if (浏览开) 设浏览开(false)
       const 页 = String(选项?.页 || (选项?.模型id ? '模型' : ''))
       if (页 === '专家团' || 页 === '连接器' || 页 === '能力中心' || 页 === '技能' || 页 === '专家个性' || 页 === '专家' || 页 === '插件') {
         设设置开(false)
@@ -227,12 +279,15 @@ export function 新壳应用() {
       设设置键((旧) => 旧 + 1)
       设设置开(true)
     })
-    const 停关 = 桥.设置窗口.在关闭(() => 设设置开(false))
+    const 停关 = 桥.设置窗口.在关闭(() => {
+      设设置开(false)
+      设模型刷新键((旧) => 旧 + 1)
+    })
     return () => {
       停开()
       停关()
     }
-  }, [浏览开])
+  }, [])
 
   useEffect(() => {
     const 停 = 桥.事件.快速提问((文本) => {
@@ -244,7 +299,6 @@ export function 新壳应用() {
         return
       }
       设快速待发文本(内容)
-      设浏览开(false)
       设面('对话')
     })
     return () => {
@@ -263,9 +317,14 @@ export function 新壳应用() {
     }
   }, [])
 
+  // 队列对象每次进度更新都会变；只按“会话 id 集合”变化重新拉标题，避免高频重复请求
+  const 队列会话键 = [...new Set([...队列.运行中, ...队列.排队.map((项) => 项.conversationId)].filter(Boolean))]
+    .sort()
+    .join('|')
+
   useEffect(() => {
-    const 队列id = [...队列.运行中, ...队列.排队.map((项) => 项.conversationId)]
-    if (队列id.length === 0) return
+    if (!队列会话键) return
+    const 队列id = 队列会话键.split('|')
     let 卸载 = false
     void 桥.会话.列表()
       .then((列表) => {
@@ -278,7 +337,7 @@ export function 新壳应用() {
     return () => {
       卸载 = true
     }
-  }, [队列])
+  }, [队列会话键])
 
   useEffect(() => {
     if (!导航设置开) return
@@ -332,13 +391,11 @@ export function 新壳应用() {
   }, [])
 
   const 切面 = (目标: 面) => {
-    if (浏览开) 设浏览开(false)
     document.documentElement.style.setProperty('--x-滚动', '0')
     设面(目标)
   }
 
   const 打开设置 = (模型id?: string) => {
-    if (浏览开) 设浏览开(false)
     设设置页(模型id ? '模型' : '')
     设设置模型id(模型id || '')
     设设置键((旧) => 旧 + 1)
@@ -346,7 +403,6 @@ export function 新壳应用() {
   }
 
   const 打开设置页 = (页: string) => {
-    if (浏览开) 设浏览开(false)
     设设置页(页)
     设设置模型id('')
     设设置键((旧) => 旧 + 1)
@@ -391,24 +447,20 @@ export function 新壳应用() {
       打开设置页('快捷键')
       return
     }
-    try {
-      const 状态 = await 桥.推理.后端状态()
-      if (状态.运行中) {
-        await 桥.推理.关掉后端()
-        提示('已关掉推理后端', '成')
-      } else {
-        await 桥.推理.拉起后端()
-        提示('已拉起推理后端', '成')
-      }
-    } catch (原因) {
-      提示(`切换推理后端失败：${错误文本(原因)}`, '错')
-    }
+  }
+
+  /** 浏览器不再铺满主区域，而是在右侧工作区里打开 */
+  const 打开浏览器工作区 = () => {
+    if (面 !== '对话') 切面('对话')
+    window.setTimeout(() => {
+      window.dispatchEvent(new Event('神识:打开浏览器工作区'))
+    }, 面 === '对话' ? 20 : 260)
   }
 
   const 打开全局目标 = (目标: 全局搜索目标) => {
     if (目标.类 === '页面') {
       if (目标.页 === '浏览器') {
-        设浏览开(true)
+        打开浏览器工作区()
         return
       }
       切面(目标.页)
@@ -421,6 +473,12 @@ export function 新壳应用() {
       return
     }
     if (目标.类 === '工作台') {
+      // 自动化已从阵法移到左侧神识面板，搜索命中时打开浮层卡片
+      if (目标.页 === '定时') {
+        切面('对话')
+        window.setTimeout(() => window.dispatchEvent(new Event('神识:打开自动化')), 260)
+        return
+      }
       设任务定位({ 页: 目标.页, 词: 目标.词, 键: Date.now() })
       切面('工作台')
       return
@@ -468,43 +526,137 @@ export function 新壳应用() {
     切面('工作台')
   }
 
+  /** 导航右侧拉手：拖动改宽度，松手记住 */
+  const 拉导航宽 = (事件: ReactPointerEvent<HTMLDivElement>) => {
+    if (事件.button !== 0 || 导航收起) return
+    事件.preventDefault()
+    const 起X = 事件.clientX
+    const 起宽 = 导航宽引用.current
+    document.documentElement.dataset.拉宽 = '是'
+    const 动 = (动事件: PointerEvent) => {
+      设导航宽(Math.min(460, Math.max(160, 起宽 + 动事件.clientX - 起X)))
+    }
+    const 松 = () => {
+      写本地(本地键.导航宽, String(Math.round(导航宽引用.current)))
+      delete document.documentElement.dataset.拉宽
+      window.removeEventListener('pointermove', 动)
+      window.removeEventListener('pointerup', 松)
+      document.body.style.cursor = ''
+    }
+    document.body.style.cursor = 'col-resize'
+    window.addEventListener('pointermove', 动)
+    window.addEventListener('pointerup', 松, { once: true })
+  }
+
+  /** 结果工作区左沿拉手：窗口右沿固定，向左拉宽面板 */
+  const 拉结果宽 = (事件: ReactPointerEvent<HTMLDivElement>) => {
+    if (事件.button !== 0) return
+    事件.preventDefault()
+    const 起X = 事件.clientX
+    const 起宽 = 外侧宽.右 || 外侧自定宽引用.current.右
+    let 目标 = 起宽
+    let 帧 = 0
+    document.documentElement.dataset.拉宽 = '是'
+    const 应用 = () => {
+      帧 = 0
+      void 桥.系统
+        .调整右外侧宽(Math.round(目标))
+        .then((实际) => {
+          设外侧宽(实际)
+          外侧实际宽引用.current = 实际
+          document.documentElement.style.setProperty('--x-外侧右', `${实际.右}px`)
+        })
+        .catch(() => {})
+    }
+    const 动 = (动事件: PointerEvent) => {
+      目标 = Math.min(720, Math.max(320, 起宽 + 起X - 动事件.clientX))
+      if (!帧) 帧 = window.requestAnimationFrame(应用)
+    }
+    const 松 = () => {
+      if (帧) window.cancelAnimationFrame(帧)
+      const 实际 = 外侧实际宽引用.current.右 || 目标
+      设外侧自定宽((旧) => ({ ...旧, 右: 实际 }))
+      外侧自定宽引用.current = { ...外侧自定宽引用.current, 右: 实际 }
+      写本地(本地键.外侧右宽, String(Math.round(实际)))
+      delete document.documentElement.dataset.拉宽
+      window.removeEventListener('pointermove', 动)
+      window.removeEventListener('pointerup', 松)
+      document.body.style.cursor = ''
+    }
+    document.body.style.cursor = 'col-resize'
+    window.addEventListener('pointermove', 动)
+    window.addEventListener('pointerup', 松, { once: true })
+  }
+
+  /** 神识列表右沿拉手：向右拉宽面板，聊天与窗口向左让位 */
+  const 拉神识宽 = (事件: ReactPointerEvent<HTMLDivElement>) => {
+    if (事件.button !== 0) return
+    事件.preventDefault()
+    const 起X = 事件.clientX
+    const 起宽 = 外侧自定宽引用.current.左
+    let 目标 = 起宽
+    let 帧 = 0
+    // 抽屉在窗口内，只改本地宽度，对话区至少留 320
+    const 上限 = () => Math.min(560, Math.max(240, window.innerWidth - (导航收起 ? 0 : 导航宽引用.current) - 320))
+    document.documentElement.dataset.拉宽 = '是'
+    const 应用 = () => {
+      帧 = 0
+      document.documentElement.style.setProperty('--x-抽屉宽', `${Math.round(目标)}px`)
+    }
+    const 动 = (动事件: PointerEvent) => {
+      目标 = Math.min(上限(), Math.max(240, 起宽 + 动事件.clientX - 起X))
+      if (!帧) 帧 = window.requestAnimationFrame(应用)
+    }
+    const 松 = () => {
+      if (帧) window.cancelAnimationFrame(帧)
+      设外侧自定宽((旧) => ({ ...旧, 左: Math.round(目标) }))
+      外侧自定宽引用.current = { ...外侧自定宽引用.current, 左: Math.round(目标) }
+      document.documentElement.style.setProperty('--x-抽屉宽', `${Math.round(目标)}px`)
+      写本地(本地键.外侧左宽, String(Math.round(目标)))
+      delete document.documentElement.dataset.拉宽
+      window.removeEventListener('pointermove', 动)
+      window.removeEventListener('pointerup', 松)
+      document.body.style.cursor = ''
+    }
+    document.body.style.cursor = 'col-resize'
+    window.addEventListener('pointermove', 动)
+    window.addEventListener('pointerup', 松, { once: true })
+  }
+
+  const 神识外侧开 = 神识展开 && 面 === '对话'
+  const 结果外侧开 = 结果展开 && 面 === '对话'
+
   return (
-    <div className="x-壳" data-导航收={导航收起 ? '是' : '否'}>
+    <>
+      {神识外侧开 ? (
+        <>
+          <div
+            className="x-抽屉遮罩"
+            aria-hidden="true"
+            onPointerDown={() => 设神识展开(false)}
+          />
+          <aside className="x-外侧面板 x-神识外侧 x-神识抽屉" aria-label="神识列表">
+            <div
+              className="x-神识外侧拉手"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="拖动调整神识列表宽度"
+              onPointerDown={拉神识宽}
+            />
+            <div className="x-神识导航挂载" ref={设神识列表宿主} />
+          </aside>
+        </>
+      ) : null}
+      <div
+        className="x-壳"
+        data-面={面}
+        data-导航收={导航收起 ? '是' : '否'}
+        data-程序焦点={程序焦点 ? '是' : '否'}
+        data-外左="否"
+        data-外右={结果外侧开 && 外侧宽.右 > 0 ? '是' : '否'}
+      >
       <div className="x-顶栏">
-        <div className="x-顶左">
-          <span className="x-顶Logo" title="神识">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 6v6l4 2"/></svg>
-            神识
-          </span>
-          <button
-            type="button"
-            className="x-顶按钮"
-            aria-label="会话历史"
-            title="会话历史（⌘/Ctrl+Shift+H）"
-            data-活跃={会话抽屉开 ? '是' : '否'}
-            onClick={() => 设会话抽屉开((旧) => !旧)}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>
-            <span>历史</span>
-          </button>
-          <button
-            type="button"
-            className="x-顶按钮 x-顶搜索"
-            aria-label="全局搜索"
-            title="全局搜索（⌘/Ctrl+K）"
-            onClick={() => {
-              设导航收起(false)
-              setTimeout(() => {
-                const 搜索 = document.querySelector('.x-全局搜索 input, .x-轨头行 input') as HTMLInputElement | null
-                搜索?.focus()
-                搜索?.select()
-              }, 50)
-            }}
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <span>搜索</span>
-          </button>
-        </div>
+        <div className="x-顶对话" ref={设顶栏对话宿主} />
         <div className="x-窗口钮组">
           <button
             type="button"
@@ -522,13 +674,13 @@ export function 新壳应用() {
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
           </button>
-          <button type="button" className="x-窗口钮" aria-label="最小化" onClick={() => void 桥.系统.窗口控制.最小化()}>
+          <button type="button" className="x-窗口钮" aria-label="最小化" onClick={() => void 桥.系统.窗口控制.最小化().catch(() => {})}>
             ─
           </button>
-          <button type="button" className="x-窗口钮" aria-label="最大化" onClick={() => void 桥.系统.窗口控制.切换最大化()}>
+          <button type="button" className="x-窗口钮" aria-label="最大化" onClick={() => void 桥.系统.窗口控制.切换最大化().catch(() => {})}>
             ▢
           </button>
-          <button type="button" className="x-窗口钮" aria-label="关闭" onClick={() => void 桥.系统.窗口控制.关闭()}>
+          <button type="button" className="x-窗口钮" aria-label="关闭" onClick={() => void 桥.系统.窗口控制.关闭().catch(() => {})}>
             ✕
           </button>
         </div>
@@ -543,6 +695,15 @@ export function 新壳应用() {
           设导航设置开(true)
         }}
       >
+        {!导航收起 ? (
+          <div
+            className="x-轨拉手"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="拖动调整导航宽度"
+            onPointerDown={拉导航宽}
+          />
+        ) : null}
         <div className="x-轨头行">
           <全局搜索 on打开={打开全局目标} 紧凑={导航收起} on展开={() => 设导航收起(false)} />
           <button
@@ -554,7 +715,8 @@ export function 新壳应用() {
             onClick={() => 设导航收起((旧) => !旧)}
           >
             <svg className="x-导航收钮图" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M15 6l-6 6 6 6" />
+              <rect x="4" y="5" width="16" height="14" rx="2" />
+              <path d="M14 9l-4 3 4 3" />
             </svg>
           </button>
         </div>
@@ -562,26 +724,37 @@ export function 新壳应用() {
           {导航顺序
             .filter((项) => !隐藏导航.includes(项))
             .map((项) => (
-              <button
-                key={项}
-                type="button"
-                className="x-导航按钮"
-                data-面={项}
-                title={导航显示名[项] || 项}
-                data-选={项 === '浏览器' ? (浏览开 ? '是' : '否') : !浏览开 && 面 === 项 ? '是' : '否'}
-                onClick={() => {
-                  if (项 === '浏览器') {
-                    设浏览开(true)
-                    return
-                  }
-                  if (项 === '对话') 设初会话('')
-                  if (项 === '工作台') 设任务定位({ 页: '运行记录', 键: Date.now() })
-                  切面(项 as 面)
-                }}
-              >
-                <导航图形 名={项} />
-                <span className="x-导航名">{导航显示名[项] || 项}</span>
-              </button>
+              <div key={项} className="x-导航项" data-面={项}>
+                <button
+                  type="button"
+                  className="x-导航按钮"
+                  data-面={项}
+                  title={导航显示名[项] || 项}
+                  data-选={项 !== '浏览器' && 面 === 项 ? '是' : '否'}
+                  aria-expanded={项 === '对话' ? 神识展开 : undefined}
+                  onClick={() => {
+                    // L10：设置浮层打开时点击侧边栏导航，先关闭浮层再切面
+                    if (设置开) {
+                      设设置开(false)
+                      设模型刷新键((旧) => 旧 + 1)
+                    }
+                    if (项 === '浏览器') {
+                      打开浏览器工作区()
+                      return
+                    }
+                    if (项 === '对话') {
+                      if (面 === '对话' && !导航收起) 设神识展开((旧) => !旧)
+                      else 设神识展开(true)
+                      if (导航收起) 设导航收起(false)
+                    }
+                    if (项 === '工作台') 设任务定位({ 页: '运行记录', 键: Date.now() })
+                    切面(项 as 面)
+                  }}
+                >
+                  <导航图形 名={项} />
+                  <span className="x-导航名">{导航显示名[项] || 项}</span>
+                </button>
+              </div>
             ))}
         </nav>
         <div className="x-轨脚">
@@ -595,11 +768,10 @@ export function 新壳应用() {
               </span>
             </button>
           ) : null}
-          <button type="button" className="x-导航按钮" onClick={() => 打开设置()}>
-            <导航图形 名="设置" />
+          <button type="button" className="x-导航按钮 x-设置入口" onClick={() => 打开设置()} title="设置">
+            <img className="x-设置标识" src={神识标识} alt="" />
             <span className="x-导航名">设置</span>
           </button>
-          <span className="x-小字">v{版本} · 本地单机</span>
         </div>
       </aside>
 
@@ -673,7 +845,7 @@ export function 新壳应用() {
                       onChange={(事件) => {
                         const 勾选 = 事件.target.checked
                         设隐藏导航((旧) => (勾选 ? 旧.filter((值) => 值 !== 项) : Array.from(new Set([...旧, 项]))))
-                        if (!勾选 && 项 === '浏览器' && 浏览开) 设浏览开(false)
+
                         if (!勾选 && 面 === 项) 切面('对话')
                       }}
                     />
@@ -783,7 +955,7 @@ export function 新壳应用() {
                       onClick={() => {
                         void 桥.队列.取消(项.conversationId).then((结果) => {
                           if (!结果.ok) void 桥.队列.状态().then(刷新队列).catch(() => {})
-                        })
+                        }).catch(() => {})
                       }}
                     >
                       取消
@@ -796,9 +968,7 @@ export function 新壳应用() {
         </div>
       ) : null}
 
-      {浏览开 ? (
-        <浏览面 on关闭={() => 设浏览开(false)} />
-      ) : 面 === '对话' ? (
+      {面 === '对话' ? (
         <对话面
           on去设置模型={(id) => 打开设置(id)}
           on去设置页={打开设置页}
@@ -809,15 +979,17 @@ export function 新壳应用() {
           on当前会话={(id) => {
             if (id && id !== 初会话) 设初会话(id)
           }}
-          会话抽屉开={会话抽屉开}
-          on关会话抽屉={() => 设会话抽屉开(false)}
+          神识展开={神识展开}
+          神识列表宿主={神识列表宿主}
+          结果区宿主={结果区宿主}
+          on结果展开={设结果展开}
+          顶栏对话宿主={顶栏对话宿主}
         />
       ) : 面 === '工作台' ? (
         <工作台面
           定位={任务定位}
           on定位消费={() => 设任务定位(undefined)}
           on打开会话={打开会话}
-          定时页={<自动化面 嵌入 on打开会话={打开会话} />}
         />
       ) : 面 === '炼神' ? (
         <悬赏面 on打开会话={打开会话} />
@@ -829,14 +1001,39 @@ export function 新壳应用() {
         <编码面 定位文件={编码定位} />
       )}
 
-      {设置开 ? <设置窗口 key={设置键} 初始页={设置页} 初始模型id={设置模型id} on关闭={() => 设设置开(false)} /> : null}
+      {设置开 ? (
+        <设置窗口
+          key={设置键}
+          初始页={设置页}
+          初始模型id={设置模型id}
+          on关闭={() => {
+            设设置开(false)
+            设模型刷新键((旧) => 旧 + 1)
+          }}
+        />
+      ) : null}
 
       <任务通知提示
         on查看={(id) => {
           显示工作台('运行记录', id)
         }}
       />
-    </div>
+      </div>
+      {结果外侧开 && 外侧宽.右 > 0 ? (
+        <aside className="x-外侧面板 x-结果外侧" aria-label="结果工作区">
+          <div
+            className="x-结果外侧拉手"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="拖动调整结果工作区宽度"
+            onPointerDown={拉结果宽}
+          />
+          <div className="x-结果外侧挂载" ref={设结果区宿主} />
+        </aside>
+      ) : null}
+      {/* 焦点外框盖在整窗最上层，左右外侧面板展开时一起包住 */}
+      <div className="x-窗口外框" data-焦点={程序焦点 ? '是' : '否'} aria-hidden="true" />
+    </>
   )
 }
 

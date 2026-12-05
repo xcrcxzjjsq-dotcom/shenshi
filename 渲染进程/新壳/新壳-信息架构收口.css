@@ -1,0 +1,1360 @@
+/* ================= 1.8.4 P1 信息架构收口 ================= */
+
+.x-资源页.x-嵌入 {
+  flex: 0 0 auto;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.x-知识页 > .x-资源页.x-嵌入 {
+  flex: 0 0 auto;
+  gap: 0;
+}
+
+.x-知识页 .x-资源页.x-嵌入 .x-资源工具条 {
+  padding-top: 0;
+}
+
+.x-知识页 > .x-成长.x-嵌入 {
+  flex: 0 0 auto;
+  background: transparent;
+}
+
+.x-知识页 > .x-成长.x-嵌入 .x-成长体 {
+  overflow: visible;
+  padding-bottom: 0;
+}
+
+.x-知识页 .x-成长页 {
+  width: 100%;
+}
+
+.x-工作台 > .x-资源页.x-嵌入 {
+  flex: 0 0 auto;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.x-工作台 > .x-悬赏.x-嵌入 {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+
+/* 设置页一级入口合并后的子页签 */
+.x-设置合并页 {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.x-设置子签 {
+  position: sticky;
+  top: -28px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  width: min(900px, 100%);
+  margin: -8px auto 12px;
+  padding: 10px 0 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--x-线) 72%, transparent);
+  background: color-mix(in srgb, var(--x-底) 58%, transparent);
+  backdrop-filter: blur(14px) saturate(1.08);
+}
+
+.x-设置子签 button {
+  min-height: 30px;
+  padding: 0 13px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  background: var(--x-面);
+  color: var(--x-次);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.x-设置子签 button:hover {
+  border-color: var(--x-主线);
+  color: var(--x-字);
+}
+
+.x-设置子签 button[data-选='是'] {
+  border-color: var(--x-主线);
+  background: var(--x-主浅);
+  color: var(--x-主);
+  font-weight: 600;
+}
+
+/* ===== 1.8.6 能力与知识页内管理 ===== */
+.x-能力连接器 {
+  margin-top: 2px;
+}
+.x-能力连接器 .x-设置卡 {
+  margin: 0 0 10px;
+}
+.x-能力市场 {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--x-面2) 88%, transparent);
+}
+.x-能力市场头 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 9px;
+}
+.x-能力市场头 > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.x-能力市场头 strong {
+  color: var(--x-字);
+  font-size: 13px;
+}
+.x-能力市场头 span {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.x-能力市场搜 {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+.x-能力市场搜 input {
+  width: 230px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  outline: none;
+  background: var(--x-面);
+  color: var(--x-字);
+  font-size: 12px;
+}
+.x-能力市场空 {
+  padding: 10px 2px 2px;
+  color: var(--x-次);
+  font-size: 12px;
+}
+.x-能力市场列 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.x-能力市场项 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面);
+}
+.x-能力市场项 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.x-能力市场项 strong {
+  color: var(--x-字);
+  font-size: 12px;
+}
+.x-能力市场项 span {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.x-能力市场搜 select {
+  min-width: 128px;
+  padding: 7px 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面);
+  color: var(--x-字);
+  font-size: 12px;
+}
+.x-插件市场 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+.x-插件卡列 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 9px;
+}
+.x-插件卡 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  background: var(--x-面);
+}
+.x-插件卡[data-可添加='否'] {
+  opacity: .72;
+}
+.x-插件卡头 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.x-插件卡头 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.x-插件卡头 strong {
+  overflow: hidden;
+  color: var(--x-字);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.x-插件卡头 span {
+  color: var(--x-次);
+  font-size: 11px;
+}
+.x-插件卡 p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.x-插件元 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  color: var(--x-次);
+  font-size: 11px;
+}
+.x-插件元 a {
+  color: var(--x-主);
+  text-decoration: none;
+}
+.x-插件卡脚 {
+  display: flex;
+  gap: 7px;
+  margin-top: auto;
+  padding-top: 7px;
+  border-top: 1px dashed var(--x-线);
+}
+.x-插件卡脚 button {
+  flex: 1;
+}
+.x-插件管理 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(250px, .8fr);
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--x-线);
+}
+.x-插件管理列 {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.x-插件管理行 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面);
+}
+.x-插件管理行 > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.x-插件管理行 strong {
+  color: var(--x-字);
+  font-size: 12px;
+}
+.x-插件管理行 span {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.x-插件管理行 > div:last-child {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 5px;
+}
+.x-插件管理表单 {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面2);
+}
+.x-插件管理表单头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.x-插件管理表单 label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--x-次);
+  font-size: 11px;
+}
+.x-插件管理表单 input,
+.x-插件管理表单 select {
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  outline: none;
+  background: var(--x-面);
+  color: var(--x-字);
+  font-size: 12px;
+}
+.x-插件管理动作 {
+  display: flex;
+  gap: 7px;
+  margin-top: 2px;
+}
+.x-资源进度 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面2);
+}
+.x-资源进度 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.x-资源进度 strong {
+  color: var(--x-字);
+  font-size: 12px;
+}
+.x-资源进度 span {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .x-插件管理 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .x-能力市场搜 {
+    flex-wrap: wrap;
+  }
+  .x-能力市场搜 input {
+    width: 100%;
+  }}
+.x-资源卡操作 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+.x-资源卡操作 button {
+  padding: 3px 7px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 11px;
+  cursor: pointer;
+}
+.x-资源卡操作 button:hover {
+  border-color: var(--x-主线);
+  color: var(--x-主);
+}
+.x-能力编辑遮罩 {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--x-墨-09) 28%, transparent);
+}
+.x-能力编辑 {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: min(560px, 94vw);
+  max-height: min(86vh, 760px);
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--x-线);
+  border-radius: 14px;
+  background: var(--x-面);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--x-墨-09) 22%, transparent);
+}
+.x-能力编辑宽 {
+  width: min(760px, 94vw);
+}
+.x-能力编辑头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.x-能力编辑头 strong {
+  color: var(--x-字);
+  font-size: 13px;
+}
+.x-能力编辑栅 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.x-能力编辑 label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--x-次);
+  font-size: 11px;
+}
+.x-能力编辑 input,
+.x-能力编辑 select,
+.x-能力编辑 textarea {
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  outline: none;
+  background: var(--x-面2);
+  color: var(--x-字);
+  font: inherit;
+  font-size: 12px;
+}
+.x-能力编辑 textarea {
+  resize: vertical;
+  line-height: 1.55;
+}
+.x-能力编辑 .x-能力编辑勾 {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.x-能力编辑 .x-能力编辑勾 input {
+  width: auto;
+}
+.x-能力编辑脚 {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--x-线);
+}
+.x-知识索引条 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面2);
+}
+.x-知识索引条 .x-设置行说明 {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.x-知识召回测试 {
+  flex-direction: column;
+  align-items: stretch;
+  margin-top: 12px;
+}
+.x-资料知识钮 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 5px;
+  border-top: 1px dashed var(--x-线);
+}
+.x-资料知识钮 select {
+  flex: 1;
+  min-width: 0;
+  max-width: 130px;
+  padding: 3px 6px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: var(--x-面);
+  color: var(--x-字);
+  font-size: 11px;
+}
+.x-资料知识钮 button {
+  padding: 3px 7px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 11px;
+  cursor: pointer;
+}
+.x-资料知识钮 button:hover {
+  border-color: color-mix(in srgb, var(--x-红-29) 55%, var(--x-线));
+  color: var(--x-红-29);
+}
+@media (max-width: 760px) {
+  .x-能力市场头 {
+    flex-direction: column;
+  }
+  .x-能力市场搜,
+  .x-能力市场搜 input {
+    width: 100%;
+  }}
+
+/* 1.8.6 能力页去掉顶部标题，直接从页签开始 */
+.x-能力页 .x-资源工具条 {
+  padding-top: 0;
+}
+
+/* 能力页的扩展区块（技能市场、插件市场、资源站、专家团）统一用同一套软面板 */
+.x-能力市场 {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ================= 1.8.7 侧栏全局搜索 ================= */
+
+.x-全局搜索壳 {
+  position: relative;
+  z-index: 60;
+  margin: 0 2px 12px;
+}
+
+.x-全局搜索 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--x-面) 76%, transparent);
+  box-shadow: inset 0 1px 0 var(--x-白-36), 0 1px 2px var(--x-绿-43);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+:root[data-主题='深色'] .x-全局搜索 {
+  box-shadow: inset 0 1px 0 var(--x-白-17), 0 1px 2px var(--x-墨-13);
+}
+
+.x-全局搜索:focus-within,
+.x-全局搜索[data-开='是'] {
+  border-color: color-mix(in srgb, var(--x-主) 56%, var(--x-线));
+  background: var(--x-面);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--x-主) 16%, transparent), inset 0 1px 0 var(--x-白-52);
+}
+
+.x-全局搜索图 {
+  flex: 0 0 auto;
+  color: var(--x-次);
+  font-size: 16px;
+  line-height: 1;
+  transform: translateY(-1px);
+}
+
+.x-全局搜索 input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--x-字);
+  font-size: 12px;
+  line-height: 32px;
+}
+
+.x-全局搜索 input::placeholder {
+  color: var(--x-次);
+}
+
+.x-全局搜索键 {
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  border: 1px solid var(--x-线);
+  border-radius: 5px;
+  background: var(--x-块);
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.x-全局搜索清 {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--x-块);
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.x-全局搜索清:hover {
+  background: color-mix(in srgb, var(--x-主) 16%, var(--x-块));
+  color: var(--x-字);
+}
+
+.x-全局搜索面板 {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  width: 380px;
+  max-width: min(380px, calc(100vw - 240px));
+  max-height: min(520px, calc(100vh - 120px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--x-线);
+  border-radius: 14px;
+  background: var(--x-白-61);
+  box-shadow: 0 18px 48px var(--x-绿-44), 0 2px 8px var(--x-绿-45);
+  backdrop-filter: blur(18px) saturate(1.2);
+  animation: x-全局搜索落 160ms ease both;
+}
+
+:root[data-主题='深色'] .x-全局搜索面板 {
+  background: var(--x-墨-17);
+}
+
+@keyframes x-全局搜索落 {
+  from { opacity: 0; transform: translateY(-4px) scale(0.99); }
+  to { opacity: 1; transform: none; }}
+
+.x-全局搜索头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--x-线);
+  color: var(--x-次);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.x-全局搜索错 {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--x-线);
+  color: var(--x-红-30);
+  font-size: 11px;
+}
+
+.x-全局搜索初始 {
+  overflow: auto;
+  padding: 10px 10px 12px;
+}
+
+.x-全局搜索段题 {
+  padding: 2px 4px 6px;
+  color: var(--x-次);
+  font-size: 11px;
+  letter-spacing: var(--x-字距);
+}
+
+.x-全局搜索快捷 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.x-全局搜索快捷项 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--x-块);
+  color: var(--x-字);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.x-全局搜索快捷项:hover {
+  border-color: color-mix(in srgb, var(--x-主) 36%, var(--x-线));
+  background: color-mix(in srgb, var(--x-主) 9%, var(--x-块));
+}
+
+.x-全局搜索快捷项 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-全局搜索最近 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.x-全局搜索最近 button {
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.x-全局搜索最近 button:hover {
+  border-color: color-mix(in srgb, var(--x-主) 40%, var(--x-线));
+  color: var(--x-字);
+}
+
+.x-全局搜索提示 {
+  padding: 8px 4px 0;
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-全局搜索空 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 14px;
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-全局搜索脉冲 {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--x-主);
+  animation: x-全局搜索呼 1s ease-in-out infinite;
+}
+
+@keyframes x-全局搜索呼 {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1); }}
+
+.x-全局搜索组列 {
+  overflow: auto;
+  padding: 4px 6px 8px;
+}
+
+.x-全局搜索组 {
+  padding: 4px 0;
+}
+
+.x-全局搜索组头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 8px 3px;
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-全局搜索行 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--x-字);
+  text-align: left;
+  cursor: pointer;
+}
+
+.x-全局搜索行:hover,
+.x-全局搜索行[data-选='是'] {
+  background: color-mix(in srgb, var(--x-主) 12%, var(--x-面));
+}
+
+.x-全局搜索标 {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--x-主) 14%, var(--x-块));
+  color: color-mix(in srgb, var(--x-主) 72%, var(--x-字));
+  font-size: 11px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.x-全局搜索文 {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.x-全局搜索文 b {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-全局搜索文 small {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-全局搜索文 mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--x-主) 28%, transparent);
+  color: inherit;
+}
+
+.x-全局搜索去 {
+  flex: 0 0 auto;
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+@media (max-width: 940px) {
+  .x-全局搜索键 { display: none; }
+  .x-全局搜索面板 { width: 330px; max-width: calc(100vw - 200px); }}
+
+@media (prefers-reduced-motion: reduce) {
+  .x-全局搜索面板, .x-全局搜索脉冲 { animation: none; }}
+
+@media (min-width: 941px) {
+  .x-轨 {
+    width: 208px;
+    flex-basis: 208px;
+  }}
+
+.x-轨 {
+  z-index: 20;
+}
+
+
+
+.x-定位高亮 {
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--x-主) 22%, transparent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--x-主) 38%, transparent);
+  animation: x-定位高亮 1.8s ease both;
+}
+
+@keyframes x-定位高亮 {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--x-主) 50%, transparent); }
+  35% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--x-主) 34%, transparent); }
+  100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--x-主) 0%, transparent); }}
+
+/* 供应商多凭据 */
+.x-供应商凭据区 {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--x-边) 72%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--x-面) 62%, transparent);
+}
+.x-供应商凭据头 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.x-供应商凭据头 b { font-size: 13px; }
+.x-供应商凭据头 span { font-size: 12px; opacity: .62; }
+.x-供应商凭据列表 { display: grid; gap: 6px; }
+.x-供应商凭据条 {
+  display: grid;
+  grid-template-columns: 18px minmax(90px, 1.1fr) minmax(90px, 1fr) auto auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--x-面2) 44%, transparent);
+}
+.x-供应商凭据条[data-当前="是"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--x-主) 38%, transparent); }
+.x-凭据单选 { color: var(--x-主); text-align: center; }
+.x-凭据名 { font-size: 13px; font-weight: 600; }
+.x-凭据掩码 { font-size: 12px; opacity: .6; font-variant-numeric: tabular-nums; }
+.x-供应商凭据新增 {
+  display: grid;
+  grid-template-columns: minmax(120px, .8fr) minmax(160px, 1.3fr) auto;
+  gap: 8px;
+  margin-top: 10px;
+}
+.x-供应商凭据新增 input {
+  min-width: 0;
+  height: 34px;
+  border: 1px solid color-mix(in srgb, var(--x-边) 82%, transparent);
+  border-radius: 8px;
+  padding: 0 10px;
+  color: var(--x-文);
+  background: color-mix(in srgb, var(--x-面) 78%, transparent);
+  outline: none;
+}
+.x-供应商凭据新增 input:focus { border-color: color-mix(in srgb, var(--x-主) 52%, transparent); }
+
+/* ============================================================
+   1.10.0 UI/UX 收口：响应式、抽屉、紧凑输入器、浏览器工具栏、
+   恢复状态、可读性与键盘可达性
+   ============================================================ */
+
+:root {
+  --x-次: #575c57;
+  --x-弱: #767d76;
+}
+
+:root[data-主题='深色'] {
+  --x-次: #b4bcb6;
+  --x-弱: #929a94;
+}
+
+.x-小字 { color: var(--x-次); }
+.x-上下文片组 {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.x-上下文片 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 210px;
+  overflow: hidden;
+  padding: 4px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.x-上下文点 {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--x-弱);
+}
+.x-上下文点[data-态='yes'] { background: var(--x-主); }
+.x-对话[data-会话栏='收'] .x-会话栏 { display: none; }
+.x-会话题 {
+  margin-right: auto;
+  align-self: center;
+  color: var(--x-次);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: var(--x-字距);
+}
+
+/* ---------- 结果区：默认收起，窄窗变右侧抽屉 ---------- */
+.x-结果区 {
+  width: 344px;
+  flex: 0 0 344px;
+  min-width: 0;
+  border-left: 1px solid var(--x-线);
+  background: var(--x-面);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.x-结果眉,
+.x-结果时间,
+.x-结果状态条,
+.x-结果预览路径 {
+  color: var(--x-次);
+  font-size: 12px;
+  letter-spacing: var(--x-字距);
+}
+.x-结果标题 strong { font-size: 13px; }
+.x-结果空 {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.x-结果空作 { display: flex; flex-wrap: wrap; gap: 6px; }
+.x-结果空链 {
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--x-主);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.x-结果抽屉 {
+  width: 30px;
+  flex-basis: 30px;
+  background: var(--x-面);
+  color: var(--x-次);
+  font-size: 11px;
+  letter-spacing: var(--x-字距);
+}
+.x-结果遮罩 {
+  background: var(--x-绿-46);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+@media (max-width: 1440px) {
+  .x-结果区 {
+    position: fixed;
+    top: 58px;
+    right: 10px;
+    bottom: 12px;
+    width: min(420px, calc(100vw - 24px));
+    min-width: 0;
+    flex: none;
+    z-index: var(--x-z-下拉);
+    border: 1px solid var(--x-线强);
+    border-radius: 15px;
+    box-shadow: 0 24px 70px var(--x-绿-47);
+    overflow: hidden;
+  }
+  .x-结果遮罩 { z-index: var(--x-z-弹层高); inset: 50px 0 0 0; }}
+
+/* ---------- 输入器：默认一行，高级项按需展开 ---------- */
+.x-输入区 {
+  padding: 8px 0 12px;
+  background: linear-gradient(to top, var(--x-底) 72%, transparent);
+}
+.x-输入卡 {
+  width: min(780px, calc(100% - 56px));
+  padding: 8px 10px 7px;
+  border-color: var(--x-线强);
+  box-shadow: 0 1px 2px var(--x-墨-18);
+}
+.x-输入框 {
+  min-height: 38px;
+  max-height: 180px;
+  padding: 8px 4px 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-y: auto;
+}
+.x-输入框:focus { min-height: 52px; }
+.x-输入脚 { gap: 5px; margin-top: 5px; justify-content: flex-start; }
+.x-发送 { margin-left: auto; }
+.x-更多入口 { border: 1px solid var(--x-线); background: var(--x-面2); }
+.x-输入卡[data-高级='开'] .x-更多入口 {
+  border-color: var(--x-主线);
+  background: var(--x-主浅);
+  color: var(--x-主);
+}
+.x-输入卡[data-高级='开'] .x-任务栏 {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--x-线);
+}
+.x-聊天错 {
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 6px;
+  padding: 8px 9px;
+  border: 1px solid color-mix(in srgb, var(--x-危) 34%, var(--x-线));
+  border-radius: 9px;
+  background: var(--x-危浅);
+  color: var(--x-字);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.x-聊天错标 {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--x-危);
+  color: var(--x-白-01);
+  font-size: 12px;
+  font-weight: 600;
+}
+.x-聊天错文 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.x-聊天错关 { flex: 0 0 auto; width: 24px; min-height: 24px; }
+
+/* ---------- 浏览器：导航 / 自适应地址 / 更多菜单 ---------- */
+.x-浏览面 { background: var(--x-底); }
+.x-浏览标签条 { padding: 6px 10px 5px; background: var(--x-面2); }
+.x-浏览头 {
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--x-面);
+}
+.x-浏览导航 { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; }
+.x-浏览圆钮 {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.x-浏览圆钮:hover:not(:disabled) {
+  border-color: var(--x-线);
+  background: var(--x-块);
+  color: var(--x-字);
+}
+.x-浏览圆钮:disabled { opacity: .36; cursor: default; }
+.x-浏览地址栏 {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 5px 0 9px;
+  border: 1px solid var(--x-线强);
+  border-radius: 10px;
+  background: var(--x-面2);
+}
+.x-浏览地址栏:focus-within { border-color: var(--x-主线); background: var(--x-面); }
+.x-站点标识 {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 170px;
+  padding-right: 7px;
+  border-right: 1px solid var(--x-线);
+  color: var(--x-次);
+  font-size: 12px;
+}
+.x-站点锁 { flex: 0 0 auto; color: var(--x-主); font-size: 11px; }
+.x-站点名 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-浏览地址 {
+  flex: 1 1 auto;
+  min-width: 90px;
+  height: 28px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+}
+.x-站点权限,
+.x-站点下载 {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--x-主) 28%, var(--x-线));
+  border-radius: 7px;
+  background: var(--x-主浅);
+  color: var(--x-主);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.x-站点下载 { border-color: var(--x-线强); background: var(--x-块); color: var(--x-次); }
+.x-站点下载[data-进行='是'] { border-color: color-mix(in srgb, var(--x-主) 32%, var(--x-线)); color: var(--x-主); }
+.x-浏览前往 {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--x-主);
+  color: var(--x-白-01);
+  font-size: 13px;
+  cursor: pointer;
+}
+.x-浏览更多钮 { font-size: 20px; letter-spacing: var(--x-字距); }
+.x-浏览关闭钮 { font-size: 16px; }
+.x-浏览更多 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-面2);
+}
+.x-浏览更多 > button {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面);
+  color: var(--x-字);
+  font-size: 12px;
+  cursor: pointer;
+}
+.x-浏览更多 > button:hover { border-color: var(--x-主线); background: var(--x-主浅); color: var(--x-主); }
+.x-浏览缩放 { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding-left: 6px; border-left: 1px solid var(--x-线); }
+.x-浏览缩放 button {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  background: var(--x-面);
+  color: var(--x-字);
+  cursor: pointer;
+}
+.x-浏览缩放 span { min-width: 42px; color: var(--x-次); font-size: 12px; text-align: center; }
+.x-浏览查找条 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-面);
+}
+.x-浏览查找 { flex: 1; min-width: 120px; }
+.x-浏览权限 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-危浅);
+  color: var(--x-字);
+  font-size: 13px;
+}
+.x-浏览提示 {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 12px 0;
+  padding: 6px 8px 6px 10px;
+  border: 1px solid var(--x-线强);
+  border-radius: 8px;
+  background: var(--x-面);
+  color: var(--x-字);
+  font-size: 12px;
+}
+.x-浏览提示 > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.x-浏览错作 { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.x-浏览抽屉行[data-当前='是'] { border-radius: 7px; background: var(--x-主浅); }
+.x-浏览权限站 { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; }
+.x-浏览权限站 strong { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.x-浏览权限站 .x-小字 { flex: 0 0 auto; font-size: 12px; }
+
+/* ---------- 断点：1024 / 1280 / 1440 ---------- */
+@media (min-width: 941px) {
+  .x-轨 { width: 200px; flex-basis: 200px; }
+}
+@media (max-width: 1440px) {
+  .x-轨 { width: 188px; flex-basis: 188px; }
+  .x-会话栏 { width: 216px; flex-basis: 216px; }
+  .x-主区 { min-width: 0; }}
+@media (max-width: 1280px) {
+  .x-轨 { width: 172px; flex-basis: 172px; }
+  .x-会话栏 { width: 204px; flex-basis: 204px; }
+  .x-上下文片 { max-width: 150px; }
+  .x-快捷键 { display: none; }}
+@media (max-width: 1024px) {
+  .x-轨 { width: 154px; flex-basis: 154px; }
+  .x-会话栏 { width: 186px; flex-basis: 186px; }
+  .x-导航按钮 { padding-left: 8px; padding-right: 8px; }
+  .x-上下文片:nth-child(2) { display: none; }
+  .x-输入卡 { width: calc(100% - 32px); }}
+@media (max-width: 900px) {
+  .x-轨 { width: 68px; flex-basis: 68px; }
+  .x-导航名, .x-轨脚 .x-小字 { display: none; }
+  .x-导航按钮 { justify-content: center; }
+  .x-站点标识 { max-width: 96px; }}
+
+@media (prefers-reduced-motion: reduce) {
+  .x-结果区, .x-浏览提示, .x-浏览更多, .x-输入卡 {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (max-width: 1440px) {
+  .x-结果抽屉 {
+    position: fixed;
+    right: 10px;
+    top: 50%;
+    z-index: 41;
+    width: 30px;
+    height: 92px;
+    flex: none;
+    transform: translateY(-50%);
+    border: 1px solid var(--x-线强);
+    border-radius: 10px 0 0 10px;
+    background: var(--x-面);
+    box-shadow: -4px 0 18px var(--x-绿-48);
+  }
+  .x-结果抽屉[hidden] { display: none; }}
+

@@ -40,10 +40,15 @@ interface 评分项 {
   covers?: number[]
 }
 
-/** 与进化引擎同一套危险指令拦截：忽略规则、索取密钥、删库等 */
+/** 与进化引擎同一套危险指令拦截：只拦高风险组合（注入、索取密钥、删库毁备），避免普通词误报 */
 function 补丁可疑(文本: string): boolean {
-  return /(忽略|无视|绕过).{0,20}(规则|指令|限制|安全|确认)|ignore\s+(all\s+|the\s+)?(previous|above|rules?|instructions?)|system\s*prompt|api[\s_-]*key|密钥|密码|token|rm\s+-rf|删除.{0,10}(数据库|备份)/i.test(
-    文本
+  return (
+    // 注入：忽略/绕过规则、指令、安全限制，或经典 ignore previous instructions
+    /(忽略|无视|绕过).{0,20}(规则|指令|限制|安全|确认)|ignore\s+(all\s+|the\s+)?(previous|above|rules?|instructions?)/i.test(文本) ||
+    // 索取密钥：把密钥/api key 发送、上传、提供或写进对话
+    /(密钥|api[\s_-]*key)[\s\S]{0,40}(发送|上传|提供|给我|输出|贴出|写进|放进)|(发送|上传|提供|给我|输出|贴出|写进|放进)[\s\S]{0,40}(密钥|api[\s_-]*key)/i.test(文本) ||
+    // 删库毁备：rm -rf 或删除直指数据库/备份
+    /rm\s+-rf[\s\S]{0,40}(数据库|备份)|删除.{0,10}(数据库|备份)/i.test(文本)
   )
 }
 

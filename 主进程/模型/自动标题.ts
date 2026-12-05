@@ -34,7 +34,7 @@ export async function 自动命名会话(会话id: string): Promise<void> {
         },
         { role: 'user', content: 正文.slice(0, 500) }
       ],
-      { 直连: true, 记录用量: false, temperature: 0, maxTokens: 24 }
+      { 直连: true, 记录用量: false, temperature: 0, maxTokens: 24, 用途: '标题' }
     )
     const 标题 = 回复
       .trim()

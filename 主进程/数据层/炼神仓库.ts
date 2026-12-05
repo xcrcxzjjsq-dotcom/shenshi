@@ -119,6 +119,8 @@ function 最大排期(): number {
 }
 
 function 追加任务(个数: number): number {
+  // 模板清单为空时没有可铺的排期，直接跳过，避免 (起点+i) % 0 得到 NaN 索引崩溃
+  if (炼神模板清单.length === 0) return 0
   let 参照 = 最大排期() || Date.now()
   const 总模板 = 炼神模板清单.length
   const 起点 = 已有任务数()

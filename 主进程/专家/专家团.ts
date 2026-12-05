@@ -321,9 +321,13 @@ async function 问一位(
           const 总 = Math.max(0, Math.round(Number(用量.总tokens) || 0))
           if (总 > 0) {
             有精确用量 = true
-            已报token += 总
-            记团队用量(团队用量, 总, false)
-            记单人用量(单人用量, 总, false)
+            // 回调携带的是累计总量，必须换算成增量再记账，否则重试/多次回调会重复计数
+            const 增量 = 总 - 已报token
+            if (增量 > 0) {
+              已报token = 总
+              记团队用量(团队用量, 增量, false)
+              记单人用量(单人用量, 增量, false)
+            }
           }
         },
         最终用量回调: (用量) => {
@@ -745,8 +749,9 @@ export async function 运行专家团(
         if (项.tokens && 项.tokens > 0) 成员增量[项.专家id] = (成员增量[项.专家id] ?? 0) + 项.tokens
       }
       if (Object.keys(成员增量).length > 0) 追加累计用量(团队.id, 成员增量)
-    } catch {
-      // 记录失败不能反过来阻断本轮回答
+    } catch (错误) {
+      // 记录失败不能反过来阻断本轮回答，但也不能完全静默，留一条日志便于排查（不含敏感数据）
+      console.error('专家团运行记录写入失败：', 错误 instanceof Error ? 错误.message : String(错误))
     }
   }
 }

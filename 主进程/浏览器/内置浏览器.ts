@@ -33,7 +33,7 @@ let 标签们: 标签项[] = []
 let 活动id = ''
 let 独立会话: Session | null = null
 let 当前边界: 浏览器边界 | null = null
-let 待授权: (浏览器权限询问 & { 键: string; 标签id: string; 回调: (允许: boolean) => void }) | null = null
+let 待授权队列: Array<(浏览器权限询问 & { 键: string; 标签id: string; 回调: (允许: boolean) => void })> = []
 let 下载们: 浏览器下载项[] = []
 let 下载对象 = new Map<string, DownloadItem>()
 const 下载导航 = new Set<number>()
@@ -159,7 +159,7 @@ function 空白状态(): 内置网页状态 {
     缩放: 1,
     查找: { ...查找状态 },
     下载们: [...下载们].slice(0, 20),
-    待授权: 待授权 ? { id: 待授权.id, 来源: 待授权.来源, 权限: 待授权.权限 } : null
+    待授权: 待授权队列[0] ? { id: 待授权队列[0].id, 来源: 待授权队列[0].来源, 权限: 待授权队列[0].权限 } : null
   }
 }
 
@@ -172,10 +172,6 @@ function 网页会话(): Session {
       回调(true)
       return
     }
-    if (待授权) {
-      回调(false)
-      return
-    }
     const 请求: 浏览器权限询问 & { 键: string; 标签id: string; 回调: (允许: boolean) => void } = {
       id: randomUUID(),
       来源: 来源(地址) || '未知站点',
@@ -184,11 +180,12 @@ function 网页会话(): Session {
       标签id: 标签们.find((项) => 项.视图.webContents === 内容)?.id || 活动id,
       回调
     }
-    待授权 = 请求
+    // 单槽会静默拒绝并发请求：改为队列，前一个答复后依次发起确认
+    待授权队列.push(请求)
   })
   独立会话.setPermissionCheckHandler((_内容, 权限, 来源地址) => 已允许(String(来源地址 || ''), 权限))
 
-  独立会话.on('will-download', (_事件, 项, 来源内容) => {
+  独立会话.on('will-download', async (_事件, 项, 来源内容) => {
     const id = randomUUID()
     const 来源id = Number(来源内容?.id)
     if (来源id) 下载导航.add(来源id)
@@ -208,7 +205,34 @@ function 网页会话(): Session {
     setTimeout(清下载误报, 1600)
     let 目标 = join(目录, 原名)
     if (existsSync(目标)) 目标 = join(目录, `${Date.now()}_${原名}`)
+
+    // 网页不能静默把文件落到本机：先暂停下载，问过用户再写盘
+    项.pause()
+    let 同意 = false
+    try {
+      const 确认 = await dialog.showMessageBox({
+        type: 'question',
+        title: '下载文件',
+        message: `允许下载「${原名}」吗？`,
+        detail: `来源：${下载地址}\n保存到：${目标}`,
+        buttons: ['下载', '取消'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true
+      })
+      同意 = 确认.response === 0
+    } catch {
+      同意 = false
+    }
+    if (!同意) {
+      项.cancel()
+      if (来源id) 下载导航.delete(来源id)
+      下载中地址.delete(下载地址)
+      return
+    }
     项.setSavePath(目标)
+    项.resume()
+
     const 记录: 浏览器下载项 = {
       id,
       文件名: 原名,
@@ -386,7 +410,14 @@ function 绑定事件(项: 标签项): void {
     }
   })
   内容.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) void 新建标签(宿主窗口, url, 当前边界 ?? undefined)
+    if (/^https?:\/\//i.test(url)) {
+      try {
+        void 新建标签(宿主窗口, url, 当前边界 ?? undefined)
+      } catch (错误) {
+        // 宿主窗口已销毁等同步异常不能穿透 Electron 事件处理器
+        console.warn('打开新标签失败：', 错误)
+      }
+    }
     return { action: 'deny' }
   })
 }
@@ -425,6 +456,12 @@ function 创建标签(窗口: BrowserWindow, 地址: string, 边界?: 浏览器�
 function 清理标签(项: 标签项): void {
   const 位置 = 标签们.findIndex((标签) => 标签.id === 项.id)
   if (位置 >= 0) 标签们.splice(位置, 1)
+  // 该标签触发的下载导航标记随标签一起清理，避免 webContents.id 复用误判
+  try {
+    下载导航.delete(项.视图.webContents.id)
+  } catch {
+    // webContents 已销毁
+  }
   try {
     宿主窗口?.contentView.removeChildView(项.视图)
   } catch {
@@ -478,13 +515,16 @@ export function 切换标签(id: string): 内置网页状态 {
 export function 关闭标签(id?: string): 内置网页状态 {
   const 项 = 标签们.find((标签) => 标签.id === (id || 活动id))
   if (!项) return 读取内置浏览器状态()
-  if (待授权?.标签id === 项.id) {
-    try {
-      待授权.回调(false)
-    } catch {
-      // 页面已销毁
+  if (待授权队列.some((询问) => 询问.标签id === 项.id)) {
+    for (const 询问 of 待授权队列) {
+      if (询问.标签id !== 项.id) continue
+      try {
+        询问.回调(false)
+      } catch {
+        // 页面已销毁
+      }
     }
-    待授权 = null
+    待授权队列 = 待授权队列.filter((询问) => 询问.标签id !== 项.id)
   }
   const 位置 = 标签们.findIndex((标签) => 标签.id === 项.id)
   清理标签(项)
@@ -514,13 +554,17 @@ export function 读取内置浏览器状态(): 内置网页状态 {
   if (!项 || 项.视图.webContents.isDestroyed()) {
     return {
       ...空白状态(),
-      标签们: 标签们.map((标签) => ({
-        id: 标签.id,
-        地址: '',
-        标题: 标签.视图.webContents.getTitle() || '新标签页',
-        加载中: false,
-        错误: 标签.错误
-      }))
+      标签们: 标签们.map((标签) =>
+        标签.视图.webContents.isDestroyed()
+          ? { id: 标签.id, 地址: '', 标题: '新标签页', 加载中: false, 错误: 标签.错误 }
+          : {
+              id: 标签.id,
+              地址: '',
+              标题: 标签.视图.webContents.getTitle() || '新标签页',
+              加载中: false,
+              错误: 标签.错误
+            }
+      )
     }
   }
   const 内容 = 项.视图.webContents
@@ -531,18 +575,22 @@ export function 读取内置浏览器状态(): 内置网页状态 {
     可后退: 内容.navigationHistory.canGoBack(),
     可前进: 内容.navigationHistory.canGoForward(),
     错误: 项.错误,
-    标签们: 标签们.map((标签) => ({
-      id: 标签.id,
-      地址: 标签.视图.webContents.getURL(),
-      标题: 标签.视图.webContents.getTitle() || '新标签页',
-      加载中: 标签.加载中,
-      错误: 标签.错误
-    })),
+    标签们: 标签们.map((标签) =>
+      标签.视图.webContents.isDestroyed()
+        ? { id: 标签.id, 地址: '', 标题: '新标签页', 加载中: false, 错误: 标签.错误 }
+        : {
+            id: 标签.id,
+            地址: 标签.视图.webContents.getURL(),
+            标题: 标签.视图.webContents.getTitle() || '新标签页',
+            加载中: 标签.加载中,
+            错误: 标签.错误
+          }
+    ),
     活动标签: 项.id,
     缩放: Number(内容.getZoomFactor()) || 1,
     查找: { ...查找状态 },
     下载们: [...下载们].slice(0, 20),
-    待授权: 待授权 ? { id: 待授权.id, 来源: 待授权.来源, 权限: 待授权.权限 } : null
+    待授权: 待授权队列[0] ? { id: 待授权队列[0].id, 来源: 待授权队列[0].来源, 权限: 待授权队列[0].权限 } : null
   }
 }
 
@@ -572,14 +620,14 @@ export function 关闭内置浏览器(): void {
   活动id = ''
   当前边界 = null
   查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
-  if (待授权) {
+  for (const 询问 of 待授权队列) {
     try {
-      待授权.回调(false)
+      询问.回调(false)
     } catch {
       // 页面已销毁
     }
   }
-  待授权 = null
+  待授权队列 = []
   下载们 = []
   下载对象.clear()
 }
@@ -814,9 +862,8 @@ export async function 选择浏览器下载目录(): Promise<string> {
 }
 
 export function 答复浏览器权限(允许: boolean, 记住: boolean): void {
-  const 请求 = 待授权
+  const 请求 = 待授权队列.shift()
   if (!请求) return
-  待授权 = null
   if (允许 && 记住 && 请求.键) {
     const 库 = 读存储()
     const 权限 = 库.权限[请求.来源] || []
@@ -853,6 +900,17 @@ export async function 打开下载文件(id: string): Promise<void> {
   if (!记录) throw new Error('下载记录不存在')
   if (记录.状态 !== '已完成') throw new Error('下载尚未完成')
   if (!existsSync(记录.保存路径)) throw new Error('下载文件已不存在')
+  const 确认 = await dialog.showMessageBox({
+    type: 'question',
+    title: '打开下载文件',
+    message: `要打开「${记录.文件名}」吗？`,
+    detail: `文件：${记录.保存路径}\n来源：${记录.地址}\n\n下载文件可能包含可执行内容，请确认来源可信。`,
+    buttons: ['打开', '取消'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true
+  })
+  if (确认.response !== 0) return
   const 原因 = await shell.openPath(记录.保存路径)
   if (原因) throw new Error(`打开下载文件失败：${原因}`)
 }

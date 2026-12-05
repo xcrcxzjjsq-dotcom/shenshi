@@ -26,8 +26,8 @@ export async function 开始改造工具(参数: Record<string, unknown>, ctx: �
   if (权限问题) return { ok: false, content: 权限问题 }
 
   const 设置 = 读取设置()
-  if (!设置.selfModifyEnabled) {
-    return { ok: false, content: '⛔ 设置里的「允许 AI 自我改造」已关闭，不能创建源码快照' }
+  if (!设置.工具权限.自我改造) {
+    return { ok: false, content: '⛔ 「自我改造源码」能力已关闭，不能创建源码快照。可在 设置 → 安全 → 工具能力 中打开。' }
   }
   const 不可用 = 源码不可用原因(设置)
   if (不可用) return { ok: false, content: `⛔ ${不可用}` }

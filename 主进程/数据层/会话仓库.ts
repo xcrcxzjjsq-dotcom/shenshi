@@ -20,6 +20,8 @@ interface 项目行 {
   id: string
   name: string
   color?: string | null
+  icon?: string | null
+  index_on?: number | null
   folder?: string | null
   created_at: number
   updated_at: number
@@ -66,6 +68,8 @@ export function 列出项目(): 项目[] {
     id: 项.id,
     name: 项.name,
     color: String(项.color ?? ''),
+    icon: String(项.icon ?? ''),
+    indexOn: Boolean(项.index_on),
     folder: String(项.folder ?? ''),
     createdAt: 项.created_at,
     updatedAt: 项.updated_at,
@@ -73,17 +77,36 @@ export function 列出项目(): 项目[] {
   }))
 }
 
-export function 新建项目(名称?: string, 文件夹?: string): 项目 {
+export function 新建项目(
+  名称?: string,
+  文件夹?: string,
+  选项?: { color?: string; icon?: string; index?: boolean }
+): 项目 {
   const 库 = 获取数据库()
   const 现有 = 库.prepare('SELECT COUNT(*) AS n FROM 项目表').get() as { n: number }
   const 名 = (名称 && 名称.trim()) || `新项目 ${现有.n + 1}`
   const 目录 = (文件夹 ?? '').trim().slice(0, 260)
+  const 色 = String(选项?.color ?? '').slice(0, 24)
+  const 图标 = String(选项?.icon ?? '').slice(0, 24)
+  const 索引 = 选项?.index ? 1 : 0
   const 时间 = Date.now()
   const id = crypto.randomUUID()
   库
-    .prepare('INSERT INTO 项目表 (id, name, color, folder, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(id, 名.slice(0, 40), '', 目录, 时间, 时间)
-  return { id, name: 名.slice(0, 40), color: '', folder: 目录, createdAt: 时间, updatedAt: 时间, count: 0 }
+    .prepare(
+      'INSERT INTO 项目表 (id, name, color, icon, index_on, folder, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    )
+    .run(id, 名.slice(0, 40), 色, 图标, 索引, 目录, 时间, 时间)
+  return {
+    id,
+    name: 名.slice(0, 40),
+    color: 色,
+    icon: 图标,
+    indexOn: Boolean(索引),
+    folder: 目录,
+    createdAt: 时间,
+    updatedAt: 时间,
+    count: 0
+  }
 }
 
 export function 重命名项目(id: string, 名称: string): void {
@@ -151,6 +174,11 @@ export function 删除会话(id: string): void {
   const 事务 = 库.transaction(() => {
     库.prepare('DELETE FROM 消息表 WHERE conversation_id = ?').run(id)
     库.prepare('DELETE FROM 会话表 WHERE id = ?').run(id)
+    // 跨库引用清理：定时任务表/任务运行表/模型用量表的 conversation_id 均为
+    // NOT NULL DEFAULT ''，删除会话时一并置空，避免悬挂引用
+    库.prepare("UPDATE 定时任务表 SET conversation_id = '' WHERE conversation_id = ?").run(id)
+    库.prepare("UPDATE 任务运行表 SET conversation_id = '' WHERE conversation_id = ?").run(id)
+    库.prepare("UPDATE 模型用量表 SET conversation_id = '' WHERE conversation_id = ?").run(id)
   })
   事务()
 }

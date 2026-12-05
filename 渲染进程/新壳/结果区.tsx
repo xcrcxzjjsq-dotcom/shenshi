@@ -11,6 +11,9 @@ import { 桥 } from '../接口/桥接'
 import { 确认 } from '../组件/确认框'
 import { 内联预览, 预览纯文本 } from './预览内容'
 import { 错误文本 } from './反馈'
+import { 取末段 } from './壳工具'
+import { 专家团面 } from './专家团页'
+import { 浏览面 } from './浏览页'
 
 interface 结果区属性 {
   会话id: string
@@ -18,7 +21,12 @@ interface 结果区属性 {
   产物: 任务产物总览项[]
   工作区: string
   on打开任务页?: () => void
+  on打开会话: (会话id: string) => void
+  on选择工作区: () => void
   on收起: () => void
+  /** 外部（导航栏）请求切到某个工作区视图；每次请求换一个键触发 */
+  视图请求?: { 视图: '结果' | '客卿' | '浏览器'; 键: number }
+  on视图请求消费?: () => void
 }
 
 type 结果页签 = '概览' | '文件' | '变更' | '预览'
@@ -56,6 +64,7 @@ function 差异行(内容: string | null): string[] {
 }
 
 export function 结果区(属性: 结果区属性) {
+  const [工作区视图, 设工作区视图] = useState<'结果' | '客卿' | '浏览器'>('结果')
   const [页签, 设页签] = useState<结果页签>('概览')
   const [文件, 设文件] = useState<任务工作区文件结果 | null>(null)
   const [变更, 设变更] = useState<任务工作区变更结果 | null>(null)
@@ -188,6 +197,23 @@ export function 结果区(属性: 结果区属性) {
   }
 
   useEffect(() => {
+    if (!属性.视图请求) return
+    设工作区视图(属性.视图请求.视图)
+    属性.on视图请求消费?.()
+  }, [属性.视图请求?.键])
+
+  // 离开或卸载浏览器视图时收起原生网页层，避免它盖在其它界面上
+  useEffect(() => {
+    if (工作区视图 !== '浏览器') {
+      void window.小M.浏览器.关闭().catch(() => undefined)
+      return
+    }
+    return () => {
+      void window.小M.浏览器.关闭().catch(() => undefined)
+    }
+  }, [工作区视图])
+
+  useEffect(() => {
     if (页签 !== '预览') 设文件加开(false)
   }, [页签])
 
@@ -290,27 +316,68 @@ export function 结果区(属性: 结果区属性) {
   }
 
   return (
-    <aside className="x-结果区" aria-label="任务结果">
+    <aside className="x-结果区" aria-label="工作区">
       <header className="x-结果头">
         <div className="x-结果标题">
-          <span className="x-结果眉">任务结果</span>
+          <span className="x-结果眉">工作区</span>
           <strong title={属性.任务?.goal || '当前任务'}>{属性.任务?.goal || (属性.会话id ? '等待第一条任务' : '还没有任务')}</strong>
         </div>
         <div className="x-结果头钮">
           <button type="button" className="x-图标钮" title="刷新结果" onClick={() => void 刷新全部()}>↻</button>
-          <button type="button" className="x-图标钮" title="收起结果区" onClick={属性.on收起}>×</button>
+          <button type="button" className="x-图标钮" title="收起工作区" onClick={属性.on收起}>×</button>
         </div>
       </header>
 
+      <div className="x-工作区视图" role="group" aria-label="工作区视图">
+        <button
+          type="button"
+          className="x-工作区视图钮"
+          data-选={工作区视图 === '结果' ? '是' : '否'}
+          aria-pressed={工作区视图 === '结果'}
+          onClick={() => 设工作区视图('结果')}
+        >
+          任务结果
+        </button>
+        <button
+          type="button"
+          className="x-工作区视图钮"
+          data-选={工作区视图 === '客卿' ? '是' : '否'}
+          aria-pressed={工作区视图 === '客卿'}
+          onClick={() => 设工作区视图('客卿')}
+        >
+          客卿团
+        </button>
+        <button
+          type="button"
+          className="x-工作区视图钮"
+          data-选={工作区视图 === '浏览器' ? '是' : '否'}
+          aria-pressed={工作区视图 === '浏览器'}
+          onClick={() => 设工作区视图('浏览器')}
+        >
+          浏览器
+        </button>
+      </div>
+
+      {工作区视图 === '浏览器' ? (
+        <div className="x-结果浏览">
+          <浏览面 on关闭={() => 设工作区视图('结果')} />
+        </div>
+      ) : 工作区视图 === '客卿' ? (
+        <div className="x-结果客卿">
+          <专家团面 嵌入 on打开会话={属性.on打开会话} />
+        </div>
+      ) : (
+        <>
       <div className="x-结果状态条">
         <span className="x-状态点" data-态={状态色[状态文案] || 'idle'} />
         <span>{状态文案}</span>
         {属性.任务 ? <span className="x-结果时间">{时间(属性.任务.startedAt)}</span> : null}
         {属性.工作区 ? (
-          <button type="button" className="x-结果路径" title={属性.工作区} onClick={() => void 桥.系统.打开路径(属性.工作区)}>
-            {属性.工作区}
+          <button type="button" className="x-结果路径" title={属性.工作区} onClick={() => void 桥.系统.打开路径(属性.工作区).catch((错误) => 设提示(`打开工作区失败：${错误文本(错误)}`))}>
+            {取末段(属性.工作区)}
           </button>
         ) : <span className="x-结果时间">跟随全局工作区</span>}
+        <button type="button" className="x-按钮 x-小钮" onClick={属性.on选择工作区}>选择目录</button>
         {属性.任务 && (可继续 || 可重试 || 最新产物) ? (
           <div className="x-结果作">
             {可继续 ? (
@@ -464,12 +531,17 @@ export function 结果区(属性: 结果区属性) {
                 </div>
                 {属性.任务.plan.length ? (
                   <ol className="x-结果计划">
-                    {属性.任务.plan.map((步, 序) => (
-                      <li key={序} data-态={步.状态}>
-                        <span>{步.状态 === 'completed' ? '✓' : 步.状态 === 'failed' ? '!' : 步.状态 === 'in_progress' ? '•' : '○'}</span>
-                        <span>{步.步骤}</span>
-                      </li>
-                    ))}
+                    {属性.任务.plan.map((步, 序) => {
+                      const 已完成 = 步.状态 === 'completed'
+                      const 失败 = 步.状态 === 'failed'
+                      const 进行 = 步.状态 === 'in_progress'
+                      return (
+                        <li key={序} data-态={步.状态} title={步.步骤}>
+                          <span data-已={已完成 ? '是' : '否'}>{已完成 ? '✓' : 失败 ? '!' : 进行 ? '•' : '○'}</span>
+                          <span>{步.步骤}</span>
+                        </li>
+                      )
+                    })}
                   </ol>
                 ) : <div className="x-结果小空">这一轮还没有计划；简单问答不会生成计划。</div>}
                 {属性.任务.summary ? <p className="x-结果摘要">{属性.任务.summary}</p> : null}
@@ -490,34 +562,29 @@ export function 结果区(属性: 结果区属性) {
               </div>
             )}
 
-            <div className="x-结果卡">
-              <div className="x-结果卡头">
-                <span>产物</span>
-                <span className="x-小字">{本会话产物.length} 个</span>
-              </div>
-              {本会话产物.length === 0 ? (
-                <div className="x-结果小空">
-                  还没有产物。生成的文档、表格、图片会归到这里。
-                  {属性.on打开任务页 ? (
-                    <button type="button" className="x-结果空链" onClick={属性.on打开任务页}>查看最近产物</button>
-                  ) : null}
+            {/* 产物卡片：按类型分组 */}
+            {本会话产物.length > 0 ? (
+              <div className="x-结果卡">
+                <div className="x-结果卡头">
+                  <span>产物</span>
+                  <span className="x-小字">{本会话产物.length} 个</span>
                 </div>
-              ) : (
                 <div className="x-结果产物列表">
-                  {本会话产物.map((项) => (
-                    <button key={项.id} type="button" className="x-结果产物" onClick={() => void 打开预览(项.path)}>
-                      <span className="x-结果产物图" data-类型={项.kind}>{项.kind.slice(0, 1) || '文'}</span>
-                      <span className="x-结果产物文">
-                        <strong>{项.path.split(/[\\/]/).pop() || 项.path}</strong>
-                        <small>{大小(项.size)} · {时间(项.createdAt)}</small>
-                      </span>
-                    </button>
-                  ))}
+                  {本会话产物.map((项) => {
+                    const 文件名 = 项.path.split(/[\\/]/).pop() || 项.path
+                    const 扩展名 = (文件名.split('.').pop() || '').toLowerCase()
+                    return (
+                      <button key={项.id} type="button" className="x-结果产物" onClick={() => void 打开预览(项.path)}>
+                        <span className="x-结果产物图" data-类型={项.kind}>{扩展名.slice(0, 2) || 项.kind.slice(0, 1)}</span>
+                        <span className="x-结果产物文">
+                          <strong>{文件名}</strong>
+                          <small>{大小(项.size)} · {时间(项.createdAt)}</small>
+                        </span>
+                      </button>
+                    )
+                  })}
                 </div>
-              )}
-            </div>
-            {最新产物 ? (
-              <button type="button" className="x-结果主钮" onClick={() => void 打开预览(最新产物.path)}>打开最新产物</button>
+              </div>
             ) : null}
           </div>
         ) : null}
@@ -621,7 +688,7 @@ export function 结果区(属性: 结果区属性) {
                 数据={预览}
                 on全屏={() => 设预览全屏(true)}
                 on办公打开={() => { if (预览路径) void 桥.办公.打开窗口(预览路径).catch(() => undefined) }}
-                on系统打开={() => { if (预览路径) void 桥.系统.打开路径(预览路径) }}
+                on系统打开={() => { if (预览路径) void 桥.系统.打开路径(预览路径).catch((错误) => 设提示(`打开失败：${错误文本(错误)}`)) }}
                 on复制={() => void 复制(预览纯文本(预览), '预览内容')}
               />
             )}
@@ -647,13 +714,15 @@ export function 结果区(属性: 结果区属性) {
                 数据={预览}
                 on全屏={() => 设预览全屏(false)}
                 on办公打开={() => { if (预览路径) void 桥.办公.打开窗口(预览路径).catch(() => undefined) }}
-                on系统打开={() => { if (预览路径) void 桥.系统.打开路径(预览路径) }}
+                on系统打开={() => { if (预览路径) void 桥.系统.打开路径(预览路径).catch((错误) => 设提示(`打开失败：${错误文本(错误)}`)) }}
                 on复制={() => void 复制(预览纯文本(预览), '预览内容')}
               />
             </div>
           </div>
         </div>
       ) : null}
+        </>
+      )}
     </aside>
   )
 }

@@ -9,30 +9,22 @@ export const 密钥键 = {
   视频: '设置.视频ApiKey'
 } as const
 
-export function 模型密钥键(id: string): string {
-  return `模型.${id}`
-}
-
-export function 凭据密钥键(id: string): string {
-  return `供应商凭据.${id}`
-}
-
 interface 密钥行 {
   密文: string
   明文: string
 }
 
-/** 用系统凭据加密；不可用时退回明文，保证旧机器仍能使用 */
+/** 用系统凭据加密；不可用时明确失败，不再把密钥明文写进数据库 */
 function 加密明文(文本: string): { 密文: string; 明文: string } {
   if (!文本) return { 密文: '', 明文: '' }
-  try {
-    if (safeStorage.isEncryptionAvailable()) {
-      return { 密文: safeStorage.encryptString(文本).toString('base64'), 明文: '' }
-    }
-  } catch {
-    // 凭据不可用时退回明文
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error('系统凭据加密不可用，无法安全保存密钥；请先修复 Windows 凭据服务后重试')
   }
-  return { 密文: '', 明文: 文本 }
+  try {
+    return { 密文: safeStorage.encryptString(文本).toString('base64'), 明文: '' }
+  } catch (错误) {
+    throw new Error(`系统凭据加密失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+  }
 }
 
 /** 解密数据库里的密钥材料；密文优先，系统加密不可用或解出空值时回落同行明文 */
@@ -93,4 +85,25 @@ export function 删除密钥(键: string): void {
 /** 给诊断/迁移用：只返回键名，不返回密钥内容 */
 export function 列出密钥键(): string[] {
   return (获取数据库().prepare('SELECT 键 FROM 密钥表 ORDER BY 键').all() as Array<{ 键: string }>).map((项) => 项.键)
+}
+
+/** 启动时把历史明文行补加密；系统凭据不可用时保持原样，下次再试 */
+export function 迁移明文密钥(): number {
+  if (!safeStorage.isEncryptionAvailable()) return 0
+  const 行们 = 获取数据库()
+    .prepare("SELECT 键, 明文 FROM 密钥表 WHERE 密文 = '' AND 明文 <> ''")
+    .all() as Array<{ 键: string; 明文: string }>
+  let 数量 = 0
+  for (const 行 of 行们) {
+    try {
+      const 材料 = 加密明文(行.明文)
+      获取数据库()
+        .prepare('UPDATE 密钥表 SET 密文 = ?, 明文 = ?, 更新时间 = ? WHERE 键 = ?')
+        .run(材料.密文, 材料.明文, Date.now(), 行.键)
+      数量 += 1
+    } catch {
+      // 单条失败不影响其余密钥；下次启动继续尝试
+    }
+  }
+  return 数量
 }

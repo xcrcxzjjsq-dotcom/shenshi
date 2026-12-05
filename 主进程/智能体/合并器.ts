@@ -208,13 +208,34 @@ export function 合并子工作区(选项: 合并选项): 合并结果 {
         const 先写入 = 已合并路径.get(相对) as string
         const 备份项 = 备份记录.find((项) => 项.相对路径 === 相对)
         try {
+          let 已还原 = false
           if (备份项) {
             if (备份项.原存在) {
               const 备份文件 = path.join(备份目录, '文件', 备份项.备份文件)
-              if (fs.existsSync(备份文件)) fs.copyFileSync(备份文件, 源文件)
+              if (fs.existsSync(备份文件)) {
+                fs.copyFileSync(备份文件, 源文件)
+                已还原 = true
+              }
             } else if (fs.existsSync(源文件)) {
               fs.rmSync(源文件, { force: true })
+              已还原 = true
             }
+          }
+          if (!已还原) {
+            // 清单里没有记录（或记录里的备份文件不在）：按文件名直接从备份目录兜底找一遍
+            const 兜底文件 = path.join(备份目录, '文件', 安全文件名(相对))
+            if (fs.existsSync(兜底文件)) {
+              fs.copyFileSync(兜底文件, 源文件)
+              已还原 = true
+            }
+          }
+          if (!已还原) {
+            // 兜底也失败：把该文件从已合并列表移除并报错，不静默留下半截状态
+            const 索引 = 应用.findIndex((项) => 项.相对路径 === 相对)
+            if (索引 >= 0) 应用.splice(索引, 1)
+            已合并路径.delete(相对)
+            错误.push(`${相对}：冲突回退失败——备份清单没有该文件的备份记录，备份目录里也没有对应备份文件，源码根未还原`)
+            continue
           }
           const 索引 = 应用.findIndex((项) => 项.相对路径 === 相对)
           if (索引 >= 0) 应用.splice(索引, 1)

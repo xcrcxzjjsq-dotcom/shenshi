@@ -2,15 +2,18 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, Menu, nativeTheme, shell, Tray, globalShortcut, Notification } from 'electron'
 import { 初始化数据库, 关闭数据库 } from './数据层/数据库'
+import { 迁移明文密钥 } from './数据层/密钥仓库'
 import { 准备数据根 } from './数据层/数据根'
-import { 确保模型库 } from './数据层/模型配置仓库'
+import { 清理过期隔离 } from './沙箱/提交'
+import { 清理预演残留 } from './沙箱/影子预演'
+import { 清理孤儿对象 } from './数据层/版本库'
+import { 沉淀操作习惯 } from './记忆/习惯统计'
 import { 收尾遗留任务 } from './数据层/任务仓库'
 import { 初始化炼神任务 } from './数据层/炼神仓库'
 import { 启动炼神调度, 停止炼神调度 } from './任务/炼神调度'
 import { 启动连接器调度, 停止连接器调度 } from './连接器/服务'
 import { 自动备份数据 } from './数据层/导出'
 import { 注册IPC, 应用开放爪设置 } from './ipc'
-import { 本地模型根目录, 同步仓库模型 } from './本地模型/管理器'
 import { 读取设置 } from './数据层/设置仓库'
 import { 启动自有网关, 停止自有网关 } from './自有网关/管理'
 import { 绑定主窗口 } from './事件总线'
@@ -26,11 +29,8 @@ import { 标记透明窗口, 同步原生主题 } from './界面/原生主题'
 import { 安装崩溃日志, 写崩溃日志 } from './诊断/诊断'
 import { 修复后台心跳路径 } from './进化/后台心跳'
 import { 转中文错误 } from '../共享/中文错误'
-import { 启动时自动接入 } from './推理后端/索引'
 import { 设置启动状态 } from './启动状态'
-import { 启动模型保活, 停止模型保活 } from './本地模型/保活'
-import { 读取接入向导快照 } from './本地模型/接入向导'
-import { 停止兼容服务 as 停止推理兼容服务 } from './推理后端/服务'
+import { 停止本地运行时 } from './模型中枢/运行时'
 import { 收尾遗留定时任务, 取定时任务 } from './定时/定时仓库'
 import { 执行定时任务, 启动定时调度 } from './定时/定时执行器'
 import { 同步全部后台任务, 同步单条后台任务 } from './定时/Windows计划任务'
@@ -58,7 +58,7 @@ let 停止定时调度: (() => void) | null = null
 let 停止情报调度: (() => void) | null = null
 
 function 图标路径(): string {
-  return path.join(app.getAppPath(), '资源', '图标.png')
+  return path.join(app.getAppPath(), '资源', '神识标识.png')
 }
 
 /** 开发模式下只允许停留在 Vite 服务的同源地址，不能用 startsWith 放过 localhost.evil.com */
@@ -177,42 +177,27 @@ function 创建窗口(): void {
   标记透明窗口(窗口)
   窗口.setMenuBarVisibility(false)
 
-  // 权限按设置页真实放行：麦克风、摄像头、位置、屏幕捕获、通知、剪贴板都与 OpenClaw 同构开关联动
-  窗口.webContents.session.setPermissionRequestHandler((_内容, 权限, 回调, 详情) => {
+  // 硬件权限由内核统一放行：本机单用户，界面自身能力不再单独设开关；通知与剪贴板仍受对应功能设置约束
+  窗口.webContents.session.setPermissionRequestHandler((_内容, 权限, 回调, _详情) => {
     const 权限名: string = 权限
     const 设置 = 读取设置().开放爪
-    const 细节 = (详情 ?? {}) as { mediaTypes?: string[] }
-    if (权限名 === 'media') {
-      const 类型 = 细节.mediaTypes ?? []
-      const 要视频 = 类型.includes('video')
-      const 要音频 = 类型.includes('audio')
-      if (要视频) return 回调(Boolean(设置.权限.摄像头))
-      if (要音频) return 回调(Boolean(设置.权限.麦克风))
-      return 回调(Boolean(设置.权限.摄像头))
-    }
-    if (权限名 === 'geolocation') return 回调(Boolean(设置.权限.位置))
+    if (权限名 === 'media') return 回调(true)
+    if (权限名 === 'geolocation') return 回调(true)
     if (权限名 === 'notifications') return 回调(Boolean(设置.常规.显示通知))
-    if (权限名 === 'display-capture') return 回调(Boolean(设置.权限.屏幕捕获))
+    if (权限名 === 'display-capture') return 回调(true)
     if (权限名 === 'clipboard-read' || 权限名 === 'clipboard-sanitized-write') {
       return 回调(设置.沙盒.剪贴板 !== '禁止')
     }
     if (权限名 === 'fullscreen' || 权限名 === 'pointerLock') return 回调(true)
     return 回调(false)
   })
-  窗口.webContents.session.setPermissionCheckHandler((_内容, 权限, _来源, 详情) => {
+  窗口.webContents.session.setPermissionCheckHandler((_内容, 权限, _来源, _详情) => {
     const 权限名: string = 权限
     const 设置 = 读取设置().开放爪
-    const 细节 = (详情 ?? {}) as { mediaType?: string }
-    if (权限名 === 'media') {
-      if (细节.mediaType === 'video') return Boolean(设置.权限.摄像头)
-      if (细节.mediaType === 'audio') {
-        return Boolean(设置.权限.麦克风)
-      }
-      return Boolean(设置.权限.摄像头)
-    }
-    if (权限名 === 'geolocation') return Boolean(设置.权限.位置)
+    if (权限名 === 'media') return true
+    if (权限名 === 'geolocation') return true
     if (权限名 === 'notifications') return Boolean(设置.常规.显示通知)
-    if (权限名 === 'display-capture') return Boolean(设置.权限.屏幕捕获)
+    if (权限名 === 'display-capture') return true
     if (权限名 === 'clipboard-read' || 权限名 === 'clipboard-sanitized-write') {
       return 设置.沙盒.剪贴板 !== '禁止'
     }
@@ -315,11 +300,22 @@ if (!单实例锁) {
     try {
       准备数据根()
       初始化数据库()
-      确保模型库()
+      迁移明文密钥()
       if (!开机拉活 && !后台守护 && !仅后台任务) 收尾遗留任务()
       if (!仅后台心跳 && !仅后台任务 && !后台守护 && !开机拉活) 收尾遗留定时任务()
       初始化炼神任务()
       确保技能目录()
+      清理过期隔离(7)
+      清理预演残留()
+      清理孤儿对象()
+      // 习惯统计放到后台慢慢跑：要读整条审计链，别和首屏抢时间
+      setTimeout(() => {
+        try {
+          沉淀操作习惯()
+        } catch {
+          // 统计失败不影响启动
+        }
+      }, 6000)
       安装崩溃日志()
       修复后台心跳路径()
     } catch (错误) {
@@ -327,13 +323,6 @@ if (!单实例锁) {
       if (!仅后台心跳 && !仅后台任务 && !后台守护) dialog.showErrorBox('神识 启动失败', 信息)
       app.quit()
       return
-    }
-
-    // 首次启动就建好统一根目录；目录不可写不阻断主程序，设置页会给出错误并由用户改目录。
-    try {
-      本地模型根目录()
-    } catch (错误) {
-      写崩溃日志('创建本地模型目录失败', 错误 instanceof Error ? 错误.message : String(错误))
     }
 
     if (仅后台心跳) {      // 计划任务专用：不开窗口，跑一轮心跳就退出。若主程序已在前台运行，单实例锁会让本次直接退出。
@@ -423,21 +412,8 @@ if (!单实例锁) {
     同步原生主题()
     nativeTheme.on('updated', () => 同步原生主题())
     创建窗口()
-    设置启动状态('模型库同步', '主窗口已打开，正在同步仓库模型')
-    // 模型库同步与网关拉起都放到窗口之后：首屏先可用，慢步骤在后台推进并把真实状态写进设置页
+    设置启动状态('网关启动', '主窗口已打开，正在拉起自有网关')
     void (async () => {
-      let 同步错误 = ''
-      try {
-        await 同步仓库模型()
-      } catch (错误) {
-        同步错误 = 错误 instanceof Error ? 错误.message : String(错误)
-        写崩溃日志('自动登记本地模型失败', 同步错误)
-      }
-      设置启动状态(
-        '网关启动',
-        同步错误 ? '模型库同步未完成，继续拉起自有网关' : '模型库同步完成，正在拉起自有网关',
-        同步错误
-      )
       let 网关错误 = ''
       try {
         const 状态 = await 启动自有网关()
@@ -449,23 +425,11 @@ if (!单实例锁) {
         网关错误 = 错误 instanceof Error ? 错误.message : String(错误)
         写崩溃日志('神识 自有网关启动异常', 网关错误)
       }
-      const 错误 = [同步错误, 网关错误].filter(Boolean).join('；')
       设置启动状态(
-        错误 ? '部分失败' : '就绪',
-        错误 ? '主窗口可用；模型库或网关仍有失败，可在设置里查看并重试' : '主窗口、模型库与自有网关已就绪',
-        错误
+        网关错误 ? '部分失败' : '就绪',
+        网关错误 ? '主窗口可用；自有网关启动失败，可在设置里查看并重试' : '主窗口与自有网关已就绪',
+        网关错误
       )
-      启动模型保活()
-      void 启动时自动接入().catch((错误) => 写崩溃日志('推理后端自动接入失败', 错误 instanceof Error ? 错误.message : String(错误)))
-      // 提前探测一次硬件与云端候选，模型接入向导打开时直接复用缓存，避免首屏等 llama --list-devices / 云端探测
-      setTimeout(() => {
-        try {
-          void 读取接入向导快照(false)
-            .catch((错误) => 写崩溃日志('预热门控快照失败', 错误 instanceof Error ? 错误.message : String(错误)))
-        } catch {
-          // 设置尚未准备好时忽略；向导打开会自行探测
-        }
-      }, 1500)
     })()
     创建托盘()
     注册全局热键()
@@ -529,14 +493,13 @@ async function 执行退出清理(): Promise<void> {
   停止定时调度?.()
   停止情报调度?.()
   await 停止自有网关()
-  await 停止推理兼容服务()
+  await 停止本地运行时().catch(() => undefined)
   关闭数据库()
   托盘?.destroy()
   托盘 = null
 }
 
 app.on('before-quit', (事件) => {
-  停止模型保活()
   停止连接器调度()
   正在退出 = true
   if (退出清理已完成) return

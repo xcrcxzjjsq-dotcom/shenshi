@@ -1,0 +1,709 @@
+import {
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  type MutableRefObject
+} from 'react'
+import { 桥 } from '../接口/桥接'
+import type {
+  AI权限,
+  附件内容,
+  对话上下文条目,
+  对话上下文类型,
+  技能信息,
+  连接器信息,
+  专家团信息
+} from '../../共享/类型'
+import type { 中枢概览 } from '../../共享/模型中枢'
+import { 模型快速选择 } from './模型快速选择'
+import { 字节大小, 取末段 } from './壳工具'
+
+type 浮层类型 = '' | '添加' | '工作台' | '专家' | '触发'
+type 触发符 = '#' | '@' | '/'
+interface 已选上下文 extends 对话上下文条目 { 附件名: string }
+interface 输入状态 {
+  草稿: string
+  上下文: 已选上下文[]
+  浮层: 浮层类型
+  触发符: 触发符
+  查询: string
+  类型: 对话上下文类型
+  结果: 对话上下文条目[]
+  检索中: boolean
+  高亮: number
+  起点: number
+  终点: number
+  提示: string
+}
+type 输入动作 =
+  | { type: '草稿'; 值: string }
+  | { type: '浮层'; 值: 浮层类型; 触发符?: 触发符; 查询?: string; 起点?: number; 终点?: number }
+  | { type: '查询'; 值: string; 终点: number }
+  | { type: '类型'; 值: 对话上下文类型 }
+  | { type: '结果'; 值: 对话上下文条目[]; 检索中: boolean }
+  | { type: '高亮'; 值: number }
+  | { type: '添加'; 值: 已选上下文 }
+  | { type: '删除'; id: string }
+  | { type: '排序'; 从: number; 到: number }
+  | { type: '清空上下文' }
+  | { type: '提示'; 值: string }
+
+const 初始状态 = (草稿: string): 输入状态 => ({
+  草稿,
+  上下文: [],
+  浮层: '',
+  触发符: '#',
+  查询: '',
+  类型: 'file',
+  结果: [],
+  检索中: false,
+  高亮: 0,
+  起点: -1,
+  终点: -1,
+  提示: ''
+})
+
+function 输入归约(状态: 输入状态, 动作: 输入动作): 输入状态 {
+  switch (动作.type) {
+    case '草稿': return { ...状态, 草稿: 动作.值 }
+    case '浮层':
+      return {
+        ...状态,
+        浮层: 动作.值,
+        触发符: 动作.触发符 ?? 状态.触发符,
+        查询: 动作.查询 ?? '',
+        高亮: 0,
+        起点: 动作.起点 ?? -1,
+        终点: 动作.终点 ?? -1,
+        结果: 动作.值 === '触发' ? 状态.结果 : [],
+        提示: ''
+      }
+    case '查询': return { ...状态, 查询: 动作.值, 终点: 动作.终点, 高亮: 0 }
+    case '类型': return { ...状态, 类型: 动作.值, 高亮: 0, 结果: [] }
+    case '结果': return { ...状态, 结果: 动作.值, 检索中: 动作.检索中 }
+    case '高亮': return { ...状态, 高亮: 动作.值 }
+    case '添加': return { ...状态, 上下文: 状态.上下文.some((项) => 项.id === 动作.值.id) ? 状态.上下文 : [...状态.上下文, 动作.值], 查询: '', 起点: -1, 终点: -1, 提示: '' }
+    case '删除': return { ...状态, 上下文: 状态.上下文.filter((项) => 项.id !== 动作.id) }
+    case '排序': {
+      if (动作.从 === 动作.到 || 动作.从 < 0 || 动作.到 < 0 || 动作.从 >= 状态.上下文.length || 动作.到 >= 状态.上下文.length) return 状态
+      const 上下文 = [...状态.上下文]
+      const [项] = 上下文.splice(动作.从, 1)
+      上下文.splice(动作.到, 0, 项)
+      return { ...状态, 上下文 }
+    }
+    case '清空上下文': return { ...状态, 上下文: [], 浮层: '', 查询: '', 结果: [] }
+    case '提示': return { ...状态, 提示: 动作.值, 检索中: false }
+    default: return 状态
+  }
+}
+
+function 类型名(类型: 对话上下文类型): string {
+  return 类型 === 'file' ? '#file' : 类型 === 'folder' ? '#folder' : '#gitCommit'
+}
+
+/** 已选上下文：支持删除和拖拽排序，图片直接显示缩略图 */
+export function ContextChips(属性: {
+  上下文: 已选上下文[]
+  附件: 附件内容[]
+  on删除上下文: (项: 已选上下文) => void
+  on删除附件: (序: number) => void
+  on排序: (从: number, 到: number) => void
+}) {
+  if (!属性.上下文.length && !属性.附件.length) return null
+  return (
+    <div className="x-上下文片组" aria-label="已选上下文">
+      {属性.上下文.map((项, 序) => {
+        const 附件 = 属性.附件.find((附件项) => 附件项.name === 项.附件名)
+        return (
+          <span
+            key={项.id}
+            className="x-上下文片"
+            data-已选="是"
+            draggable
+            onDragStart={(事件) => {
+              事件.dataTransfer.setData('application/x-shenshi-context', String(序))
+              事件.dataTransfer.effectAllowed = 'move'
+            }}
+            onDragOver={(事件) => {
+              if (事件.dataTransfer.types.includes('application/x-shenshi-context')) 事件.preventDefault()
+            }}
+            onDrop={(事件) => {
+              const 从 = Number(事件.dataTransfer.getData('application/x-shenshi-context'))
+              if (Number.isInteger(从)) {
+                事件.preventDefault()
+                事件.stopPropagation()
+                属性.on排序(从, 序)
+              }
+            }}
+            title={项.说明 || 项.路径}
+          >
+            {附件?.图片数据 ? <img src={附件.图片数据} alt="" /> : <span className="x-上下文片型">{类型名(项.类型)}</span>}
+            <span className="x-上下文片名">{项.名称}</span>
+            <button type="button" aria-label={`移除 ${项.名称}`} onClick={() => 属性.on删除上下文(项)}>×</button>
+          </span>
+        )
+      })}
+      {属性.附件.filter((附件) => !属性.上下文.some((项) => 项.附件名 === 附件.name)).map((附件) => {
+        const 序 = 属性.附件.indexOf(附件)
+        return (
+          <span key={`${附件.name}_${序}`} className="x-上下文片" title={`${附件.name} · ${字节大小(附件.size)}`}>
+            {附件.图片数据 ? <img src={附件.图片数据} alt="" /> : <span className="x-上下文片型">附件</span>}
+            <span className="x-上下文片名">{附件.name}</span>
+            <small>{字节大小(附件.size)}</small>
+            <button type="button" aria-label={`移除 ${附件.name}`} onClick={() => 属性.on删除附件(序)}>×</button>
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
+interface 检索动作 {
+  id: string
+  名称: string
+  说明: string
+  类型?: 对话上下文类型
+  on选择: () => void
+}
+
+/** #/@// 共用的检索浮层；文件类型可多选，技能与命令选择后关闭 */
+export function MentionPopover(属性: {
+  触发符: 触发符
+  查询: string
+  类型: 对话上下文类型
+  结果: 对话上下文条目[]
+  检索中: boolean
+  高亮: number
+  技能: 技能信息[]
+  连接器: 连接器信息[]
+  工作目录: string
+  动作: 检索动作[]
+  已选: Set<string>
+  on类型: (类型: 对话上下文类型) => void
+  on高亮: (序: number) => void
+  on选择上下文: (项: 对话上下文条目) => void
+  on选择技能: (名称: string) => void
+  on选择连接器: (名称: string) => void
+  on选择目录: () => void
+}) {
+  const 词 = 属性.查询.trim().toLowerCase()
+  const 技能 = 属性.技能.filter((项) => !词 || `${项.name} ${项.description || ''}`.toLowerCase().includes(词)).slice(0, 8)
+  const 连接器 = 属性.连接器.filter((项) => !词 || `${项.名称} ${项.类型}`.toLowerCase().includes(词)).slice(0, 6)
+  return (
+    <div className="x-输入浮层 x-提及浮层" role="dialog" aria-label="添加上下文" onMouseDown={(事件) => 事件.preventDefault()}>
+      {属性.触发符 === '#' ? (
+        <div className="x-提及类型" role="tablist">
+          {(['file', 'folder', 'gitCommit'] as 对话上下文类型[]).map((类型) => (
+            <button key={类型} type="button" role="tab" aria-selected={属性.类型 === 类型} onClick={() => 属性.on类型(类型)}>
+              {类型名(类型)}
+            </button>
+          ))}
+          <span>可多选</span>
+        </div>
+      ) : null}
+      <div className="x-提及查询">{属性.触发符}{属性.查询}<i /></div>
+      <div className="x-提及列表" role="listbox">
+        {属性.触发符 === '/' ? 属性.动作.map((动作, 序) => (
+          <button key={动作.id} type="button" role="option" aria-selected={属性.高亮 === 序} onMouseEnter={() => 属性.on高亮(序)} onClick={动作.on选择}>
+            <span>{动作.名称}</span><small>{动作.说明}</small>
+          </button>
+        )) : null}
+        {属性.触发符 === '@' ? (
+          <>
+            {技能.length ? <div className="x-提及组名">技能</div> : null}
+            {技能.map((项, 序) => (
+              <button key={项.file} type="button" role="option" aria-selected={属性.高亮 === 序} onMouseEnter={() => 属性.on高亮(序)} onClick={() => 属性.on选择技能(项.name)}>
+                <span>@{项.name}</span><small>{项.description || '已启用技能'}</small>
+              </button>
+            ))}
+            {连接器.length ? <div className="x-提及组名">灵脉</div> : null}
+            {连接器.map((项, 序) => (
+              <button key={项.id} type="button" role="option" aria-selected={属性.高亮 === 技能.length + 序} onMouseEnter={() => 属性.on高亮(技能.length + 序)} onClick={() => 属性.on选择连接器(项.名称)}>
+                <span>@{项.名称}</span><small>{项.类型} · {项.条目数} 条</small>
+              </button>
+            ))}
+            {!技能.length && !连接器.length ? <div className="x-提及空">没有匹配的技能或灵脉</div> : null}
+          </>
+        ) : null}
+        {属性.触发符 === '#' ? (
+          !属性.工作目录 ? (
+            <div className="x-提及空">
+              <span>选择工作目录后即可检索文件、文件夹和 Git 提交</span>
+              <button type="button" onClick={属性.on选择目录}>选择工作目录</button>
+            </div>
+          ) : (
+            <>
+              {属性.检索中 ? <div className="x-提及空">正在检索…</div> : null}
+              {!属性.检索中 && !属性.结果.length ? <div className="x-提及空">没有匹配结果</div> : null}
+              {属性.结果.map((项, 序) => (
+                <button key={项.id} type="button" role="option" aria-selected={属性.高亮 === 序} data-已选={属性.已选.has(项.id) ? '是' : '否'} onMouseEnter={() => 属性.on高亮(序)} onClick={() => 属性.on选择上下文(项)}>
+                  <span>{项.名称}{属性.已选.has(项.id) ? <b>已添加</b> : null}</span>
+                  <small>{项.说明 || 项.路径}</small>
+                </button>
+              ))}
+            </>
+          )
+        ) : null}
+      </div>
+      <div className="x-提及脚">↑↓ 选择 · Enter 添加 · Esc 关闭</div>
+    </div>
+  )
+}
+
+export function Composer(属性: {
+  会话id: string
+  草稿: string
+  on草稿: (值: string) => void
+  附件: 附件内容[]
+  on添加附件: (列表: 附件内容[]) => void
+  on删除附件: (序: number) => void
+  on删除附件名: (名称: string) => void
+  on选择附件: () => void
+  on选择文件夹附件: () => void
+  on拖入: (事件: DragEvent) => void
+  on粘贴: (事件: ClipboardEvent) => void
+  on按键: (事件: ReactKeyboardEvent<HTMLTextAreaElement>) => void
+  输入引用: MutableRefObject<HTMLTextAreaElement | null>
+  模型库: 中枢概览 | null
+  on选择模型: (id: string) => void
+  on去设置模型: (id?: string) => void
+  录音中: boolean
+  on语音: () => void
+  忙: boolean
+  可发送: boolean
+  on发送: () => void
+  on停止: () => void
+  工作目录: string
+  on选择目录: () => void
+  权限: AI权限
+  on权限: (权限: AI权限) => void
+  执行模式: '自动' | '规划' | '问答'
+  on执行模式: (模式: '自动' | '规划' | '问答') => void
+  团队id: string
+  团队: 专家团信息[]
+  技能: 技能信息[]
+  连接器: 连接器信息[]
+  on团队: (id: string) => void
+  状态区?: ReactNode
+  辅助信息?: ReactNode
+}) {
+  const [状态, 派发] = useReducer(输入归约, 属性.草稿, 初始状态)
+  const [拖拽中, 设拖拽中] = useState(false)
+  const [优化中, 设优化中] = useState(false)
+  const 根 = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (状态.草稿 !== 属性.草稿) 派发({ type: '草稿', 值: 属性.草稿 })
+  }, [属性.草稿])
+  useEffect(() => {
+    派发({ type: '清空上下文' })
+  }, [属性.会话id])
+
+  useLayoutEffect(() => {
+    const 框 = 属性.输入引用.current
+    if (!框) return
+    框.style.height = '0px'
+    const 高 = Math.min(220, Math.max(92, 框.scrollHeight))
+    框.style.height = `${高}px`
+    框.style.overflowY = 框.scrollHeight > 220 ? 'auto' : 'hidden'
+  }, [状态.草稿, 属性.输入引用])
+
+  useEffect(() => {
+    if (!状态.浮层) return
+    const 点外 = (事件: MouseEvent) => {
+      if (根.current && !根.current.contains(事件.target as Node)) 派发({ type: '浮层', 值: '' })
+    }
+    window.addEventListener('mousedown', 点外)
+    return () => window.removeEventListener('mousedown', 点外)
+  }, [状态.浮层])
+
+  useEffect(() => {
+    if (状态.浮层 !== '触发' || 状态.触发符 !== '#' || !属性.工作目录) return
+    let 有效 = true
+    派发({ type: '结果', 值: 状态.结果, 检索中: true })
+    const 计时 = window.setTimeout(() => {
+      void 桥.系统.检索上下文(属性.工作目录, 状态.查询, 状态.类型).then((结果) => {
+        if (有效) 派发({ type: '结果', 值: 结果, 检索中: false })
+      }).catch((错误) => {
+        if (有效) 派发({ type: '提示', 值: 错误 instanceof Error ? 错误.message : String(错误) })
+      })
+    }, 180)
+    return () => {
+      有效 = false
+      window.clearTimeout(计时)
+    }
+  }, [状态.浮层, 状态.触发符, 状态.查询, 状态.类型, 属性.工作目录])
+
+  const 写草稿 = (值: string) => {
+    派发({ type: '草稿', 值 })
+    属性.on草稿(值)
+  }
+  const 检测触发 = (值: string, 光标: number) => {
+    const 匹配 = 值.slice(0, 光标).match(/(?:^|\s)([#@/])([^\s#@/]*)$/)
+    if (!匹配) {
+      if (状态.浮层 === '触发') 派发({ type: '浮层', 值: '' })
+      return
+    }
+    const 符 = 匹配[1] as 触发符
+    const 查询 = 匹配[2] || ''
+    const 起点 = 光标 - 查询.length - 1
+    if (状态.浮层 === '触发' && 状态.触发符 === 符) 派发({ type: '查询', 值: 查询, 终点: 光标 })
+    else 派发({ type: '浮层', 值: '触发', 触发符: 符, 查询, 起点, 终点: 光标 })
+  }
+  const 移除触发文本 = (): string => {
+    if (状态.起点 < 0 || 状态.终点 < 状态.起点) return 状态.草稿
+    return `${状态.草稿.slice(0, 状态.起点)}${状态.草稿.slice(状态.终点)}`
+  }
+  const 关闭并聚焦 = () => {
+    派发({ type: '浮层', 值: '' })
+    window.setTimeout(() => 属性.输入引用.current?.focus(), 0)
+  }
+  const 插入文本 = (文本: string) => {
+    const 基 = 移除触发文本()
+    写草稿(`${基}${基 && !基.endsWith(' ') ? ' ' : ''}${文本} `)
+    关闭并聚焦()
+  }
+  const 选择上下文 = async (项: 对话上下文条目) => {
+    if (状态.上下文.some((上下文) => 上下文.id === 项.id)) {
+      派发({ type: '提示', 值: '这个上下文已经添加，可直接继续选择其他项' })
+      return
+    }
+    try {
+      const 附件 = await 桥.系统.读取上下文附件(属性.工作目录, 项)
+      属性.on添加附件([附件])
+      派发({ type: '添加', 值: { ...项, 附件名: 附件.name } })
+      // await 后从 DOM 读取最新草稿，避免闭包旧值覆盖用户在等待期间的新输入
+      const ta = 属性.输入引用.current
+      if (ta && 状态.起点 >= 0 && 状态.终点 > 状态.起点) {
+        const 最新 = ta.value
+        // 仅当触发文本仍在原位时才移除，否则保留用户新输入
+        if (最新.slice(状态.起点, 状态.终点) === 状态.查询 && 最新.slice(状态.起点 - 1, 状态.起点) === 状态.触发符) {
+          写草稿(`${最新.slice(0, 状态.起点)}${最新.slice(状态.终点)}`)
+        }
+      }
+      ta?.focus()
+    } catch (错误) {
+      派发({ type: '提示', 值: 错误 instanceof Error ? 错误.message : String(错误) })
+    }
+  }
+  const 提交 = () => {
+    if (!属性.可发送) return
+    属性.on发送()
+    派发({ type: '清空上下文' })
+  }
+  const 优化输入 = async () => {
+    const 原文 = 状态.草稿.trim()
+    if (!原文 || 优化中) return
+    设优化中(true)
+    派发({ type: '提示', 值: '正在优化输入…' })
+    try {
+      const 结果 = await 桥.提示词.增强(原文)
+      const 优化文 = String(结果.优化文 || '').trim()
+      if (!结果.ok || !优化文) throw new Error(结果.message || '没有生成可用的优化结果')
+      // 请求期间用户可能继续输入：只覆盖仍是原文的草稿，别把新写的内容冲掉
+      const 当前文本 = (属性.输入引用.current?.value ?? 状态.草稿).trim()
+      if (当前文本 !== 原文) {
+        派发({ type: '提示', 值: '输入已变化，已保留你刚写的内容；需要时再点一次优化' })
+        return
+      }
+      写草稿(优化文)
+      派发({ type: '提示', 值: 结果.来源 === '本机' ? '已用本机规则优化输入' : '已优化输入' })
+      属性.输入引用.current?.focus()
+    } catch (错误) {
+      派发({ type: '提示', 值: `优化失败：${错误 instanceof Error ? 错误.message : String(错误)}` })
+    } finally {
+      设优化中(false)
+    }
+  }
+
+  const 斜杠动作 = ([
+    { id: 'file', 名称: '引用文件', 说明: '#file · 支持多选', 类型: 'file', on选择: () => 派发({ type: '浮层', 值: '触发', 触发符: '#' }) },
+    { id: 'folder', 名称: '引用文件夹', 说明: '#folder · 打包目录内容', 类型: 'folder', on选择: () => 派发({ type: '浮层', 值: '触发', 触发符: '#', 查询: '' }) },
+    { id: 'git', 名称: '引用 Git 提交', 说明: '#gitCommit · 附上提交补丁', 类型: 'gitCommit', on选择: () => 派发({ type: '浮层', 值: '触发', 触发符: '#' }) },
+    { id: 'skill', 名称: '引用技能或灵脉', 说明: '@ · 检索已启用能力', on选择: () => 派发({ type: '浮层', 值: '触发', 触发符: '@' }) },
+    { id: 'upload', 名称: '添加文件或图片', 说明: '也可以直接拖入或粘贴', on选择: () => { 属性.on选择附件(); 关闭并聚焦() } },
+    { id: 'dir', 名称: '绑定工作目录', 说明: 属性.工作目录 || '尚未选择', on选择: () => { 属性.on选择目录(); 关闭并聚焦() } }
+  ] as 检索动作[]).map((动作) => ({
+    ...动作,
+    on选择: () => {
+      if (动作.类型) 派发({ type: '类型', 值: 动作.类型 })
+      动作.on选择()
+    }
+  })).filter((动作) => !状态.查询 || `${动作.名称} ${动作.说明}`.toLowerCase().includes(状态.查询.toLowerCase()))
+
+  const 能力查询 = 状态.查询.trim().toLowerCase()
+  const 技能结果 = 属性.技能.filter((项) => !能力查询 || `${项.name} ${项.description || ''}`.toLowerCase().includes(能力查询)).slice(0, 8)
+  const 连接器结果 = 属性.连接器.filter((项) => !能力查询 || `${项.名称} ${项.类型}`.toLowerCase().includes(能力查询)).slice(0, 6)
+
+  const 键盘 = (事件: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    const 原生 = 事件.nativeEvent as globalThis.KeyboardEvent & { isComposing?: boolean; keyCode?: number }
+    if (原生.isComposing || 原生.keyCode === 229) return
+    // Esc 关闭任意打开的浮层（添加/工作台/专家/触发）
+    if (事件.key === 'Escape' && 状态.浮层 && 状态.浮层 !== '触发') {
+      事件.preventDefault()
+      派发({ type: '浮层', 值: '' })
+      return
+    }
+    // 添加/工作台/专家浮层打开时，Enter 用来收起浮层，不能把草稿直接发出去
+    if (事件.key === 'Enter' && !事件.shiftKey && 状态.浮层 && 状态.浮层 !== '触发') {
+      事件.preventDefault()
+      派发({ type: '浮层', 值: '' })
+      return
+    }
+    if (状态.浮层 === '触发') {
+      const 数量 = 状态.触发符 === '#' ? 状态.结果.length : 状态.触发符 === '/' ? 斜杠动作.length : 技能结果.length + 连接器结果.length
+      if (事件.key === 'Escape') {
+        事件.preventDefault()
+        关闭并聚焦()
+        return
+      }
+      if (数量 && (事件.key === 'ArrowDown' || 事件.key === 'ArrowUp')) {
+        事件.preventDefault()
+        派发({ type: '高亮', 值: (状态.高亮 + (事件.key === 'ArrowDown' ? 1 : -1) + 数量) % 数量 })
+        return
+      }
+      // Tab 选中高亮项（与 Enter 一致），阻止焦点跳出输入框
+      if (事件.key === 'Tab' && 数量) {
+        事件.preventDefault()
+        if (状态.触发符 === '#' && 状态.结果[状态.高亮]) {
+          void 选择上下文(状态.结果[状态.高亮])
+        } else if (状态.触发符 === '/' && 斜杠动作[状态.高亮]) {
+          斜杠动作[状态.高亮].on选择()
+        } else if (状态.触发符 === '@') {
+          if (技能结果[状态.高亮]) 插入文本(`@${技能结果[状态.高亮].name}`)
+          else if (连接器结果[状态.高亮 - 技能结果.length]) 插入文本(`请优先用 search_connectors 检索连接器「${连接器结果[状态.高亮 - 技能结果.length].名称}」的条目。`)
+        }
+        return
+      }
+      if (事件.key === 'Enter' && !事件.shiftKey) {
+        if (状态.触发符 === '#' && 状态.结果[状态.高亮]) {
+          事件.preventDefault()
+          void 选择上下文(状态.结果[状态.高亮])
+          return
+        }
+        if (状态.触发符 === '/' && 斜杠动作[状态.高亮]) {
+          事件.preventDefault()
+          斜杠动作[状态.高亮].on选择()
+          return
+        }
+        if (状态.触发符 === '@') {
+          事件.preventDefault()
+          if (技能结果[状态.高亮]) 插入文本(`@${技能结果[状态.高亮].name}`)
+          else if (连接器结果[状态.高亮 - 技能结果.length]) 插入文本(`请优先用 search_connectors 检索连接器「${连接器结果[状态.高亮 - 技能结果.length].名称}」的条目。`)
+          return
+        }
+        // 浮层仍开着但没有可选项时，放行默认换行（不 preventDefault）
+        return
+      }
+    }
+    if (事件.key === 'Enter' && !事件.shiftKey && !事件.altKey && !事件.ctrlKey && !事件.metaKey && !状态.浮层) {
+      事件.preventDefault()
+      提交()
+      return
+    }
+    属性.on按键(事件)
+    if (事件.key === 'Tab' && 事件.defaultPrevented) 派发({ type: '清空上下文' })
+  }
+
+  return (
+    <div className="x-作曲器" ref={根}>
+      {属性.状态区}
+      <div
+        className="x-作曲卡"
+        data-拖拽={拖拽中 ? '是' : '否'}
+        onDragEnter={(事件) => {
+          if (Array.from(事件.dataTransfer?.types || []).includes('Files')) 设拖拽中(true)
+        }}
+        onDragOver={(事件) => {
+          if (事件.dataTransfer.types.includes('application/x-shenshi-context')) return
+          事件.preventDefault()
+          事件.dataTransfer.dropEffect = 'copy'
+        }}
+        onDragLeave={(事件) => {
+          const 下个 = 事件.relatedTarget as Node | null
+          if (!下个 || !事件.currentTarget.contains(下个)) 设拖拽中(false)
+        }}
+        onDrop={(事件) => {
+          设拖拽中(false)
+          if (!事件.dataTransfer.types.includes('application/x-shenshi-context')) 属性.on拖入(事件)
+        }}
+      >
+        <ContextChips
+          上下文={状态.上下文}
+          附件={属性.附件}
+          on删除上下文={(项) => {
+            派发({ type: '删除', id: 项.id })
+            属性.on删除附件名(项.附件名)
+          }}
+          on删除附件={属性.on删除附件}
+          on排序={(从, 到) => 派发({ type: '排序', 从, 到 })}
+        />
+        <div className="x-作曲输入包">
+          <textarea
+            ref={(节点) => {
+              属性.输入引用.current = 节点
+            }}
+            className="x-作曲文本"
+            rows={1}
+            value={状态.草稿}
+            aria-label="输入任务"
+            placeholder="描述任务；输入 # 引用文件，@ 引用能力，/ 打开命令"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(事件) => {
+              写草稿(事件.target.value)
+              检测触发(事件.target.value, 事件.target.selectionStart)
+            }}
+            onKeyDown={键盘}
+            onPaste={属性.on粘贴}
+          />
+          <button
+            type="button"
+            className="x-优化输入"
+            disabled={!状态.草稿.trim() || 属性.忙 || 优化中}
+            aria-label="优化输入"
+            title="优化输入"
+            onClick={() => void 优化输入()}
+          >
+            {优化中 ? <span className="x-优化输入中" aria-hidden="true" /> : (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 1.4 4.6L18 9l-4.6 1.4L12 15l-1.4-4.6L6 9l4.6-1.4L12 3Z"/><path d="m18.5 14 .8 2.7 2.7.8-2.7.8-.8 2.7-.8-2.7-2.7-.8 2.7-.8.8-2.7Z"/></svg>
+            )}
+          </button>
+        </div>
+        {状态.提示 ? <div className="x-作曲提示" role="status">{状态.提示}</div> : null}
+        <div className="x-作曲工具条">
+          <div className="x-作曲工具左">
+            <button type="button" className="x-作曲图标" aria-label="添加及更多" aria-expanded={状态.浮层 === '添加'} title="添加及更多" onClick={() => 派发({ type: '浮层', 值: 状态.浮层 === '添加' ? '' : '添加' })}>＋</button>
+          </div>
+          <div className="x-作曲工具右">
+            <button
+              type="button"
+              className="x-作曲图标 x-作曲专家"
+              aria-label="专家"
+              title="专家"
+              aria-expanded={状态.浮层 === '专家'}
+              onClick={() => 派发({ type: '浮层', 值: 状态.浮层 === '专家' ? '' : '专家' })}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </button>
+            <button
+              type="button"
+              className="x-作曲图标 x-作曲工作台"
+              aria-label={`执行方式：${属性.执行模式}；访问权限：${属性.权限}`}
+              title={`执行方式：${属性.执行模式} · 访问权限：${属性.权限}`}
+              aria-expanded={状态.浮层 === '工作台'}
+              onClick={() => 派发({ type: '浮层', 值: 状态.浮层 === '工作台' ? '' : '工作台' })}
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6"/></svg>
+            </button>
+            <模型快速选择
+              模型列表={属性.模型库?.模型列表 || []}
+              供应商列表={属性.模型库?.供应商列表 || []}
+              当前模型id={属性.模型库?.当前模型id || ''}
+              on选择={属性.on选择模型}
+              on去配置={属性.on去设置模型}
+            />
+            <button type="button" className="x-作曲图标" data-录音={属性.录音中 ? '是' : '否'} disabled={属性.忙} aria-label={属性.录音中 ? '停止语音输入' : '语音输入'} title={属性.录音中 ? '停止语音输入' : '语音输入'} onClick={属性.on语音}>
+              {属性.录音中 ? <span className="x-作曲停止点" /> : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3M8 22h8"/></svg>}
+            </button>
+            {属性.忙 ? (
+              <button type="button" className="x-作曲发送" data-停止="是" aria-label="停止生成" onClick={属性.on停止}><span className="x-作曲停止点" /></button>
+            ) : (
+              <button type="button" className="x-作曲发送" disabled={!属性.可发送} aria-label="发送消息" title="发送 · Enter" onClick={提交}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg>
+              </button>
+            )}
+          </div>
+        </div>
+        {拖拽中 ? <div className="x-作曲拖入"><span>松开以添加代码、图片或文档</span></div> : null}
+
+        {状态.浮层 === '添加' ? (
+          <div className="x-输入浮层 x-添加浮层">
+            <button type="button" onClick={() => { 属性.on选择附件(); 关闭并聚焦() }}><strong>文件或图片</strong><small>代码、文档、PDF、图片；支持多选</small></button>
+            <button type="button" onClick={() => { 属性.on选择文件夹附件(); 关闭并聚焦() }}><strong>文件夹</strong><small>把目录内容作为本轮上下文</small></button>
+            <button type="button" onClick={() => 派发({ type: '浮层', 值: '触发', 触发符: '#' })}><strong>检索工作目录</strong><small>#file、#folder、#gitCommit</small></button>
+            <button type="button" onClick={() => 派发({ type: '浮层', 值: '触发', 触发符: '@' })}><strong>技能与灵脉</strong><small>引用已启用的能力</small></button>
+          </div>
+        ) : null}
+        {状态.浮层 === '工作台' ? (
+          <div className="x-输入浮层 x-工作台浮层">
+            <div className="x-浮层简行">
+              <span className="x-浮层简题">执行方式</span>
+              <div className="x-浮层分段 x-浮层微" role="group" aria-label="执行方式">
+                {(['自动', '规划', '问答'] as const).map((模式) => (
+                  <button key={模式} type="button" data-选={属性.执行模式 === 模式 ? '是' : '否'} onClick={() => 属性.on执行模式(模式)}>{模式}</button>
+                ))}
+              </div>
+            </div>
+            <div className="x-浮层简行">
+              <span className="x-浮层简题">访问权限</span>
+              <div className="x-浮层分段 x-浮层微" role="group" aria-label="访问权限">
+                {(['只读', '标准', '高权限'] as AI权限[]).map((权限) => (
+                  <button key={权限} type="button" data-选={属性.权限 === 权限 ? '是' : '否'} onClick={() => 属性.on权限(权限)}>{权限}</button>
+                ))}
+              </div>
+            </div>
+            <div className="x-浮层说明">
+              {属性.执行模式 === '自动' ? '直接推进，遇边界再问' : 属性.执行模式 === '规划' ? '先出计划，确认后执行' : '只分析回答，不执行操作'}
+              <i>·</i>
+              {属性.权限 === '只读' ? '只读文件' : 属性.权限 === '标准' ? '常规读写，敏感操作先确认' : '允许高权限，保留危险边界'}
+            </div>
+          </div>
+        ) : null}
+        {状态.浮层 === '专家' ? (
+          <div className="x-输入浮层 x-专家浮层" role="dialog" aria-label="选择专家">
+            <div className="x-专家浮层头"><strong>选择专家</strong><small>本轮对话生效</small></div>
+            <button type="button" className="x-专家项" data-选={!属性.团队id ? '是' : '否'} onClick={() => { 属性.on团队(''); 关闭并聚焦() }}>
+              <span className="x-专家徽" aria-hidden="true">—</span>
+              <span className="x-专家文"><strong>不加入专家</strong><small>由当前模型独立处理</small></span>
+              {!属性.团队id ? <span className="x-专家钩" aria-hidden="true">✓</span> : null}
+            </button>
+            {属性.团队.map((项) => (
+              <button key={项.id} type="button" className="x-专家项" data-选={属性.团队id === 项.id ? '是' : '否'} onClick={() => { 属性.on团队(项.id); 关闭并聚焦() }}>
+                <span className="x-专家徽" aria-hidden="true">{项.名称.slice(0, 1)}</span>
+                <span className="x-专家文"><strong>{项.名称}</strong><small>{项.编排}编排</small></span>
+                {属性.团队id === 项.id ? <span className="x-专家钩" aria-hidden="true">✓</span> : null}
+              </button>
+            ))}
+            {!属性.团队.length ? <div className="x-专家空">暂无可用专家</div> : null}
+          </div>
+        ) : null}
+        {状态.浮层 === '触发' ? (
+          <MentionPopover
+            触发符={状态.触发符}
+            查询={状态.查询}
+            类型={状态.类型}
+            结果={状态.结果}
+            检索中={状态.检索中}
+            高亮={状态.高亮}
+            技能={属性.技能}
+            连接器={属性.连接器}
+            工作目录={属性.工作目录}
+            动作={斜杠动作}
+            已选={new Set(状态.上下文.map((项) => 项.id))}
+            on类型={(类型) => 派发({ type: '类型', 值: 类型 })}
+            on高亮={(值) => 派发({ type: '高亮', 值 })}
+            on选择上下文={(项) => void 选择上下文(项)}
+            on选择技能={(名) => 插入文本(`@${名}`)}
+            on选择连接器={(名) => 插入文本(`请优先用 search_connectors 检索连接器「${名}」的条目。`)}
+            on选择目录={属性.on选择目录}
+          />
+        ) : null}
+      </div>
+      <div className="x-作曲目录行">
+        <button type="button" className="x-作曲目录" data-空={属性.工作目录 ? '否' : '是'} title={属性.工作目录 || '选择工作目录，把任务绑定到本地文件夹'} onClick={属性.on选择目录}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span>{属性.工作目录 ? 取末段(属性.工作目录) : '选择工作目录'}</span>
+          <small>{属性.工作目录 ? '任务已绑定此文件夹' : '把任务绑定到本地文件夹'}</small>
+        </button>
+        {属性.辅助信息 ? <div className="x-作曲辅助">{属性.辅助信息}</div> : null}
+      </div>
+    </div>
+  )
+}

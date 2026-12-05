@@ -209,6 +209,54 @@ export function 文本设置(属性: {
   )
 }
 
+export function 密钥设置(属性: {
+  已配置: boolean
+  保存: (值: string) => void
+  清除: () => void
+  占位?: string
+  宽?: number
+}) {
+  const [草稿, 设草稿] = useState('')
+  const [已配置, 设已配置] = useState(属性.已配置)
+  useEffect(() => 设已配置(属性.已配置), [属性.已配置])
+  const 提交 = () => {
+    const 值 = 草稿.trim()
+    if (!值) return
+    属性.保存(值)
+    设草稿('')
+    设已配置(true)
+  }
+  return (
+    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+      <input
+        className="x-输入小 x-设置输入"
+        type="password"
+        autoComplete="new-password"
+        value={草稿}
+        placeholder={属性.占位 || (已配置 ? '已配置，留空则不修改' : '未配置')}
+        style={属性.宽 ? { width: 属性.宽 } : undefined}
+        onChange={(事件) => 设草稿(事件.target.value)}
+        onBlur={提交}
+        onKeyDown={(事件) => {
+          if (事件.key === 'Enter') 提交()
+        }}
+      />
+      <button
+        type="button"
+        className="x-按钮 x-小钮"
+        disabled={!已配置}
+        onClick={() => {
+          属性.清除()
+          设草稿('')
+          设已配置(false)
+        }}
+      >
+        清除
+      </button>
+    </div>
+  )
+}
+
 export function 数字设置(属性: {
   值: number
   保存: (值: number) => void

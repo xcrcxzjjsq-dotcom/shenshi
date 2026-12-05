@@ -227,8 +227,12 @@ async function 解析压缩包缓冲(名称: string, 缓冲: Buffer, 大小: num
     let 已读 = 0
     let 总字符 = 清单.join('\n').length
     let 跳过过大 = 0
+    // 实际解压字节的累计硬上限：声明值检查只作快速路径，防声明值撒谎的 zip bomb
+    const 解压硬上限 = 20 * 1024 * 1024
+    let 解压累计字节 = 0
     for (const 项 of 条目) {
       if (已读 >= 20 || 总字符 >= 文本最大字符) break
+      if (解压累计字节 >= 解压硬上限) break
       const 扩展 = path.extname(项.name).toLowerCase()
       if (!文本扩展名.has(扩展)) continue
       const 体积 = ZIP条目大小(项)
@@ -242,7 +246,13 @@ async function 解析压缩包缓冲(名称: string, 缓冲: Buffer, 大小: num
         continue
       }
       const 数据 = await 项.async('nodebuffer')
-      if (数据.length > 文本体积上限 || 数据.includes(0)) continue
+      解压累计字节 += 数据.length
+      // 解压后按实际长度复检：单条目或累计超硬上限即中止该条目；累计到硬上限则不再解压后续条目
+      if (数据.length > 文本体积上限 || 解压累计字节 > 解压硬上限 || 数据.includes(0)) {
+        跳过过大 += 1
+        if (解压累计字节 > 解压硬上限) break
+        continue
+      }
       const 正文 = 解码文本(数据)
       段.push(`\n## 文件：${项.name}\n${正文.slice(0, 20000)}`)
       总字符 += 正文.length

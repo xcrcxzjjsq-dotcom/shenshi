@@ -119,6 +119,15 @@
   background: var(--x-区-主);
 }
 
+/* 全局去线保留输入卡的常显边框，聚焦时只加强颜色，不改变尺寸。 */
+:root:root:root body .x-作曲卡 {
+  border-color: var(--x-线强) !important;
+}
+
+:root:root:root body .x-作曲卡:focus-within {
+  border-color: color-mix(in srgb, var(--x-主) 48%, var(--x-线强)) !important;
+}
+
 .x-结果区 {
   background: var(--x-区-侧);
 }
@@ -206,14 +215,6 @@
   background: var(--x-主);
 }
 
-.x-环境组 {
-  background: var(--x-区-控件);
-}
-
-.x-环境胶囊 {
-  background: transparent;
-}
-
 .x-全局搜索 {
   background: var(--x-区-轨);
 }
@@ -253,11 +254,6 @@
 
 .x-导航按钮[data-选='是'] .x-导航图形 {
   color: var(--x-区-择字);
-}
-
-.x-导航按钮[data-选='是'] .x-导航点 {
-  background: var(--x-主);
-  box-shadow: none;
 }
 
 .x-会话项[data-选='是'] {
@@ -431,7 +427,6 @@
 
 /* 浮层：白/深浮面 + 阴影，不再描边。 */
 .x-全局搜索面板,
-.x-环境浮层,
 .x-语音弹,
 .x-导航设置,
 .x-队列面板,

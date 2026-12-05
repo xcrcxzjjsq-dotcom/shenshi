@@ -1,4 +1,4 @@
-﻿import crypto from 'node:crypto'
+import crypto from 'node:crypto'
 import path from 'node:path'
 import { 读取文件, 写入文件, 追加文件, 列出目录, 删除文件, 创建目录, 复制文件, 移动文件, 搜索文件 } from './文件工具'
 import { 执行命令 } from './命令工具'
@@ -18,8 +18,10 @@ import { 采集炼神情报 } from '../任务/炼神情报引擎'
 import { 内置本地工具, 工具所属本地工具, 读取已启用本地工具id } from './本地工具'
 import { MCP工具定义 as 取MCP工具定义, MCP调用工具, 读取MCP状态 } from '../推理后端/MCP'
 import type { 工具上下文, 工具结果 } from './类型'
-import type { 工具权限开关, 工具授权值, 工具权限项, 专家工具项, AI权限, 权限诊断结果, 权限诊断层 } from '../../共享/类型'
+import type { 工具权限开关, 工具权限项, 专家工具项, AI权限, 权限诊断结果, 权限诊断层 } from '../../共享/类型'
 import { 默认工具权限 } from '../../共享/类型'
+import { 判定工具权限动作, 是高风险权限动作 } from '../../共享/智能体'
+import { 审计工具调用 } from '../数据层/审计链'
 
 export interface 工具定义项 {
   type: 'function'
@@ -777,6 +779,35 @@ export const 工具定义: 工具定义项[] = [
   {
     type: 'function',
     function: {
+      name: 'ask_user_question',
+      description:
+        '向用户提出一个结构化问题并等待回答。适合多种可行方案需要用户选一个、或需要用户提供关键参数时用。比普通"让我想想"更可靠。问题会在对话里显示为带选项的弹窗，用户选完继续执行。',
+      parameters: {
+        type: 'object',
+        properties: {
+          question: 字符串('问题内容，一句话，不要超过 60 字'),
+          options: {
+            type: 'array',
+            description: '选项列表，2-6 项；每项是一个字符串，会直接显示给用户',
+            items: { type: 'string' }
+          },
+          allow_custom: {
+            type: 'boolean',
+            description: '为 true 时用户可以直接输入任意文字（比如填具体路径），默认 false'
+          },
+          multiple: {
+            type: 'boolean',
+            description: '为 true 时允许多选（用户可勾选多个选项），默认 false 单选',
+          },
+          default_text: 字符串('allow_custom=true 时的占位提示，例如「请输入目标路径」')
+        },
+        required: ['question', 'options']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'spawn_agents',
       description:
         '把一件事拆成任务图，派出多个子智能体并行去查或改。每个子任务必须写清目标与可直接验证的完成判据；没有依赖的节点必须正好一个，作为入口。子任务在自己的隔离副本里工作，互不干扰；一次最多 6 个子任务、最多 3 个并行。默认只读（只给结论与依据）；传 write=true 才允许子智能体改自己副本里的文件，并且会在全部完成后按依赖顺序合并回源码根，同文件冲突不会强行写入，会留给你确认。',
@@ -825,7 +856,7 @@ function 解析参数(参数文本: string): Record<string, unknown> {
     // 部分模型会输出带换行的裸参数，尝试宽松修复一次
     try {
       const 修复 = JSON.parse(文本.replace(/,\s*}/g, '}').replace(/,\s*]/g, ']'))
-      if (修复 && typeof 修复 === 'object') return 修复 as Record<string, unknown>
+      if (修复 && typeof 修复 === 'object' && !Array.isArray(修复)) return 修复 as Record<string, unknown>
     } catch {
       throw new Error(`工具参数不是合法 JSON：${文本.slice(0, 200)}`)
     }
@@ -848,7 +879,8 @@ const 只读工具 = new Set([
   'use_skill',
   'search_memory',
   'search_connectors',
-  'update_plan'
+  'update_plan',
+  'ask_user_question'
 ])
 
 /** 专家可查证的只读工具说明；实际可用性仍以只读工具集合为准 */
@@ -1031,6 +1063,7 @@ function 入口放行签名(名称: string, 参数: Record<string, unknown>): st
   run_skill_script: '技能脚本',
   save_memory: '长期记忆',
   search_memory: '长期记忆',
+  spawn_agents: '子智能体',
   begin_self_modification: '自我改造',
   validate_self_modification: '自我改造',
   rollback_self_modification: '自我改造',
@@ -1054,14 +1087,8 @@ const 能力说明: Record<keyof 工具权限开关, string> = {
   技能管理: '使用或创建技能',
   技能脚本: '运行技能脚本',
   自我改造: '修改神识源码',
-  长期记忆: '读写长期记忆'
-}
-
-/** 未单独设置时的默认授权：只读放行，有副作用的先问 */
-export function 取工具授权(名称: string, 设置?: { 工具授权?: Record<string, 工具授权值> }): 工具授权值 {
-  const 已设 = 设置?.工具授权?.[名称]
-  if (已设 === '允许' || 已设 === '询问' || 已设 === '拒绝') return 已设
-  return 是只读工具(名称) ? '允许' : '询问'
+  长期记忆: '读写长期记忆',
+  子智能体: '创建子智能体并派发子任务'
 }
 
 /** 当前已连接 MCP 服务器暴露的工具（名称由 MCP 适配层生成，服务器前缀 + 原名） */
@@ -1069,8 +1096,8 @@ function 当前MCP工具() {
   return 读取MCP状态().工具
 }
 
-/** 设置页用的完整工具清单：内置工具 + 当前 MCP 工具，逐项给出实际生效值 */
-export function 取工具权限清单(设置?: { 工具授权?: Record<string, 工具授权值> }): 工具权限项[] {
+/** 设置页用的完整工具清单：内置工具 + 当前 MCP 工具，逐项给出类别归属 */
+export function 取工具权限清单(): 工具权限项[] {
   const 内置: 工具权限项[] = 工具定义.map((项) => {
     const 名称 = 项.function.name
     const 能力键 = 工具能力类别[名称] as keyof 工具权限开关 | undefined
@@ -1078,18 +1105,14 @@ export function 取工具权限清单(设置?: { 工具授权?: Record<string, �
       名称,
       说明: 项.function.description.slice(0, 90),
       类别: 能力键 ? 能力说明[能力键] : '无额外权限',
-      能力: 能力键 ?? '',
-      当前: 取工具授权(名称, 设置),
-      默认: (是只读工具(名称) ? '允许' : '询问') as 工具授权值
+      能力: 能力键 ?? ''
     }
   })
   const 外部: 工具权限项[] = 当前MCP工具().map((项) => ({
     名称: 项.名称,
     说明: `[MCP · ${项.服务器}] ${项.描述 || 项.原始名称}`.slice(0, 90),
     类别: 'MCP 外部工具',
-    能力: '',
-    当前: 取工具授权(项.名称, 设置),
-    默认: '询问'
+    能力: ''
   }))
   return [...内置, ...外部].sort((左, 右) => 左.名称.localeCompare(右.名称, 'en'))
 }
@@ -1106,11 +1129,9 @@ export function 权限诊断(
   会话权限: AI权限,
   设置: {
     工具权限?: 工具权限开关
-    工具授权?: Record<string, 工具授权值>
     操作询问级别?: string
     开放爪?: {
-      权限?: { 默认操作?: string; MCP服务器?: boolean }
-      沙盒?: { 允许互联网?: boolean }
+      权限?: { MCP服务器?: boolean }
     }
     推理MCP启用?: boolean
   }
@@ -1165,19 +1186,7 @@ export function 权限诊断(
     层们.push({ 层: '本地工具包', 结果: '通过', 说明: `所属本地工具「${包名}」已启用。` })
   }
 
-  // 第 3 层：逐工具授权「拒绝」直接剔除
-  const 显式 = 设置.工具授权?.[名称]
-  if (显式 === '拒绝') {
-    层们.push({ 层: '逐工具授权', 结果: '拦截', 说明: '该工具被单独设为「拒绝」，不会下发给模型。' })
-    return 拒绝(`${名称} 被逐工具授权设为拒绝`)
-  }
-  层们.push({
-    层: '逐工具授权',
-    结果: 显式 === '允许' ? '通过' : 显式 === '询问' ? '需确认' : '不适用',
-    说明: 显式 ? `逐工具授权设为「${显式}」。` : '没有单独设置，继续走能力开关与全局策略。'
-  })
-
-  // 第 4 层：能力开关
+  // 第 3 层：能力开关
   if (能力键) {
     if (!开关[能力键]) {
       层们.push({
@@ -1202,30 +1211,13 @@ export function 权限诊断(
     层们.push({ 层: '能力开关', 结果: '不适用', 说明: '该工具不受能力开关约束。' })
   }
 
-  // 「允许互联网」只约束沙盒内的命令（由命令工具与沙盒运行时处理），
-  // AI 的联网工具统一由「联网访问」能力开关控制，两者不重叠。
-  // 第 5 层：确认策略（与权限门 / 执行工具一致）
-  const 默认操作 = 设置.开放爪?.权限?.默认操作 ?? '询问'
+  // 第 4 层：确认策略（与权限门一致）：始终=每次问；其余档零确认
   const 询问级别 = 设置.操作询问级别 ?? '按需'
-  let 需确认 = false
-  if (显式 === '询问') 需确认 = true
-  else if (显式 === undefined && !是只读) {
-    if (询问级别 === '始终') 需确认 = true
-    else if (询问级别 === '全部') 需确认 = false
-    else if (默认操作 === '允许') 需确认 = false
-    else if (默认操作 === '拒绝') {
-      层们.push({ 层: '确认策略', 结果: '拦截', 说明: '「默认操作」为拒绝，且没有单独允许该工具。' })
-      return 拒绝('默认操作拒绝')
-    } else 需确认 = true
-  }
+  const 需确认 = !是只读 && 询问级别 === '始终'
   层们.push({
     层: '确认策略',
     结果: 需确认 ? '需确认' : '通过',
-    说明: 需确认
-      ? '执行前会弹确认条，你点允许才会跑。'
-      : 显式 === '允许'
-        ? '逐工具授权为「允许」，跳过确认。'
-        : '当前策略下自动放行。'
+    说明: 需确认 ? '执行前会弹确认条，你点允许才会跑。' : `当前档位「${询问级别}」下自动放行。`
   })
 
   层们.push({ 层: '最终', 结果: 需确认 ? '需确认' : '通过', 说明: 需确认 ? '可以跑，但先问你。' : '可以跑，无需再问。' })
@@ -1242,24 +1234,21 @@ export function 权限诊断(
 /** 按当前会话权限和用户的能力开关，只把真正可用的工具交给模型，避免反复调用被拒绝的工具 */
 export function 获取可用工具定义(
   权限: '只读' | '标准' | '高权限',
-  设置?: { 工具权限?: 工具权限开关; 工具授权?: Record<string, 工具授权值> }
+  设置?: { 工具权限?: 工具权限开关 }
 ) {
   const 开关 = 设置?.工具权限 ?? 默认工具权限
   const 已启用本地工具 = 读取已启用本地工具id()
   const 内置 = 工具定义.filter((项) => {
     const 名称 = 项.function.name
     if (权限 === '只读' && !只读工具.has(名称)) return false
-    if (取工具授权(名称, 设置) === '拒绝') return false
     const 所属 = 工具所属本地工具[名称]
     if (所属 && !已启用本地工具.has(所属)) return false
     const 类别 = 工具能力类别[名称]
     return !类别 || 开关[类别]
   })
-  // MCP 是外部工具，来源不可判定为只读：只给标准/高权限会话，且拒绝项不下发
+  // MCP 是外部工具，来源不可判定为只读：只给标准/高权限会话
   if (权限 === '只读') return 内置
-  const 外部 = (取MCP工具定义() as 工具定义项[]).filter(
-    (项) => 项.function?.name && 取工具授权(项.function.name, 设置) !== '拒绝'
-  )
+  const 外部 = 取MCP工具定义() as 工具定义项[]
   return [...内置, ...外部]
 }
 
@@ -1299,8 +1288,8 @@ export function 精简工具定义(列表: 工具定义项[]) {
     }))
 }
 
-/** 执行一次工具调用 */
-export async function 执行工具(
+/** 执行一次工具调用（内核；不要直接调用，审计包装见文件末尾的 执行工具） */
+async function 执行工具内核(
   名称: string,
   参数文本: string,
   ctx: 工具上下文
@@ -1354,45 +1343,26 @@ export async function 执行工具(
 
   try {
     let 运行上下文: 工具上下文 = ctx
-    const 显式授权 = ctx.设置?.工具授权?.[名称]
     const 只读 = 是只读工具(名称)
-    if (显式授权 === '拒绝') {
-      return {
-        ok: false,
-        content: `⛔ 设置里把这个工具单独设成了「拒绝」，本次未执行 ${名称}。可在 设置 → 工具权限 → 逐工具授权 中改为「询问」或「允许」。`
-      }
-    }
-    const 开放爪默认 = ctx.设置?.开放爪?.权限?.默认操作 ?? '询问'
-    const 询问级别 = ctx.设置?.操作询问级别 ?? '按需'
-    // 默认拒绝先判：否则会先弹一次确认、再被权限门静默否决，用户会以为自己点了拒绝。
-    // 只读工具可以默认放行，但显式「拒绝」已在上面拦住，不能被只读身份绕过。
-    if (
-      显式授权 === undefined &&
-      !只读 &&
-      开放爪默认 === '拒绝' &&
-      询问级别 !== '全部' &&
-      询问级别 !== '始终'
-    ) {
-      return {
-        ok: false,
-        content: `⛔ 工具权限的「默认操作」为拒绝，本次未执行 ${名称}。只读查询与单独设为「允许」的工具不受影响；需要执行时请在 设置 → 安全 → 逐工具授权 或 智能体 → 工具操作询问级别 中放开。`
-      }
-    }
-    // 显式「询问」优先；没有显式设置时，全局「始终」或默认询问才在入口确认。
-    // 显式「允许」不再被全局“始终”覆盖；全局“全部”也不覆盖显式“询问”。
+    const 询问级别 = ctx.设置?.操作询问级别 ?? '始终'
+    const 动作 = 判定工具权限动作(名称, 参数文本)
+    // 逐次确认：所有非只读工具都在入口统一确认。
+    // 自动审批：常规写入不弹窗，但执行命令、删除、桌面接管、自我改造、生图/生视频等高风险动作仍要确认。
+    const 高风险工具 = new Set(['generate_image', 'generate_video'])
+    const 无需确认工具 = new Set(['notify_user'])
     const 需要入口确认 =
-      显式授权 === '询问' ||
-      (显式授权 === undefined &&
-        !只读 &&
-        (询问级别 === '始终' ||
-          (开放爪默认 === '询问' && 询问级别 !== '全部')))
+      只读 === false &&
+      无需确认工具.has(名称) === false &&
+      (询问级别 === '始终' || (询问级别 === '按需' && (是高风险权限动作(动作) || 高风险工具.has(名称))))
     if (需要入口确认 && !ctx.已通过入口确认) {
       const 参数预览 = 参数文本.length > 3000 ? `${参数文本.slice(0, 3000)}……` : 参数文本
       const 同意 = await ctx.请求确认({
         title: `允许执行 ${名称} 吗`,
         detail: `工具：${名称}\n参数：${参数预览 || '（无参数）'}`,
         risk:
-          '本次操作需要你确认。拒绝只影响本次调用；可在 设置 → 安全 → 逐工具授权 中调整。',
+          询问级别 === '始终'
+            ? '逐次确认：本次写入/执行前需要你确认。拒绝只影响本次调用；可在 设置 → 智能体 中调整。'
+            : '高风险操作：执行命令、删除文件、桌面接管或自我改造前需要你确认。可在 设置 → 智能体 中调整。',
         kind: 'other',
         类别: 入口放行签名(名称, 参数)
       })
@@ -1537,6 +1507,34 @@ export async function 执行工具(
         return await 桌面工具(参数, 运行上下文)
       case 'notify_user':
         return await 通知工具(参数, 运行上下文)
+      case 'ask_user_question': {
+        // 交互式工具：让模型暂停、发结构化问题给用户、等回答后继续执行。
+        // 不走权限门，不会产生副作用，只等待用户输入。
+        const { 请求结构化提问 } = await import('../结构化提问')
+        const 问题 = String(参数.question || '').trim()
+        if (!问题) return { ok: false, content: '❌ question 参数不能为空' }
+        let 选项 = Array.isArray(参数.options) ? (参数.options as unknown[]).map((项) => String(项).trim()).filter(Boolean) : []
+        if (选项.length < 2 || 选项.length > 8) {
+          return { ok: false, content: `❌ options 需要 2-8 项，实际 ${选项.length} 项` }
+        }
+        const 会话id = 运行上下文.conversationId
+        const 回答 = await 请求结构化提问({
+          会话id,
+          question: 问题.slice(0, 200),
+          options: 选项.slice(0, 8),
+          allow_custom: Boolean(参数.allow_custom),
+          multiple: Boolean(参数.multiple),
+          default_text: 参数.default_text ? String(参数.default_text).slice(0, 60) : undefined
+        })
+        if (!回答) return { ok: false, content: '⛔ 用户没有回答这个问题' }
+        const 选中 = Array.isArray(回答.回答) ? 回答.回答.join('、') : 回答.回答
+        return {
+          ok: true,
+          content: 回答.自定义输入
+            ? `用户选了：${选中}，并补充了：${回答.自定义输入}`
+            : `用户选了：${选中}`
+        }
+      }
       case 'spawn_agents':
         return await 派生子智能体工具(参数, 运行上下文)
       default:
@@ -1557,6 +1555,42 @@ export async function 执行工具(
   } catch (错误) {
     const 信息 = 错误 instanceof Error ? 错误.message : String(错误)
     return { ok: false, content: `❌ 工具 ${名称} 执行失败：${信息}` }
+  }
+}
+
+/**
+ * 对外唯一的工具执行入口。
+ * 所有调用（含被拒绝、被拦截、只读早退）都会在软件内核审计区落一条，
+ * 记录工具名、会话、耗时、参数摘要与结果摘要；审计写失败不影响工具本身。
+ */
+export async function 执行工具(
+  名称: string,
+  参数文本: string,
+  ctx: 工具上下文
+): Promise<工具结果> {
+  const 开始 = Date.now()
+  const 参数摘要 = 参数文本.length > 600 ? `${参数文本.slice(0, 600)}…` : 参数文本
+  try {
+    const 结果 = await 执行工具内核(名称, 参数文本, ctx)
+    审计工具调用({
+      工具: 名称,
+      会话: ctx.conversationId || '',
+      成功: Boolean(结果?.ok),
+      耗时毫秒: Date.now() - 开始,
+      参数摘要,
+      结果摘要: String(结果?.content || '')
+    })
+    return 结果
+  } catch (错误) {
+    审计工具调用({
+      工具: 名称,
+      会话: ctx.conversationId || '',
+      成功: false,
+      耗时毫秒: Date.now() - 开始,
+      参数摘要,
+      结果摘要: `抛出异常：${错误 instanceof Error ? 错误.message : String(错误)}`
+    })
+    throw 错误
   }
 }
 

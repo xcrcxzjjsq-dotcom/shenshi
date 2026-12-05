@@ -1,5 +1,5 @@
 import { 广播, 频道 } from '../事件总线'
-import { 取到期未通知, 标记已通知, type 提醒条目 } from '../数据层/提醒仓库'
+import { 取到期未通知并标记, type 提醒条目 } from '../数据层/提醒仓库'
 import { 发送分类通知 } from '../系统通知'
 
 let 定时器: NodeJS.Timeout | null = null
@@ -20,9 +20,9 @@ export function 停止提醒调度(): void {
 
 function 检查一次(): void {
   const now = Date.now()
-  const 到期 = 取到期未通知(now)
+  // 查询与标记已通知在同一事务内完成，崩溃重启后同一提醒不会重复推送
+  const 到期 = 取到期未通知并标记(now)
   for (const 项 of 到期) {
-    标记已通知(项.id)
     广播(频道.提醒, 项)
     const 正文 = 项.note ? `${项.title}\n${项.note}` : 项.title
     发送分类通知('提醒', '神识 提醒', 正文)

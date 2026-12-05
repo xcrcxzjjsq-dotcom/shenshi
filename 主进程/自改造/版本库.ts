@@ -66,14 +66,46 @@ const 受保护目录 = new Set([
 
 const 受保护文件 = new Set(['小M.db', '小M.db-wal', '小M.db-shm', 'package-lock.json'])
 
+function 是源码根(目录: string): boolean {
+  try {
+    return (
+      fs.existsSync(path.join(目录, '主进程')) &&
+      fs.existsSync(path.join(目录, '渲染进程')) &&
+      fs.existsSync(path.join(目录, 'package.json'))
+    )
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 安装包运行时 app.getAppPath() 指向 resources/app.asar，源码不在里面。
+ * 从安装位置向上最多 6 层找「同时含 主进程、渲染进程、package.json」的目录：
+ * 开发机上的 发布包\神念 通常向上 3~4 层正好是源码根；找不到就返回空，仍按安装包状态提示手填。
+ */
+function 探测源码根(): string {
+  const 基 = app.getAppPath()
+  if (!基.includes('app.asar')) return ''
+  let 当前 = path.dirname(基)
+  for (let 层 = 0; 层 < 6; 层 += 1) {
+    if (是源码根(当前)) return 当前
+    const 上级 = path.dirname(当前)
+    if (!上级 || 上级 === 当前) break
+    当前 = 上级
+  }
+  return ''
+}
+
 export function 源码根目录(设置: 应用设置 = 读取设置()): string {
   const 手填 = String(设置.selfModifySourceDir || '').trim()
-  return path.resolve(手填 || app.getAppPath())
+  if (手填) return path.resolve(手填)
+  const 探测 = 探测源码根()
+  return path.resolve(探测 || app.getAppPath())
 }
 
 /** 返回不可用原因；可用时返回空字符串 */
 export function 源码不可用原因(设置: 应用设置 = 读取设置()): string {
-  if (!设置.selfModifyEnabled) return '自我改造开关已关闭'
+  if (!设置.工具权限.自我改造) return '「自我改造源码」能力已关闭'
   const 根 = 源码根目录(设置)
   if (根.includes('app.asar')) return '当前是安装包运行状态，源码在 app.asar 内不可写；请从源码目录启动或把源码目录指向可写副本'
   try {
@@ -268,15 +300,19 @@ function 内容完好(哈希: string): boolean {
 /** 清理内容库里没有任何版本引用的孤儿内容，避免长期堆积 */
 export function 清理孤儿内容(): { 删除: number; 保留: number } {
   const 引用 = new Set<string>()
-  for (const 版本 of 列出改造版本()) {
+  // 直接枚举版本目录而不是列出改造版本：后者会跳过清单损坏的版本，
+  // 那些版本引用的内容会被当成孤儿误删
+  let 有清单损坏 = false
+  for (const 名 of fs.readdirSync(版本目录())) {
     try {
-      for (const 项 of 读清单(版本.id).files) 引用.add(项.哈希)
+      if (!fs.statSync(path.join(版本目录(), 名)).isDirectory()) continue
+      for (const 项 of 读清单(名).files) 引用.add(项.哈希)
     } catch {
-      // 清单读不出来就跳过
+      // 清单读不出来：无法确认哪些内容被引用，保守保留全部内容
+      有清单损坏 = true
+      break
     }
   }
-  let 删除 = 0
-  let 保留 = 0
   const 文件列表 = (目录: string): string[] => {
     const 结果: string[] = []
     for (const 名 of fs.readdirSync(目录, { withFileTypes: true })) {
@@ -285,6 +321,9 @@ export function 清理孤儿内容(): { 删除: number; 保留: number } {
     }
     return 结果
   }
+  if (有清单损坏) return { 删除: 0, 保留: 文件列表(内容目录()).length }
+  let 删除 = 0
+  let 保留 = 0
   for (const 文件 of 文件列表(内容目录())) {
     const 哈希 = path.basename(文件)
     if (引用.has(哈希) || 内容完好(哈希) === false) {
@@ -367,7 +406,7 @@ function 读清单(id: string): 版本清单 {
 function 写清单(清单: 版本清单): void {
   const 目录 = 版本路径(清单.id)
   fs.mkdirSync(目录, { recursive: true })
-  fs.writeFileSync(path.join(目录, '清单.json'), JSON.stringify(清单, null, 2), 'utf-8')
+  原子写入(path.join(目录, '清单.json'), Buffer.from(JSON.stringify(清单, null, 2), 'utf-8'))
 }
 
 function 转版本(清单: 版本清单): 改造版本 {
@@ -408,7 +447,7 @@ function 清理旧版本(设置: 应用设置): void {
 
 export function 创建改造版本(原因: string): 改造版本 {
   const 设置 = 读取设置()
-  if (!设置.selfModifyEnabled) throw new Error('自我改造开关已关闭，不能创建源码快照')
+  if (!设置.工具权限.自我改造) throw new Error('「自我改造源码」能力已关闭，不能创建源码快照')
   const 不可用 = 源码不可用原因(设置)
   if (不可用) throw new Error(不可用)
 
@@ -520,7 +559,7 @@ export function 自改造状态(会话id = ''): 自改造状态 {
   const 设置 = 读取设置()
   const 原因 = 源码不可用原因(设置)
   return {
-    enabled: 设置.selfModifyEnabled,
+    enabled: 设置.工具权限.自我改造,
     sourceDir: 源码根目录(设置),
     available: !原因,
     activeVersion: 会话id ? 取活动版本(会话id) : '',
@@ -549,6 +588,19 @@ export function 回滚改造版本(id: string, 原因 = '手动回滚'): { ok: b
   let 恢复 = 0
   let 删除 = 0
   const 失败: string[] = []
+
+  // 回滚前先把当前源码按版本机制留一版「回滚前快照」：万一回滚结果不对，还能再滚回来
+  try {
+    创建改造版本('回滚前快照')
+    发进度('进度', '已留存回滚前快照', 5, '回滚')
+  } catch (错误) {
+    // 快照失败不阻断回滚本身
+    发进度('进度', `回滚前快照失败（不影响回滚）：${错误 instanceof Error ? 错误.message : String(错误)}`, 5, '回滚')
+  }
+  if (!fs.existsSync(path.join(版本路径(id), '清单.json'))) {
+    // 快照创建时的旧版本清理可能把目标版本挤出保留范围，此时回滚会缺快照文件
+    return { ok: false, message: '回滚前快照把目标版本挤出了保留范围，请先调整自我改造版本保留数再回滚' }
+  }
 
   发进度('开始', `回滚到 ${id}：先校验 ${清单.files.length} 个快照文件`, 0, '回滚')
 

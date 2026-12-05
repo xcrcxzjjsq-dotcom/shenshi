@@ -76,8 +76,9 @@ export async function 生成功法(描述: string): Promise<技能详情> {
   )
   if (!/^---[\s\S]*?---/.test(原文)) throw new Error('模型没有返回带 YAML 头的 SKILL.md，请重试')
   const 详情 = 导入技能原文(原文, 功法文件名(原文))
-  const 启用后 = 设置技能启用(详情.file, true)
-  return 读取技能(启用后.file) || 详情
+  // AI 生成的功法只入库不挂载：导入默认启用为 false，由用户在技能库确认后再手动启动
+  设置技能启用(详情.file, false)
+  return 读取技能(详情.file) || 详情
 }
 
 export async function 生成客卿(描述: string): Promise<专家个性信息> {
@@ -102,7 +103,7 @@ export async function 生成客卿(描述: string): Promise<专家个性信息> 
     标签: 短文本(值.标签, 200),
     图标: 短文本(值.图标, 8) || '🧭',
     提示词,
-    启用: true
+    启用: false
   })
 }
 

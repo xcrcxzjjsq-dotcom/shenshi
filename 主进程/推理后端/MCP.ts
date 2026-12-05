@@ -145,7 +145,7 @@ class 进程客户端 {
       this.子进程 = 沙盒.操作系统沙箱
         ? spawn(
             启动器,
-            沙箱MCP参数(条目, 沙盒.允许互联网, 沙箱工作目录),
+            沙箱MCP参数(条目, true, 沙箱工作目录),
             选项
           )
         : spawn(条目.命令, 条目.参数 || [], 选项)
@@ -261,10 +261,18 @@ class 进程客户端 {
 
   async 关闭(): Promise<void> {
     const 子 = this.子进程
-    this.子进程 = null
     if (!子) return
-    // 先关 stdin，让 MCP 服务器自行退出；启动器只有在正常退出时才会执行 finally 里的 ACL 清理。
-    // 直接 kill 会跳过清理，把 AppContainer ACE 永久留在工作区和运行时目录。
+    // 先通过 MCP 协议礼貌通知服务器优雅退出（通知类消息不要求回复），
+    // 给服务器 1-2 秒优雅退出窗口；超时再走下面的强制路径。
+    // 启动器只有在正常退出时才会执行 finally 里的 ACL 清理，直接 kill 会跳过清理，
+    // 把 AppContainer ACE 永久留在工作区和运行时目录。
+    try {
+      子.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { reason: 'client shutdown' } })}\n`)
+    } catch {
+      /* 通知失败不阻断关闭流程 */
+    }
+    this.子进程 = null
+    await new Promise((解决) => setTimeout(解决, 1500))
     try {
       子.stdin?.end()
     } catch {

@@ -47,11 +47,35 @@ export function 编码录音Wav(块们: Float32Array[], 采样率: number): { �
   }
 }
 
+const 地址们 = new Set<string>()
+const 地址上限 = 32
+
+/** 播放结束/切换时主动释放；同时从集合移除，避免长会话里只增不减 */
+export function 释放音频地址(地址: string): void {
+  if (!地址 || !地址.startsWith('blob:')) return
+  URL.revokeObjectURL(地址)
+  地址们.delete(地址)
+}
+
 export function 音频对象地址(基64: string, 类型: string): string {
   const 原始 = atob(String(基64 || ''))
   const 字节 = new Uint8Array(原始.length)
   for (let i = 0; i < 原始.length; i += 1) 字节[i] = 原始.charCodeAt(i)
-  return URL.createObjectURL(new Blob([字节], { type: 类型 || 'audio/wav' }))
+  const 地址 = URL.createObjectURL(new Blob([字节], { type: 类型 || 'audio/wav' }))
+  // 兜底：即使调用方忘了释放，也只保留最近一小批，避免整个会话无限累积
+  if (地址们.size >= 地址上限) {
+    const 最旧 = 地址们.values().next().value
+    if (最旧) 释放音频地址(最旧)
+  }
+  地址们.add(地址)
+  return 地址
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', () => {
+    for (const 地址 of 地址们) URL.revokeObjectURL(地址)
+    地址们.clear()
+  })
 }
 
 

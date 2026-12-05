@@ -3,6 +3,7 @@ import { 列出已挂载技能, 列出技能, 读取技能, 保存技能, 记录
 import type { 工具上下文, 工具结果 } from './类型'
 import { 取文本 } from './类型'
 import type { 技能脚本, 工具权限开关 } from '../../共享/类型'
+import { 检测注入, 注入告警 } from '../../共享/注入检测'
 
 function 读取脚本参数(参数: Record<string, unknown>): 技能脚本[] | undefined {
   const 原值 = 参数.scripts
@@ -100,9 +101,20 @@ export function 调用技能工具(参数: Record<string, unknown>, ctx?: 工具
   }
   const 依赖 = 技能.allowedTools?.length ? 依赖状态(技能.allowedTools, ctx) : ''
   if (依赖) 附加.push(依赖)
+  // 技能来自用户导入或市场下载，正文属外部内容：载入前扫一遍注入句式，高风险直接拒载
+  const 注入 = 检测注入(技能.content)
+  if (注入.风险 === '高') {
+    return {
+      ok: false,
+      content: `⛔ 技能「${技能.name}」正文命中疑似提示注入（${注入.命中.join('、')}），已拒绝载入。请人工检查该技能内容后再决定是否保留。`
+    }
+  }
+  const 注入提示 = 注入告警(注入)
   return {
     ok: true,
-    content: `✅ 已载入技能：${技能.name}\n用途：${技能.description || '无描述'}\n\n--- 技能正文 ---\n${技能.content}${
+    content: `✅ 已载入技能：${技能.name}\n用途：${技能.description || '无描述'}${
+      注入提示 ? `\n\n${注入提示}` : ''
+    }\n\n--- 技能正文 ---\n${技能.content}${
       附加.length ? `\n\n--- 配套与依赖 ---\n${附加.join('\n\n')}` : ''
     }`
   }

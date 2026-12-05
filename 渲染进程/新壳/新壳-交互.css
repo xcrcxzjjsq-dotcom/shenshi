@@ -686,6 +686,57 @@
   cursor: pointer;
 }
 
+/* 跟进推荐落在消息流末尾：跟随消息列，间距交给 x-消息列的 gap */
+.x-消息列 .x-推荐条 {
+  margin: 0;
+}
+
+.x-消息列 .x-推荐折叠 {
+  margin: 0;
+}
+
+/* 简约跟进建议：只保留可采纳的小号文字 */
+.x-消息列 .x-推荐文字组 {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: -4px 0 4px 34px;
+}
+
+.x-推荐文字项 {
+  max-width: min(620px, 100%);
+  padding: 3px 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--x-次);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 120ms ease, transform 120ms ease, background 120ms ease;
+}
+
+.x-推荐文字项::after {
+  content: '  →';
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.x-推荐文字项:hover,
+.x-推荐文字项:focus-visible {
+  color: var(--x-主);
+  transform: translateX(2px);
+  background: var(--x-主浅);
+}
+
+.x-推荐文字项:hover::after,
+.x-推荐文字项:focus-visible::after { opacity: 1; }
+
 /* 输入区入口按钮 */
 .x-增强入口,
 .x-浮窗入口 {
@@ -1081,6 +1132,8 @@
   .x-增强编辑 { max-height: 180px; min-height: 120px; }
   .x-增强遮罩 { padding: 12px; }
   .x-增强弹 { width: calc(100vw - 24px); max-height: calc(100vh - 24px); border-radius: 14px; }
+  .x-消息列 .x-推荐文字组 { margin-left: 0; }
+  .x-推荐文字项 { white-space: normal; }
   .x-增强头,
   .x-增强对比,
   .x-增强脚 { padding-left: 11px; padding-right: 11px; }

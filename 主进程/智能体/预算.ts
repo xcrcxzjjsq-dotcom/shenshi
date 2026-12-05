@@ -22,18 +22,24 @@ export interface 预算检查结果 {
   reason: string
 }
 
-export function 创建运行预算(设置: 运行预算设置): {
+export function 创建运行预算(设置: 运行预算设置, 初始?: Partial<运行预算快照>): {
   进入步骤: () => void
   记录用量: (tokens: number) => void
   检查: () => 预算检查结果
   快照: () => 运行预算快照
 } {
-  const maxSteps = Math.max(1, Math.floor(设置.maxSteps || 1))
-  const maxTokens = Math.max(1, Math.floor(设置.maxTokens || 1))
-  const maxMs = Math.max(1000, Math.floor(设置.maxMs || 1000))
-  const 开始 = Date.now()
-  let steps = 0
-  let tokens = 0
+  // 0 表示不限制；只有 > 0 才生效
+  const maxSteps = 设置.maxSteps > 0 ? Math.floor(设置.maxSteps) : 0
+  const maxTokens = 设置.maxTokens > 0 ? Math.floor(设置.maxTokens) : 0
+  const maxMs = 设置.maxMs > 0 ? Math.floor(设置.maxMs) : 0
+  // 断点恢复：从检查点余额接着计数（已走步数/已耗 token/已用时间），
+  // 避免每次恢复都新建满额预算、反复恢复绕过预算上限；无检查点数据时维持原逻辑
+  const 初始步数 = Math.max(0, Math.floor(Number(初始?.steps) || 0))
+  const 初始tokens = Math.max(0, Math.floor(Number(初始?.tokens) || 0))
+  const 初始毫秒 = Math.max(0, Math.floor(Number(初始?.elapsedMs) || 0))
+  const 开始 = Date.now() - 初始毫秒
+  let steps = 初始步数
+  let tokens = 初始tokens
 
   const 快照 = (): 运行预算快照 => ({
     maxSteps,
@@ -53,13 +59,13 @@ export function 创建运行预算(设置: 运行预算设置): {
     },
     检查: () => {
       const 当前 = 快照()
-      if (当前.steps > maxSteps) {
+      if (maxSteps > 0 && 当前.steps > maxSteps) {
         return { ok: false, code: 'steps', reason: `已达到运行步数上限 ${maxSteps} 步` }
       }
-      if (当前.tokens > maxTokens) {
+      if (maxTokens > 0 && 当前.tokens > maxTokens) {
         return { ok: false, code: 'tokens', reason: `已达到运行 token 上限 ${maxTokens}` }
       }
-      if (当前.elapsedMs > maxMs) {
+      if (maxMs > 0 && 当前.elapsedMs > maxMs) {
         return { ok: false, code: 'time', reason: `已达到运行时间上限 ${Math.round(maxMs / 60000)} 分钟` }
       }
       return { ok: true, reason: '' }

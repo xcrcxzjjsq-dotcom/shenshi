@@ -6,6 +6,8 @@ import mammoth from 'mammoth'
 import ExcelJS from 'exceljs'
 import { 一次性对话, type 消息负载 } from '../模型/客户端'
 import { 读取设置 } from '../数据层/设置仓库'
+import { 数据目录 } from '../数据层/数据库'
+import { 是否在目录内 } from '../工具/安全'
 
 const 窗口们 = new Map<string, BrowserWindow>()
 const 办公页面 = new Set<number>()
@@ -219,6 +221,14 @@ export async function 问办公文档(文件: string, 问题: string): Promise<s
 export async function 系统打开办公文件(文件: string): Promise<string> {
   const 绝对 = path.resolve(String(文件 || ''))
   if (!fs.existsSync(绝对)) throw new Error('文件不存在')
+  const 后缀 = path.extname(绝对).toLowerCase()
+  if (!['.docx', '.xlsx', '.pptx', '.pdf'].includes(后缀)) {
+    throw new Error('办公窗口只允许打开 Word、Excel、PPT 或 PDF 文件')
+  }
+  const 允许根 = [数据目录(), 读取设置().workingDir].filter(Boolean)
+  if (!允许根.some((根) => 是否在目录内(绝对, 根))) {
+    throw new Error('只允许打开数据目录或工作目录内的办公文件；请先把文件保存到工作区')
+  }
   const 结果 = await shell.openPath(绝对)
   if (结果) throw new Error(`系统拒绝打开：${结果}`)
   return 绝对

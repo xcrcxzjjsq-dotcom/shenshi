@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { 编排节点, 编排定义, 编排运行, 编排节点结果, 编排版本 } from '../../共享/编排'
+import { 错误文本 } from './反馈'
 
 const 节点宽 = 188
 const 节点高 = 76
@@ -75,6 +76,9 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
   const 重做栈 = useRef<Array<{ 节点们: 编排节点[]; 名称: string }>>([])
   const [可撤销, 设可撤销] = useState(0)
   const [可重做, 设可重做] = useState(0)
+  /** 保存/运行进行中：按钮置灰，防止连点造成并发提交 */
+  const [保存中, 设保存中] = useState(false)
+  const [运行busy, 设运行busy] = useState(false)
 
   /** 改之前先拍一张，撤销/重做都基于它 */
   const 记一步 = (): void => {
@@ -135,25 +139,35 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
     设回放播放(false)
     设版本开(false)
     设版本们([])
-    void window.编排.运行.列表(30).then((列表) => 设运行们(列表.filter((项) => 项.定义id === 定义.id)))
+    void window.编排.运行.列表(30)
+      .then((列表) => 设运行们(列表.filter((项) => 项.定义id === 定义.id)))
+      .catch((原因) => 设提示(错误文本(原因)))
   }
 
   /** 运行结束后把记录拉回来，回放列表才有最新的那条 */
   const 刷新运行记录 = async (定义id值: string): Promise<void> => {
-    const 列表 = await window.编排.运行.列表(30)
-    设运行们(列表.filter((项) => 项.定义id === 定义id值))
+    try {
+      const 列表 = await window.编排.运行.列表(30)
+      设运行们(列表.filter((项) => 项.定义id === 定义id值))
+    } catch (原因) {
+      设提示(错误文本(原因))
+    }
   }
 
   const 刷新 = async (选id?: string): Promise<void> => {
-    const 列表 = await window.编排.定义.列表()
-    设定义们(列表)
-    const 目标 = 选id ? 列表.find((项) => 项.id === 选id) : 列表.find((项) => 项.id === 定义id) || 列表[0]
-    装载(目标 ?? null)
+    try {
+      const 列表 = await window.编排.定义.列表()
+      设定义们(列表)
+      const 目标 = 选id ? 列表.find((项) => 项.id === 选id) : 列表.find((项) => 项.id === 定义id) || 列表[0]
+      装载(目标 ?? null)
+    } catch (原因) {
+      设提示(错误文本(原因))
+    }
   }
 
   useEffect(() => {
     void 刷新()
-    void window.编排.工具清单().then(设工具清单)
+    void window.编排.工具清单().then(设工具清单).catch((原因) => 设提示(错误文本(原因)))
     const 停 = window.编排.事件((事件) => {
       if (!事件.运行id) return
       // 启动是长轮询：运行开始事件会先到，这里认领第一条，后续事件才可比对
@@ -262,73 +276,107 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
     设选中((旧) => (旧 === id ? '' : 旧))
   }
 
-  const 保存 = async (): Promise<void> => {
+  const 保存 = async (): Promise<boolean> => {
+    if (保存中) return false
     if (!名称.trim()) {
       设提示('编排名称不能为空')
-      return
+      return false
     }
-    const 列表 = await window.编排.定义.保存({ id: 定义id, 名称: 名称.trim(), 说明, 节点: 节点们 })
-    设定义们(列表)
-    const 目标 = 列表.find((项) => 项.id === (定义id || 名称.trim()))
-    // 保存不清撤销栈：刚存完也能反悔；只把 id 切到后端确认的那一条
-    if (目标) 设定义id(目标.id)
-    设提示('已保存')
+    设保存中(true)
+    try {
+      const 列表 = await window.编排.定义.保存({ id: 定义id, 名称: 名称.trim(), 说明, 节点: 节点们 })
+      设定义们(列表)
+      const 目标 = 列表.find((项) => 项.id === (定义id || 名称.trim()))
+      // 保存不清撤销栈：刚存完也能反悔；只把 id 切到后端确认的那一条
+      if (目标) 设定义id(目标.id)
+      设提示('已保存')
+      return true
+    } catch (原因) {
+      设提示(错误文本(原因))
+      return false
+    } finally {
+      设保存中(false)
+    }
   }
 
   const 新建 = async (): Promise<void> => {
-    const 序 = 定义们.length + 1
-    const 名 = `未命名编排 ${序}`
-    const 列表 = await window.编排.定义.保存({
-      id: '',
-      名称: 名,
-      说明: '',
-      节点: [{ id: '步骤', 名称: '第一步', 类型: '模型', 依赖: [], 提示词: '{{输入}}', 位置: { x: 28, y: 28 } }]
-    })
-    设定义们(列表)
-    装载(列表.find((项) => 项.名称 === 名) ?? null)
-    设提示('已新建，改完点保存')
+    try {
+      const 序 = 定义们.length + 1
+      const 名 = `未命名编排 ${序}`
+      const 列表 = await window.编排.定义.保存({
+        id: '',
+        名称: 名,
+        说明: '',
+        节点: [{ id: '步骤', 名称: '第一步', 类型: '模型', 依赖: [], 提示词: '{{输入}}', 位置: { x: 28, y: 28 } }]
+      })
+      设定义们(列表)
+      装载(列表.find((项) => 项.名称 === 名) ?? null)
+      设提示('已新建，改完点保存')
+    } catch (原因) {
+      设提示(错误文本(原因))
+    }
   }
 
   const 删定义 = async (): Promise<void> => {
     if (!当前) return
-    const 列表 = await window.编排.定义.删除(当前.id)
-    设定义们(列表)
-    装载(列表[0] ?? null)
-    设提示('已删除这张编排')
+    try {
+      const 列表 = await window.编排.定义.删除(当前.id)
+      设定义们(列表)
+      装载(列表[0] ?? null)
+      设提示('已删除这张编排')
+    } catch (原因) {
+      设提示(错误文本(原因))
+    }
   }
 
   const 运行 = async (): Promise<void> => {
+    if (运行busy) return
     if (!当前) {
       设提示('先保存再运行')
       return
     }
-    // 画布可能改过：先落库，避免跑到旧版本
-    await 保存()
-    设结果表({})
-    设运态('运行中')
-    设提示('已启动，节点会就地染色')
-    const 运行结果 = await window.编排.运行.启动(定义id, '手动', 输入)
-    运行id引用.current = 运行结果.id
-    设运行id(运行结果.id)
-    设结果表(运行结果.节点结果)
-    设运态(运行结果.状态)
-    设提示(`运行结束：${运行结果.状态}`)
-    await 刷新运行记录(定义id)
+    设运行busy(true)
+    try {
+      // 画布可能改过：先落库，避免跑到旧版本；存不成就别跑旧版本
+      if (!await 保存()) return
+      设结果表({})
+      设运态('运行中')
+      设提示('已启动，节点会就地染色')
+      const 运行结果 = await window.编排.运行.启动(定义id, '手动', 输入)
+      运行id引用.current = 运行结果.id
+      设运行id(运行结果.id)
+      设结果表(运行结果.节点结果)
+      设运态(运行结果.状态)
+      设提示(`运行结束：${运行结果.状态}`)
+      await 刷新运行记录(定义id)
+    } catch (原因) {
+      设提示(错误文本(原因))
+    } finally {
+      设运行busy(false)
+    }
   }
 
   const 打开版本 = async (): Promise<void> => {
-    const 列表 = await window.编排.定义.版本(定义id)
-    设版本们(列表)
-    设版本开(true)
-    设提示(列表.length ? `共 ${列表.length} 份历史` : '还没有历史版本，改完保存一次才会有')
+    try {
+      const 列表 = await window.编排.定义.版本(定义id)
+      设版本们(列表)
+      设版本开(true)
+      设提示(列表.length ? `共 ${列表.length} 份历史` : '还没有历史版本，改完保存一次才会有')
+    } catch (原因) {
+      设提示(错误文本(原因))
+    }
   }
 
   const 回滚 = async (版本id: string): Promise<void> => {
-    const 列表 = await window.编排.定义.回滚(版本id)
-    设定义们(列表)
-    const 目标 = 列表.find((项) => 项.id === 定义id) ?? 列表[0] ?? null
-    装载(目标)
-    设提示('已回滚到该版本；回滚前的内容也留了一份历史')
+    try {
+      const 列表 = await window.编排.定义.回滚(版本id)
+      设定义们(列表)
+      const 目标 = 列表.find((项) => 项.id === 定义id) ?? 列表[0] ?? null
+      装载(目标)
+      设提示('已回滚到该版本；回滚前的内容也留了一份历史')
+    } catch (原因) {
+      设提示(错误文本(原因))
+    }
   }
 
   /* ------------------------------ 拖拽 ------------------------------ */
@@ -427,11 +475,16 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
             <button type="button" className="x-按钮" onClick={() => void 新建()}>
               新建
             </button>
-            <button type="button" className="x-按钮" onClick={() => void 保存()}>
-              保存
+            <button type="button" className="x-按钮" disabled={保存中} onClick={() => void 保存()}>
+              {保存中 ? '保存中…' : '保存'}
             </button>
-            <button type="button" className="x-按钮" disabled={运态 === '运行中'} onClick={() => void 运行()}>
-              {运态 === '运行中' ? '运行中…' : '运行'}
+            <button
+              type="button"
+              className="x-按钮"
+              disabled={运态 === '运行中' || 运行busy}
+              onClick={() => void 运行()}
+            >
+              {运态 === '运行中' || 运行busy ? '运行中…' : '运行'}
             </button>
             <button type="button" className="x-按钮" onClick={() => void 打开版本()}>
               版本

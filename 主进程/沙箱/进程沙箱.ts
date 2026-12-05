@@ -15,7 +15,6 @@ export interface 沙箱最近运行 {
   时间: number
   命令: string
   工作目录: string
-  允许互联网: boolean
   退出码: number | null
   超时: boolean
   耗时毫秒: number
@@ -166,7 +165,6 @@ export function 运行沙箱命令(
         时间: 开始,
         命令: String(命令 || '').slice(0, 300),
         工作目录,
-        允许互联网,
         退出码: 结果.代码 ?? null,
         超时: Boolean(结果.超时),
         耗时毫秒: 结束,

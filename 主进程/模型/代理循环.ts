@@ -1,19 +1,21 @@
-import crypto from 'node:crypto'
+﻿import crypto from 'node:crypto'
 import { 读取设置 } from '../数据层/设置仓库'
 import { 追加消息, 最近消息, 消息总数, 最后用户消息, 取消息, 删除消息, 取消息之后 } from '../数据层/消息仓库'
 import { 触碰会话, 取会话权限 } from '../数据层/会话仓库'
 import { 广播全部, 频道 } from '../事件总线'
 import { 请求确认 as 发起确认, 取消会话确认, 取消所有确认 } from '../确认管理'
+import { 取消会话结构化提问 } from '../结构化提问'
 import { 构建系统提示, 构建检索查询 } from './提示词'
 import { 检索知识库 } from '../数据层/知识库仓库'
-import { 流式对话, type 消息负载 } from './客户端'
-import { 解析运行设置 } from './运行模式'
+import { 流式对话, 解析运行设置, type 消息负载 } from './客户端'
+import { 读取当前中枢模型 } from '../模型中枢/仓库'
 import { 折叠上下文 } from './上下文折叠'
 import { 选择轻量路由 } from './推理路由'
 import { 执行工具, 获取可用工具定义, 是只读工具, 精简工具定义 } from '../工具/注册'
 import { 建文本工具过滤器 } from './文本工具调用'
 import type { 工具上下文, 工具结果 } from '../工具/类型'
 import { 自动提取记忆 } from '../记忆/记忆引擎'
+import { 沉淀规范, 像长期要求 } from '../记忆/规范'
 import { 自动命名会话 } from './自动标题'
 import { 记录技能结果 } from '../技能/技能库'
 import { 压缩长附件, 有长附件 } from '../附件/长文档'
@@ -23,11 +25,12 @@ import { 追加智能体事件, 保存智能体检查点 } from '../智能体/�
 import { 创建权限门 } from '../智能体/权限门'
 import { 计算幂等键, 是否副作用工具 } from '../智能体/幂等'
 import { 取恢复决定, 工作区指纹, 渲染恢复上下文, type 恢复视图 } from '../智能体/恢复器'
-import { 创建运行预算 } from '../智能体/预算'
+import { 创建运行预算, type 运行预算快照 } from '../智能体/预算'
 import { 取隔离改造 } from '../自改造/隔离改造'
 import { 限时工具执行 } from '../智能体/执行守卫'
 import { 提交对话, 清空对话队列 } from '../任务/对话队列'
-import type { 智能体事件类型, 智能体权限动作 } from '../../共享/智能体'
+import type { 智能体事件类型 } from '../../共享/智能体'
+import { 判定工具权限动作 } from '../../共享/智能体'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { 聊天事件, 发送请求, 工具调用请求, 消息, 附件内容, 用量快照, 应用设置, 任务执行模式 } from '../../共享/类型'
@@ -86,23 +89,18 @@ export function 提取写入路径(参数文本: string): string[] {
   return [...new Set(结果)].slice(0, 20)
 }
 
-/** 把工具名映射成权限动作，账本用粗粒度动作，不复制每个工具的参数结构 */
-function 工具权限动作(工具: string, 参数文本 = ''): 智能体权限动作 {
-  if (工具 === 'coding_patch' || 工具 === 'coding_patch_many') {
-    try {
-      const 参数 = JSON.parse(参数文本 || '{}') as { previewOnly?: unknown }
-      if (参数.previewOnly === true || 参数.previewOnly === 'true') return 'read'
-    } catch {
-      // 参数不是合法 JSON 时按写入处理，宁可多确认一次
-    }
-  }
-  if (工具 === 'run_command' || 工具 === 'coding_run') return 'execute'
-  if (工具.startsWith('desktop_')) return 'desktop'
-  if (工具.startsWith('browser_')) return 'browser'
-  if (工具.startsWith('self_') || 工具.includes('改造')) return 'self_modify'
-  if (['write_file', 'append_file', 'delete_file', 'create_directory', 'copy_file', 'move_file', 'coding_write', 'coding_patch', 'coding_patch_many', 'coding_move', 'coding_delete'].includes(工具)) return 'write'
-  if (工具 === 'web_search' || 工具 === 'fetch_url') return 'network'
-  return 'read'
+/**
+ * 四档门槛优先于会话权限。
+ * 完全访问/ROOT 声明「任何操作」，若仍按会话的只读/标准下发工具，档位就名不副实；
+ * 只有手动审批/自动审批两档才沿用会话自身的工具边界。
+ */
+function 按档位取生效权限(
+  设置: { 操作询问级别?: string },
+  会话权限: '只读' | '标准' | '高权限'
+): '只读' | '标准' | '高权限' {
+  const 级别 = 设置.操作询问级别
+  if (级别 === '全部' || 级别 === 'ROOT') return '高权限'
+  return 会话权限
 }
 
 /** 工作目录可能在设置后被删除或随安装目录迁移失效；运行前补建，失败则保留原值让工具给出明确错误 */
@@ -124,8 +122,9 @@ export function 是否生成中(会话id: string): boolean {
 
 export function 停止生成(会话id: string): void {
   const 控制器 = 运行中.get(会话id)
-  // 先撤回这个会话还没回复的确认，否则工具停在确认 Promise 上，队列槽位会占满超时
+  // 先撤回这个会话还没回复的确认和结构化提问，否则工具一直等在 Promise 上
   取消会话确认(会话id)
+  取消会话结构化提问(会话id)
   if (控制器) {
     // 只发中止信号，由运行循环的 finally 释放登记；立即 delete 会让旧任务的
     // finally 误删紧接着启动的新任务，造成同一会话并发生成。
@@ -179,9 +178,17 @@ function 清洗历史(列表: 消息[]): 消息负载[] {
       const 编号 = 项.toolCalls.map((调用) => 调用.id)
       const 已找到 = new Set<string>()
       let 后续位置 = 位置 + 1
-      while (后续位置 < 列表.length && 列表[后续位置].role === 'tool') {
-        const 工具id = 列表[后续位置].toolCallId
-        if (工具id) 已找到.add(工具id)
+      // 向前扫描到下一条 assistant/user 消息为止，不限连续：中间隔了任何消息也认，
+      // 凡 toolCallId 属于本轮编号的 tool 消息一律收集配对，避免整轮工具记录被误判降级丢弃
+      while (
+        后续位置 < 列表.length &&
+        列表[后续位置].role !== 'assistant' &&
+        列表[后续位置].role !== 'user'
+      ) {
+        const 工具项 = 列表[后续位置]
+        if (工具项.role === 'tool' && 工具项.toolCallId && 编号.includes(工具项.toolCallId)) {
+          已找到.add(工具项.toolCallId)
+        }
         后续位置 += 1
       }
       if (!编号.every((id) => 已找到.has(id))) {
@@ -375,8 +382,39 @@ function 收尾记忆提取(会话id: string, 设置: ReturnType<typeof 读取�
   }
 }
 
-/** 把本轮载入过的技能按最终结果回写成败计数；中止（用户停止）不回写，避免误判 */
-function 回写本轮技能(载入: string[], 成功: boolean, 反馈: string): void {
+/* 同一句原话在 1 小时内只提炼一次，避免每轮收尾都花一次模型调用 */
+const 规范去重表 = new Map<string, number>()
+function 刚提炼过(文本: string): boolean {
+  const 键 = 文本.trim().slice(0, 400)
+  const 时间 = 规范去重表.get(键)
+  const 现在 = Date.now()
+  if (时间 && 现在 - 时间 < 3600_000) return true
+  规范去重表.set(键, 现在)
+  if (规范去重表.size > 300) {
+    for (const [旧键, 旧时] of 规范去重表) {
+      if (现在 - 旧时 > 3600_000) 规范去重表.delete(旧键)
+    }
+  }
+  return false
+}
+
+/**
+ * 收尾时把用户这一轮的“长期要求”沉淀成一条规范。
+ * 只在本轮最后一句用户话命中长期信号时才动模型；失败静默，不阻塞主流程。
+ */
+function 收尾规范沉淀(会话id: string, 设置: ReturnType<typeof 读取设置>): void {
+  if (!设置.autoMemory) return
+  try {
+    const 原话 = 最后用户消息(会话id)?.content || ''
+    if (!像长期要求(原话)) return
+    if (刚提炼过(原话)) return
+    void 沉淀规范(设置, 原话, 会话id)
+  } catch {
+    // 规范沉淀失败不影响主流程
+  }
+}
+
+/** 把本轮载入过的技能按最终结果回写成败计数；中止（用户停止）不回写，避免误判 */function 回写本轮技能(载入: string[], 成功: boolean, 反馈: string): void {
   if (!载入 || 载入.length === 0) return
   for (const 文件 of 载入) {
     try {
@@ -412,6 +450,12 @@ export interface 运行选项 {
   最终用量回调?: (用量: 用量快照) => void
   /** 本轮允许调用的工具名；未提供表示不额外限制，空数组表示全部禁止 */
   工具白名单?: string[]
+  /**
+   * 本轮档位覆盖（定时任务自选门槛用）。
+   * 只改本轮内存里的设置副本，不落库；让权限门、工具边界、硬阻断、提示词
+   * 全部按这一档行事，避免“任务选了 ROOT、实际走全局按需”的档位断链。
+   */
+  权限档位?: 应用设置['操作询问级别']
 }
 
 export async function 运行对话(
@@ -434,6 +478,8 @@ export async function 运行对话(
     // 运行模式（云端/本地/混合）在每轮开始时解析：改完设置下一条消息立即生效
     设置 = (await 解析运行设置(读取设置())).设置
     设置 = { ...设置, workingDir: 确保工作目录(设置.workingDir) }
+    // 任务级档位覆盖：只在内存副本里改，不改全局设置；后续权限门/工具/提示词都读这一个对象
+    if (选项.权限档位) 设置 = { ...设置, 操作询问级别: 选项.权限档位 }
   } catch (错误) {
     运行中.delete(conversationId)
     throw 错误
@@ -446,8 +492,7 @@ export async function 运行对话(
     历史条数: 消息总数(conversationId),
     设置
   })
-  if (轻量路由.适合 && 轻量路由.设置) {
-    设置 = 轻量路由.设置
+  if (轻量路由.适合 && 轻量路由.模型id) {
     发事件({
       type: '推理',
       conversationId,
@@ -464,7 +509,12 @@ export async function 运行对话(
       说明: `复杂请求 → 主模型 ${主设置.model || '未命名模型'}（${轻量路由.原因}）`
     })
   }
-  const token预算 = Math.max(8000, Math.min(128000, Math.floor(设置.contextTokenBudget || 32000)))
+  // 预算上限跟随本轮实际模型：本地模型的窗口由「本地上下文长度」决定，
+  // 超出它的预算没有意义，还会把超窗请求直接发给小上下文模型导致报错。
+  const 是本地模型 = 设置.当前模型运行器 === '内置GGUF' || 设置.当前模型运行器 === 'llama.cpp'
+  const 本地窗口 = Math.max(2048, Math.floor((设置.本地上下文长度 || 16384) * 0.85))
+  const 请求预算 = Math.floor(设置.contextTokenBudget || 128000)
+  const token预算 = Math.max(2000, Math.min(是本地模型 ? 本地窗口 : 256000, 请求预算))
   /** 超出预算时先折叠较早轮次；折叠只做本机摘要，不额外请求模型 */
   const 折叠一次 = (列表: 消息负载[]): 消息负载[] => {
     if (!设置.上下文折叠) return 列表
@@ -486,15 +536,29 @@ export async function 运行对话(
   }
   /** 任务账本：本轮目标、计划、每个模型/工具步骤与产物；异常退出也会落到可查记录 */
   // 阶段 3：恢复时沿用原 runId，否则幂等键里的任务 id 会变、账本查不到已完成步骤
-  const 既有任务 = 选项.恢复 ? 取任务(选项.恢复.runId) : null
-  const 本轮任务 =
-    既有任务 && 既有任务.conversationId === conversationId
-      ? 既有任务
-      : 开始任务({
-          conversationId,
-          goal: text.trim() || (请求.attachments?.length ? `处理附件：${请求.attachments.map((项) => 项.name).join('、')}` : ''),
-          model: 设置.model || ''
-        })
+  // 取任务/开始任务 抛错时释放会话锁，避免会话被永久标记“生成中”
+  let 既有任务: ReturnType<typeof 取任务> | null = null
+  let 本轮任务: ReturnType<typeof 开始任务>
+  try {
+    if (选项.恢复) {
+      // 阶段 3：恢复时沿用原 runId，否则幂等键里的任务 id 会变、账本查不到已完成步骤。
+      // 任务不存在或已不属于当前会话时直接拒绝恢复，不静默新建任务沿用旧恢复视图
+      既有任务 = 取任务(选项.恢复.runId)
+      if (!既有任务 || 既有任务.conversationId !== conversationId) {
+        throw new Error('恢复任务不存在或已不属于当前会话，无法恢复')
+      }
+      本轮任务 = 既有任务
+    } else {
+      本轮任务 = 开始任务({
+        conversationId,
+        goal: text.trim() || (请求.attachments?.length ? `处理附件：${请求.attachments.map((项) => 项.name).join('、')}` : ''),
+        model: 设置.model || ''
+      })
+    }
+  } catch (错误) {
+    运行中.delete(conversationId)
+    throw 错误
+  }
   const 记事件 = (type: 智能体事件类型, payload: Record<string, unknown> = {}): void => {
     try {
       追加智能体事件(本轮任务.id, type, payload)
@@ -502,11 +566,39 @@ export async function 运行对话(
       // 账本写失败不能阻断对话；任务表仍然是主记录
     }
   }
+  /** 账本写入失败不能阻断对话（与 记事件 同策略）：单点写库失败只丢账本，不判死整轮生成 */
+  const 安全开始步骤 = (输入: Parameters<typeof 开始步骤>[0]): ReturnType<typeof 开始步骤> => {
+    try {
+      return 开始步骤(输入)
+    } catch {
+      return {
+        id: crypto.randomUUID(),
+        runId: 输入.runId,
+        seq: 输入.seq,
+        title: 输入.title,
+        tool: 输入.tool || '',
+        status: '',
+        input: 输入.input || '',
+        result: '',
+        error: '',
+        attempt: 输入.attempt || 1,
+        startedAt: 0,
+        endedAt: 0
+      }
+    }
+  }
+  const 安全结束步骤 = (输入: Parameters<typeof 结束步骤>[0]): void => {
+    try {
+      结束步骤(输入)
+    } catch {
+      // 步骤收尾写库失败不阻断对话
+    }
+  }
   记事件('run_started', {
     conversationId,
     goal: 摘要(text, 1200),
     model: 设置.model || '',
-    permission: 取会话权限(conversationId)
+    permission: 按档位取生效权限(设置, 取会话权限(conversationId))
   })
   let 任务已结束 = false
   let 当前任务步骤id = ''
@@ -514,7 +606,11 @@ export async function 运行对话(
     if (任务已结束) return
     任务已结束 = true
     记事件('run_finished', { status: 状态, summary: 摘要(说明, 800) })
-    结束任务(本轮任务.id, 状态, 说明)
+    try {
+      结束任务(本轮任务.id, 状态, 说明)
+    } catch {
+      // 任务收尾写库失败不阻断对话
+    }
   }
   let 旧消息已替换 = false
   /** 当前步骤已生成但尚未落库的内容；异常中断时用它保住已经展示给用户的正文 */
@@ -583,7 +679,7 @@ export async function 运行对话(
       }
     }
 
-    const 权限 = 取会话权限(conversationId)
+    const 权限 = 按档位取生效权限(设置, 取会话权限(conversationId))
     const 检索查询 = 构建检索查询(conversationId, 存库内容)
     if (设置.当前模型运行器 === 'openai' && 检索查询 !== 存库内容) {
       发事件({
@@ -718,22 +814,27 @@ export async function 运行对话(
     const 最大步数 =
       轻量路由.适合 || 执行模式 !== '自动'
         ? 2
-        : Math.max(1, Math.min(100, Math.floor(设置.maxAgentSteps || 8)))
+        : (Number.isFinite(设置.maxAgentSteps) && 设置.maxAgentSteps >= 0 ? 设置.maxAgentSteps : 8)
     // 阶段 3：恢复时从检查点步继续，保持步骤序号与原运行一致（幂等键依赖步骤序号）
     const 起始步 = Math.max(0, Math.floor(Number(选项.起始步) || 0))
-    // 硬预算：步数跟随用户设置；token/时长优先用设置里的显式上限，0 时用自动兜底
+    // 硬预算：步数/时长 0 表示不限制，>0 才生效；token 同样 0 = 不限制
     const 自定义Token = Number(设置.智能体最大Token) || 0
     const 自定义分钟 = Number(设置.智能体最大分钟) || 0
-    const 运行预算 = 创建运行预算({
-      maxSteps: 最大步数,
-      maxTokens: 自定义Token > 0 ? 自定义Token : Math.min(500_000, Math.max(64_000, token预算 * 4)),
-      maxMs: 自定义分钟 > 0 ? 自定义分钟 * 60 * 1000 : 30 * 60 * 1000
-    })
+    const 运行预算 = 创建运行预算(
+      {
+        maxSteps: 最大步数,
+        maxTokens: 自定义Token,
+        maxMs: 自定义分钟 > 0 ? 自定义分钟 * 60 * 1000 : 0
+      },
+      // 阶段 3：恢复时从检查点余额接着计数（步数/token/已用时间），避免反复恢复绕过预算上限；无检查点数据时维持新建满额
+      选项.恢复 && 选项.恢复.预算余额 && typeof 选项.恢复.预算余额 === 'object'
+        ? (选项.恢复.预算余额 as Partial<运行预算快照>)
+        : undefined
+    )
     const 技能路由 = 解析技能引用(text)
     const 主本地引擎 = 主设置.当前模型运行器 !== 'openai'
-    // llama-server 给工具 schema 编语法的实测结果：超过 2 个工具就会出现几分钟甚至永不返回的“假死”，
-    // 因此默认不向本地引擎发送 tools；用户可在「本地引擎」页显式打开（自担卡顿风险）
-    const 主允许本地工具 = !主本地引擎 || Boolean(主设置.本地引擎工具调用)
+    // 是否发送工具由「模型中枢」里该模型的工具能力决定，不再依赖已删除的本地引擎开关
+    const 主允许本地工具 = !主本地引擎 || Boolean(读取当前中枢模型()?.工具调用)
     const 全部可用工具 = 主本地引擎
       ? 主允许本地工具
         ? 精简工具定义(获取可用工具定义(权限, 主设置))
@@ -763,14 +864,19 @@ export async function 运行对话(
       收任务('已中断', 说明)
     }
 
-    for (let 步 = 起始步; 步 < 起始步 + 最大步数; 步 += 1) {
+    // 最大步数为 0 表示用户不限制，但工程上必须有硬保险丝防止死循环烧钱
+    // （用户三个预算都设 0 时，模型若反复调用失败工具会无限循环）
+    const 步数硬上限 = 500
+    const 实际步数上限 = 最大步数 > 0 ? 最大步数 : 步数硬上限
+    for (let 步 = 起始步; 步 < 起始步 + 实际步数上限; 步 += 1) {
       if (控制器.signal.aborted) break
-      运行预算.进入步骤()
+      // 先检查预算，再进入步骤 —— 避免"超限时 steps 已经自增一次"的 off-by-one
       const 预算状态 = 运行预算.检查()
       if (!预算状态.ok) {
         中断预算(预算状态)
         break
       }
+      运行预算.进入步骤()
 
       const 消息id = crypto.randomUUID()
       发事件({ type: '开始', conversationId, messageId: 消息id })
@@ -784,7 +890,7 @@ export async function 运行对话(
       let 本步用量: 用量快照 | null = null
       当前步骤 = { 消息id, 正文: '', 思考: '', 已落库: false }
       const 本步骤 = 当前步骤
-      当前任务步骤id = 开始步骤({
+      当前任务步骤id = 安全开始步骤({
         runId: 本轮任务.id,
         seq: 步 * 100,
         title: `第 ${步 + 1} 步 · 模型推理`,
@@ -802,10 +908,13 @@ export async function 运行对话(
       // TS 不跟踪闭包写入，用 getter 读取本步实际用量
       const 取本步用量 = (): 用量快照 | null => 本步用量
 
-      const 消费模型 = async (使用设置: 应用设置, 使用工具: unknown[]): Promise<void> => {
+      const 消费模型 = async (使用设置: 应用设置, 使用工具: unknown[], 指定模型id?: string): Promise<void> => {
         const 过滤器 = 建文本工具过滤器(`${消息id}_${步}_${使用设置.model || '模型'}`)
         try {
-        for await (const 事件 of 流式对话(使用设置, 负载, 使用工具, 控制器.signal, conversationId, { 技能: 技能路由 })) {
+        for await (const 事件 of 流式对话(使用设置, 负载, 使用工具, 控制器.signal, conversationId, {
+          技能: 技能路由,
+          模型id: 指定模型id
+        })) {
           if (事件.type === 'content') {
             const 净文本 = 过滤器.送(事件.text)
             if (净文本) {
@@ -837,9 +946,10 @@ export async function 运行对话(
               本轮用量.输出tokens += 新用量.输出tokens
               本轮用量.总tokens += 新用量.总tokens
             } else {
-              本轮用量.输入tokens += 新用量.输入tokens - 本步用量.输入tokens
-              本轮用量.输出tokens += 新用量.输出tokens - 本步用量.输出tokens
-              本轮用量.总tokens += 新用量.总tokens - 本步用量.总tokens
+              // 差值可能为负（服务端用量回退/口径变化），钳制到 0 避免累计成负数
+              本轮用量.输入tokens += Math.max(0, 新用量.输入tokens - 本步用量.输入tokens)
+              本轮用量.输出tokens += Math.max(0, 新用量.输出tokens - 本步用量.输出tokens)
+              本轮用量.总tokens += Math.max(0, 新用量.总tokens - 本步用量.总tokens)
             }
             本轮用量.估算 = 新用量.估算
             本步用量 = 新用量
@@ -865,9 +975,9 @@ export async function 运行对话(
         }
       }
 
-      if (轻量路由.适合 && 轻量路由.设置) {
+      if (轻量路由.适合 && 轻量路由.模型id) {
         try {
-          await 消费模型(设置, [])
+          await 消费模型(设置, [], 轻量路由.模型id)
           // 轻量模型正常结束但没有任何正文/工具调用，不能当成成功；抛错触发主模型回退。
           if (!正文.trim() && 工具调用.length === 0 && 文本工具调用.length === 0) {
             throw new Error('轻量模型返回了空正文，已回退主模型')
@@ -891,7 +1001,7 @@ export async function 运行对话(
             标签: '路由',
             说明: `轻量模型「${轻量路由.模型名}」失败，已切回主模型：${轻量错误 instanceof Error ? 轻量错误.message : String(轻量错误)}`
           })
-          await 消费模型(主设置, 标准可用工具)
+          await 消费模型(主设置, 标准可用工具, undefined)
         }
       } else {
         // 轻量路由的第 2 步起交给主模型并带上真实工具，避免“调了工具却没人总结”
@@ -918,7 +1028,7 @@ export async function 运行对话(
 
       const 模型后预算 = 运行预算.检查()
       if (工具调用.length > 0) {
-        结束步骤({
+        安全结束步骤({
           id: 当前任务步骤id,
           ok: true,
           result: 模型后预算.ok
@@ -927,7 +1037,7 @@ export async function 运行对话(
         })
         本步已记账 = true
       } else {
-        结束步骤({ id: 当前任务步骤id, ok: true, result: 正文.slice(0, 800) || '模型没有返回正文' })
+        安全结束步骤({ id: 当前任务步骤id, ok: true, result: 正文.slice(0, 800) || '模型没有返回正文' })
         本步已记账 = true
       }
 
@@ -972,7 +1082,7 @@ export async function 运行对话(
       }
 
       if (控制器.signal.aborted) {
-        if (!本步已记账) 结束步骤({ id: 当前任务步骤id, ok: false, error: '用户停止生成' })
+        if (!本步已记账) 安全结束步骤({ id: 当前任务步骤id, ok: false, error: '用户停止生成' })
         if (正文.trim()) {
           追加消息({
             id: 消息id,
@@ -995,6 +1105,7 @@ export async function 运行对话(
         发事件({ type: '完成', conversationId, messageId: 消息id, content: 正文 })
         收任务('成功', 正文.slice(0, 600))
         收尾记忆提取(conversationId, 设置)
+        收尾规范沉淀(conversationId, 设置)
         回写本轮技能(本轮状态.载入技能, !本轮状态.有工具失败, 本轮状态.有工具失败 ? '本轮出现工具执行失败' : '本轮顺利完成')
         // 首轮回答后异步生成短标题，不阻塞本轮返回
         void 自动命名会话(conversationId)
@@ -1029,7 +1140,7 @@ export async function 运行对话(
 
       // 只读工具无副作用，同一轮并发执行以缩短多步任务耗时；结果先按调用收集，落库仍按原始顺序，避免并发写库乱序。
       const 只读调用 = 工具调用.filter((调用) => 是只读工具(调用.name))
-      await Promise.all(
+      const 只读结局 = await Promise.allSettled(
         只读调用.map(async (调用, 序号) => {
           if (控制器.signal.aborted) return
           发事件({
@@ -1039,7 +1150,7 @@ export async function 运行对话(
             tool: 调用.name,
             args: 调用.arguments
           })
-          const 步骤 = 开始步骤({
+          const 步骤 = 安全开始步骤({
             runId: 本轮任务.id,
             seq: 步 * 100 + 序号 + 1,
             title: 调用.name,
@@ -1059,7 +1170,7 @@ export async function 运行对话(
             step: 步,
             callId: 调用.id,
             tool: 调用.name,
-            action: 工具权限动作(调用.name, 调用.arguments),
+            action: 判定工具权限动作(调用.name, 调用.arguments),
             args: 摘要(调用.arguments),
             幂等键,
             副作用
@@ -1082,7 +1193,7 @@ export async function 运行对话(
               副作用已确认: 恢复决定 === '确认已执行',
               恢复方式: 恢复决定
             })
-            结束步骤({ id: 步骤.id, ok: true, result: 复用文本.slice(0, 900) })
+            安全结束步骤({ id: 步骤.id, ok: true, result: 复用文本.slice(0, 900) })
             结果表.set(调用.id, 复用结果)
             发事件({ type: '工具结束', conversationId, callId: 调用.id, tool: 调用.name, ok: true, result: 复用文本 })
             return
@@ -1092,9 +1203,8 @@ export async function 运行对话(
             stepId: 步骤.id,
             callId: 调用.id,
             tool: 调用.name,
-            action: 工具权限动作(调用.name, 调用.arguments),
+            action: 判定工具权限动作(调用.name, 调用.arguments),
             设置,
-            显式授权: 设置.工具授权?.[调用.name],
             只读: 是只读工具(调用.name),
             确认处理: 选项.确认处理 ?? 发起确认
           })
@@ -1135,7 +1245,7 @@ export async function 运行对话(
             副作用,
             副作用已确认: 副作用 && 结果.ok
           })
-          结束步骤({ id: 步骤.id, ok: 结果.ok, result: 结果.content.slice(0, 900), error: 结果.ok ? '' : 结果.content })
+          安全结束步骤({ id: 步骤.id, ok: 结果.ok, result: 结果.content.slice(0, 900), error: 结果.ok ? '' : 结果.content })
           记录产物(调用.name, 调用.arguments, 结果, 步骤.id)
           结果表.set(调用.id, 结果)
           if (!结果.ok) ctx.本轮状态!.有工具失败 = true
@@ -1149,6 +1259,24 @@ export async function 运行对话(
           })
         })
       )
+      // 单点失败不丢弃兄弟结果：失败的按与其他工具一致的文案记入结果表，成功的照常收集
+      for (let i = 0; i < 只读结局.length; i++) {
+        const 结局 = 只读结局[i]
+      if (结局.status !== 'rejected') continue
+      const 调用 = 只读调用[i]
+      const 失败文本 = 结局.reason instanceof Error ? 结局.reason.message : String(结局.reason)
+        const 失败结果: 工具结果 = { ok: false, content: `❌ 工具 ${调用.name} 执行失败：${失败文本}` }
+        结果表.set(调用.id, 失败结果)
+        ctx.本轮状态!.有工具失败 = true
+        发事件({
+          type: '工具结束',
+          conversationId,
+          callId: 调用.id,
+          tool: 调用.name,
+          ok: false,
+          result: 失败文本.slice(0, 6000)
+        })
+      }
 
       // 写操作、命令、桌面控制等仍逐个串行执行，避免并发改动同一文件或重复弹出确认。
       const 其余调用 = 工具调用.filter((调用) => !是只读工具(调用.name))
@@ -1161,7 +1289,7 @@ export async function 运行对话(
           tool: 调用.name,
           args: 调用.arguments
         })
-        const 步骤 = 开始步骤({
+        const 步骤 = 安全开始步骤({
           runId: 本轮任务.id,
           seq: 步 * 100 + 只读调用.length + 序号 + 1,
           title: 调用.name,
@@ -1181,7 +1309,7 @@ export async function 运行对话(
           step: 步,
           callId: 调用.id,
           tool: 调用.name,
-          action: 工具权限动作(调用.name, 调用.arguments),
+          action: 判定工具权限动作(调用.name, 调用.arguments),
           args: 摘要(调用.arguments),
           幂等键,
           副作用
@@ -1204,7 +1332,7 @@ export async function 运行对话(
             副作用已确认: 恢复决定 === '确认已执行',
             恢复方式: 恢复决定
           })
-          结束步骤({ id: 步骤.id, ok: true, result: 复用文本.slice(0, 900) })
+          安全结束步骤({ id: 步骤.id, ok: true, result: 复用文本.slice(0, 900) })
           结果表.set(调用.id, 复用结果)
           发事件({ type: '工具结束', conversationId, callId: 调用.id, tool: 调用.name, ok: true, result: 复用文本 })
           continue
@@ -1214,9 +1342,8 @@ export async function 运行对话(
           stepId: 步骤.id,
           callId: 调用.id,
           tool: 调用.name,
-          action: 工具权限动作(调用.name, 调用.arguments),
+          action: 判定工具权限动作(调用.name, 调用.arguments),
           设置,
-          显式授权: 设置.工具授权?.[调用.name],
           只读: 是只读工具(调用.name),
           确认处理: 选项.确认处理 ?? 发起确认
         })
@@ -1256,7 +1383,7 @@ export async function 运行对话(
           副作用,
           副作用已确认: 副作用 && 结果.ok
         })
-        结束步骤({ id: 步骤.id, ok: 结果.ok, result: 结果.content.slice(0, 900), error: 结果.ok ? '' : 结果.content })
+        安全结束步骤({ id: 步骤.id, ok: 结果.ok, result: 结果.content.slice(0, 900), error: 结果.ok ? '' : 结果.content })
         记录产物(调用.name, 调用.arguments, 结果, 步骤.id)
         结果表.set(调用.id, 结果)
         if (!结果.ok) ctx.本轮状态!.有工具失败 = true
@@ -1321,15 +1448,16 @@ export async function 运行对话(
 
     if (控制器.signal.aborted) throw new Error('已停止生成')
     if (!预算已中止) {
-      收任务('失败', `已达到最大工具调用轮次（${最大步数} 步）`)
+      // 步数达到上限：用户设的 > 0 是用户限制；0 时是工程硬保险丝 500 步
+      const 触发步数 = 最大步数 > 0 ? 最大步数 : 步数硬上限
+      收任务('失败', `已达到最大工具调用轮次（${触发步数} 步）`)
       发事件({
         type: '错误',
         conversationId,
-        message: `已达到最大工具调用轮次（${最大步数} 步），本轮自动停止。${
-          轻量路由.适合 || 执行模式 !== '自动'
-            ? '短问句路由和规划/问答模式只给少量工具轮次，需要多步工具时切到「自动」并调大「最大工具轮次」。'
-            : '可在设置里调大「最大工具轮次」。'
-        }`,
+        message:
+          最大步数 > 0
+            ? `已达到最大工具调用轮次（${最大步数} 步），本轮自动停止。可在 设置 → 智能体 → 运行预算 里调大「最大步数」或填 0 放开。`
+            : `已达到工程安全上限（${步数硬上限} 步），本轮自动停止。如需继续执行，请手动再发一条消息续上。`,
         code: '其他',
         retryable: false
       })
@@ -1345,7 +1473,7 @@ export async function 运行对话(
         信息
       )
     const 分类: '限流' | '网络' | '停止' | '其他' = 已中止 ? '停止' : 限流 ? '限流' : 网络 ? '网络' : '其他'
-    if (当前任务步骤id) 结束步骤({ id: 当前任务步骤id, ok: false, error: 信息 })
+    if (当前任务步骤id) 安全结束步骤({ id: 当前任务步骤id, ok: false, error: 信息 })
     收任务(已中止 ? '已停止' : '失败', 信息.slice(0, 800))
 
     // 用户主动停止不回写；异常失败把本轮载入技能记为失败
@@ -1416,7 +1544,11 @@ export async function 运行对话(
       // 团队账本收尾失败不能影响任务状态
     }
     clearInterval(任务心跳)
-    收任务('已中断', '本轮没有正常收尾')
+    try {
+      收任务('已中断', '本轮没有正常收尾')
+    } catch {
+      // 任务收尾抛错也不能跳过下面的会话锁释放
+    }
     运行中.delete(conversationId)
   }
 }

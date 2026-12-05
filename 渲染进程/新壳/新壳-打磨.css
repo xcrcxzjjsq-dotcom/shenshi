@@ -775,3 +775,125 @@
 @media (prefers-reduced-motion: reduce) {
   .x-上下文轨 i { transition: none; }
 }
+
+/* ------------------------------ 审计区（软件内核不可篡改分区） ------------------------------ */
+.x-设置读取提示[data-态='成'] {
+  background: var(--x-成浅);
+  color: var(--x-成);
+}
+
+.x-审计列表 {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 10px;
+  max-height: 280px;
+  overflow: auto;
+}
+
+.x-审计行 {
+  display: grid;
+  grid-template-columns: 46px 84px 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--x-次);
+}
+
+.x-审计行:hover {
+  background: var(--x-面2);
+}
+
+.x-审计序,
+.x-审计时间 {
+  color: var(--x-弱);
+  font-variant-numeric: tabular-nums;
+}
+
+.x-审计类型 {
+  color: var(--x-字);
+}
+
+.x-审计动作 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--x-字);
+}
+
+.x-审计动作 em {
+  margin-left: 6px;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--x-弱);
+}
+
+.x-审计结果 {
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  background: var(--x-危浅);
+  color: var(--x-危);
+}
+
+.x-审计结果[data-成='是'] {
+  background: var(--x-成浅);
+  color: var(--x-成);
+}
+
+/* 时间点回溯：每行末尾两个回退按钮 */
+.x-版本钮 {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+/* 专属规范：新增输入与行 */
+.x-规范新增 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--x-线);
+}
+
+.x-规范新增 .x-设置输入 {
+  flex: 1;
+  min-width: 0;
+}
+
+.x-规范行 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.x-规范行:hover {
+  background: var(--x-面2);
+}
+
+.x-规范行[data-停='是'] .x-规范文 {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.x-规范文 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--x-字);
+}
+
+.x-规范文 em {
+  margin-left: 8px;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--x-弱);
+}

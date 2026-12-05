@@ -27,11 +27,15 @@ export function 规范化路径(路径: string): string {
 
 /** 判断目标是否位于根目录之内（含根目录本身） */
 export function 是否在目录内(目标: string, 根目录: string): boolean {
-  const 甲 = 规范化路径(目标).toLowerCase()
-  const 乙 = 规范化路径(根目录).toLowerCase()
-  if (甲 === 乙) return true
-  const 前缀 = 乙.endsWith(path.sep) ? 乙 : 乙 + path.sep
-  return 甲.startsWith(前缀)
+  const 甲 = 规范化路径(目标)
+  const 乙 = 规范化路径(根目录)
+  // Windows 文件系统不区分大小写；Linux/macOS 区分，归一比较会误判
+  const 归一 = process.platform === 'win32'
+  const 甲N = 归一 ? 甲.toLowerCase() : 甲
+  const 乙N = 归一 ? 乙.toLowerCase() : 乙
+  if (甲N === 乙N) return true
+  const 前缀 = 乙N.endsWith(path.sep) ? 乙N : 乙N + path.sep
+  return 甲N.startsWith(前缀)
 }
 
 /**
@@ -54,14 +58,17 @@ export function 解析受限路径(输入: string, 工作目录: string, 其他�
 /** 绝对禁止执行的命令（即使确认也不执行） */
 const 禁止规则: Array<{ 规则: RegExp; 说明: string }> = [
   { 规则: /\bformat\s+[a-z]:/i, 说明: '格式化磁盘' },
+  // format /fs:ntfs E: 这类带参数的写法
+  { 规则: /\bformat(?:\s+\/[^\s/]+)+\s+[a-z]:/i, 说明: '格式化磁盘' },
   { 规则: /\bmkfs(\.\w+)?\b/i, 说明: '格式化文件系统' },
   { 规则: /\bdiskpart\b/i, 说明: '磁盘分区工具' },
   { 规则: /\bbcdedit\b/i, 说明: '修改启动配置' },
   { 规则: /\bcipher\s+\/w/i, 说明: '擦除磁盘空闲空间' },
   { 规则: /\bdd\s+if=/i, 说明: '裸设备写入' },
   { 规则: /rm\s+-rf?\s+(--no-preserve-root\s+)?[\/\\](\s|$)/i, 说明: '删除根目录' },
-  { 规则: /rd\s+\/s\s+\/q\s+[a-z]:\\\\?\s*($|[&|])/i, 说明: '递归删除盘符根目录' },
-  { 规则: /del\s+\/[fsq]+\s+[a-z]:\\\\?\s*($|[&|])/i, 说明: '强制删除盘符根目录' },
+  // rd/rmdir 与 del 允许夹任意个开关参数，例如 rd /s /q C:\、del /f /s /q D:\
+  { 规则: /\b(rd|rmdir)\b(?:\s+\/[a-z]+)*\s+[a-z]:\\\\?\s*($|[&|])/i, 说明: '递归删除盘符根目录' },
+  { 规则: /\bdel\s+(?:\/[a-z]+\s+)*[a-z]:\\\\?\s*($|[&|])/i, 说明: '强制删除盘符根目录' },
   { 规则: /\bshutdown\b/i, 说明: '关机/重启系统' },
   { 规则: /\breg\s+delete\s+(hklm|hkey_local_machine)/i, 说明: '删除系统注册表项' },
   { 规则: /:\(\)\s*\{.*\|\s*:.*\}/, 说明: 'Fork 炸弹' },

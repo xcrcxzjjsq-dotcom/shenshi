@@ -1,0 +1,341 @@
+/* ================= 模型中枢（设置 → 模型） ================= */
+.x-中枢 { display: flex; flex-direction: column; gap: 16px; }
+
+/* 模型页信息密度高：加宽设置抽屉，双栏卡片才有呼吸感 */
+.x-设置抽屉[data-页='模型'] { width: min(1160px, 92vw); }
+@media (max-width: 1160px) { .x-设置抽屉[data-页='模型'] { width: 94vw; } }
+@media (max-width: 760px) { .x-设置抽屉[data-页='模型'] { width: 100vw; } }
+
+.x-中枢英雄 {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 28px;
+  padding: 22px 24px; border-radius: var(--x-圆); overflow: hidden;
+  background: linear-gradient(180deg, var(--x-面), var(--x-面2));
+  border: 1px solid var(--x-线);
+  box-shadow: var(--x-影小);
+}
+.x-中枢英雄主 { display: flex; flex: 1 1 340px; flex-direction: column; gap: 8px; min-width: 0; }
+.x-中枢英雄标 {
+  font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--x-主文);
+  font-weight: 700;
+}
+.x-中枢英雄名 {
+  font-size: 24px; font-weight: 700; letter-spacing: -.015em; color: var(--x-文字);
+  line-height: 1.2; overflow-wrap: anywhere;
+}
+.x-中枢英雄副 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--x-次文); font-size: 12px; }
+.x-中枢英雄说明 { color: var(--x-文弱); font-size: 12px; line-height: 1.6; max-width: 62ch; }
+.x-中枢点 { color: var(--x-文弱); opacity: .6; }
+/* V7：空状态大号图标 */
+.x-中枢空态图 { font-size: 48px; line-height: 1.2; }
+/* F1：空状态三步引导卡片 */
+.x-中枢引导 { display: flex; flex: 1 1 340px; flex-direction: column; gap: 8px; min-width: 0; }
+.x-中枢引导步 { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.x-中枢引导卡 {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border: 1px solid var(--x-线); border-radius: 10px;
+  background: var(--x-面);
+}
+.x-中枢引导序 {
+  flex: 0 0 auto; display: grid; place-items: center;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--x-主弱); color: var(--x-主反);
+  font-size: 12px; font-weight: 700;
+}
+.x-中枢引导主 { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.x-中枢引导主 b { font-size: 13.5px; }
+.x-中枢引导主 > span { color: var(--x-次文); font-size: 12px; line-height: 1.5; }
+.x-中枢引导结果 { font-size: 12px; }
+.x-中枢引导结果[data-态='绿'] { color: var(--x-主色); }
+.x-中枢引导结果[data-态='红'] { color: var(--x-危); }
+.x-中枢英雄组 {
+  display: flex; flex: 0 1 auto; flex-wrap: wrap; gap: 8px; justify-content: flex-end;
+  position: relative; z-index: 1;
+}
+/* V6：主操作实心品牌色；次操作白底 + 加深边框 */
+.x-中枢英雄组 .x-按钮 { background: var(--x-面); border-color: var(--x-线强); }
+.x-中枢英雄组 .x-按钮:not([data-主='是']):hover { border-color: color-mix(in srgb, var(--x-线强) 78%, var(--x-字)); }
+.x-中枢英雄组 .x-按钮[data-主='是'] {
+  background: var(--x-主); border-color: var(--x-主); color: var(--x-主反);
+  box-shadow: 0 4px 14px var(--x-主弱);
+}
+.x-中枢英雄组 .x-按钮[data-主='是']:hover { background: color-mix(in srgb, var(--x-主) 88%, var(--x-字)); border-color: color-mix(in srgb, var(--x-主) 88%, var(--x-字)); opacity: 1; }
+:root[data-主题='深色'] .x-中枢英雄组 .x-按钮[data-主='是'] {
+  background: var(--x-主色); border-color: var(--x-主色); color: var(--x-主反);
+}
+
+/* 设置卡：与抽屉主色一致的细边框，头尾留白对齐 20px */
+.x-中枢 .x-设置卡 {
+  display: flex; flex: 0 0 auto; flex-direction: column;
+  width: 100%; max-width: none; margin: 0;
+  border-radius: 14px; box-shadow: var(--x-影小);
+}
+.x-中枢 .x-设置卡头 { align-items: center; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--x-弱线); }
+.x-中枢 .x-设置卡[data-折叠='关'] .x-设置卡头 { border-bottom: 0; }
+.x-中枢 .x-设置卡头 .x-设置卡右 { padding: 0; }
+.x-中枢 .x-设置折叠文 { gap: 4px; }
+.x-中枢 .x-设置卡题 { font-size: 14.5px; font-weight: 650; letter-spacing: -.01em; }
+.x-中枢 .x-设置卡说 { max-width: 76ch; font-size: 12px; line-height: 1.6; color: var(--x-次文); }
+.x-中枢 .x-设置卡体 {
+  flex: 1; display: flex; flex-direction: column; gap: 16px;
+  min-width: 0; padding: 18px 20px 20px;
+}
+.x-中枢 .x-设置卡体 > .x-设置空 { min-height: 0; padding: 4px 2px; }
+/* 高级页的行改为纯间距分隔，避免与卡片 gap 叠加出双线 */
+.x-中枢 .x-设置卡体 .x-设置行 { padding: 0; border-bottom: 0; }
+
+.x-中枢一键组 { display: flex; flex-direction: column; }
+.x-中枢一键行 {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px;
+  padding: 16px 0; border: 0; border-bottom: 1px solid var(--x-弱线); border-radius: 0; background: transparent;
+}
+.x-中枢一键行:first-child { padding-top: 2px; }
+.x-中枢一键行:last-child { padding-bottom: 0; border-bottom: 0; }
+.x-中枢一键标 { display: flex; flex: 1 1 260px; flex-direction: column; gap: 3px; min-width: 0; }
+.x-中枢一键标 b { font-size: 13px; color: var(--x-文字); font-weight: 650; }
+.x-中枢一键标 span { font-size: 12px; line-height: 1.5; color: var(--x-文弱); }
+.x-中枢分段 {
+  display: inline-flex; flex: 0 0 auto; padding: 3px; gap: 2px;
+  background: var(--x-块); border: 1px solid var(--x-线); border-radius: 999px;
+}
+.x-中枢分段 button {
+  appearance: none; border: 0; background: transparent; color: var(--x-次文); white-space: nowrap;
+  height: 28px; padding: 0 13px; border-radius: 999px; cursor: pointer; font-family: inherit;
+  font-size: 12px; transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.x-中枢分段 button:hover { color: var(--x-文字); background: var(--x-悬停); }
+.x-中枢分段 button[data-选='是'] {
+  background: var(--x-面); color: var(--x-主文); font-weight: 650;
+  box-shadow: 0 1px 2px var(--x-线强);
+}
+
+.x-中枢双栏 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+/* L8：本机硬件卡片超高时在卡片内滚动，避免底部行被视口静默截断 */
+.x-中枢双栏 > .x-设置卡:first-child {
+  display: flex;
+  flex-direction: column;
+  max-height: 460px;
+}
+.x-中枢双栏 > .x-设置卡:first-child .x-设置卡体 {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+@media (max-width: 1150px) { .x-中枢双栏 { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .x-中枢英雄 { flex-direction: column; align-items: stretch; padding: 22px 20px; }
+  .x-中枢英雄组 { justify-content: flex-start; }
+}
+
+.x-中枢规格 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+.x-中枢规格 > div {
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  padding: 10px 0; border: 0; border-bottom: 1px solid var(--x-弱线); border-radius: 0; background: transparent;
+}
+.x-中枢规格 > div:last-child { border-bottom: 0; }
+.x-中枢规格 > div[data-宽='是'] { grid-column: 1 / -1; }
+.x-中枢规格 > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.x-中枢规格 span { font-size: 11px; color: var(--x-文弱); letter-spacing: .02em; }
+.x-中枢规格 b { font-size: 12.5px; color: var(--x-文字); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.x-中枢计量组 { display: flex; flex-direction: column; gap: 12px; }
+.x-中枢计量 { display: flex; flex-direction: column; gap: 6px; }
+.x-中枢计量头 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 11px; color: var(--x-文弱); }
+.x-中枢计量头 b { font-size: 11.5px; font-weight: 600; color: var(--x-次文); font-variant-numeric: tabular-nums; }
+.x-中枢计量槽 { height: 6px; border-radius: 999px; background: var(--x-块); overflow: hidden; }
+.x-中枢计量槽 i { display: block; height: 100%; border-radius: 999px; background: var(--x-次); transition: width .3s ease; }
+.x-中枢计量槽[data-色='主'] i { background: var(--x-主色); }
+/* V3：状态标签改为「灰点 + 文字」，与可点击按钮明确区分 */
+.x-中枢状态 { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 650; white-space: nowrap; cursor: default; }
+.x-中枢状态::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--x-文弱); flex: 0 0 auto; }
+.x-中枢状态[data-态='绿'] { color: var(--x-绿); }
+.x-中枢状态[data-态='绿']::before { background: var(--x-绿); }
+.x-中枢状态[data-态='红'] { color: var(--x-危); }
+.x-中枢状态[data-态='红']::before { background: var(--x-危); }
+.x-中枢状态[data-态='灰'] { color: var(--x-文弱); }
+.x-中枢状态[data-态='灰']::before { background: var(--x-文弱); }
+.x-中枢操作行 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.x-中枢日志 {
+  flex: 1 1 100%; min-width: 0; font-size: 11px; color: var(--x-文弱);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.x-中枢列表 { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.x-中枢分组 {
+  font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--x-文弱); padding: 4px 2px 0;
+}
+.x-中枢列表 > .x-中枢分组:first-child { padding-top: 0; }
+
+/* 模型库：供应商分组（手风琴） */
+.x-中枢组 {
+  border: 1px solid var(--x-弱线); border-radius: 12px;
+  background: var(--x-面); overflow: hidden;
+}
+.x-中枢组头 {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 12px 14px; border: 0; background: transparent; cursor: pointer;
+  font-family: inherit; text-align: left; color: var(--x-文字);
+  transition: background .16s ease;
+}
+.x-中枢组头:hover { background: var(--x-面2); }
+.x-中枢组箭 { flex: 0 0 auto; font-size: 11px; color: var(--x-文弱); transition: transform .16s ease; }
+.x-中枢组[data-展开='是'] .x-中枢组箭 { transform: rotate(90deg); }
+.x-中枢组名 { font-size: 13px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-中枢组数 {
+  flex: 0 0 auto; font-size: 11px; color: var(--x-次文); background: var(--x-块);
+  border-radius: 999px; padding: 1px 8px; font-variant-numeric: tabular-nums;
+}
+.x-中枢组当前 { margin-left: auto; flex: 0 0 auto; font-size: 11px; color: var(--x-主文); }
+.x-中枢组体 {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px; border-top: 1px solid var(--x-弱线); background: var(--x-面2);
+}
+.x-中枢模型行 {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 14px 16px; border: 1px solid var(--x-弱线); border-radius: 12px;
+  margin-bottom: 0; background: var(--x-面); transition: border-color .16s ease, box-shadow .16s ease;
+}
+.x-中枢模型行:hover { border-color: var(--x-边); box-shadow: var(--x-影小); }
+.x-中枢模型行[data-当前='是'] {
+  border-color: var(--x-主线); background: linear-gradient(180deg, var(--x-主浅), var(--x-面) 72%);
+  box-shadow: inset 3px 0 0 var(--x-主色);
+}
+.x-中枢模型行[data-停='是'] { opacity: .62; }
+.x-中枢模型徽 {
+  flex: 0 0 auto; width: 36px; height: 36px; margin-top: 1px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 10px; border: 1px solid var(--x-主线);
+  background: var(--x-主浅); color: var(--x-主文);
+  font-size: 13px; font-weight: 700;
+}
+.x-中枢模型徽[data-来源='云端'] { border-color: var(--x-紫线); background: var(--x-紫弱); color: var(--x-紫); }
+.x-中枢模型主 { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.x-中枢模型名 {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  font-size: 14px; font-weight: 650; color: var(--x-文字); overflow-wrap: anywhere;
+}
+.x-中枢当前标 { font-size: 10px; font-weight: 700; color: var(--x-主反); background: var(--x-主色); padding: 2px 8px; border-radius: 999px; letter-spacing: .04em; }
+.x-中枢模型副 { font-size: 12px; color: var(--x-次文); overflow-wrap: anywhere; }
+.x-中枢小字 { font-size: 11.5px; line-height: 1.5; color: var(--x-文弱); overflow-wrap: anywhere; }
+.x-中枢徽章行 { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+.x-中枢徽章 {
+  font-size: 10.5px; font-weight: 620; padding: 1.5px 8px; border-radius: 6px; white-space: nowrap;
+  border: 1px solid var(--x-弱线); color: var(--x-次文); background: var(--x-面2);
+}
+.x-中枢徽章[data-色='绿'] { color: var(--x-绿); background: var(--x-绿弱); border-color: var(--x-绿线); }
+.x-中枢徽章[data-色='蓝'] { color: var(--x-蓝); background: var(--x-蓝弱); border-color: var(--x-蓝线); }
+.x-中枢徽章[data-色='黄'] { color: var(--x-暖); background: var(--x-暖浅); border-color: var(--x-暖线); }
+.x-中枢徽章[data-色='红'] { color: var(--x-危); background: var(--x-危弱); border-color: color-mix(in srgb, var(--x-危) 24%, transparent); }
+.x-中枢徽章[data-色='紫'] { color: var(--x-紫); background: var(--x-紫弱); border-color: var(--x-紫线); }
+.x-中枢模型操作 { display: flex; flex-wrap: wrap; gap: 2px; justify-content: flex-end; max-width: 320px; }
+.x-中枢模型操作 .x-按钮 {
+  height: 28px; padding: 0 9px; border-color: transparent; background: transparent;
+  color: var(--x-次文); box-shadow: none; font-size: 12px;
+}
+.x-中枢模型操作 .x-按钮:hover { background: var(--x-块); color: var(--x-文字); border-color: transparent; }
+.x-中枢模型操作 .x-按钮[data-危='是'] { color: var(--x-危); }
+.x-中枢模型操作 .x-按钮[data-危='是']:hover { background: var(--x-危浅); }
+.x-中枢模型操作 .x-按钮:disabled { opacity: .42; }
+.x-中枢警告 {
+  font-size: 11.5px; color: var(--x-危); background: var(--x-危弱);
+  border: 1px solid color-mix(in srgb, var(--x-危) 22%, transparent);
+  border-radius: 8px; padding: 7px 10px; word-break: break-all;
+}
+
+.x-中枢供应商行, .x-中枢候选行 {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 13px 16px; border: 1px solid var(--x-弱线); border-radius: 12px; margin-bottom: 0;
+  background: var(--x-面);
+}
+.x-中枢供应商主 { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.x-中枢供应商主 b { font-size: 13px; color: var(--x-文字); font-weight: 650; }
+.x-中枢供应商主 span { font-size: 12px; color: var(--x-次文); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-中枢供应商操作 { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+.x-中枢体检组 { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; }
+.x-中枢体检组 b { font-size: 12.5px; color: var(--x-文字); }
+.x-中枢体检项 { font-size: 12px; color: var(--x-次文); }
+.x-中枢体检项[data-态='红'] { color: var(--x-危); }
+
+.x-中枢遮罩 {
+  position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center;
+  background: var(--x-遮罩); backdrop-filter: blur(3px); padding: 30px;
+}
+.x-中枢弹窗 {
+  width: min(680px, 100%); max-height: 86vh; overflow: auto;
+  background: var(--x-弹窗面); border: 1px solid var(--x-弹窗线); border-radius: var(--x-圆);
+  box-shadow: var(--x-确认影); padding: 22px 24px; display: flex; flex-direction: column; gap: 14px;
+}
+.x-中枢弹窗头 { display: flex; align-items: center; justify-content: space-between; }
+.x-中枢弹窗头 b { font-size: 16px; color: var(--x-文字); }
+.x-中枢弹窗脚 { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.x-中枢预设组 { display: flex; flex-wrap: wrap; gap: 6px; }
+.x-中枢预设 {
+  appearance: none; font-family: inherit; font-size: 12px; cursor: pointer;
+  padding: 6px 11px; border-radius: 999px; border: 1px solid var(--x-弱线);
+  background: var(--x-面2); color: var(--x-次文); transition: all .16s ease;
+}
+.x-中枢预设:hover { border-color: var(--x-边); color: var(--x-文字); }
+.x-中枢预设[data-选='是'] { background: var(--x-主色); border-color: var(--x-主色); color: var(--x-主反); }
+.x-中枢字段 { display: flex; flex-direction: column; gap: 5px; }
+.x-中枢字段 span { font-size: 11.5px; color: var(--x-文弱); }
+.x-中枢字段 input, .x-中枢字段 select {
+  font-family: inherit; font-size: 13px; color: var(--x-文字);
+  background: var(--x-面); border: 1px solid var(--x-线); border-radius: var(--x-圆小);
+  padding: 9px 11px; outline: none; transition: border-color .16s ease, box-shadow .16s ease;
+}
+.x-中枢字段 input:focus, .x-中枢字段 select:focus {
+  border-color: var(--x-主色); box-shadow: 0 0 0 3px var(--x-主淡);
+}
+.x-中枢字段只读 { display: flex; flex-direction: column; gap: 5px; }
+.x-中枢字段只读 span { font-size: 11.5px; color: var(--x-文弱); }
+.x-中枢字段只读 code {
+  font-family: var(--x-等宽, ui-monospace, monospace); font-size: 11.5px; color: var(--x-次文);
+  background: var(--x-面2); border: 1px solid var(--x-弱线); border-radius: var(--x-圆小);
+  padding: 8px 10px; word-break: break-all;
+}
+.x-中枢开关组 { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--x-次文); }
+.x-中枢开关组 label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.x-中枢选模型 { border: 1px solid var(--x-弱线); border-radius: var(--x-圆小); overflow: hidden; }
+.x-中枢选模型头 { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; background: var(--x-面2); }
+.x-中枢选模型头 b { font-size: 12.5px; color: var(--x-文字); }
+.x-中枢选模型体 { max-height: 220px; overflow: auto; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; }
+.x-中枢勾选 { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--x-次文); cursor: pointer; padding: 3px 0; }
+.x-中枢凭据组 { display: flex; flex-direction: column; gap: 6px; }
+.x-中枢凭据行 { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--x-次文); padding: 8px 10px; background: var(--x-面2); border-radius: var(--x-圆小); }
+
+/* 输入框上方的模型快速选择 */
+.x-模型快选 { position: relative; }
+.x-模型快选钮 {
+  display: inline-flex; align-items: center; gap: 7px; max-width: 240px;
+  font-family: inherit; font-size: 12.5px; color: var(--x-次文); cursor: pointer;
+  background: var(--x-面2); border: 1px solid var(--x-弱线); border-radius: 999px;
+  padding: 5px 11px; transition: all .16s ease;
+}
+.x-模型快选钮:hover { color: var(--x-文字); border-color: var(--x-边); }
+.x-模型快选钮[data-空='是'] { color: var(--x-文弱); }
+.x-模型快选点 { width: 7px; height: 7px; border-radius: 50%; background: var(--x-文弱); flex: none; }
+.x-模型快选点[data-色='绿'] { background: var(--x-绿); }
+.x-模型快选点[data-色='蓝'] { background: var(--x-蓝); }
+.x-模型快选名 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-模型快选板 {
+  position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 40;
+  width: 300px; max-height: 360px; overflow: auto;
+  background: var(--x-浮层面); border: 1px solid var(--x-边); border-radius: var(--x-圆小);
+  box-shadow: var(--x-影); padding: 6px;
+  animation: 快选浮入 .16s ease;
+}
+@keyframes 快选浮入 { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.x-模型快选组 { padding: 4px 0; }
+.x-模型快选组名 { font-size: 10.5px; letter-spacing: .1em; color: var(--x-文弱); padding: 4px 8px; text-transform: uppercase; }
+.x-模型快选项 {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  appearance: none; border: 0; background: transparent; font-family: inherit; cursor: pointer;
+  font-size: 12.5px; color: var(--x-次文); padding: 8px 9px; border-radius: 8px; text-align: left;
+}
+.x-模型快选项:hover { background: var(--x-悬停); color: var(--x-文字); }
+.x-模型快选项[data-选='是'] { background: var(--x-主淡); color: var(--x-主文); font-weight: 650; }
+.x-模型快选元 { font-size: 10.5px; color: var(--x-文弱); flex: none; }
+.x-模型快选空 { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 10px; font-size: 12px; color: var(--x-文弱); }
+.x-模型快选脚 { border-top: 1px solid var(--x-弱线); margin-top: 4px; padding: 6px 4px 2px; display: flex; justify-content: flex-end; }
+

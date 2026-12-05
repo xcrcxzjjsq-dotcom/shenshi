@@ -35,6 +35,18 @@ function 统计目录(目录: string): { 文件数: number; 字节: number } {
       else if (项.isFile()) {
         文件数 += 1
         字节 += fs.statSync(完整).size
+      } else if (项.isSymbolicLink()) {
+        // 符号链接的 isDirectory/isFile 都返回 false，必须 stat 解析真实类型才能计入统计
+        try {
+          const 真实 = fs.statSync(完整)
+          if (真实.isDirectory()) 遍历(完整)
+          else if (真实.isFile()) {
+            文件数 += 1
+            字节 += 真实.size
+          }
+        } catch {
+          // 链接目标不存在或不可读时忽略
+        }
       }
     }
   }

@@ -127,20 +127,22 @@ export function 检索记忆(关键词: string, 限制 = 8): 记忆条目[] {
     }
   }
 
+  // LIKE 里 % 和 _ 是通配符；用户输入必须当字面量，否则搜 "%" 会把全部记忆都匹配出来（与 会话仓库.ts 搜索一致）
+  const LIKE词 = (文本: string): string => 文本.replace(/[\\%_]/g, (字符) => `\\${字符}`)
   const 模糊 = 库
     .prepare(
       `SELECT * FROM 记忆表
-       WHERE content LIKE ? OR tags LIKE ? OR category LIKE ?
+       WHERE content LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\' OR category LIKE ? ESCAPE '\\'
        ORDER BY importance DESC, updated_at DESC LIMIT ?`
     )
-    .all(`%${词}%`, `%${词}%`, `%${词}%`, 限制 * 2) as 记忆行[]
+    .all(`%${LIKE词(词)}%`, `%${LIKE词(词)}%`, `%${LIKE词(词)}%`, 限制 * 2) as 记忆行[]
   for (const 行 of 模糊) 结果集.set(行.id, 映射(行))
 
   // 关键词按空格拆分再各查一次，提升中文短语命中率
   for (const 片段 of 词.split(/\s+/).filter((s) => s.length >= 2)) {
     const 追加 = 库
-      .prepare('SELECT * FROM 记忆表 WHERE content LIKE ? ORDER BY importance DESC LIMIT ?')
-      .all(`%${片段}%`, 限制) as 记忆行[]
+      .prepare(`SELECT * FROM 记忆表 WHERE content LIKE ? ESCAPE '\\' ORDER BY importance DESC LIMIT ?`)
+      .all(`%${LIKE词(片段)}%`, 限制) as 记忆行[]
     for (const 行 of 追加) 结果集.set(行.id, 映射(行))
   }
 

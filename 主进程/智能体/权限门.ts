@@ -1,5 +1,6 @@
-import type { 应用设置, 工具授权值 } from '../../共享/类型'
+import type { 应用设置 } from '../../共享/类型'
 import type { 智能体权限动作, 智能体权限范围, 智能体权限沙箱 } from '../../共享/智能体'
+import { 判定权限策略 } from '../../共享/智能体'
 import { 追加智能体事件, 记录智能体权限, 更新智能体权限沙箱 } from './账本'
 import type { 确认请求 } from '../../共享/类型'
 
@@ -12,8 +13,6 @@ interface 权限门选项 {
   tool: string
   action: 智能体权限动作
   设置: 应用设置
-  /** 逐工具授权里用户显式选的值；undefined 表示沿用旧逻辑的默认授权 */
-  显式授权?: 工具授权值
   只读?: boolean
   确认处理: (请求: 权限确认参数) => Promise<boolean>
 }
@@ -22,36 +21,6 @@ interface 预检结果 {
   decision: 'allow' | 'deny' | 'ask'
   reason: string
   auto: boolean
-}
-
-function 判定策略(设置: 应用设置, 显式授权?: 工具授权值, 只读 = false): 预检结果 {
-  // 显式逐工具授权优先：拒绝 / 允许 / 询问都不受全局默认策略覆盖
-  if (显式授权 === '拒绝') {
-    return { decision: 'deny', reason: '逐工具授权「拒绝」：本次不执行', auto: true }
-  }
-  if (显式授权 === '允许') {
-    return { decision: 'allow', reason: '逐工具授权「允许」：按设置自动放行', auto: true }
-  }
-  if (显式授权 === '询问') {
-    return { decision: 'ask', reason: '逐工具授权「询问」：执行前向你确认', auto: false }
-  }
-  const 默认操作 = 设置.开放爪?.权限?.默认操作 ?? '询问'
-  if (设置.操作询问级别 === '全部') {
-    return { decision: 'allow', reason: '操作询问级别「全部」：按设置自动放行', auto: true }
-  }
-  if (设置.操作询问级别 === '始终') {
-    return { decision: 'ask', reason: '操作询问级别「始终」：每次操作前确认', auto: false }
-  }
-  if (默认操作 === '拒绝') {
-    return { decision: 'deny', reason: '默认操作「拒绝」：本次不执行', auto: true }
-  }
-  if (默认操作 === '允许') {
-    return { decision: 'allow', reason: '默认操作「允许」：按设置自动放行', auto: true }
-  }
-  if (只读) {
-    return { decision: 'allow', reason: '只读工具默认放行', auto: true }
-  }
-  return { decision: 'ask', reason: '按当前确认策略请求用户确认', auto: false }
 }
 
 /**
@@ -67,9 +36,34 @@ export function 创建权限门(选项: 权限门选项): {
   请求确认: (参数: 权限确认参数) => Promise<boolean>
   记录执行结果: (沙箱?: 智能体权限沙箱) => void
 } {
-  const 策略 = 判定策略(选项.设置, 选项.显式授权, 选项.只读 === true)
+  const 策略 = (() => {
+    const 决定 = 判定权限策略(选项.设置.操作询问级别, 选项.action, Boolean(选项.只读))
+    if (决定 === 'allow') {
+      return {
+        decision: 'allow' as const,
+        reason:
+          选项.设置.操作询问级别 === 'ROOT'
+            ? 'ROOT：不受任务权限限制，直接放行'
+            : 选项.设置.操作询问级别 === '全部'
+              ? '完全访问：零确认，文件不限路径'
+              : 选项.设置.操作询问级别 === '始终'
+                ? '逐次确认：只读工具自动放行'
+                : '自动审批：常规写入不弹窗，高风险动作前确认',
+        auto: true
+      }
+    }
+    return {
+      decision: 'ask' as const,
+      reason:
+        选项.设置.操作询问级别 === '始终'
+          ? '逐次确认：写入/执行前等你确认'
+          : '高风险确认：执行、删除、桌面接管或自我改造前等你确认',
+      auto: false
+    }
+  })()
   let 已记录预检 = false
   let 已产生决定 = false
+  let 已决定: 'allow' | 'deny' | null = null
   let 最近权限id = ''
 
   const 记事件 = (type: 'permission_requested' | 'permission_decided', payload: Record<string, unknown>): void => {
@@ -115,6 +109,7 @@ export function 创建权限门(选项: 权限门选项): {
     })
     if (结果.decision === 'allow' || 结果.decision === 'deny') {
       已产生决定 = true
+      已决定 = 结果.decision
       记权限(结果.decision, 'once', 结果.reason, '权限预检')
       记事件('permission_decided', {
         decision: 结果.decision,
@@ -130,6 +125,17 @@ export function 创建权限门(选项: 权限门选项): {
     收尾: () => {
       if (已产生决定) return
       已产生决定 = true
+      if (策略.decision === 'ask') {
+        // ask 策略下工具没有走确认流程：按拒绝落账，不静默记成放行
+        const 原因 = '未请求确认，按拒绝处理'
+        记权限('deny', 'once', 原因, '未触发确认')
+        记事件('permission_decided', {
+          decision: 'deny',
+          auto: true,
+          reason: 原因
+        })
+        return
+      }
       const 原因 = '工具未请求确认，按当前策略执行'
       记权限('allow', 'once', 原因, '未触发确认')
       记事件('permission_decided', {
@@ -143,8 +149,14 @@ export function 创建权限门(选项: 权限门选项): {
       const 风险 = String(参数.risk || '').slice(0, 500)
       记录预检(策略)
 
-      if (策略.decision === 'deny') return false
-      if (策略.decision === 'allow') return true
+      // 入口确认已经给出决定时，工具内部的同类确认不再重复弹一次
+      if (已决定 === 'deny') return false
+      if (已决定 === 'allow') return true
+
+      if (策略.decision === 'allow') {
+        已决定 = 'allow'
+        return true
+      }
 
       记事件('permission_requested', {
         title: 标题,
@@ -159,6 +171,7 @@ export function 创建权限门(选项: 权限门选项): {
       }
       已产生决定 = true
       const 决定 = 允许 ? 'allow' : 'deny'
+      已决定 = 决定
       记权限(决定, 'once', 风险 || '用户确认', 标题)
       记事件('permission_decided', {
         decision: 决定,

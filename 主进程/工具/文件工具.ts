@@ -5,6 +5,9 @@ import { 取文本 } from './类型'
 import { 解析受限路径, 是否在目录内, 规范化路径 } from './安全'
 import { 读取设置 } from '../数据层/设置仓库'
 import { 取活动版本, 源码根目录, 路径允许, 记录新增文件, 源码不可用原因, 安全源码写入路径 } from '../自改造/版本库'
+import { 记录文件版本 } from '../数据层/版本库'
+import { 追加审计 } from '../数据层/审计链'
+import { 原子写入, 隔离删除 } from '../沙箱/提交'
 
 const 最大读取字节 = 5 * 1024 * 1024
 
@@ -12,10 +15,10 @@ const 最大读取字节 = 5 * 1024 * 1024
  * 写/读源码被拒时给出可执行的下一步。
  * 只列“当前允许的根目录”会让模型把原始越界错误直接甩给用户，说不清到底该做什么。
  */
-function 源码访问引导(输入: string, ctx: 工具上下文, 模式: '读' | '写'): string {
+function 源码访问引导(输入: string, ctx: 工具上下文, 模式: '读' | '写' | '删'): string {
   const 文本 = String(输入 || '').trim()
   if (!文本) return ''
-  const 设置 = 读取设置()
+  const 设置 = ctx.设置 ?? 读取设置()
   const 根 = 源码根目录(设置)
   if (!根 || 根.includes('app.asar')) return ''
   const 绝对 = path.resolve(path.isAbsolute(文本) ? 文本 : path.join(ctx.工作目录, 文本))
@@ -44,34 +47,28 @@ function 源码访问引导(输入: string, ctx: 工具上下文, 模式: '读' 
  * 读自己源码：高权限 + 自我改造开启 + 源码目录可读写时允许（查看代码不应要求先建快照）。
  * 写自己源码：只有高权限、且已经 begin_self_modification 创建快照后，才把源码根加入可写根。
  */
-function 解析路径(输入: string, ctx: 工具上下文, 模式: '读' | '写'): string {
+function 解析路径(输入: string, ctx: 工具上下文, 模式: '读' | '写' | '删'): string {
   const 安装 = String(ctx.安装目录 || '').trim()
-  const 设置 = 读取设置()
+  const 设置 = ctx.设置 ?? 读取设置()
+  // ROOT 与「完全访问」档不受工作目录边界约束（审计照常记录）；两者差异在命令侧硬阻断
+  if (设置.操作询问级别 === 'ROOT' || 设置.操作询问级别 === '全部') {
+    const 原文 = String(输入 || '').trim()
+    if (!原文) throw new Error('路径不能为空')
+    if (原文.includes('\u0000')) throw new Error('路径包含非法字符')
+    const 绝对 = path.isAbsolute(原文) ? 原文 : path.join(ctx.工作目录, 原文)
+    return 规范化路径(绝对)
+  }
   const 根 = 源码根目录(设置)
   const 自改 = 模式 === '写' && ctx.权限 === '高权限' && 取活动版本(ctx.conversationId) ? 根 : ''
   const 可读源码 =
     模式 === '读' &&
     ctx.权限 === '高权限' &&
-    设置.selfModifyEnabled &&
+    设置.工具权限.自我改造 &&
     !根.includes('app.asar') &&
     !源码不可用原因(设置)
       ? 根
       : ''
   const 额外 = [安装 && (模式 === '读' || ctx.权限 === '高权限') ? 安装 : '', 自改, 可读源码].filter(Boolean)
-
-  // OpenClaw 沙盒的文件夹授权：只读只放行读，读写才放行写；禁止项不进入允许根。
-  try {
-    const 沙盒 = 设置.开放爪.沙盒
-    if (沙盒.节点沙盒) {
-      for (const 项 of 沙盒.文件夹) {
-        if (!项.路径 || 项.访问 === '禁止') continue
-        if (模式 === '写' && 项.访问 !== '读写') continue
-        额外.push(项.路径)
-      }
-    }
-  } catch {
-    // 老数据没有沙盒字段时保持原有工作目录访问
-  }
 
   // 自我改造期间允许用“相对源码根”的路径写文件，例如 主进程/工具/注册.ts；
   // 只对白名单内路径生效，避免把工作目录里的同名文件误当成源码。
@@ -82,18 +79,35 @@ function 解析路径(输入: string, ctx: 工具上下文, 模式: '读' | '写
 
   try {
     const 结果 = 解析受限路径(输入, ctx.工作目录, 额外)
-    const 沙盒 = 设置.开放爪.沙盒
-    if (沙盒.节点沙盒) {
-      const 禁止根 = 沙盒.文件夹.filter((项) => 项.路径 && 项.访问 === '禁止').map((项) => 项.路径)
-      if (禁止根.some((根) => 是否在目录内(结果, 根))) {
-        throw new Error(`路径位于沙盒明确禁止的文件夹：${输入}`)
-      }
-    }
     return 结果
   } catch (错误) {
     const 引导 = 源码访问引导(输入, ctx, 模式)
     if (引导) throw new Error(`${错误 instanceof Error ? 错误.message : String(错误)}${引导}`)
-    throw 错误
+    // 越界访问只在「高权限」会话里按单文件临时授权；标准/只读会话仍拒绝。
+    // 删除是唯一例外：删文件不可逆、影响面最大，越界删除仍然拒绝，必须手动处理。
+    if (模式 === '删') throw 错误
+    if (ctx.权限 !== '高权限') {
+      const 原因 = 错误 instanceof Error ? 错误.message : String(错误)
+      throw new Error(`${原因}\n如需访问工作目录外文件，请切换到「高权限」会话，或在设置里把该目录加入允许列表`)
+    }
+    const 原文 = String(输入 || '').trim()
+    try {
+      if (!原文 || 原文.includes('\u0000')) throw 错误
+      const 绝对 = 规范化路径(path.isAbsolute(原文) ? 原文 : path.join(ctx.工作目录, 原文))
+      const 源码根 = 源码根目录(设置)
+      if (源码根 && 是否在目录内(绝对, 源码根)) throw 错误
+      追加审计({
+        类型: '临时授权',
+        主体: ctx.conversationId || '系统',
+        动作: `${模式}文件`,
+        目标: 绝对,
+        结果: '高权限会话内有效',
+        摘要: { 会话权限: ctx.权限 || '标准', 说明: '高权限会话按目标单文件临时授权，操作结束立即回收' }
+      })
+      return 绝对
+    } catch {
+      throw 错误
+    }
   }
 }
 
@@ -203,7 +217,9 @@ export async function 写入文件(参数: Record<string, unknown>, ctx: 工具�
     if (!已存在) 记录新增文件(ctx.conversationId, 自改相对)
     const 落点 = 安全源码写入路径(自改相对, 设置)
     fs.mkdirSync(path.dirname(落点), { recursive: true })
+    const 源码前内容 = 已存在 ? fs.readFileSync(落点) : Buffer.alloc(0)
     fs.writeFileSync(落点, 内容, 'utf-8')
+    记录文件版本({ 绝对路径: 落点, 会话: ctx.conversationId, 操作: '写', 前内容: 源码前内容 })
     return {
       ok: true,
       content: `✅ 已写入源码 ${自改相对}（${内容.length} 字符）；版本 ${取活动版本(ctx.conversationId)}，完成后请调用 validate_self_modification 校验`
@@ -224,7 +240,10 @@ export async function 写入文件(参数: Record<string, unknown>, ctx: 工具�
   }
 
   fs.mkdirSync(path.dirname(路径), { recursive: true })
-  fs.writeFileSync(路径, 内容, 'utf-8')
+  const 前内容 = 已存在 && fs.existsSync(路径) ? fs.readFileSync(路径) : Buffer.alloc(0)
+  const 预演 = 原子写入(路径, 内容, ctx.conversationId)
+  if (!预演.ok) return { ok: false, content: `❌ 写入未提交：${预演.说明}` }
+  记录文件版本({ 绝对路径: 路径, 会话: ctx.conversationId, 操作: '写', 前内容 })
   return { ok: true, content: `✅ 已写入 ${相对}（${内容.length} 字符）` }
 }
 
@@ -249,7 +268,11 @@ export async function 追加文件(参数: Record<string, unknown>, ctx: 工具�
     if (!同意) return { ok: false, content: `⛔ 用户拒绝向 ${相对} 追加内容，本次未写入` }
   }
   fs.mkdirSync(path.dirname(路径), { recursive: true })
-  fs.appendFileSync(路径, 内容, 'utf-8')
+  const 追加前内容 = fs.existsSync(路径) ? fs.readFileSync(路径) : Buffer.alloc(0)
+  const 合并后 = 追加前内容.length > 0 ? Buffer.concat([追加前内容, Buffer.from(内容, 'utf8')]) : Buffer.from(内容, 'utf8')
+  const 预演 = 原子写入(路径, 合并后, ctx.conversationId)
+  if (!预演.ok) return { ok: false, content: `❌ 追加未提交：${预演.说明}` }
+  记录文件版本({ 绝对路径: 路径, 会话: ctx.conversationId, 操作: '追加', 前内容: 追加前内容 })
   return { ok: true, content: `✅ 已追加 ${内容.length} 字符到 ${相对}` }
 }
 
@@ -288,7 +311,7 @@ function 是目录后缀(是目录: boolean): string {
 /** 删除单个文件（需要二次确认，不处理目录） */
 export async function 删除文件(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
   const 相对 = 取文本(参数, 'path', true)
-  const 路径 = 解析路径(相对, ctx, '写')
+  const 路径 = 解析路径(相对, ctx, '删')
   if (源码相对(路径, ctx)) {
     return { ok: false, content: '⛔ 为避免回滚不完整，自我改造期间不允许删除源码文件；请改用 write_file 覆盖内容' }
   }
@@ -301,13 +324,16 @@ export async function 删除文件(参数: Record<string, unknown>, ctx: 工具�
   const 同意 = await ctx.请求确认({
     title: '删除文件',
     detail: `路径：${相对}\n大小：${显示大小(信息.size)}`,
-    risk: '删除后无法恢复（不会进入回收站）',
+    risk: '删除会先移入本机隔离区（默认保留 7 天），可在隔离区回溯恢复',
     kind: 'file'
   })
   if (!同意) return { ok: false, content: `⛔ 用户拒绝删除 ${相对}` }
 
-  fs.unlinkSync(路径)
-  return { ok: true, content: `✅ 已删除 ${相对}` }
+  // 删除前先留一份内容，删完才能一键找回
+  记录文件版本({ 绝对路径: 路径, 会话: ctx.conversationId, 操作: '删除' })
+  const 预演 = 隔离删除(路径, ctx.conversationId)
+  if (!预演.ok) return { ok: false, content: `❌ 删除未提交：${预演.说明}` }
+  return { ok: true, content: `✅ 已删除 ${相对}（${预演.说明}）` }
 }
 
 /** 创建目录（已存在则直接返回成功） */

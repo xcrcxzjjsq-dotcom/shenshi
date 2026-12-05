@@ -371,16 +371,17 @@ export function 解析技能(原文: string, 文件: string): 技能详情 {
         if (冒号 <= 0) continue
         const 键 = 原始行.slice(0, 冒号).trim().toLowerCase()
         let 值 = 原始行.slice(冒号 + 1).trim()
-        // YAML 折行/保行写法：后续缩进行都属于当前字段
+        // YAML 折行/保行写法：后续缩进行都属于当前字段（空行也计入，避免块被首个空行截断）
         if (/^[>|][-+]?$/.test(值)) {
           const 是保行 = 值.startsWith('|')
           const 片段: string[] = []
           let 游标 = i + 1
           for (; 游标 < 结束; 游标 += 1) {
-            if (!/^\s/.test(行[游标])) break
+            if (行[游标] !== '' && !/^\s/.test(行[游标])) break
             片段.push(行[游标].trim())
           }
-          值 = 片段.join(是保行 ? '\n' : ' ').trim()
+          // 块内容为空时保留原文标记，字段不被当成缺失丢弃
+          值 = 片段.length ? 片段.join(是保行 ? '\n' : ' ').trim() : 值
           i = 游标 - 1
         }
         字段[键] = 值
@@ -411,7 +412,13 @@ export function 解析技能(原文: string, 文件: string): 技能详情 {
 
 function 去引号(值: string): string {
   const 文本 = String(值 || '').trim()
-  if (文本.length >= 2 && /^(['"]).*\1$/s.test(文本)) return 文本.slice(1, -1).trim()
+  if (文本.length >= 2 && /^(['"]).*\1$/s.test(文本)) {
+    // 双引号包裹的值：把 \n \" \\ 还原，保证多行值重往返不丢内容
+    return 文本
+      .slice(1, -1)
+      .replace(/\\(n|r|"|\\)/g, (_, 转义) => (转义 === 'n' ? '\n' : 转义 === 'r' ? '\r' : 转义))
+      .trim()
+  }
   return 文本
 }
 
@@ -427,13 +434,26 @@ function 解析工具清单(值: string): string[] {
     .slice(0, 20)
 }
 
+/** front matter 值安全化：含换行/冒号/引号/反斜杠时用双引号包裹并转义，多行值重往返不丢内容、不注入字段 */
+function frontMatter值(值: string): string {
+  const 文本 = String(值 ?? '')
+  if (/[\r\n:"\\]/.test(文本)) {
+    return `"${文本
+      .replace(/\\/g, '\\\\')
+      .replace(/"/g, '\\"')
+      .replace(/\r/g, '\\r')
+      .replace(/\n/g, '\\n')}"`
+  }
+  return 文本
+}
+
 export function 序列化技能(技能: 技能详情): string {
   const 依赖 = 技能.allowedTools?.filter(Boolean) ?? []
   return [
     '---',
-    `name: ${技能.name}`,
-    `description: ${技能.description}`,
-    `tags: ${技能.tags}`,
+    `name: ${frontMatter值(技能.name)}`,
+    `description: ${frontMatter值(技能.description)}`,
+    `tags: ${frontMatter值(技能.tags)}`,
     ...(依赖.length ? [`allowed-tools: ${依赖.join(', ')}`] : []),
     `updatedAt: ${技能.updatedAt}`,
     '---',
@@ -498,20 +518,39 @@ export function 列出技能脚本(文件名: string): string[] {
 /** 保存配套脚本；脚本只允许 .js/.cjs/.ps1，单文件 200KB。传入数组时整体覆盖，避免删掉的旧脚本仍能执行 */
 export function 保存技能脚本(文件名: string, 脚本: 技能脚本[] | undefined): void {
   if (脚本 === undefined) return
+  if (脚本.length > 技能脚本数量上限) throw new Error(`技能脚本超过 ${技能脚本数量上限} 个上限`)
   const 目录 = 技能脚本目录(文件名)
-  fs.rmSync(目录, { recursive: true, force: true })
-  if (脚本.length === 0) return
-  fs.mkdirSync(目录, { recursive: true })
-  for (const 项 of 脚本.slice(0, 20)) {
+  // 先整体校验（含数量与大小上限），全部通过才动旧目录，避免校验失败时旧脚本已被删掉
+  const 清单: Array<{ 名称: string; 正文: string }> = []
+  for (const 项 of 脚本) {
     const 名称 = 安全脚本名(项.name)
     const 内容 = String(项.content || '')
     if (!内容.trim()) throw new Error(`脚本 ${名称} 内容为空`)
-    if (内容.length > 200000) throw new Error(`脚本 ${名称} 超过 200KB 上限`)
+    if (内容.length > 技能脚本单文件上限) throw new Error(`脚本 ${名称} 超过 200KB 上限`)
     if (内容.includes('\u0000')) throw new Error(`脚本 ${名称} 包含非法字符`)
     // Windows PowerShell 5 读取无 BOM 的 UTF-8 脚本时会把中文按 ANSI 解码；.ps1 统一写入 BOM
-    const 正文 = /\.ps1$/i.test(名称) ? `\uFEFF${内容}` : 内容
-    fs.writeFileSync(path.join(目录, 名称), 正文.replace(/\r\n/g, '\n'), 'utf-8')
+    清单.push({ 名称, 正文: (/\.ps1$/i.test(名称) ? `\uFEFF${内容}` : 内容).replace(/\r\n/g, '\n') })
   }
+  if (清单.length === 0) {
+    fs.rmSync(目录, { recursive: true, force: true })
+    return
+  }
+  const 备份 = `${目录}.bak`
+  try {
+    if (fs.existsSync(目录)) fs.renameSync(目录, 备份)
+    fs.mkdirSync(目录, { recursive: true })
+    for (const 项 of 清单) fs.writeFileSync(path.join(目录, 项.名称), 项.正文, 'utf-8')
+  } catch (错误) {
+    // 写入失败时尽力恢复旧目录
+    try {
+      fs.rmSync(目录, { recursive: true, force: true })
+      if (fs.existsSync(备份)) fs.renameSync(备份, 目录)
+    } catch {}
+    throw 错误
+  }
+  try {
+    fs.rmSync(备份, { recursive: true, force: true })
+  } catch {}
 }
 
 /** 技能资源目录：<技能目录>/<技能文件名>.resources；保存 SKILL.md 引用的 references、assets 等文本文件 */
@@ -570,30 +609,51 @@ function 安全资源路径(名称: string): string {
 /** 保存技能包里的参考资源；传入 undefined 表示保持原样，传空数组表示清空 */
 export function 保存技能资源(文件名: string, 资源: 技能资源输入[] | undefined): void {
   if (资源 === undefined) return
+  if (资源.length > 200) throw new Error('技能资源超过 200 个上限')
   const 目录 = 技能资源目录(文件名)
-  fs.rmSync(目录, { recursive: true, force: true })
-  if (资源.length === 0) return
-  fs.mkdirSync(目录, { recursive: true })
+  // 先整体校验（含数量与大小上限），全部通过才动旧目录，避免校验失败时旧资源已被删掉
+  const 清单: Array<{ 目标: string; 内容: string | Buffer }> = []
   const 已写 = new Set<string>()
-  for (const 项 of 资源.slice(0, 200)) {
+  for (const 项 of 资源) {
     const 相对 = 安全资源路径(项.name)
     if (已写.has(相对.toLowerCase())) continue
+    已写.add(相对.toLowerCase())
     const 目标 = path.join(目录, ...相对.split('/'))
     if (项.二进制) {
       if (项.二进制.byteLength > 技能二进制单文件上限) throw new Error(`技能资源「${相对}」超过 2MB 上限`)
-      fs.mkdirSync(path.dirname(目标), { recursive: true })
-      fs.writeFileSync(目标, Buffer.from(项.二进制))
-      已写.add(相对.toLowerCase())
+      if (项.二进制.byteLength === 0) continue
+      清单.push({ 目标, 内容: Buffer.from(项.二进制) })
       continue
     }
     const 内容 = String(项.content || '')
     if (!内容.trim()) continue
     if (内容.length > 技能资源单文件上限) throw new Error(`技能资源「${相对}」超过 400KB 上限`)
     if (内容.includes('\u0000')) throw new Error(`技能资源「${相对}」包含非法字符`)
-    fs.mkdirSync(path.dirname(目标), { recursive: true })
-    fs.writeFileSync(目标, 内容.replace(/\r\n/g, '\n'), 'utf-8')
-    已写.add(相对.toLowerCase())
+    清单.push({ 目标, 内容: 内容.replace(/\r\n/g, '\n') })
   }
+  if (清单.length === 0) {
+    fs.rmSync(目录, { recursive: true, force: true })
+    return
+  }
+  const 备份 = `${目录}.bak`
+  try {
+    if (fs.existsSync(目录)) fs.renameSync(目录, 备份)
+    fs.mkdirSync(目录, { recursive: true })
+    for (const 项 of 清单) {
+      fs.mkdirSync(path.dirname(项.目标), { recursive: true })
+      fs.writeFileSync(项.目标, 项.内容, typeof 项.内容 === 'string' ? 'utf-8' : undefined)
+    }
+  } catch (错误) {
+    // 写入失败时尽力恢复旧目录
+    try {
+      fs.rmSync(目录, { recursive: true, force: true })
+      if (fs.existsSync(备份)) fs.renameSync(备份, 目录)
+    } catch {}
+    throw 错误
+  }
+  try {
+    fs.rmSync(备份, { recursive: true, force: true })
+  } catch {}
 }
 
 /** 把命令行参数拆成 execFile 的参数数组；不经过 shell，避免注入 */
@@ -668,7 +728,7 @@ export async function 运行技能脚本(
     ? {
         ...process.env,
         XIAOM_PS1_PATH: 脚本路径,
-        XIAOM_PS1_ARGS: 参数.join('\n')
+        XIAOM_PS1_ARGS: 参数.join('\r\n')
       }
     : { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
 
@@ -867,6 +927,13 @@ export function 读取技能(标识: string): 技能详情 | null {
   return null
 }
 
+/** 技能 .md 原子写：先写同目录临时文件再改名，中途失败不留半截技能文件 */
+function 原子写技能文本(文件: string, 内容: string): void {
+  const 临时 = `${文件}.tmp`
+  fs.writeFileSync(临时, 内容, 'utf-8')
+  fs.renameSync(临时, 文件)
+}
+
 export function 保存技能(输入: {
   name: string
   description: string
@@ -917,14 +984,14 @@ export function 保存技能(输入: {
     scripts: 列出技能脚本(文件名),
     ...(依赖工具?.length ? { allowedTools: 依赖工具.slice(0, 20) } : {})
   }
-  fs.writeFileSync(目标路径, 序列化技能(技能), 'utf-8')
+  原子写技能文本(目标路径, 序列化技能(技能))
   保存技能脚本(文件名, 输入.scripts)
   保存技能资源(文件名, 输入.资源)
   技能.scripts = 列出技能脚本(文件名)
   技能.resources = 列出技能资源(文件名)
 
   // 源目录始终保留一份可再次安装的副本
-  fs.writeFileSync(源路径, 序列化技能(技能), 'utf-8')
+  原子写技能文本(源路径, 序列化技能(技能))
   const 安装脚本 = 技能脚本目录(文件名)
   const 源脚本 = path.join(技能源目录(), `${path.basename(文件名, '.md')}.scripts`)
   fs.rmSync(源脚本, { recursive: true, force: true })
@@ -953,6 +1020,9 @@ export function 保存技能(输入: {
 
 const 技能正文上限 = 1000000
 const 技能包上限 = 10 * 1024 * 1024
+/** 解压后按实际字节复检的硬上限：声明值检查只作快速路径 */
+const 技能包解压硬上限 = 100 * 1024 * 1024
+const 技能包条目上限 = 500
 const 技能脚本单文件上限 = 200000
 const 技能脚本数量上限 = 20
 
@@ -1093,8 +1163,29 @@ export async function 导入技能压缩包(
 
   const 文件项: Array<{ 路径: string; 读文本: () => Promise<string>; 读二进制: () => Promise<Uint8Array>; 大小: number }> = []
   let 解压总大小 = 0
+  let 解压实际累计 = 0
+  /** 解压后按实际字节复检：声明值只作快速路径，防声明值撒谎的 zip bomb */
+  const 复检解压 = (数据: Uint8Array, 声明: number, 名称: string): void => {
+    解压实际累计 += 数据.byteLength
+    if (解压实际累计 > 技能包解压硬上限) throw new Error('压缩包解压后累计超过 100MB 上限')
+    if (数据.byteLength > 技能包解压硬上限) throw new Error(`压缩包条目「${名称}」解压后超过 100MB 上限`)
+    if (声明 > 0 && 数据.byteLength > 声明 * 2 + 65536) throw new Error(`压缩包条目「${名称}」实际大小与声明不符`)
+  }
+  const 复检文本 = async (读: () => Promise<string>, 声明: number, 名称: string): Promise<string> => {
+    const 文本 = await 读()
+    复检解压(Buffer.from(文本, 'utf-8'), 声明, 名称)
+    return 文本
+  }
+  const 复检二进制 = async (读: () => Promise<Uint8Array>, 声明: number, 名称: string): Promise<Uint8Array> => {
+    const 数据 = await 读()
+    复检解压(数据, 声明, 名称)
+    return 数据
+  }
+  let 条目数 = 0
   for (const [原始名, 项] of Object.entries(压缩包.files)) {
     if (项.dir) continue
+    条目数 += 1
+    if (条目数 > 技能包条目上限) throw new Error(`压缩包内条目超过 ${技能包条目上限} 条上限`)
     const 路径 = 规范包内路径(原始名)
     if (!路径) continue
     const 段 = 路径.split('/')
@@ -1116,7 +1207,8 @@ export async function 导入技能压缩包(
   const 根 = 技能路径.includes('/') ? 技能路径.slice(0, 技能路径.lastIndexOf('/')) : ''
   const 包名 = 根 ? path.posix.basename(根) : String(名称 || '导入技能.zip').replace(/\.zip$/i, '')
 
-  const 原文 = (await 技能项.读文本()).replace(/\r\n/g, '\n').trim()
+  const 技能原文 = await 复检文本(技能项.读文本, 技能项.大小, 技能路径)
+  const 原文 = 技能原文.replace(/\r\n/g, '\n').trim()
   if (!原文) throw new Error('SKILL.md 内容为空')
   if (原文.length > 技能正文上限) throw new Error('SKILL.md 超过 1MB 上限')
 
@@ -1131,17 +1223,20 @@ export async function 导入技能压缩包(
     const 基名 = 段[段.length - 1]
     if (/\.(js|cjs|ps1)$/i.test(基名)) {
       if (!(段.length === 1 || 段[0].toLowerCase() === 'scripts')) continue
-      加入技能脚本(脚本, 相对根, await 项.读文本(), 项.大小)
+      const 脚本正文 = await 复检文本(项.读文本, 项.大小, 相对根)
+      加入技能脚本(脚本, 相对根, 脚本正文, Buffer.byteLength(脚本正文, 'utf-8'))
       continue
     }
     // references/、assets/ 等资源原样保留（含图片等二进制），否则 SKILL.md 里的引用会指向不存在的文件
     if (基名.toLowerCase() === 'skill.md') continue
     if (技能二进制类型.test(基名)) {
-      加入技能资源(资源, 相对根, await 项.读二进制(), 项.大小)
+      const 二进制数据 = await 复检二进制(项.读二进制, 项.大小, 相对根)
+      加入技能资源(资源, 相对根, 二进制数据, 二进制数据.byteLength)
       continue
     }
     if (!技能资源类型.test(基名)) continue
-    加入技能资源(资源, 相对根, await 项.读文本(), 项.大小)
+    const 资源正文 = await 复检文本(项.读文本, 项.大小, 相对根)
+    加入技能资源(资源, 相对根, 资源正文, Buffer.byteLength(资源正文, 'utf-8'))
   }
 
   return 导入技能原文(原文, `${包名}.md`, 脚本, 资源, 选项)
@@ -1402,12 +1497,14 @@ export function 回滚技能版本(版本Id: number): { ok: boolean; message: st
       source: '回滚'
     })
   }
+  // 按编辑保存：沿用技能原有安装/启用状态，已卸载的技能回滚后不会被重新安装启用
   保存技能({
     name: 版本.name,
     description: 当前?.description ?? '',
     tags: 当前?.tags ?? '',
     content: 版本.content,
-    file: 版本.file
+    file: 版本.file,
+    编辑: true
   })
   return {
     ok: true,

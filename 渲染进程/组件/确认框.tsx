@@ -17,6 +17,8 @@ export interface 确认选项 {
   取消文字?: string
   /** 危险操作：确认按钮用红色，默认焦点放在「取消」，避免回车误确认 */
   危险?: boolean
+  /** 超时毫秒：超时后自动取消（默认不超时） */
+  超时毫秒?: number
 }
 
 interface 待决 {
@@ -24,6 +26,7 @@ interface 待决 {
   标题: string
   选项: 确认选项
   解决: (值: boolean) => void
+  超时id?: number
 }
 
 let 序号 = 0
@@ -39,6 +42,9 @@ function 通知(): void {
 export function 确认(标题: string, 选项: 确认选项 = {}): Promise<boolean> {
   return new Promise((解决) => {
     const 项: 待决 = { id: ++序号, 标题, 选项, 解决 }
+    if (选项.超时毫秒 && 选项.超时毫秒 > 0) {
+      项.超时id = window.setTimeout(() => 答复(false), 选项.超时毫秒)
+    }
     if (当前) {
       队列.push(项)
       return
@@ -51,6 +57,7 @@ export function 确认(标题: string, 选项: 确认选项 = {}): Promise<boole
 function 答复(值: boolean): void {
   const 项 = 当前
   if (!项) return
+  if (项.超时id) { window.clearTimeout(项.超时id); 项.超时id = undefined }
   当前 = 队列.shift() ?? null
   项.解决(值)
   通知()
@@ -68,6 +75,7 @@ export function 确认框宿主(): ReactElement | null {
   }, [])
   const 编号 = 当前?.id ?? 0
   const 框引用 = useRef<HTMLElement | null>(null)
+  const 前编号 = useRef(0)
   useEffect(() => {
     if (!编号) return
     const 前焦点 = document.activeElement as HTMLElement | null
@@ -109,8 +117,12 @@ export function 确认框宿主(): ReactElement | null {
     window.addEventListener('keydown', 按键, true)
     return () => {
       window.removeEventListener('keydown', 按键, true)
-      // 关闭后把焦点还给打开前的控件，键盘用户不会丢失位置
-      if (前焦点 && typeof 前焦点.focus === 'function') 前焦点.focus()
+      // 仅在确认框真正关闭（编号归零）时才把焦点还给打开前的控件；
+      // 队列推进时编号变化不清焦点，避免新对话框打开瞬间焦点被抢回旧 opener
+      if (前编号.current !== 0 && 编号 === 0 && 前焦点 && typeof 前焦点.focus === 'function') {
+        前焦点.focus()
+      }
+      前编号.current = 编号
     }
   }, [编号])
   const 项 = 当前

@@ -41,7 +41,7 @@ function 会话转Markdown(标题: string, 消息列表: 消息[]): string {
       if (消息.content.trim()) 行.push(`## 神识 · ${时刻}`, '', 消息.content.trim(), '')
       if (消息.toolCalls && 消息.toolCalls.length > 0) {
         for (const 调用 of 消息.toolCalls) {
-          行.push(`- 调用工具 \`${调用.name}\`：\`${调用.arguments.slice(0, 500)}\``)
+          行.push(`- 调用工具 \`${调用.name}\`：\`${String(调用.arguments ?? '').slice(0, 500)}\``)
         }
         行.push('')
       }
@@ -199,7 +199,14 @@ export function 自动备份目录(): string {
 /** 备份数据库、技能、进化日志与提示词到目标目录，返回备份目录 */
 export function 备份数据(目标根目录: string, 前缀 = '神识备份'): string {
   const 源 = 数据目录()
-  const 备份目录 = path.join(目标根目录, `${前缀}-${文件时间戳()}`)
+  // 时间戳只精确到秒：同一次启动里连做两次备份会撞同一个目录，撞了就追加序号，保证每次备份目录唯一
+  const 时间戳 = 文件时间戳()
+  let 备份目录 = path.join(目标根目录, `${前缀}-${时间戳}`)
+  let 序号 = 1
+  while (fs.existsSync(备份目录)) {
+    序号 += 1
+    备份目录 = path.join(目标根目录, `${前缀}-${时间戳}-${序号}`)
+  }
   fs.mkdirSync(备份目录, { recursive: true })
 
   // 数据库用 VACUUM INTO 导快照：得到的是单文件、一致的事务视图，
@@ -221,17 +228,25 @@ export function 备份数据(目标根目录: string, 前缀 = '神识备份'): 
     { 源: path.join(源, '技能库'), 名: '技能库' },
     { 源: path.join(源, '专家个性'), 名: '专家个性' },
     { 源: path.join(源, '插件'), 名: '插件' },
+    { 源: path.join(源, '连接器'), 名: '连接器' },
+    { 源: path.join(源, '审计'), 名: '审计' },
+    { 源: path.join(源, '版本'), 名: '版本' },
     { 源: path.join(源, '进化日志'), 名: '进化日志' },
     { 源: path.join(源, '崩溃日志'), 名: '崩溃日志' },
     { 源: path.join(源, '自改造'), 名: '自改造' },
+    { 源: path.join(源, '设置', '网关', '运行', '备份'), 名: '网关备份' },
     { 源: path.join(源, '系统提示核心.md'), 名: '系统提示核心.md' },
     { 源: path.join(源, '提示词补丁.md'), 名: '提示词补丁.md' },
     { 源: path.join(源, '提示词补丁待审核.md'), 名: '提示词补丁待审核.md' },
     { 源: path.join(源, '版本.json'), 名: '版本.json' }
   ]
 
+  const 缺失项: string[] = []
   for (const 项 of 项目) {
-    if (!fs.existsSync(项.源)) continue
+    if (!fs.existsSync(项.源)) {
+      缺失项.push(项.名)
+      continue
+    }
     const 目标 = path.join(备份目录, 项.名)
     if (fs.statSync(项.源).isDirectory()) {
       fs.cpSync(项.源, 目标, { recursive: true })
@@ -249,6 +264,9 @@ export function 备份数据(目标根目录: string, 前缀 = '神识备份'): 
     '',
     '数据库：小M.db（主库）、对话.db、记忆.db、设置.db、密钥.db（分类库）。',
     '恢复方式：在神识 设置 → 诊断 → 数据与迁移里点「从备份恢复」，选择本目录即可。',
+    ...(缺失项.length
+      ? ['', `以下源项在备份时不存在，已跳过（不影响其余备份）：${缺失项.join('、')}`]
+      : []),
     ''
   ].join('\n')
   写入文件(path.join(备份目录, '备份说明.txt'), 说明)
@@ -265,13 +283,25 @@ export function 自动备份数据(目标根目录 = 自动备份目录(), 保�
   const 今日前缀 = `自动备份-${日期.getFullYear()}${补零(日期.getMonth() + 1)}${补零(日期.getDate())}-`
   const 已有今日 = fs
     .readdirSync(目标根目录)
-    .some((项) => 项.startsWith(今日前缀) && fs.statSync(path.join(目标根目录, 项)).isDirectory())
+    .some((项) => {
+      try {
+        return 项.startsWith(今日前缀) && fs.statSync(path.join(目标根目录, 项)).isDirectory()
+      } catch {
+        return false
+      }
+    })
   if (已有今日) return null
 
   const 目录 = 备份数据(目标根目录, '自动备份')
   const 全部 = fs
     .readdirSync(目标根目录)
-    .filter((项) => 项.startsWith('自动备份-') && fs.statSync(path.join(目标根目录, 项)).isDirectory())
+    .filter((项) => {
+      try {
+        return 项.startsWith('自动备份-') && fs.statSync(path.join(目标根目录, 项)).isDirectory()
+      } catch {
+        return false
+      }
+    })
     .sort()
   for (const 旧 of 全部.slice(0, Math.max(0, 全部.length - Math.max(1, 保留份数)))) {
     try {

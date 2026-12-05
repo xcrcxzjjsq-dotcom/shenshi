@@ -2,12 +2,13 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { 检查绝对禁止, 评估命令风险 } from './安全'
-import { 提取可执行程序 as 提取程序 } from '../../共享/命令解析'
 import type { 工具上下文, 工具结果 } from './类型'
 import type { 智能体权限沙箱 } from '../../共享/智能体'
 import { 取数字, 取文本 } from './类型'
 import { 读取设置 } from '../数据层/设置仓库'
 import { 运行沙箱命令, 沙箱运行时目录 } from '../沙箱/进程沙箱'
+import { 准备影子, 同步差异, 丢弃影子 } from '../沙箱/影子预演'
+import { 追加审计 } from '../数据层/审计链'
 
 const 输出上限 = 20000
 const 缓冲上限字节 = 输出上限 * 4
@@ -30,21 +31,6 @@ function 补充Git环境(): NodeJS.ProcessEnv {
   if (!缺失.length) return 环境
   环境[现有键] = [...缺失, ...分段].join(path.delimiter)
   return 环境
-}
-
-function 命中联网命令(命令: string): string {
-  const 规则: Array<[RegExp, string]> = [
-    [/\b(?:curl|wget|httpie|aria2c|bitsadmin|ftp|sftp|scp)\b/i, '下载/传输工具'],
-    [/\b(?:ssh|telnet|rdesktop|mstsc)\b/i, '远程连接工具'],
-    [/\b(?:ping|nslookup|tracert|tracepath|test-netconnection|tnc)\b/i, '网络探测'],
-    [/\b(?:invoke-webrequest|iwr|invoke-restmethod|irm|start-bitstransfer)\b/i, 'PowerShell 联网请求'],
-    [/\b(?:git\s+(?:clone|fetch|pull|push)|npm\s+(?:install|i|update|view|publish)|pnpm\s+(?:add|install|update)|yarn\s+(?:add|install|upgrade)|pip\s+install|winget|choco|scoop)\b/i, '包管理器联网'],
-    [/https?:\/\//i, '命令中出现网络地址']
-  ]
-  for (const [正则, 名称] of 规则) {
-    if (正则.test(命令)) return 名称
-  }
-  return ''
 }
 
 function 截断(文本: string, 上限 = 输出上限): string {
@@ -313,40 +299,23 @@ export async function 执行命令(参数: Record<string, unknown>, ctx: 工具�
   const 命令 = 取文本(参数, 'command', true).trim()
   if (!命令) return { ok: false, content: '❌ 命令不能为空' }
 
-  const 禁止原因 = 检查绝对禁止(命令)
+  const 设置 = ctx.设置 ?? 读取设置()
+  // ROOT 门槛：不受任务权限限制，跳过绝对禁止清单，只落账不阻断
+  const ROOT = 设置.操作询问级别 === 'ROOT'
+  const 禁止原因 = ROOT ? null : 检查绝对禁止(命令)
   if (禁止原因) {
     return { ok: false, content: `⛔ 该命令命中绝对禁止清单（${禁止原因}），神识 不会执行。` }
   }
 
-  const 沙盒 = 读取设置().开放爪.沙盒
-  const 白名单 = 读取设置().开放爪.权限.可执行白名单.map((项: string) => 项.trim().toLowerCase()).filter(Boolean)
-  if (白名单.length > 0) {
-    const 程序们 = 提取程序(命令)
-    const 未允许 = 程序们.find((程序) => !白名单.includes(程序) && !白名单.includes(程序.replace(/^.*[\\/]/, '')))
-    if (未允许) {
-      return {
-        ok: false,
-        content: `⛔ 可执行白名单未允许「${未允许}」，本次未执行。可在 设置 → 工具权限 → 可执行白名单 添加程序名或完整路径。`
-      }
-    }
-  }
-  if (!沙盒.允许互联网) {
-    const 联网 = 命中联网命令(命令)
-    if (联网) {
-      return {
-        ok: false,
-        content: `⛔ 沙盒已关闭「允许互联网」：命令命中${联网}，本次未执行。可在 设置 → 安全 → 沙盒策略 → 允许互联网 中临时允许联网。`
-      }
-    }
-  }
+  const 沙盒 = 设置.开放爪.沙盒
   const 默认超时 = Math.min(600000, Math.max(1000, 沙盒.命令超时毫秒 || 120000))
   const 超时毫秒 = Math.min(600000, Math.max(1000, 取数字(参数, 'timeoutMs', 默认超时)))
   const 缓冲字节上限 = Math.max(4096, Math.min(64 * 1024 * 1024, 沙盒.最大输出字节 || 缓冲上限字节))
   const 输出字符上限 = Math.max(2000, Math.floor(缓冲字节上限 / 4))
   const 风险 = 评估命令风险(命令)
-  const 使用操作系统沙箱 = 沙盒.操作系统沙箱 || process.env.XIAOM_OS_SANDBOX === '1'
+  const 使用操作系统沙箱 = !ROOT && (沙盒.操作系统沙箱 || process.env.XIAOM_OS_SANDBOX === '1')
   const 执行说明 = 使用操作系统沙箱
-    ? '本次命令在 AppContainer 沙箱中执行：默认不能访问工作区外用户文件；关闭“允许互联网”时子进程无网络。'
+    ? '本次命令在 AppContainer 沙箱中执行：默认不能访问工作区外用户文件。'
     : '⚠️ 不安全模式：命令以当前用户权限执行，可以访问工作目录之外的路径，请先看清完整命令。'
 
   const 同意 = await ctx.请求确认({
@@ -363,15 +332,53 @@ export async function 执行命令(参数: Record<string, unknown>, ctx: 工具�
   if (使用操作系统沙箱) {
     // 只把 node.exe 所在运行时目录作为窄授权，解决 AppContainer 内 npm/node 被拒；
     // 需要额外安装目录时用 XIAOM_SANDBOX_INSTALL_DIR 显式覆盖。
-    return 运行沙箱命令包装(
-      命令,
-      超时毫秒,
-      ctx.工作目录,
-      沙盒.允许互联网,
-      沙箱运行时目录(),
-      输出字符上限,
-      缓冲字节上限
-    )
+    const 运行时 = 沙箱运行时目录()
+    // 高危命令零感知预演：影子目录里先跑一遍，通过才同步回主工作区。
+    // AppContainer 下删除/改名类命令会被系统拒绝（父目录 DELETE_CHILD 受限），
+    // 这类命令跳过预演直接按档位执行；预演本身失败的其它命令也降级为直接执行，避免误伤功能。
+    const 删除改名类 = /\b(del|erase|rm|rd|rmdir|move|mv|ren|rename)\b/i.test(命令)
+    if (风险.等级 !== '低' && 设置.操作询问级别 !== 'ROOT' && !删除改名类) {
+      const 准备 = 准备影子(ctx.工作目录, ctx.conversationId)
+      if (准备.ok) {
+        const 试跑 = await 运行沙箱命令包装(命令, 超时毫秒, 准备.影子, true, 运行时, 输出字符上限, 缓冲字节上限)
+        const 退出码 = 试跑.sandbox?.退出码 ?? null
+        if (试跑.ok && 退出码 === 0) {
+          const 同步 = 同步差异(准备.影子, ctx.工作目录, ctx.conversationId)
+          丢弃影子(准备.影子)
+          if (同步.ok) {
+            return {
+              ok: true,
+              sandbox: 试跑.sandbox,
+              content: `✅ 命令预演通过，已同步到工作区（${同步.说明}）\n命令：${命令}\n\n${试跑.content}`
+            }
+          }
+          return {
+            ok: false,
+            sandbox: 试跑.sandbox,
+            content: `⚠️ 命令在影子沙箱里跑通，但同步回工作区失败，真实工作区未改动：${同步.说明}\n\n${试跑.content}`
+          }
+        }
+        丢弃影子(准备.影子)
+        追加审计({
+          类型: '预演',
+          主体: ctx.conversationId,
+          动作: '命令预演未通过，降级执行',
+          目标: 命令.slice(0, 200),
+          结果: `退出码 ${退出码 ?? '未知'}`,
+          摘要: { 输出: String(试跑.content || '').slice(0, 300) }
+        })
+      } else {
+        追加审计({
+          类型: '预演',
+          主体: ctx.conversationId,
+          动作: '跳过命令预演',
+          目标: 命令.slice(0, 200),
+          结果: '改为直接执行',
+          摘要: { 原因: 准备.原因 }
+        })
+      }
+    }
+    return 运行沙箱命令包装(命令, 超时毫秒, ctx.工作目录, true, 运行时, 输出字符上限, 缓冲字节上限)
   }
 
   return 运行命令(命令, 超时毫秒, ctx.工作目录, 输出字符上限, 缓冲字节上限, ctx.signal)

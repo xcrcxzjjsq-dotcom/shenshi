@@ -46,16 +46,20 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
   const [情报提示, 设情报提示] = useState('')
 
   const 刷新 = async () => {
-    const [悬赏列表, 运行列表, 自动状态, 修为] = await Promise.all([
-      window.编排.悬赏.列表(60),
-      window.编排.运行.列表(30),
-      window.编排.悬赏.自动派单(),
-      window.编排.悬赏.档案()
-    ])
-    设单们(悬赏列表)
-    设运行们(运行列表)
-    设自动(Boolean(自动状态.开启))
-    设档案(修为)
+    try {
+      const [悬赏列表, 运行列表, 自动状态, 修为] = await Promise.all([
+        window.编排.悬赏.列表(60),
+        window.编排.运行.列表(30),
+        window.编排.悬赏.自动派单(),
+        window.编排.悬赏.档案()
+      ])
+      设单们(悬赏列表)
+      设运行们(运行列表)
+      设自动(Boolean(自动状态.开启))
+      设档案(修为)
+    } catch {
+      /* 列表读取失败时保留旧数据，不打断页面 */
+    }
   }
 
   const 刷新修行 = async () => {
@@ -119,8 +123,9 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
       设提示(`审批失败：${错误文本(错误)}`)
     } finally {
       设审批中('')
+      // 刷新只是刷新：失败不算审批失败，刷新内部已静默兜底
+      void 刷新()
     }
-    await 刷新()
   }
 
   const 切自动 = async () => {

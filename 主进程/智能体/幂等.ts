@@ -58,10 +58,12 @@ export function 计算幂等键(任务id: string, 步骤序号: number, 工具�
  * 走「确认已执行」分支，不重跑。只读/检索类工具可安全重放（但已完成时也直接复用账本结果）。
  */
 const 副作用工具集 = new Set([
-  'run_command', 'coding_run',
+  'run_command', 'coding_run', 'run_skill_script', 'spawn_agents',
   'write_file', 'append_file', 'delete_file', 'copy_file', 'move_file', 'create_directory',
   'coding_write', 'coding_patch', 'coding_patch_many', 'coding_move', 'coding_delete',
-  'fetch_url', 'web_search'
+  'write_docx', 'write_xlsx', 'write_pptx', 'write_pdf',
+  'generate_image', 'generate_video', 'save_memory', 'create_skill',
+  'fetch_url', 'web_search', 'collect_intelligence'
 ])
 
 export function 是否副作用工具(工具名: string): boolean {

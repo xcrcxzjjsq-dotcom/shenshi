@@ -1,5 +1,6 @@
 import { 读取设置, 读取元数据 } from '../数据层/设置仓库'
 import { 执行每日复盘, 今日是否已复盘, 执行心跳 } from './进化引擎'
+import { 本地日期 } from '../本地日期'
 import { 尝试自动优化技能 } from './技能进化'
 import { 检查更新 } from './自更新'
 
@@ -20,13 +21,28 @@ function 解析时间(文本: string): number {
   return 小时 * 60 + 分钟
 }
 
+/**
+ * 设定时刻是否已过（跨午夜可补跑）：
+ * - 同一天内当前时刻不早于设定时刻即算已过（设定 22:00、当前 23:00 触发；设定 08:00、当前 10:00 触发）；
+ * - 跨午夜后当前时刻早于设定时刻：设定时刻属于昨天，最后复盘日期既不是今天也不是昨天，
+ *   说明昨天的设定时刻已过且没复盘，需要补跑（修复旧逻辑里「当前分钟数 < 解析时间」永远成立、
+ *   设定时间 22:00-23:59 的当天复盘跨午夜后无法补触发）。
+ */
+function 设定时刻已过(设定分钟: number): boolean {
+  if (当前分钟数() >= 设定分钟) return true
+  const 现在 = new Date()
+  const 昨天 = new Date(现在.getFullYear(), 现在.getMonth(), 现在.getDate() - 1)
+  const 最后复盘日期 = String(读取元数据('最后复盘日期') || '')
+  return 最后复盘日期 !== 本地日期() && 最后复盘日期 !== 本地日期(昨天)
+}
+
 async function 检查一次(): Promise<void> {
   if (本轮运行中) return
   const 设置 = 读取设置()
   if (!设置.evolutionEnabled) return
   if (!设置.apiKey.trim() && !/127\.0\.0\.1|localhost/i.test(设置.baseUrl)) return
   if (今日是否已复盘()) return
-  if (当前分钟数() < 解析时间(设置.evolutionTime)) return
+  if (!设定时刻已过(解析时间(设置.evolutionTime))) return
 
   本轮运行中 = true
   try {

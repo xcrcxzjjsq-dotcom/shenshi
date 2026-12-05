@@ -2,7 +2,7 @@ name: 神识 CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, 'cleanup/**']
   pull_request:
 
 jobs:
@@ -23,6 +23,9 @@ jobs:
         run: npm run audit:prod
       - name: 生产构建
         run: npm run build
+      - name: 安装包签名检查（无发布包时跳过）
+        shell: pwsh
+        run: if (Test-Path '发布包') { npm run check:signature } else { Write-Output '没有发布包，跳过签名检查' }
       - name: 上传本地 CI 日志
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,4 +1,4 @@
-import { 列出可路由模型, 读取当前模型私密 } from '../数据层/模型配置仓库'
+import { 读取模型列表, 读取当前模型id, 读取供应商, 读取供应商密钥 } from '../模型中枢/仓库'
 import { 网关控制请求, 启动自有网关, 网关状态 } from './管理'
 
 /**
@@ -180,17 +180,27 @@ export async function 同步模型到自有网关(): Promise<同步结果> {
     return { ok: false, 模型数: 0, 路由: [], 错误: 错误 instanceof Error ? 错误.message : String(错误) }
   }
 
-  const 模型列表 = 列出可路由模型()
-  const 当前 = 读取当前模型私密()
-  const 待同步 = 模型列表.length > 0 ? 模型列表 : 当前 ? [当前] : []
-  const 可接入 = 待同步.filter((项) => {
-    if (!项.启用) return false
-    if (项.模型来源 === '本地' && 项.生效运行器 === '内置GGUF') return false
-    return /^https?:\/\//i.test(项.baseUrl) && Boolean(项.model)
-  })
+  const 当前id = 读取当前模型id()
+  const 可接入 = 读取模型列表()
+    .filter((模型) => 模型.启用 && 模型.来源 === '云端' && 模型.供应商id)
+    .map((模型) => {
+      const 供应商 = 读取供应商(模型.供应商id)
+      return {
+        id: 模型.id,
+        名称: 模型.名称,
+        用途: 模型.用途,
+        服务商: 供应商?.名称 || '',
+        baseUrl: 供应商?.baseUrl || '',
+        model: 模型.模型标识,
+        modelHeaders: 供应商?.请求头 || '',
+        apiKey: 读取供应商密钥(模型.供应商id),
+        当前: 模型.id === 当前id
+      }
+    })
+    .filter((项) => /^https?:\/\//i.test(项.baseUrl) && Boolean(项.model))
 
   if (可接入.length === 0) {
-    return { ok: false, 模型数: 0, 路由: [], 错误: '模型库中没有可经 HTTP 接入的启用模型' }
+    return { ok: false, 模型数: 0, 路由: [], 错误: '模型中枢里没有可经 HTTP 接入的启用云端模型' }
   }
 
   // 保留用户手工添加的 Provider；每次同步只重写 m-* 开头的模型库映射
@@ -231,7 +241,7 @@ export async function 同步模型到自有网关(): Promise<同步结果> {
       服务商: 模型.服务商
     })
     // 当前模型额外给一个稳定别名，聊天层不需要写死具体模型 id
-    if (当前 && 当前.id === 模型.id) {
+    if (模型.当前) {
       新路由['app-current'] = 路由目标
       新路由['xiaom-current'] = 路由目标
     }

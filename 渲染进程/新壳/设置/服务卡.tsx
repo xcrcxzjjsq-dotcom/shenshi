@@ -5,162 +5,8 @@ import { 提示 } from '../../组件/提示框'
 import { 错误文本 } from '../反馈'
 import { 加载失败, 载入占位 } from '../状态块'
 import type { 本地工具信息, 本地工具写入, 自改造状态, 改造版本 } from '../../../共享/类型'
-import type { 推理后端状态, 兼容服务状态 } from '../../../共享/推理'
+
 import { 卡, 行, 开关钮, 选择框 } from './零件'
-
-/**
- * 设置 → 安全 / 模型页里的三张独立服务卡：本地工具、源码恢复点、推理服务。
- * 从设置窗口拆出，设置窗口只负责排版与导航。
- */
-export function 推理服务卡() {
-  const [后端, 设后端] = useState<推理后端状态 | null>(null)
-  const [服务, 设服务] = useState<兼容服务状态 | null>(null)
-  const [错误, 设错误] = useState('')
-  const [忙, 设忙] = useState('')
-  const [复制态, 设复制态] = useState('')
-
-  const 复制令牌 = async () => {
-    if (!服务?.令牌) return
-    try {
-      await 桥.交互.复制文本(服务.令牌)
-      设复制态('已复制到剪贴板')
-    } catch {
-      设复制态('复制失败，请手动选中令牌')
-    }
-    window.setTimeout(() => 设复制态(''), 2000)
-  }
-
-  const 刷新 = async () => {
-    try {
-      const [新后端, 新服务] = await Promise.all([桥.推理.后端状态(), 桥.推理.服务状态()])
-      设后端(新后端)
-      设服务(新服务)
-      设错误('')
-    } catch (原因) {
-      设错误(错误文本(原因))
-    }
-  }
-
-  useEffect(() => {
-    void 刷新()
-    const 定时 = window.setInterval(() => {
-      void 刷新()
-    }, 4000)
-    return () => window.clearInterval(定时)
-  }, [])
-
-  const 执行 = async (键: string, 动作: () => Promise<unknown>, 成功: string) => {
-    if (忙) return
-    设忙(键)
-    try {
-      await 动作()
-      await 刷新()
-      提示(成功, '成')
-    } catch (原因) {
-      提示(错误文本(原因), '错')
-    } finally {
-      设忙('')
-    }
-  }
-
-  const 后端说明 = 后端?.运行中
-    ? `运行中 · 端口 ${后端.端口} · ${后端.模型 || '未加载模型'} · 上下文 ${后端.上下文长度} · GPU 层 ${后端.GPU层数}${
-        后端.驻留秒数 ? ` · 已驻留 ${后端.驻留秒数} 秒` : ''
-      }`
-    : '未运行；首次调用本地模型时会自动拉起。'
-
-  const 服务说明 = 服务?.运行中
-    ? `运行中 · ${服务.地址}${服务.需要令牌 ? ' · 需要令牌' : ''}${
-        服务.接口.length ? ` · ${服务.接口.join('、')}` : ''
-      }`
-    : '未开放；开放后可被外部程序按 OpenAI 兼容协议调用。'
-
-  return (
-    <卡
-      标题="推理服务"
-      说明="本机推理后端与兼容接口的实际状态；停掉后本地模型与外部接入都会断开。"
-      右={
-        <button type="button" className="x-按钮 x-小钮" onClick={() => void 刷新()}>
-          刷新状态
-        </button>
-      }
-    >
-      {错误 ? <div className="x-设置空">状态读取失败：{错误}</div> : null}
-      <行
-        标题="本地推理后端"
-        说明={后端说明}
-        控件={
-          <button
-            type="button"
-            className="x-按钮 x-小钮"
-            disabled={Boolean(忙) || !后端}
-            onClick={() =>
-              void 执行(
-                '后端',
-                后端?.运行中 ? () => 桥.推理.关掉后端() : () => 桥.推理.拉起后端(),
-                后端?.运行中 ? '已关掉推理后端' : '已拉起推理后端'
-              )
-            }
-          >
-            {忙 === '后端' ? '处理中…' : 后端?.运行中 ? '关掉后端' : '拉起后端'}
-          </button>
-        }
-      />
-      {后端?.错误 ? <行 标题="后端错误" 说明={后端.错误} 控件={<span />} /> : null}
-      <行
-        标题="OpenAI 兼容接口"
-        说明={服务说明}
-        控件={
-          <button
-            type="button"
-            className="x-按钮 x-小钮"
-            disabled={Boolean(忙) || !服务}
-            onClick={() =>
-              void 执行(
-                '服务',
-                服务?.运行中 ? () => 桥.推理.关闭服务() : () => 桥.推理.打开服务(),
-                服务?.运行中 ? '已关闭兼容接口' : '已打开兼容接口'
-              )
-            }
-          >
-            {忙 === '服务' ? '处理中…' : 服务?.运行中 ? '关闭接口' : '打开接口'}
-          </button>
-        }
-      />
-      {服务?.运行中 ? (
-        <行
-          标题="当前并发"
-          说明={`进行中 ${服务.统计.进行中} · 排队 ${服务.统计.排队中} · 上限 ${服务.统计.并发上限}`}
-          控件={<span />}
-        />
-      ) : null}
-      <行
-        标题="访问令牌"
-        说明={
-          服务?.令牌
-            ? `外部程序接入时放进请求头 Authorization: Bearer ${服务.令牌}；更换后旧令牌立即失效。`
-            : '正在生成访问令牌…'
-        }
-        控件={
-          <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            {复制态 ? <span className="x-小字">{复制态}</span> : null}
-            <button type="button" className="x-按钮 x-小钮" disabled={!服务?.令牌} onClick={() => void 复制令牌()}>
-              复制
-            </button>
-            <button
-              type="button"
-              className="x-按钮 x-小钮"
-              disabled={Boolean(忙) || !服务}
-              onClick={() => void 执行('令牌', () => 桥.推理.重置令牌(), '已更换访问令牌')}
-            >
-              {忙 === '令牌' ? '更换中…' : '更换令牌'}
-            </button>
-          </span>
-        }
-      />
-    </卡>
-  )
-}
 
 export function 本地工具卡() {
   const [工具们, 设工具们] = useState<本地工具信息[]>([])
@@ -186,15 +32,17 @@ export function 本地工具卡() {
     void 刷新()
   }, [])
 
-  const 执行 = async (键: string, 动作: () => Promise<unknown>, 成功: string) => {
-    if (忙) return
+  const 执行 = async (键: string, 动作: () => Promise<unknown>, 成功: string): Promise<boolean> => {
+    if (忙) return false
     设忙(键)
     try {
       await 动作()
       await 刷新()
       提示(成功, '成')
+      return true
     } catch (原因) {
       提示(错误文本(原因), '错')
+      return false
     } finally {
       设忙('')
     }
@@ -216,8 +64,9 @@ export function 本地工具卡() {
       提示('工具名称不能为空', '错')
       return
     }
-    await 执行(`存:${草稿.id}`, () => 桥.本地工具.保存(草稿), `已保存「${草稿.name}」`)
-    设草稿(null)
+    const 成功 = await 执行(`存:${草稿.id}`, () => 桥.本地工具.保存(草稿), `已保存「${草稿.name}」`)
+    // 只有真的存进去了才关编辑面板；失败时面板留着，用户改的东西不丢
+    if (成功) 设草稿(null)
   }
 
   return (

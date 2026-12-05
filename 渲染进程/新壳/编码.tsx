@@ -75,7 +75,7 @@ function 单节点({
         type="button"
         className="x-编码树行"
         data-目录={条目.类型 === '目录' ? '是' : '否'}
-        style={{ paddingLeft: 10 + 层级 * 14 }}
+        style={{ paddingLeft: 8 + 层级 * 16 }}
         onClick={() => void 切换()}
         title={条目.相对路径}
       >
@@ -585,6 +585,7 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
 
       {!概览加载 && !概览?.已选择 && !概览错误 ? (
         <div className="x-编码空">
+          <span className="x-编码空标" aria-hidden="true">📁</span>
           <div className="x-编码空题">选择一个本地文件夹开始</div>
           <p className="x-小字">不会自动修改工作区外的文件；全文查找用左上角全局搜索。</p>
           <button type="button" className="x-资源主钮" onClick={() => void 选择目录()}>

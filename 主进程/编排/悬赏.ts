@@ -229,6 +229,10 @@ export function 自动派单开着(): boolean {
 export function 切换自动派单(开启: boolean): { 开启: boolean } {
   写键值(自动键, 开启 ? '开' : '关')
   if (开启) 启动心跳()
+  else if (心跳) {
+    clearInterval(心跳)
+    心跳 = null
+  }
   return { 开启 }
 }
 

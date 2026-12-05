@@ -348,61 +348,6 @@ function 建主表(连接: 数据库连接): void {
     CREATE INDEX IF NOT EXISTS 模型用量日期索引 ON 模型用量表(day);
     CREATE INDEX IF NOT EXISTS 模型用量模型索引 ON 模型用量表(model);
 
-    CREATE TABLE IF NOT EXISTS 模型配置表 (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      provider TEXT NOT NULL DEFAULT '',
-      base_url TEXT NOT NULL DEFAULT '',
-      model TEXT NOT NULL DEFAULT '',
-      model_path TEXT NOT NULL DEFAULT '',
-      models_path TEXT NOT NULL DEFAULT '',
-      model_headers TEXT NOT NULL DEFAULT '',
-      source_kind TEXT NOT NULL DEFAULT '云端',
-      runner TEXT NOT NULL DEFAULT '',
-      local_dir TEXT NOT NULL DEFAULT '',
-      local_file TEXT NOT NULL DEFAULT '',
-      purpose TEXT NOT NULL DEFAULT '',
-      enabled INTEGER NOT NULL DEFAULT 1,
-      daily_token_cap INTEGER NOT NULL DEFAULT 2000000,
-      daily_request_cap INTEGER NOT NULL DEFAULT 0,
-      tool_calling INTEGER NOT NULL DEFAULT 1,
-      image_input INTEGER NOT NULL DEFAULT 0,
-      reasoning_mode INTEGER NOT NULL DEFAULT 0,
-      custom_protocol INTEGER NOT NULL DEFAULT 0,
-      context_input INTEGER NOT NULL DEFAULT 0,
-      context_output INTEGER NOT NULL DEFAULT 0,
-      provider_preset TEXT NOT NULL DEFAULT '',
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
-      last_used_at INTEGER NOT NULL DEFAULT 0,
-      last_test_at INTEGER NOT NULL DEFAULT 0,
-      last_test_ok INTEGER,
-      last_test_message TEXT NOT NULL DEFAULT ''
-    );
-
-    CREATE TABLE IF NOT EXISTS 供应商表 (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL DEFAULT '',
-      base_url TEXT NOT NULL UNIQUE,
-      model_path TEXT NOT NULL DEFAULT '',
-      models_path TEXT NOT NULL DEFAULT '',
-      model_headers TEXT NOT NULL DEFAULT '',
-      provider_preset TEXT NOT NULL DEFAULT '',
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS 供应商凭据表 (
-      id TEXT PRIMARY KEY,
-      provider_id TEXT NOT NULL,
-      name TEXT NOT NULL DEFAULT '',
-      enabled INTEGER NOT NULL DEFAULT 1,
-      is_current INTEGER NOT NULL DEFAULT 0,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS 供应商凭据索引 ON 供应商凭据表(provider_id, is_current);
-
     CREATE TABLE IF NOT EXISTS 网关用量表 (
       key_id TEXT NOT NULL,
       day TEXT NOT NULL,
@@ -460,6 +405,7 @@ function 建主表(连接: 数据库连接): void {
       month_day INTEGER NOT NULL DEFAULT 1,
       once_at INTEGER NOT NULL DEFAULT 0,
       capability TEXT NOT NULL DEFAULT '只读',
+      ai_tier TEXT NOT NULL DEFAULT '',
       enabled INTEGER NOT NULL DEFAULT 1,
       next_run INTEGER NOT NULL DEFAULT 0,
       last_run INTEGER NOT NULL DEFAULT 0,
@@ -532,6 +478,8 @@ function 建对话表(连接: 数据库连接): void {
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       color TEXT NOT NULL DEFAULT '',
+      icon TEXT NOT NULL DEFAULT '',
+      index_on INTEGER NOT NULL DEFAULT 0,
       folder TEXT NOT NULL DEFAULT '',
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
@@ -551,7 +499,17 @@ function 建对话表(连接: 数据库连接): void {
     );
     CREATE INDEX IF NOT EXISTS duihua.消息会话索引 ON 消息表(conversation_id, created_at);
     CREATE INDEX IF NOT EXISTS duihua.消息时间索引 ON 消息表(created_at);
+    CREATE INDEX IF NOT EXISTS duihua.会话更新时间索引 ON 会话表(archived, pinned, updated_at DESC);
   `)
+  // 定时任务表：新增任务级权限档，旧库需要补列
+  补列(连接, 'main', '定时任务表', 'ai_tier', "TEXT NOT NULL DEFAULT ''")
+  // 已迁移到分类库的旧安装：项目表已存在时 CREATE IF NOT EXISTS 不会补列，这里单独补
+  补列(连接, 'duihua', '项目表', 'icon', "TEXT NOT NULL DEFAULT ''")
+  补列(连接, 'duihua', '项目表', 'index_on', 'INTEGER NOT NULL DEFAULT 0')
+  // 会话表：早期拆分类库版本缺 tags/permission/project_id，CREATE IF NOT EXISTS 不补列
+  补列(连接, 'duihua', '会话表', 'tags', "TEXT NOT NULL DEFAULT ''")
+  补列(连接, 'duihua', '会话表', 'permission', "TEXT NOT NULL DEFAULT ''")
+  补列(连接, 'duihua', '会话表', 'project_id', "TEXT NOT NULL DEFAULT ''")
 }
 
 function 建记忆表(连接: 数据库连接): void {
@@ -565,6 +523,21 @@ function 建记忆表(连接: 数据库连接): void {
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,
       use_count INTEGER NOT NULL DEFAULT 0
+    );
+  `)
+  // 记忆表：早期拆分类库版本缺 use_count，CREATE IF NOT EXISTS 不补列
+  补列(连接, 'jiyi', '记忆表', 'use_count', 'INTEGER NOT NULL DEFAULT 0')
+
+  连接.exec(`
+    CREATE TABLE IF NOT EXISTS jiyi.规范表 (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      content TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT '',
+      session_id TEXT NOT NULL DEFAULT '',
+      enabled INTEGER NOT NULL DEFAULT 1,
+      hit_count INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
     );
   `)
 }
@@ -608,6 +581,8 @@ function 升级旧列(连接: 数据库连接): void {
   补列(连接, 'main', '会话表', 'project_id', "TEXT NOT NULL DEFAULT ''")
 
   补列(连接, 'main', '项目表', 'folder', "TEXT NOT NULL DEFAULT ''")
+  补列(连接, 'main', '项目表', 'icon', "TEXT NOT NULL DEFAULT ''")
+  补列(连接, 'main', '项目表', 'index_on', 'INTEGER NOT NULL DEFAULT 0')
 
   补列(连接, 'main', '消息表', 'attachments', "TEXT NOT NULL DEFAULT '[]'")
   补列(连接, 'main', '消息表', 'sources', "TEXT NOT NULL DEFAULT '[]'")
@@ -624,38 +599,9 @@ function 升级旧列(连接: 数据库连接): void {
   连接.exec('CREATE INDEX IF NOT EXISTS main."知识库集合索引" ON "知识库表"(collection)')
   连接.exec(`INSERT OR IGNORE INTO main."知识集合表" (name, created_at) VALUES ('默认', ${Date.now()})`)
 
-  补列(连接, 'main', '模型配置表', 'source_kind', "TEXT NOT NULL DEFAULT '云端'")
-  补列(连接, 'main', '模型配置表', 'runner', "TEXT NOT NULL DEFAULT ''")
-  补列(连接, 'main', '模型配置表', 'local_dir', "TEXT NOT NULL DEFAULT ''")
-  补列(连接, 'main', '模型配置表', 'local_file', "TEXT NOT NULL DEFAULT ''")
-  补列(连接, 'main', '模型配置表', 'tool_calling', 'INTEGER NOT NULL DEFAULT 1')
-  补列(连接, 'main', '模型配置表', 'image_input', 'INTEGER NOT NULL DEFAULT 0')
-  补列(连接, 'main', '模型配置表', 'reasoning_mode', 'INTEGER NOT NULL DEFAULT 0')
-  补列(连接, 'main', '模型配置表', 'custom_protocol', 'INTEGER NOT NULL DEFAULT 0')
-  补列(连接, 'main', '模型配置表', 'context_input', 'INTEGER NOT NULL DEFAULT 0')
-  补列(连接, 'main', '模型配置表', 'context_output', 'INTEGER NOT NULL DEFAULT 0')
-  补列(连接, 'main', '模型配置表', 'provider_preset', "TEXT NOT NULL DEFAULT ''")
-  补列(连接, 'main', '模型配置表', 'provider_id', "TEXT NOT NULL DEFAULT ''")
-  补列(连接, 'main', '模型配置表', 'credential_id', "TEXT NOT NULL DEFAULT ''")
-
   补列(连接, 'main', '技能统计表', 'success_count', 'INTEGER NOT NULL DEFAULT 0')
   补列(连接, 'main', '技能统计表', 'fail_count', 'INTEGER NOT NULL DEFAULT 0')
   补列(连接, 'main', '技能统计表', 'last_feedback', "TEXT NOT NULL DEFAULT ''")
-}
-
-/**
- * 清理已废弃的模型字段。
- * 「参与聚合」旧功能已从界面、API、路由里移除，但老库里还留着 aggregate 列；
- * 留着会让备份/结构检查继续看到“模型还有一个聚合开关”。SQLite 3.35+ 支持直接删列。
- */
-function 清理废弃列(连接: 数据库连接): void {
-  if (!表存在(连接, 'main', '模型配置表')) return
-  if (!列名(连接, 'main', '模型配置表').includes('aggregate')) return
-  try {
-    连接.exec('ALTER TABLE main."模型配置表" DROP COLUMN aggregate')
-  } catch {
-    // 极旧 SQLite 不支持 DROP COLUMN 时保留列，不影响运行逻辑；下次升级会自动再试
-  }
 }
 
 /** 消息索引依赖的触发器：表已存在但上次建表中途退出时，这里能补齐 */
@@ -980,6 +926,8 @@ function 迁移密钥(连接: 数据库连接): void {
     }
   }
 
+  // 旧模型表只存在于升级前的数据库；新中枢不再创建它，存在时顺带把旧密钥搬进密钥库
+  if (!表存在(连接, 'main', '模型配置表')) return
   const 模型列 = 列名(连接, 'main', '模型配置表')
   if (模型列.includes('api_key_cipher') || 模型列.includes('api_key_plain')) {
     const 行 = 连接
@@ -1018,12 +966,13 @@ export function 初始化数据库(): 数据库连接 {
   连接.pragma('journal_mode = WAL')
   连接.pragma('synchronous = NORMAL')
   连接.pragma('foreign_keys = ON')
+  // 后台定时任务、连接器同步和前台对话会并发写；给 SQLite 一个忙等窗口，避免直接 SQLITE_BUSY
+  连接.pragma('busy_timeout = 5000')
 
   try {
     附加分类库(连接)
     建主表(连接)
     升级旧列(连接)
-    清理废弃列(连接)
     建分类表(连接)
     迁移对话(连接)
     迁移记忆(连接)

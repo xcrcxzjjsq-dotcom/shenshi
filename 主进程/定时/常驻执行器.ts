@@ -159,7 +159,13 @@ function 等待守护启动(子进程: ReturnType<typeof spawn>, pid: number): P
 
 /** 应用内拉起轻量常驻进程：Node 模式，不建窗口、不加载 Chromium，只负责到点拉起 --run-task。 */
 export async function 确保常驻执行器(): Promise<{ ok: boolean; message: string }> {
-  if (常驻执行器运行中()) return { ok: true, message: '常驻后台执行器已在运行' }
+  // 不信任乐观缓存：直接读标记文件并同步校验进程存活，避免守护进程已死时误判
+  try {
+    const pid = Number(fs.readFileSync(标记路径(), 'utf8').trim())
+    if (pid > 0 && 进程在跑(pid)) return { ok: true, message: '常驻后台执行器已在运行' }
+  } catch {
+    // 没有标记文件或读取失败，继续走 spawn 流程
+  }
   try {
     const 脚本 = app.isPackaged
       ? path.join(process.resourcesPath, '定时常驻.js')

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import iconv from 'iconv-lite'
 import { 读取设置 } from '../数据层/设置仓库'
+import { 记录文件版本 } from '../数据层/版本库'
 import { 解析受限路径, 规范化路径 } from '../工具/安全'
 import type { 编码文件条目, 编码工作区概览, 编码文件内容, 编码保存结果, 编码搜索命中, 编码移动结果, 编码删除结果 } from '../../共享/类型'
 
@@ -190,7 +191,9 @@ export function 保存编码文件(相对路径: string, 内容: string, 修订:
   }
   const 当前 = 读取编码文件(相对路径, 根覆盖)
   if (!当前.可编辑) throw new Error(`该文件编码为 ${当前.编码}，编码工作区暂不支持写回，以免破坏原编码`)
+  const 写前内容 = fs.readFileSync(目标)
   编码写回(目标, 内容, 当前.编码)
+  记录文件版本({ 绝对路径: 目标, 操作: '写', 前内容: 写前内容 })
   const 新信息 = fs.statSync(目标)
   return { 相对路径: 相对显示(根, 目标), 大小: 新信息.size, 修改时间: 新信息.mtimeMs }
 }
@@ -205,6 +208,7 @@ export function 新建编码文件(相对路径: string, 内容: string, 根覆�
   }
   fs.mkdirSync(path.dirname(目标), { recursive: true })
   fs.writeFileSync(目标, 内容, 'utf8')
+  记录文件版本({ 绝对路径: 目标, 操作: '写', 前内容: Buffer.alloc(0) })
   const 信息 = fs.statSync(目标)
   return { 相对路径: 相对显示(根, 目标), 大小: 信息.size, 修改时间: 信息.mtimeMs }
 }
@@ -246,7 +250,9 @@ export function 移动编码文件(原路径: string, 新路径: string, 修订?
   if (!fs.existsSync(目标父) || !fs.statSync(目标父).isDirectory()) {
     throw new Error('目标所在文件夹不存在或不是文件夹，请先创建文件夹')
   }
+  记录文件版本({ 绝对路径: 源, 操作: '删除' })
   fs.renameSync(源, 目标)
+  记录文件版本({ 绝对路径: 目标, 操作: '写', 前内容: Buffer.alloc(0) })
   const 信息 = fs.statSync(目标)
   return { 原路径: 源文本.replace(/\\/g, '/'), 相对路径: 相对显示(根, 目标), 大小: 信息.size, 修改时间: 信息.mtimeMs }
 }
@@ -264,6 +270,7 @@ export function 删除编码文件(相对路径: string, 修订?: number, 根覆
   if (信息.isSymbolicLink()) throw new Error('不支持删除符号链接')
   if (!信息.isFile()) throw new Error('当前只支持删除单个文件，不支持删除文件夹')
   检查预期修改时间(信息, 修订, 相对路径)
+  记录文件版本({ 绝对路径: 目标, 操作: '删除' })
   fs.unlinkSync(目标)
   return { 相对路径: 相对显示(根, 目标), 大小: 信息.size }
 }
