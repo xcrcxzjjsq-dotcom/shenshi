@@ -1,6 +1,6 @@
 {
   "name": "xiaom-desktop",
-  "version": "1.10.3",
+  "version": "1.10.4",
   "private": true,
   "description": "神识 - 本地桌面 AI 助手（Electron + React + TypeScript + SQLite）",
   "author": {

@@ -147,7 +147,7 @@ export interface ChatPanelProps extends 消息操作属性 {
   on取更早?: () => void
   任务模板们: 任务模板[]
   显示工具调用: boolean
-  流: { 文本: string; 推理: string[] }
+  流: { 文本: string; 思考?: string; 推理: string[] }
   工具记录: 工具项[]
   工具复制: string
   显示跟进推荐: boolean
@@ -876,6 +876,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               </div>
               {属性.流.文本 ? (
                 <div className="x-气泡"><富文本 文本={补齐流式围栏(属性.流.文本)} on引用={属性.on填入} /></div>
+              ) : 属性.流.思考 ? (
+                <div className="x-思考直播" role="status" aria-live="polite" title={属性.流.思考}>{属性.流.思考.slice(-200)}</div>
               ) : (
                 <div className="x-思考占位">正在准备回复…</div>
               )}

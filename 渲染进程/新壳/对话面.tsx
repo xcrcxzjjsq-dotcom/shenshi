@@ -269,6 +269,8 @@ export function 对话面(属性: {
   const [结果开, 设结果开] = useState(() => 读本地(本地键.结果区) === '开')
   const [工作区视图请求, 设工作区视图请求] = useState<{ 视图: '结果' | '客卿' | '浏览器'; 键: number } | null>(null)
   const 结果开自动 = useRef(false)
+  /** 用户手动收起过结果区时不再因产物到达自动弹开；发新消息后重置 */
+  const 手动收结果 = useRef(false)
   const [已载会话, 设已载会话] = useState('')
   const [消息读取错误, 设消息读取错误] = useState('')
   const 任务已打开 = useRef('')
@@ -397,21 +399,26 @@ export function 对话面(属性: {
   useEffect(() => {
     const 任务id = 任务步?.id || ''
     if (!任务id) return
+    // 只有这一轮真的有产物或多步计划时才自动铺开结果区，简单问答不再挤窄对话
+    const 值得展开 = (任务步?.artifactsCount ?? 0) > 0 || (任务步?.plan?.length ?? 0) > 1
     if (!待看新任务.current) {
       任务已打开.current = 任务id
+      // 产物常常在首帧之后才写进产物表：任务没换、用户也没手动收过，就补开一次
+      if (值得展开 && !结果开 && !手动收结果.current) {
+        结果开自动.current = true
+        设结果开(true)
+      }
       return
     }
     if (任务id !== 任务已打开.current) {
       任务已打开.current = 任务id
       待看新任务.current = false
-      // 只有这一轮真的有产物或多步计划时才自动铺开结果区，简单问答不再挤窄对话
-      const 值得展开 = (任务步?.artifactsCount ?? 0) > 0 || (任务步?.plan?.length ?? 0) > 1
       if (值得展开) {
         结果开自动.current = true
         设结果开(true)
       }
     }
-  }, [任务步])
+  }, [任务步, 结果开])
 
   useEffect(() => {
     if (结果开自动.current) {
@@ -1730,6 +1737,7 @@ export function 对话面(属性: {
     清聊天错误计时()
     设聊天错误('')
     待看新任务.current = true
+    手动收结果.current = false
     跟随底.current = true
     设编辑消息(null)
     设忙集合((旧) => new Set(旧).add(会话id))
@@ -2603,14 +2611,14 @@ export function 对话面(属性: {
           on打开任务页={属性.on去任务页}
           on打开会话={设当前}
           on选择工作区={() => void 选择任务目录()}
-          on收起={() => 设结果开(false)}
+          on收起={() => { 手动收结果.current = true; 设结果开(false) }}
           视图请求={工作区视图请求 ?? undefined}
           on视图请求消费={() => 设工作区视图请求(null)}
         />,
         属性.结果区宿主
       ) : null}
       {!结果开 ? (
-        <button type="button" className="x-结果抽屉" title="打开右侧工作区" aria-label="打开右侧工作区" onClick={() => 设结果开(true)}>
+        <button type="button" className="x-结果抽屉" title="打开右侧工作区" aria-label="打开右侧工作区" onClick={() => { 手动收结果.current = false; 设结果开(true) }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
             <path d="m14 8-4 4 4 4" />

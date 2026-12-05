@@ -1540,3 +1540,18 @@
   .x-连接器操作 { max-width: none; justify-content: flex-start; }
   .x-连接器表单网格 { grid-template-columns: minmax(0, 1fr); }}
 
+
+/* 实时思考：生成中把思考片段单行滚出来，落库后由 .x-思考行 折叠条接管 */
+.x-思考直播 {
+  display: block;
+  max-height: 22px;
+  margin: 0 0 8px;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--x-主);
+  color: var(--x-弱);
+  font-size: 12px;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
