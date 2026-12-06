@@ -6,7 +6,10 @@
 
 import { 注册通道 } from './基础'
 import { 读取设置 } from '../数据层/设置仓库'
-import { 沙箱环境快照 } from '../沙箱/进程沙箱'
+import { 取能力 } from '../内核/能力'
+
+// 环境快照只允许内核读取（含最近运行与操作记录），调用方固定为 '内核'
+const 沙箱环境快照 = 取能力<typeof import('../沙箱/进程沙箱').沙箱环境快照>('沙箱.环境快照', '内核')
 import type { 注册器 } from './基础'
 
 export function 注册沙箱通道(注册通道: 注册器): void {

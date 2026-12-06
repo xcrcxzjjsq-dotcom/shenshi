@@ -26,6 +26,7 @@ import { 连接器模块 } from './连接器/模块'
 import { 炼神模块 } from './任务/炼神模块'
 import { 定时模块 } from './定时/模块'
 import { 情报模块 } from './任务/情报模块'
+import { 自有网关模块 } from './自有网关/模块'
 
 export async function 组装内核(): Promise<内核> {
   const 实例 = new 内核()
@@ -43,7 +44,8 @@ export async function 组装内核(): Promise<内核> {
     连接器模块,
     炼神模块,
     定时模块,
-    情报模块
+    情报模块,
+    自有网关模块
   ])
   // 启动钩子内部可能要用容器派发能力（如「维护」调沙箱的清理），
   // 所以要在启动前就把宿主挂上；启动失败时退出清理仍能读到它并收尾。
