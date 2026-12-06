@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { app, BrowserWindow, ipcMain, screen, shell } from 'electron'
 import { 是页面浮窗窗口 } from './页面浮窗'
-import { 注册通道 } from './ipc'
+import { 注册通道 } from './注册/基础'
 
 let 浮窗: BrowserWindow | null = null
 let 当前会话id = ''

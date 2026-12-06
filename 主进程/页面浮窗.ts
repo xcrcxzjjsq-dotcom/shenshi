@@ -2,7 +2,7 @@ import path from 'node:path'
 import { app, BrowserWindow, ipcMain, screen, shell } from 'electron'
 import { 处置浏览器宿主, 读取内置浏览器状态, 网页会话 } from './浏览器/内置浏览器'
 import { 注册浮窗浏览器Ipc } from './浏览器/浮窗浏览器'
-import { 注册通道 } from './ipc'
+import { 注册通道 } from './注册/基础'
 
 /**
  * 页面浮窗：把某个主页面（知识、任务、能力市场、运行记录、编码、浏览器）单独弹成一个窗口。

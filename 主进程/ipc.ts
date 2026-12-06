@@ -145,6 +145,9 @@ import { 检查程序更新, 安装程序更新 } from './更新/程序更新'
 import { 读取启动状态 } from './启动状态'
 import { 启动自有网关, 停止自有网关, 刷新网关状态, 网关控制请求, 网关状态 } from './自有网关/管理'
 import { 同步模型到自有网关 } from './自有网关/同步'
+import { 注册通道, 总线 } from './注册/基础'
+import { 注册审计通道 } from './注册/审计'
+import { 注册版本通道 } from './注册/版本'
 import type { 应用设置, 附件内容, 发送请求, 导出格式, AI权限, 技能写入, 技能脚本, 本地工具写入, 目录通道条目, 专家个性类型, 自有网关状态, 外部市场写入, 外部市场网址接入, 技能市场查询, 插件市场条目, 外部插件配置, 安装展示, 浏览器边界, 资源采集输入, 爬取规则配置 } from '../共享/类型'
 const 附件数量上限 = 5
 const 进程启动时间 = Date.now()
@@ -154,64 +157,6 @@ let 知识索引控制器: AbortController | null = null
 function 规范专家类型(值: unknown): 专家个性类型 {
   if (值 === '专家' || 值 === '个性') return 值
   throw new Error('导入类型只能是「专家」或「个性」')
-}
-
-/**
- * 只接受应用自己的页面发来的 IPC。
- * 这样即使窗口被导航到外部页面，或未来新增了子页面，外部页面也拿不到文件、命令和数据接口。
- */
-function IPC来源可信(事件: IpcMainInvokeEvent): boolean {
-  const 地址 = 事件.senderFrame?.url ?? ''
-  if (!地址) return false
-  if (地址.startsWith('file://')) {
-    // 正常运行时 app.getAppPath() 就是工程根；测试脚本从临时目录启动时，回退到当前工作目录
-    const 应用入口 = path.join(app.getAppPath(), 'dist-renderer', 'index.html')
-    const 入口文件 = fs.existsSync(应用入口)
-      ? 应用入口
-      : path.join(process.cwd(), 'dist-renderer', 'index.html')
-    const 入口 = pathToFileURL(入口文件).href
-    return 地址 === 入口 || 地址.startsWith(`${入口}#`) || 地址.startsWith(`${入口}?`)
-  }
-  const 开发地址 = process.env.VITE_DEV_SERVER_URL
-  if (开发地址) {
-    try {
-      return new URL(地址).origin === new URL(开发地址).origin
-    } catch {
-      return false
-    }
-  }
-  return false
-}
-
-/**
- * 所有 IPC 统一过命令总线：来源可信 → 参数校验 → 执行。
- *
- * 总线只管编排，不知道「来源可信」和「参数校验」怎么实现，具体判据仍留在本文件，
- * 这样内核层对 electron 零依赖。后续要加的权限、风险、确认、沙箱、审计、遥测，
- * 都是往这里再 push 一个中间件，不改任何 handler。
- */
-const 总线 = new 命令总线()
-
-总线.使用('来源可信', (上下文, 下一个) => {
-  const 额外 = 上下文.额外可信
-  if (!(额外?.(上下文.事件) || IPC来源可信(上下文.事件 as IpcMainInvokeEvent))) {
-    throw new Error('拒绝来自未知页面的请求')
-  }
-  return 下一个()
-})
-
-总线.使用('参数校验', (上下文, 下一个) => {
-  校验通道参数(上下文.通道, 上下文.参数)
-  return 下一个()
-})
-
-export function 注册通道(
-  通道: string,
-  处理: (事件: IpcMainInvokeEvent, ...参数: any[]) => unknown,
-  额外可信?: (事件: IpcMainInvokeEvent) => boolean
-): void {
-  总线.注册(通道, 处理, 额外可信)
-  ipcMain.handle(通道, (事件, ...参数) => 总线.调用(通道, 事件, ...参数))
 }
 
 // 安装进度从市场层经事件总线推到渲染层；键与市场卡一致：市场id_条目id
@@ -455,31 +400,8 @@ export function 注册IPC(): void {
   注册通道('设置:默认', () => 默认设置())
   注册通道('快捷键:状态', () => 取快捷键状态())
 
-  // ---------- 软件内核审计区（只追加 + 哈希链 + 双锚） ----------
-  注册通道('审计:统计', () => 审计统计())
-  注册通道('审计:最近', (_事件, 条数?: number) => 读取审计(Number(条数) || 20))
-  注册通道('审计:校验', () => 校验审计链())
-  注册通道('审计:打开目录', async () => {
-    try {
-      await shell.openPath(审计目录())
-      return true
-    } catch {
-      return false
-    }
-  })
-
-  // ---------- 文件版本与时间点回溯 ----------
-  注册通道('版本:最近', (_事件, 条数?: number) => 最近版本(Number(条数) || 20))
-  注册通道('版本:回到改动前', (_事件, 序号: number) => 回到改动前(Number(序号)))
-  注册通道('版本:回到时间点', (_事件, 序号: number) => 回到时间点(Number(序号)))
-  注册通道('版本:打开目录', async () => {
-    try {
-      await shell.openPath(版本目录())
-      return true
-    } catch {
-      return false
-    }
-  })
+  注册审计通道(注册通道)
+  注册版本通道(注册通道)
 
   注册通道('设置:保存', async (_事件, 部分: Partial<应用设置>) => {
     const 旧设置 = 读取设置()
