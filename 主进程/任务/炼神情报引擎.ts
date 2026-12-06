@@ -1,9 +1,10 @@
 import { 取能力, 取能力模块 } from '../内核/能力'
-import { 搜索网页 } from '../搜索/网页搜索'
 import type { 消息负载 } from '../模型中枢/传输'
 
 const 模型客户端 = 取能力模块<typeof import('../模型/客户端')>('模型中枢.客户端', '任务')
 const { 一次性对话 } = 模型客户端
+const 网页搜索 = 取能力模块<typeof import('../搜索/网页搜索')>('搜索.网页搜索', '任务')
+const { 搜索网页 } = 网页搜索
 import { 创建情报任务 } from './炼神仓库'
 import type { 操作结果 } from '../../共享/类型'
 import { 列出情报, 保存情报, 记录情报采集, 标记情报已用, 情报概览 } from './情报表'

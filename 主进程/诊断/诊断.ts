@@ -4,16 +4,18 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { app } from 'electron'
 import JSZip from 'jszip'
-import {
+import { 数据目录 } from '../基础/路径'
+import { 取能力, 取能力模块 } from '../内核/能力'
+
+const 库运维 = 取能力模块<typeof import('../数据层/数据库')>('数据层.数据库运维', '诊断')
+const {
   数据库文件列表,
   关闭数据库,
   获取数据库,
   落盘全部数据库,
   进入维护模式,
   退出维护模式
-} from '../数据层/数据库'
-import { 数据目录 } from '../基础/路径'
-import { 取能力 } from '../内核/能力'
+} = 库运维
 import { 脱敏设置 } from '../../共享/脱敏'
 import { 停止所有生成 } from '../模型/代理循环'
 import { 停止常驻执行器 } from '../定时/常驻执行器'

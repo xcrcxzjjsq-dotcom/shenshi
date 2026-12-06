@@ -5,14 +5,16 @@
  * 另一条直接写设置库，导致 MCP 没有重载、设置抽屉也收不到变更广播。
  */
 import type { 外部插件配置, 插件安装结果 } from '../../共享/类型'
-import { 取能力 } from '../内核/能力'
-import { 重载MCP } from '../推理后端/MCP'
+import { 取能力, 取能力模块 } from '../内核/能力'
 import { 广播设置变更 } from '../设置窗口'
 
 // 设置能力经内核派发，调用方 '市场'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '市场')
 
 const 保存设置 = 取能力<typeof import('../数据层/设置仓库').保存设置>('数据层.保存设置', '市场')
+
+const MCP后端 = 取能力模块<typeof import('../推理后端/MCP')>('推理后端.MCP', '市场')
+const { 重载MCP } = MCP后端
 
 function 读取服务器们(): 外部插件配置[] {
   const 原文 = 读取设置().推理MCP配置 || '{"servers":[]}'

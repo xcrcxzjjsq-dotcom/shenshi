@@ -1,6 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { 读取模型档案, 估算参数量, 识别量化 } from '../推理后端/GGUF解析'
+import { 取能力模块 } from '../内核/能力'
+
+const GGUF = 取能力模块<typeof import('../推理后端/GGUF解析')>('推理后端.GGUF', '模型')
+const { 读取模型档案, 估算参数量, 识别量化 } = GGUF
 
 /** 扫描到的一个可登记本地模型 */
 export interface 本地候选 {

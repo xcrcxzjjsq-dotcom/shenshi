@@ -1,10 +1,11 @@
 import type { 工具卡片 } from '../../共享/类型'
-import { 取能力 } from '../内核/能力'
+import { 取能力, 取能力模块 } from '../内核/能力'
 import { 是只读工具, 获取可用工具定义, 工具定义, 取工具能力类别 } from './注册'
-import { MCP工具定义 } from '../推理后端/MCP'
 
 // 设置能力经内核派发，调用方 '工具'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '工具')
+const MCP后端 = 取能力模块<typeof import('../推理后端/MCP')>('推理后端.MCP', '工具')
+const { MCP工具定义 } = MCP后端
 
 const 显示名: Record<string, string> = {
   read_file: '读取文件',

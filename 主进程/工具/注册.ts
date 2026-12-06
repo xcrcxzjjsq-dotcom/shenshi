@@ -16,7 +16,6 @@ import { 桌面工具 } from './桌面工具'
 import { 通知工具 } from './通知工具'
 import { 采集炼神情报 } from '../任务/炼神情报引擎'
 import { 内置本地工具, 工具所属本地工具, 读取已启用本地工具id } from './本地工具'
-import { MCP工具定义 as 取MCP工具定义, MCP调用工具, 读取MCP状态 } from '../推理后端/MCP'
 import type { 工具上下文, 工具结果 } from './类型'
 import type { 工具权限开关, 工具权限项, 专家工具项, AI权限, 权限诊断结果, 权限诊断层 } from '../../共享/类型'
 import { 默认工具权限 } from '../../共享/类型'
@@ -25,6 +24,8 @@ import { 判定工具权限动作, 是高风险权限动作 } from '../../共享
 import { 取能力模块 } from '../内核/能力'
 const 审计链 = 取能力模块<typeof import('../数据层/审计链')>('数据层.审计链', '工具')
 const { 审计工具调用 } = 审计链
+const MCP后端 = 取能力模块<typeof import('../推理后端/MCP')>('推理后端.MCP', '工具')
+const { MCP工具定义: 取MCP工具定义, MCP调用工具, 读取MCP状态 } = MCP后端
 
 
 export interface 工具定义项 {

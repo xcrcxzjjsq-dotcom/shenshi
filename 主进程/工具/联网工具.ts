@@ -1,9 +1,13 @@
 import crypto from 'node:crypto'
-import { 搜索网页, 格式化搜索结果 } from '../搜索/网页搜索'
-import { 抓取网页 } from '../搜索/网页抓取'
+import { 取能力模块 } from '../内核/能力'
 import type { 工具上下文, 工具结果 } from './类型'
 import { 取数字, 取文本 } from './类型'
 import { 检测注入, 注入告警 } from '../../共享/注入检测'
+
+const 网页搜索 = 取能力模块<typeof import('../搜索/网页搜索')>('搜索.网页搜索', '工具')
+const { 搜索网页, 格式化搜索结果 } = 网页搜索
+const 网页抓取 = 取能力模块<typeof import('../搜索/网页抓取')>('搜索.网页抓取', '工具')
+const { 抓取网页 } = 网页抓取
 
 /**
  * 外部网页/搜索结果一律视为不可信资料，用随机边界包起来。
