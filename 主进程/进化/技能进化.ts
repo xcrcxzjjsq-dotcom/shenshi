@@ -4,7 +4,7 @@ import { 读取设置, 读取元数据, 写入元数据 } from '../数据层/设
 import { 一次性对话 } from '../模型/客户端'
 import { 尝试解析JSON } from '../解析'
 import { 技能目录, 列出技能, 读取技能, 保存技能 } from '../技能/技能库'
-import { 新增进化记录 } from '../数据层/进化仓库'
+import { 新增进化记录 } from './进化仓库'
 import { 记录技能版本 } from '../数据层/技能版本仓库'
 import { 记录进化基线 } from '../数据层/进化基线仓库'
 import { 取回归用例, 追加回归用例 } from './回归用例'

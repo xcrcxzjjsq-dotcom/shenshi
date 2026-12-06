@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { 取快照, 对比快照, type 工作区快照 } from '../引擎/工作区快照'
-import { 取任务工作区 } from '../数据层/任务工作区'
+import { 取任务工作区 } from './任务工作区'
 import { 读取设置 } from '../数据层/设置仓库'
 import type {
   任务工作区文件结果,

@@ -1,4 +1,4 @@
-import { 获取数据库 } from './数据库'
+import { 获取数据库 } from '../数据层/数据库'
 import type { 进化记录 } from '../../共享/类型'
 
 interface 进化行 {

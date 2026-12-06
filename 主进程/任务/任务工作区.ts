@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { 读取元数据, 写入元数据 } from './设置仓库'
+import { 读取元数据, 写入元数据 } from '../数据层/设置仓库'
 
 import type { 任务执行模式, 任务模式结果 } from '../../共享/类型'
 

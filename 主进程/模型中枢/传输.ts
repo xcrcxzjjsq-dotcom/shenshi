@@ -1,4 +1,4 @@
-import { 记录模型用量, 接口名 } from '../数据层/用量仓库'
+import { 记录模型用量, 接口名 } from './用量仓库'
 import { 估算输入token, 估算文本token } from '../模型/token估算'
 import { 开始活跃请求 } from '../模型/实时负载'
 import { 记录响应额度 } from '../模型/额度快照'

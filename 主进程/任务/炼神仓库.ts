@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { 获取数据库 } from './数据库'
+import { 获取数据库 } from '../数据层/数据库'
 import type { 炼神任务, 炼神任务状态 } from '../../共享/类型'
 import { 炼神模板清单, type 炼神模板 } from '../任务/炼神模板'
 

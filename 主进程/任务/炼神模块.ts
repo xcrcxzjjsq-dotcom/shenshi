@@ -7,7 +7,7 @@
  */
 
 import type { 模块清单 } from '../内核/协议'
-import { 初始化炼神任务 } from '../数据层/炼神仓库'
+import { 初始化炼神任务 } from './炼神仓库'
 import { 启动炼神调度, 停止炼神调度 } from './炼神调度'
 
 export const 炼神模块: 模块清单 = {

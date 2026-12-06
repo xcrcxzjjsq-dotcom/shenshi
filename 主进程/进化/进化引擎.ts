@@ -3,8 +3,8 @@ import path from 'node:path'
 import { 数据目录 } from '../数据层/数据库'
 import { 读取设置, 读取元数据, 写入元数据 } from '../数据层/设置仓库'
 import { 按时间取消息, 最近工具消息 } from '../数据层/消息仓库'
-import { 新增进化记录, 列出进化记录 } from '../数据层/进化仓库'
-import { 记录失败归因 } from '../数据层/失败归因仓库'
+import { 新增进化记录, 列出进化记录 } from './进化仓库'
+import { 记录失败归因 } from './失败归因仓库'
 import { 一次性对话 } from '../模型/客户端'
 import {
   读取核心提示词,
