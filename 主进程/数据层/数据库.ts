@@ -348,17 +348,6 @@ function 建主表(连接: 数据库连接): void {
     CREATE INDEX IF NOT EXISTS 模型用量日期索引 ON 模型用量表(day);
     CREATE INDEX IF NOT EXISTS 模型用量模型索引 ON 模型用量表(model);
 
-    CREATE TABLE IF NOT EXISTS 网关用量表 (
-      key_id TEXT NOT NULL,
-      day TEXT NOT NULL,
-      tokens INTEGER NOT NULL DEFAULT 0,
-      requests INTEGER NOT NULL DEFAULT 0,
-      failed INTEGER NOT NULL DEFAULT 0,
-      last_at INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (key_id, day)
-    );
-    CREATE INDEX IF NOT EXISTS 网关用量日期索引 ON 网关用量表(day);
-
     CREATE TABLE IF NOT EXISTS 提醒表 (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,
