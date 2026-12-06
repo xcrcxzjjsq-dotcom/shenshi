@@ -54,19 +54,19 @@
   "devDependencies": {
     "@electron/rebuild": "4.2.1",
     "@types/better-sqlite3": "9.6.0",
-    "@types/node": "22.10.2",
-    "@types/react": "18.3.17",
-    "@types/react-dom": "18.3.5",
-    "@vitejs/plugin-react": "4.3.4",
-    "electron": "45.6.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.6.1",
     "electron-builder": "26.18.0",
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-markdown": "9.0.1",
     "remark-gfm": "4.0.0",
     "stylelint": "18.2.0",
-    "typescript": "5.7.2",
-    "vite": "6.4.6"
+    "typescript": "^5.9.3",
+    "vite": "^8.4.1"
   },
   "overrides": {
     "image-size": "^2.0.2",

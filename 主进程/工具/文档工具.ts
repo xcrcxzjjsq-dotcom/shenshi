@@ -113,10 +113,13 @@ export async function 生成Excel(参数: Record<string, unknown>, ctx: 工具�
     列宽.forEach((宽, 序) => { 页.getColumn(序 + 1).width = 宽 })
     页.views = [{ state: 'frozen', ySplit: 1 }]
   }
-  const 缓冲 = await 工作簿.xlsx.writeBuffer()
+  // exceljs 的 writeBuffer 声明成一个空壳 Buffer，与运行时真实返回、Node 22 的
+  // Buffer<ArrayBufferLike> 三方都对不上；先抹到 unknown 再收成 Uint8Array，
+  // 运行时行为不变（它确实返回可写的字节）
+  const 缓冲 = Buffer.from((await 工作簿.xlsx.writeBuffer()) as unknown as Uint8Array)
   fs.mkdirSync(path.dirname(路径), { recursive: true })
-  fs.writeFileSync(路径, 缓冲 as Buffer)
-  return 完成(相对, 路径, (缓冲 as Buffer).length, ' Excel 工作簿')
+  fs.writeFileSync(路径, 缓冲)
+  return 完成(相对, 路径, 缓冲.length, ' Excel 工作簿')
 }
 
 export async function 生成PPT(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {

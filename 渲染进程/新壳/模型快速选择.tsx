@@ -6,7 +6,8 @@ function 模型详情卡({ 模型, 供应商, 样式, 卡片引用 }: {
   模型: 中枢模型
   供应商?: 中枢供应商
   样式: CSSProperties
-  卡片引用: RefObject<HTMLDivElement>
+  // React 19 的 useRef<T>(null) 推断为 RefObject<T | null>，这里跟着放宽，别硬收窄
+  卡片引用: RefObject<HTMLDivElement | null>
 }) {
   const 参数量化 = [模型.参数量 > 0 ? `${模型.参数量}B` : '', 模型.量化].filter(Boolean).join(' · ')
   const 上下文 = 模型.上下文输入 > 0 || 模型.上下文输出 > 0

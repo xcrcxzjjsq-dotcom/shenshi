@@ -2757,6 +2757,37 @@ export interface 总线调用记录 {
   时间: number
 }
 
+/** 内核健康快照的渲染层视图；字段与 主进程/内核/健康.ts 保持一致 */
+export interface 内核健康模块 {
+  名称: string
+  状态: string
+  用时毫秒: number
+  错误?: string
+  能力数: number
+}
+
+export interface 内核健康能力 {
+  名: string
+  模块: string
+  风险: string
+  允许调用方: string[] | '*'
+  幂等: boolean
+}
+
+export interface 内核健康快照 {
+  模块: 内核健康模块[]
+  能力: 内核健康能力[]
+  统计: {
+    模块数: number
+    就绪数: number
+    失败数: number
+    跳过数: number
+    能力数: number
+    缺失依赖数: number
+    环数: number
+  }
+}
+
 export interface 小M接口 {
   版本: {
     最近(条数?: number): Promise<版本事件[]>
@@ -3254,6 +3285,7 @@ export interface 小M接口 {
   系统: {
     总线统计(): Promise<总线通道统计[]>
     总线最近(条数?: number): Promise<总线调用记录[]>
+    内核健康(): Promise<内核健康快照 | null>
     选择附件(): Promise<附件内容[]>
     选择文件夹附件(): Promise<附件内容[]>
     检索上下文(目录: string, 查询: string, 类型: 对话上下文类型): Promise<对话上下文条目[]>

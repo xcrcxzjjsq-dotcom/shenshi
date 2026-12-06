@@ -135,7 +135,8 @@ async function 下载文件(地址: string, 目标: string, 预期最小: number
       已写 += 缓冲.length
       状态.进度 = 总字节 > 0 ? Math.min(99, Math.round((已写 / 总字节) * 100)) : Math.min(95, Math.round(状态.进度 + 1))
       状态.说明 = `下载${名称} ${(已写 / 1024 / 1024).toFixed(1)} MB${总字节 ? ` / ${(总字节 / 1024 / 1024).toFixed(1)} MB` : ''}`
-      if (!文件.write(缓冲)) await new Promise((解决) => 文件.once('drain', 解决))
+      // @types/node 22.12+ 收紧了 once 的监听签名：resolve 带一个 value 参数，不能直接当 () => void 传
+      if (!文件.write(缓冲)) await new Promise<void>((解决) => 文件.once('drain', () => 解决()))
       const 现在 = Date.now()
       if (现在 - 上次刷新 > 500) 上次刷新 = 现在
     }

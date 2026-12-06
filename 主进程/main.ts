@@ -4,9 +4,7 @@ import { app, BrowserWindow, dialog, Menu, nativeTheme, shell, Tray, globalShort
 import { 初始化数据库, 关闭数据库 } from './数据层/数据库'
 import { 迁移明文密钥 } from './数据层/密钥仓库'
 import { 准备数据根 } from './数据层/数据根'
-import { 清理过期隔离 } from './沙箱/提交'
-import { 清理预演残留 } from './沙箱/影子预演'
-import { 清理孤儿对象 } from './数据层/版本库'
+import { 组装内核 } from './启动装配'
 import { 沉淀操作习惯 } from './记忆/习惯统计'
 import { 收尾遗留任务 } from './数据层/任务仓库'
 import { 初始化炼神任务 } from './数据层/炼神仓库'
@@ -306,9 +304,8 @@ if (!单实例锁) {
       if (!仅后台心跳 && !仅后台任务 && !后台守护 && !开机拉活) 收尾遗留定时任务()
       初始化炼神任务()
       确保技能目录()
-      清理过期隔离(7)
-      清理预演残留()
-      清理孤儿对象()
+      // 维护域的启动清扫（隔离区/预演残留/孤儿对象）已迁进内核，由模块清单驱动
+      await 组装内核()
       // 习惯统计放到后台慢慢跑：要读整条审计链，别和首屏抢时间
       setTimeout(() => {
         try {

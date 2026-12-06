@@ -21,9 +21,14 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks: {
-          react: ['react', 'react-dom'],
-          markdown: ['react-markdown', 'remark-gfm']
+        // Vite 8 的打包器换成了 Rolldown：manualChunks 只接受函数，传对象会直接报
+        // 「Expected Function but received Object」。分组意图保持不变。
+        manualChunks: (标识: string) => {
+          if (!标识.includes('node_modules')) return undefined
+          const 规整 = 标识.replace(/\\/g, '/')
+          if (/node_modules\/react-dom\//.test(规整) || /node_modules\/react\//.test(规整)) return 'react'
+          if (/react-markdown|remark-gfm/.test(规整)) return 'markdown'
+          return undefined
         }
       }
     }
