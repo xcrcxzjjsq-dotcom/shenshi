@@ -14,6 +14,7 @@ import { 内核 } from './内核/索引'
 import { 内核宿主 } from './内核/实例'
 import { 数据层模块 } from './数据层/模块'
 import { 智能体模块 } from './智能体/模块'
+import { 专家模块 } from './专家/模块'
 import { 事件总线模块 } from './事件总线模块'
 import { 系统通知模块 } from './通知/模块'
 import { 沙箱模块 } from './沙箱/模块'
@@ -34,6 +35,7 @@ export async function 组装内核(): Promise<内核> {
   实例.装配([
     数据层模块,
     智能体模块,
+    专家模块,
     事件总线模块,
     系统通知模块,
     沙箱模块,

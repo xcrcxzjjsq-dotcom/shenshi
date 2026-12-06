@@ -10,12 +10,13 @@ import { 工具定义 } from '../工具/注册'
 import { 本地日期 } from '../基础/本地日期'
 import type { 应用设置, AI权限 } from '../../共享/类型'
 import { 安装目录 } from '../基础/安装路径'
-import { 构建专家个性提示 } from '../专家/专家个性库'
 import { 读取当前中枢模型 } from '../模型中枢/仓库'
 
 import { 取能力模块 } from '../内核/能力'
 const 消息仓库 = 取能力模块<typeof import('../数据层/消息仓库')>('数据层.消息仓库', '模型')
 const { 最近消息 } = 消息仓库
+const 专家个性库 = 取能力模块<typeof import('../专家/专家个性库')>('专家.个性库', '模型')
+const { 构建专家个性提示 } = 专家个性库
 const 知识库仓库 = 取能力模块<typeof import('../数据层/知识库仓库')>('数据层.知识库仓库', '模型')
 const { 检索知识库 } = 知识库仓库
 
