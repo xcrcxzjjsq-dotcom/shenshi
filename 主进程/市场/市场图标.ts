@@ -1,9 +1,45 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import crypto from 'node:crypto'
 import { 校验外联地址 } from '../../共享/资源安全'
+import { 数据子目录 } from '../数据层/数据根'
 
 const 最大图标字节 = 1024 * 1024
 const 超时毫秒 = 8000
 const 缓存 = new Map<string, string>()
+const 进行中 = new Map<string, Promise<string>>()
 const 缓存上限 = 400
+const 磁盘有效毫秒 = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * 图标落盘缓存。
+ *
+ * 只在内存缓存时，每次重启都要把整套市场图标重下一遍（实测单个最慢 2.1 秒），
+ * 而图标本身几乎不变。按地址哈希存本地，7 天过期，过期后自动重拉。
+ * 文件量级受市场条目数约束（百级），不做额外清理。
+ */
+const 磁盘路径 = (地址: string) =>
+  path.join(数据子目录('市场图标'), `${crypto.createHash('sha1').update(地址).digest('hex')}.txt`)
+
+function 读磁盘缓存(地址: string): string {
+  try {
+    const 文件 = 磁盘路径(地址)
+    if (Date.now() - fs.statSync(文件).mtimeMs > 磁盘有效毫秒) return ''
+    const 值 = fs.readFileSync(文件, 'utf-8')
+    return /^data:image\//i.test(值) ? 值 : ''
+  } catch {
+    return ''
+  }
+}
+
+function 写磁盘缓存(地址: string, 值: string): void {
+  if (!值) return
+  try {
+    fs.writeFileSync(磁盘路径(地址), 值, 'utf-8')
+  } catch {
+    // 缓存写失败不影响图标正常返回
+  }
+}
 
 function 图片类型(值: string): string {
   const 类型 = 值.split(';')[0].trim().toLowerCase()
@@ -18,13 +54,29 @@ function 图片类型(值: string): string {
  * 只允许 http/https、拒绝内网与带凭据地址、限制大小和类型、超时即放弃。
  * 返回值是 data URL，空串表示失败，界面保留首字兜底，不编造图标。
  */
-export async function 读取市场图标(输入: string): Promise<string> {
+export function 读取市场图标(输入: string): Promise<string> {
   const 地址原文 = String(输入 || '').trim()
-  if (!地址原文) return ''
-  if (/^data:image\//i.test(地址原文)) return 地址原文.slice(0, 最大图标字节)
+  if (!地址原文) return Promise.resolve('')
+  if (/^data:image\//i.test(地址原文)) return Promise.resolve(地址原文.slice(0, 最大图标字节))
   const 已缓存 = 缓存.get(地址原文)
-  if (已缓存 !== undefined) return 已缓存
+  if (已缓存 !== undefined) return Promise.resolve(已缓存)
+  const 磁盘值 = 读磁盘缓存(地址原文)
+  if (磁盘值) {
+    缓存.set(地址原文, 磁盘值)
+    return Promise.resolve(磁盘值)
+  }
 
+  // 同一地址并发只发一次网络请求：一批市场卡片常共用同一个站点图标，
+  // 实测 12 张卡会并发打 12 次同一个 favicon。
+  const 已有 = 进行中.get(地址原文)
+  if (已有) return 已有
+  const 任务 = 取图标(地址原文).finally(() => 进行中.delete(地址原文))
+  进行中.set(地址原文, 任务)
+  return 任务
+}
+
+async function 取图标(地址原文: string): Promise<string> {
+  if (process.env.图标调试) console.log('[ICON]', 地址原文)
   let 地址: URL
   try {
     地址 = 校验外联地址(地址原文)
@@ -74,7 +126,9 @@ export async function 读取市场图标(输入: string): Promise<string> {
       const 最旧 = 缓存.keys().next().value
       if (最旧) 缓存.delete(最旧)
     }
-    return 缓存.get(地址原文) || ''
+    const 结果 = 缓存.get(地址原文) || ''
+    写磁盘缓存(地址原文, 结果)
+    return 结果
   } catch {
     return ''
   }
