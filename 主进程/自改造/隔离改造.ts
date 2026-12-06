@@ -9,8 +9,14 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { 创建子工作区, 清理子工作区 } from '../智能体/子工作区'
-import { 合并子工作区, 回滚合并, 取分支基线, type 分支基线 } from '../智能体/合并器'
+import type { 分支基线 } from '../智能体/合并器'
+import { 取能力模块 } from '../内核/能力'
+
+// 智能体能力经内核派发，调用方 '自改造'
+const 子工作区 = 取能力模块<typeof import('../智能体/子工作区')>('智能体.子工作区', '自改造')
+const 合并器 = 取能力模块<typeof import('../智能体/合并器')>('智能体.合并器', '自改造')
+const { 创建子工作区, 清理子工作区 } = 子工作区
+const { 合并子工作区, 回滚合并, 取分支基线 } = 合并器
 
 export interface 隔离改造校验结果 {
   ok: boolean

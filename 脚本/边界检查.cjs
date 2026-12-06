@@ -47,7 +47,11 @@ function 收集() {
       const 相对 = path.relative(主进程, 全)
       const 源域 = 域(相对)
       if (源域 === 内核目录 || 源域 === 基础目录) continue
-      const 正文 = fs.readFileSync(全, 'utf8')
+      // 类型导入是编译期依赖，不产生运行时耦合，不计入跨域债；
+      // 内联 `import { type X }` 不在此列，因为它可能与值符号同一行。
+      const 正文 = fs
+        .readFileSync(全, 'utf8')
+        .replace(/import\s+type\s*\{[^}]*\}\s*from\s*'[^']+'\s*\n?/g, '')
       for (const 匹配 of 正文.matchAll(/from\s+'(\.[^']+)'/g)) {
         const 目标绝对 = path.resolve(path.dirname(全), 匹配[1])
         const 目标相对 = path.relative(主进程, 目标绝对)

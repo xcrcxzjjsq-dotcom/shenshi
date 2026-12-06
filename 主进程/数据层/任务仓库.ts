@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import { 获取数据库 } from './数据库'
-import { 读取智能体事件, 读取智能体权限, 读取智能体检查点 } from '../智能体/账本'
+import { 读取智能体事件, 读取智能体权限, 读取智能体检查点 } from './智能体仓库'
 import { 通知任务终态 } from '../通知/任务通知'
 import type { 智能体事件, 智能体权限决策记录, 智能体检查点 } from '../../共享/智能体'
 
