@@ -1,13 +1,10 @@
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, Menu, nativeTheme, shell, Tray, globalShortcut, Notification } from 'electron'
-import { 初始化数据库, 关闭数据库 } from './数据层/数据库'
-import { 迁移明文密钥 } from './数据层/密钥仓库'
-import { 准备数据根 } from './数据层/数据根'
+import { 关闭数据库 } from './数据层/数据库'
 import { 组装内核, 内核就绪 } from './启动装配'
 import { 内核宿主 } from './内核/实例'
 import { 收尾遗留任务 } from './数据层/任务仓库'
-import { 初始化炼神任务 } from './数据层/炼神仓库'
 import { 自动备份数据 } from './数据层/导出'
 import { 注册IPC, 应用开放爪设置 } from './ipc'
 import { 读取设置 } from './数据层/设置仓库'
@@ -290,14 +287,12 @@ if (!单实例锁) {
 
   app.whenReady().then(async () => {
     try {
-      准备数据根()
-      初始化数据库()
-      迁移明文密钥()
+      // 数据根 / 数据库 / 密钥迁移 / 炼神表初始化都已进内核，按依赖图排序启动；
+      // 数据层是关键模块，失败会由 组装内核() 抛错，落到本函数的 catch 里弹框退出
+      await 组装内核()
+      // 这两个收尾动作要读数据库，必须排在内核启动之后
       if (!开机拉活 && !后台守护 && !仅后台任务) 收尾遗留任务()
       if (!仅后台心跳 && !仅后台任务 && !后台守护 && !开机拉活) 收尾遗留定时任务()
-      初始化炼神任务()
-      // 维护 / 技能 / 诊断 / 记忆 四个域的启动动作已迁进内核，由模块清单驱动
-      await 组装内核()
       修复后台心跳路径()
     } catch (错误) {
       const 信息 = 转中文错误(错误)

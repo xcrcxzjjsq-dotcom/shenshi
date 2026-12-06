@@ -30,6 +30,8 @@ export class 生命周期管理器 {
   private 状态表 = new Map<string, 模块状态>()
   private 错误表 = new Map<string, string>()
   private 用时表 = new Map<string, number>()
+  /** 关键模块的失败信息；非空表示这次启动是「不可用」的，调用方应退出 */
+  private 致命错误表 = new Map<string, string>()
 
   /**
    * 按依赖图启动到「已启动」；默认单阶段 3 秒超时。
@@ -68,6 +70,7 @@ export class 生命周期管理器 {
         失败集.add(名称)
         this.状态表.set(名称, '失败')
         this.错误表.set(名称, 错误 instanceof Error ? 错误.message : String(错误))
+        if (清单.关键) this.致命错误表.set(名称, this.错误表.get(名称) || '未知错误')
       }
       const 用时 = Date.now() - 开始
       this.用时表.set(名称, 用时)
@@ -133,6 +136,10 @@ export class 生命周期管理器 {
 
   状态(名称: string): 模块状态 {
     return this.状态表.get(名称) ?? '未初始化'
+  }
+
+  致命错误(): Array<{ 名称: string; 错误: string }> {
+    return [...this.致命错误表.entries()].map(([名称, 错误]) => ({ 名称, 错误 }))
   }
 
   错误(名称: string): string | undefined {

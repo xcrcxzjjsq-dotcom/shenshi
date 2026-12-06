@@ -69,6 +69,11 @@ export class 内核 {
     return 生成健康快照(this.容器, this.生命, this.图)
   }
 
+  /** 关键模块失败清单；非空说明这次启动不可用，调用方应退出 */
+  致命错误(): Array<{ 名称: string; 错误: string }> {
+    return this.生命.致命错误()
+  }
+
   依赖图(): 依赖图 | null {
     return this.图
   }
