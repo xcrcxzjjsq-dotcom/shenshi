@@ -101,7 +101,7 @@ async function 段B() {
   const 图 = 内核B.装配([自检模块, 失败样本, 依赖失败样本], false)
   console.log(`  拓扑序：${图.顺序.join(' → ')}`)
 
-  const 启动结果 = await 内核B.启动(3000)
+  const 启动结果 = await 内核B.启动并就绪(3000)
   for (const 项 of 启动结果) {
     console.log(`    · ${项.名称}：${项.状态}（${项.用时毫秒}ms）${项.错误 ? '｜' + 项.错误 : ''}`)
   }

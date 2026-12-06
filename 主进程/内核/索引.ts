@@ -41,9 +41,22 @@ export class 内核 {
     return 图
   }
 
+  /** 第一段：启动到「已启动」。窗口建好之前调用 */
   async 启动(单阶段超时毫秒 = 3000): Promise<模块结果[]> {
     if (!this.图) throw new Error('内核尚未装配，不能启动')
     return this.生命.启动(this.清单们, this.图, 单阶段超时毫秒)
+  }
+
+  /** 第二段：推到「就绪」。窗口建好之后调用 */
+  async 就绪(单阶段超时毫秒 = 3000): Promise<模块结果[]> {
+    if (!this.图) throw new Error('内核尚未装配，不能就绪')
+    return this.生命.就绪(this.清单们, this.图, 单阶段超时毫秒)
+  }
+
+  /** 一次跑完两段，供自检和不关心时机的调用方使用 */
+  async 启动并就绪(单阶段超时毫秒 = 3000): Promise<模块结果[]> {
+    await this.启动(单阶段超时毫秒)
+    return this.就绪(单阶段超时毫秒)
   }
 
   async 停止(): Promise<模块结果[]> {

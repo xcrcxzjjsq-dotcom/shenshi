@@ -4,12 +4,10 @@ import { app, BrowserWindow, dialog, Menu, nativeTheme, shell, Tray, globalShort
 import { 初始化数据库, 关闭数据库 } from './数据层/数据库'
 import { 迁移明文密钥 } from './数据层/密钥仓库'
 import { 准备数据根 } from './数据层/数据根'
-import { 组装内核 } from './启动装配'
-import { 沉淀操作习惯 } from './记忆/习惯统计'
+import { 组装内核, 内核就绪 } from './启动装配'
+import { 内核宿主 } from './内核/实例'
 import { 收尾遗留任务 } from './数据层/任务仓库'
 import { 初始化炼神任务 } from './数据层/炼神仓库'
-import { 启动炼神调度, 停止炼神调度 } from './任务/炼神调度'
-import { 启动连接器调度, 停止连接器调度 } from './连接器/服务'
 import { 自动备份数据 } from './数据层/导出'
 import { 注册IPC, 应用开放爪设置 } from './ipc'
 import { 读取设置 } from './数据层/设置仓库'
@@ -19,22 +17,19 @@ import { 打开设置窗口 } from './设置窗口'
 import { 显示快速窗, 注册快速窗Ipc } from './快速窗'
 import { 注册浮窗Ipc } from './浮窗'
 import { 注册页面浮窗Ipc } from './页面浮窗'
-import { 启动提醒调度, 停止提醒调度 } from './提醒/提醒调度'
-import { 确保技能目录 } from './技能/技能库'
-import { 启动进化调度, 停止进化调度, 启动检查更新 } from './进化/调度器'
+import { 启动检查更新 } from './进化/调度器'
 import { 执行心跳 } from './进化/进化引擎'
 import { 初始化快捷键 } from './界面/快捷键'
 import { 标记透明窗口, 同步原生主题 } from './界面/原生主题'
-import { 安装崩溃日志, 写崩溃日志 } from './诊断/诊断'
+import { 写崩溃日志 } from './诊断/诊断'
 import { 修复后台心跳路径 } from './进化/后台心跳'
 import { 转中文错误 } from '../共享/中文错误'
 import { 设置启动状态 } from './启动状态'
 import { 停止本地运行时 } from './模型中枢/运行时'
 import { 收尾遗留定时任务, 取定时任务 } from './定时/定时仓库'
-import { 执行定时任务, 启动定时调度 } from './定时/定时执行器'
+import { 执行定时任务 } from './定时/定时执行器'
 import { 同步全部后台任务, 同步单条后台任务 } from './定时/Windows计划任务'
 import { 确保常驻执行器 } from './定时/常驻执行器'
-import { 启动炼神情报调度 } from './任务/炼神情报引擎'
 
 // 开发模式以 VITE_DEV_SERVER_URL 是否存在为准：electron 在本工程结构下 isPackaged 会误报 true，
 // 不能据此判断；打包产物不会注入该变量，自然走 dist-renderer。
@@ -53,8 +48,6 @@ let 托盘: Tray | null = null
 let 正在退出 = false
 let 已提示托盘 = false
 let 界面已就绪 = false
-let 停止定时调度: (() => void) | null = null
-let 停止情报调度: (() => void) | null = null
 
 function 图标路径(): string {
   return path.join(app.getAppPath(), '资源', '神识标识.png')
@@ -303,18 +296,8 @@ if (!单实例锁) {
       if (!开机拉活 && !后台守护 && !仅后台任务) 收尾遗留任务()
       if (!仅后台心跳 && !仅后台任务 && !后台守护 && !开机拉活) 收尾遗留定时任务()
       初始化炼神任务()
-      确保技能目录()
-      // 维护域的启动清扫（隔离区/预演残留/孤儿对象）已迁进内核，由模块清单驱动
+      // 维护 / 技能 / 诊断 / 记忆 四个域的启动动作已迁进内核，由模块清单驱动
       await 组装内核()
-      // 习惯统计放到后台慢慢跑：要读整条审计链，别和首屏抢时间
-      setTimeout(() => {
-        try {
-          沉淀操作习惯()
-        } catch {
-          // 统计失败不影响启动
-        }
-      }, 6000)
-      安装崩溃日志()
       修复后台心跳路径()
     } catch (错误) {
       const 信息 = 转中文错误(错误)
@@ -435,12 +418,8 @@ if (!单实例锁) {
     注册快速窗Ipc()
     注册浮窗Ipc()
   注册页面浮窗Ipc()
-    启动提醒调度()
-    启动炼神调度()
-    启动进化调度()
-    启动连接器调度()
-    停止定时调度 = 启动定时调度()
-    停止情报调度 = 启动炼神情报调度()
+    // 窗口已建好，把内核里的调度模块推到「就绪」：提醒/炼神/进化/连接器/定时/情报从此刻开始
+    await 内核就绪()
     setTimeout(() => {
       void 同步全部后台任务()
         .then((结果) => {
@@ -486,11 +465,8 @@ let 退出清理已完成 = false
 
 async function 执行退出清理(): Promise<void> {
   globalShortcut.unregisterAll()
-  停止提醒调度()
-  停止炼神调度()
-  停止进化调度()
-  停止定时调度?.()
-  停止情报调度?.()
+  // 内核逆序停止全部模块（调度在这里统一收手），不再逐个调各域的停止函数
+  if (内核宿主.当前) await 内核宿主.当前.停止().catch(() => undefined)
   await 停止自有网关()
   await 停止本地运行时().catch(() => undefined)
   关闭数据库()
@@ -499,7 +475,6 @@ async function 执行退出清理(): Promise<void> {
 }
 
 app.on('before-quit', (事件) => {
-  停止连接器调度()
   正在退出 = true
   if (退出清理已完成) return
   事件.preventDefault()

@@ -31,7 +31,13 @@ export class 生命周期管理器 {
   private 错误表 = new Map<string, string>()
   private 用时表 = new Map<string, number>()
 
-  /** 按依赖图启动；默认单阶段 3 秒超时 */
+  /**
+   * 按依赖图启动到「已启动」；默认单阶段 3 秒超时。
+   *
+   * 启动分两段是真实需求：调度类模块（提醒、定时、进化）要在窗口建好之后
+   * 才能开始工作，否则可能在首屏之前弹通知或跑重活。先把所有模块推到
+   * 「已启动」，窗口就绪后再由 就绪() 推到「就绪」。
+   */
   async 启动(清单们: 模块清单[], 图: 依赖图, 单阶段超时毫秒 = 3000): Promise<模块结果[]> {
     const 表 = new Map(清单们.map((项) => [项.名称, 项]))
     for (const 名称 of 图.顺序) this.状态表.set(名称, '未初始化')
@@ -58,8 +64,6 @@ export class 生命周期管理器 {
         this.状态表.set(名称, '已初始化')
         await this.阶段(清单, '启动', 单阶段超时毫秒)
         this.状态表.set(名称, '已启动')
-        await this.阶段(清单, '就绪', 单阶段超时毫秒)
-        this.状态表.set(名称, '就绪')
       } catch (错误) {
         失败集.add(名称)
         this.状态表.set(名称, '失败')
@@ -71,6 +75,33 @@ export class 生命周期管理器 {
     }
 
     结果.sort((甲, 乙) => 图.顺序.indexOf(甲.名称) - 图.顺序.indexOf(乙.名称))
+    return 结果
+  }
+
+  /**
+   * 第二段：把「已启动」的模块推到「就绪」。
+   * 窗口建好之后调用。没有就绪钩子的模块直接跳到「就绪」。
+   */
+  async 就绪(清单们: 模块清单[], 图: 依赖图, 单阶段超时毫秒 = 3000): Promise<模块结果[]> {
+    const 表 = new Map(清单们.map((项) => [项.名称, 项]))
+    const 结果: 模块结果[] = []
+
+    for (const 名称 of 图.顺序) {
+      if (this.状态表.get(名称) !== '已启动') continue
+      const 清单 = 表.get(名称)
+      if (!清单) continue
+      const 开始 = Date.now()
+      try {
+        await this.阶段(清单, '就绪', 单阶段超时毫秒)
+        this.状态表.set(名称, '就绪')
+      } catch (错误) {
+        this.状态表.set(名称, '失败')
+        this.错误表.set(名称, 错误 instanceof Error ? 错误.message : String(错误))
+      }
+      const 用时 = Date.now() - 开始
+      this.用时表.set(名称, (this.用时表.get(名称) ?? 0) + 用时)
+      结果.push({ 名称, 状态: this.状态表.get(名称)!, 用时毫秒: 用时, 错误: this.错误表.get(名称) })
+    }
     return 结果
   }
 
