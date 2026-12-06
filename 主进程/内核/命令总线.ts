@@ -69,6 +69,16 @@ export function 推断归属(通道: string): string {
   return '未托管'
 }
 
+/**
+ * 取通道前缀。
+ * 这是注册者自己写的分类，内核不解释它的含义，只如实分组——
+ * 前缀是「浏览器」就记浏览器，是「系统」就记系统，不替它猜属于哪个目录。
+ */
+export function 取前缀(通道: string): string {
+  const 位置 = 通道.indexOf(':')
+  return 位置 > 0 ? 通道.slice(0, 位置) : '(无前缀)'
+}
+
 export class 命令总线 {
   private 中间件列表: Array<{ 名: string; 执行: 中间件 }> = []
   private 通道表 = new Map<string, 通道登记>()
@@ -214,5 +224,42 @@ export class 命令总线 {
     return [...表.entries()]
       .map(([模块, 项]) => ({ 模块, ...项 }))
       .sort((甲, 乙) => 乙.通道数 - 甲.通道数)
+  }
+
+  /**
+   * 按通道前缀聚合——IPC 面的真实分布。
+   *
+   * 和 模块汇总 的区别：模块汇总只认已注册进内核的 8 个前缀，其余全进「未托管」；
+   * 这里按注册者写的原始前缀分组，53 种前缀各自计数，不并成一个大桶。
+   * 用途是看清「应用把多少面暴露给了渲染层，哪个面最大」。
+   */
+  前缀汇总(): Array<{
+    前缀: string
+    通道数: number
+    已调用: number
+    调用: number
+    失败: number
+    最大毫秒: number
+  }> {
+    const 表 = new Map<string, { 通道数: number; 已调用: number; 调用: number; 失败: number; 最大毫秒: number }>()
+    const 取 = (前缀: string) => {
+      let 项 = 表.get(前缀)
+      if (!项) {
+        项 = { 通道数: 0, 已调用: 0, 调用: 0, 失败: 0, 最大毫秒: 0 }
+        表.set(前缀, 项)
+      }
+      return 项
+    }
+    for (const 通道 of this.通道表.keys()) 取(取前缀(通道)).通道数 += 1
+    for (const [通道, 项] of this.统计表) {
+      const 汇总 = 取(取前缀(通道))
+      汇总.已调用 += 1
+      汇总.调用 += 项.调用
+      汇总.失败 += 项.失败
+      if (项.最大耗时 > 汇总.最大毫秒) 汇总.最大毫秒 = 项.最大耗时
+    }
+    return [...表.entries()]
+      .map(([前缀, 项]) => ({ 前缀, ...项 }))
+      .sort((甲, 乙) => 乙.通道数 - 甲.通道数 || 甲.前缀.localeCompare(乙.前缀))
   }
 }

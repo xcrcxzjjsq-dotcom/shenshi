@@ -2760,6 +2760,19 @@ export interface 总线模块汇总 {
   最大毫秒: number
 }
 
+/**
+ * 按通道前缀聚合的 IPC 暴露面。
+ * 前缀是注册方自己写的分类，内核不解释含义，只如实分组。
+ */
+export interface 总线前缀汇总 {
+  前缀: string
+  通道数: number
+  已调用: number
+  调用: number
+  失败: number
+  最大毫秒: number
+}
+
 /** 单次调用的现场摘要；不含参数，避免密钥进内存快照 */
 export interface 总线调用记录 {
   通道: string
@@ -3300,6 +3313,7 @@ export interface 小M接口 {
     总线统计(): Promise<总线通道统计[]>
     总线最近(条数?: number): Promise<总线调用记录[]>
     总线模块汇总(): Promise<总线模块汇总[]>
+  总线前缀汇总(): Promise<总线前缀汇总[]>
     内核健康(): Promise<内核健康快照 | null>
     选择附件(): Promise<附件内容[]>
     选择文件夹附件(): Promise<附件内容[]>
