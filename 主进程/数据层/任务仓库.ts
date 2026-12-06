@@ -10,7 +10,6 @@ import type { 智能体事件, 智能体权限决策记录, 智能体检查点 }
 
 const 本进程任务者 = `pid-${process.pid}`
 export const 任务运行失效毫秒 = 2 * 60_000
-export const 任务心跳间隔 = 30_000
 
 export interface 任务计划项 {
   步骤: string

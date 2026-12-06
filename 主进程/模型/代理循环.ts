@@ -15,12 +15,9 @@ import { 执行工具, 获取可用工具定义, 是只读工具, 精简工具�
 import { 建文本工具过滤器 } from './文本工具调用'
 import type { 工具上下文, 工具结果 } from '../工具/类型'
 import { 自动命名会话 } from './自动标题'
-import { 压缩长附件, 有长附件 } from '../附件/长文档'
 import { 安装目录 } from '../基础/安装路径'
-import { 任务心跳间隔 } from '../数据层/任务仓库'
 import type { 恢复视图 } from '../智能体/恢复器'
 import type { 运行预算快照 } from '../智能体/预算'
-import { 取隔离改造 } from '../自改造/隔离改造'
 import { 提交对话, 清空对话队列 } from '../任务/对话队列'
 import type { 智能体事件类型 } from '../../共享/智能体'
 import { 判定工具权限动作 } from '../../共享/智能体'
@@ -57,6 +54,14 @@ const { 记录技能结果 } = 技能库
 
 // 设置能力经内核派发，调用方 '模型'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '模型')
+
+const 长文档 = 取能力模块<typeof import('../附件/长文档')>('附件.长文档', '模型')
+const { 压缩长附件, 有长附件 } = 长文档
+const 隔离改造 = 取能力模块<typeof import('../自改造/隔离改造')>('自改造.隔离改造', '模型')
+const { 取隔离改造 } = 隔离改造
+
+/** 任务模式下每 30 秒刷新一次任务心跳，避免长任务被判超时 */
+const 任务心跳间隔 = 30_000
 
 const 运行中 = new Map<string, AbortController>()
 
