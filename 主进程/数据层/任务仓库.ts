@@ -1,7 +1,11 @@
 import crypto from 'node:crypto'
 import { 获取数据库 } from './数据库'
 import { 读取智能体事件, 读取智能体权限, 读取智能体检查点 } from './智能体仓库'
-import { 通知任务终态 } from '../通知/任务通知'
+import { 取能力 } from '../内核/能力'
+
+// 系统通知经内核派发，调用方 '数据层'；惰性调用，避免装配期就解析容器
+const 通知任务终态 = (...参数: Parameters<typeof import('../通知/任务通知').通知任务终态>) =>
+  取能力<typeof import('../通知/任务通知').通知任务终态>('系统通知.任务终态', '数据层')(...参数)
 import type { 智能体事件, 智能体权限决策记录, 智能体检查点 } from '../../共享/智能体'
 
 const 本进程任务者 = `pid-${process.pid}`

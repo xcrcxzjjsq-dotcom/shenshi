@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { 取快照, 对比快照, type 工作区快照 } from '../引擎/工作区快照'
+import { 取快照, 对比快照, type 工作区快照 } from '../基础/工作区快照'
 import { 取任务工作区 } from './任务工作区'
 import { 取能力 } from '../内核/能力'
 import type {

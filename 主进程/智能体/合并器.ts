@@ -7,7 +7,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { 取快照 } from '../引擎/工作区快照'
+import { 取快照 } from '../基础/工作区快照'
 import { 拓扑排序 } from './任务图'
 import type { 智能体子任务 } from '../../共享/多智能体'
 
