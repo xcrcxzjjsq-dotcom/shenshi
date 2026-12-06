@@ -16,7 +16,7 @@ import type {
   中枢探测结果
 } from '../../共享/模型中枢'
 import { 取能力 } from '../内核/能力'
-import { 本地日期 } from '../本地日期'
+import { 本地日期 } from '../基础/本地日期'
 import {
   确保中枢表,
   读取模型列表,

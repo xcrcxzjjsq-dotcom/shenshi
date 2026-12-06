@@ -1,6 +1,6 @@
 import * as 记忆库 from '../数据层/记忆仓库'
 import { 一次性对话 } from '../模型/客户端'
-import { 尝试解析JSON } from '../解析'
+import { 尝试解析JSON } from '../基础/解析'
 import type { 应用设置, 记忆条目 } from '../../共享/类型'
 
 export interface 记忆候选 {

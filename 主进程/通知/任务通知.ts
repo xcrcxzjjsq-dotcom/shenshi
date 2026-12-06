@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { performance } from 'node:perf_hooks'
-import { 广播全部, 频道 } from '../事件总线'
+import { 广播全部, 频道 } from '../基础/事件总线'
 import { 数据目录 } from '../基础/路径'
 import { 取能力 } from '../内核/能力'
 import { 发送分类通知 } from '../系统通知'

@@ -9,7 +9,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { 广播, 广播全部, 频道 } from '../事件总线'
+import { 广播, 广播全部, 频道 } from '../基础/事件总线'
 import { 取能力 } from '../内核/能力'
 import { 数据子目录 } from '../基础/数据根'
 import type { 发送请求, 发送结果, 对话队列状态, 对话队列恢复结果, 操作结果, 附件内容 } from '../../共享/类型'

@@ -1,4 +1,4 @@
-import { 广播, 频道 } from '../事件总线'
+import { 广播, 频道 } from '../基础/事件总线'
 import { 取到期未通知并标记, type 提醒条目 } from '../数据层/提醒仓库'
 import { 发送分类通知 } from '../系统通知'
 

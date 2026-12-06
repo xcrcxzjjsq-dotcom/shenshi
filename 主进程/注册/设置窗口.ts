@@ -6,7 +6,7 @@
 
 import { 注册通道 } from './基础'
 import { 关闭设置窗口, 广播设置变更, 打开设置窗口 } from '../设置窗口'
-import { 获取主窗口 } from '../事件总线'
+import { 获取主窗口 } from '../基础/事件总线'
 import type { 注册器 } from './基础'
 
 export function 注册设置窗口通道(注册通道: 注册器): void {

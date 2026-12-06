@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { 广播, 频道 } from './事件总线'
+import { 广播, 频道 } from './基础/事件总线'
 
 export interface 结构化提问请求 {
   id: string

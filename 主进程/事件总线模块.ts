@@ -9,7 +9,7 @@
  */
 
 import type { 模块清单 } from './内核/协议'
-import { 广播 } from './事件总线'
+import { 广播 } from './基础/事件总线'
 
 export const 事件总线模块: 模块清单 = {
   名称: '事件总线',

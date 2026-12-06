@@ -1,6 +1,6 @@
 import { 取能力 } from '../内核/能力'
 import { 执行每日复盘, 今日是否已复盘, 执行心跳 } from './进化引擎'
-import { 本地日期 } from '../本地日期'
+import { 本地日期 } from '../基础/本地日期'
 import { 尝试自动优化技能 } from './技能进化'
 import { 检查更新 } from './自更新'
 

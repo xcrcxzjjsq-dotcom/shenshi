@@ -1,5 +1,5 @@
 import { BrowserWindow } from 'electron'
-import { 获取主窗口 } from './事件总线'
+import { 获取主窗口 } from './基础/事件总线'
 
 /**
  * 设置不再创建独立窗口：统一转成主窗口内抽屉的打开/定位事件。

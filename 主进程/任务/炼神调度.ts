@@ -1,4 +1,4 @@
-import { 广播, 频道 } from '../事件总线'
+import { 广播, 频道 } from '../基础/事件总线'
 import { 刷新炼神发布 } from './炼神仓库'
 
 let 定时器: NodeJS.Timeout | null = null

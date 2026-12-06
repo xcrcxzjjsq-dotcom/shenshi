@@ -1,7 +1,7 @@
 import { 取能力 } from '../内核/能力'
 import { 文本相似度 } from '../数据层/本地向量'
 import { 一次性对话 } from '../模型/客户端'
-import { 尝试解析JSON } from '../解析'
+import { 尝试解析JSON } from '../基础/解析'
 import type { 应用设置, 规范条目 } from '../../共享/类型'
 
 // 数据库能力经内核派发，调用方 '记忆'

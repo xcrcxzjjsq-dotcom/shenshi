@@ -5,8 +5,8 @@ import { exec } from 'node:child_process'
 import { app } from 'electron'
 import { 数据目录 } from '../基础/路径'
 import { 取能力 } from '../内核/能力'
-import { 本地时间戳 } from '../本地日期'
-import { 广播, 频道 } from '../事件总线'
+import { 本地时间戳 } from '../基础/本地日期'
+import { 广播, 频道 } from '../基础/事件总线'
 import {
   准备隔离改造,
   校验并收拢,

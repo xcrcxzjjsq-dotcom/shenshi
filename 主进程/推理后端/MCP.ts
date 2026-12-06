@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { MCP连接状态, MCP连接日志项, MCP服务器条目, MCP日志级别, MCP工具条目, MCP状态 } from '../../共享/推理'
 import { 数据根目录 } from '../基础/数据根'
-import { 广播全部, 频道 } from '../事件总线'
+import { 广播全部, 频道 } from '../基础/事件总线'
 import { 取能力 } from '../内核/能力'
 
 // 设置能力经内核派发，调用方 '推理后端'

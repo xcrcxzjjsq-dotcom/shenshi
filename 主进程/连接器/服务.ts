@@ -6,7 +6,7 @@ import tls from 'node:tls'
 import { TextDecoder } from 'node:util'
 import { safeStorage } from 'electron'
 import { 数据子目录 } from '../基础/数据根'
-import { 广播全部, 频道 } from '../事件总线'
+import { 广播全部, 频道 } from '../基础/事件总线'
 import type {
   连接器信息,
   连接器写入,

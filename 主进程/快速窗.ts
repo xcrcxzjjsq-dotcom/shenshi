@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { app, BrowserWindow, ipcMain, screen, type IpcMainInvokeEvent } from 'electron'
-import { 广播, 频道, 获取主窗口 } from './事件总线'
+import { 广播, 频道, 获取主窗口 } from './基础/事件总线'
 import { 注册通道 } from './注册/基础'
 
 /**

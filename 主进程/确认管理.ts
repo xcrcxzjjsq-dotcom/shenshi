@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { 广播, 频道, 获取主窗口 } from './事件总线'
+import { 广播, 频道, 获取主窗口 } from './基础/事件总线'
 import type { 确认请求 } from '../共享/类型'
 
 /** 一次待确认：收尾函数 + 这次请求的类别键（用于「本会话都允许」） */

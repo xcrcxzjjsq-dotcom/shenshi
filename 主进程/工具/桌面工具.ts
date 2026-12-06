@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { 数据目录 } from '../基础/路径'
 import { 取能力 } from '../内核/能力'
-import { 本地时间戳 } from '../本地日期'
+import { 本地时间戳 } from '../基础/本地日期'
 import type { 工具上下文, 工具结果 } from './类型'
 
 // 设置能力经内核派发，调用方 '工具'
