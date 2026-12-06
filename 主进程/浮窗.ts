@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { app, BrowserWindow, ipcMain, screen, shell } from 'electron'
 import { 是页面浮窗窗口 } from './页面浮窗'
+import { 注册通道 } from './ipc'
 
 let 浮窗: BrowserWindow | null = null
 let 当前会话id = ''
@@ -132,20 +133,22 @@ export function 浮窗状态(): { 打开: boolean; 会话id: string; 置顶: boo
 }
 
 export function 注册浮窗Ipc(): void {
-  ipcMain.handle('浮窗:打开', (_事件, 会话id: unknown) => 打开浮窗(会话id))
-  ipcMain.handle('浮窗:切换', (_事件, 会话id: unknown) => 切换浮窗会话(会话id))
-  ipcMain.handle('浮窗:关闭', () => 关闭浮窗(true))
-  ipcMain.handle('浮窗:最小化', () => {
+  // 浮窗加载的是 dist-renderer/index.html + query，和主窗口同源，来源校验能过，
+  // 所以这些通道统一走命令总线，不再单独 ipcMain.handle
+  注册通道('浮窗:打开', (_事件, 会话id: unknown) => 打开浮窗(会话id))
+  注册通道('浮窗:切换', (_事件, 会话id: unknown) => 切换浮窗会话(会话id))
+  注册通道('浮窗:关闭', () => 关闭浮窗(true))
+  注册通道('浮窗:最小化', () => {
     if (浮窗 && !浮窗.isDestroyed()) 浮窗.minimize()
     return { ok: true, message: '浮窗已最小化' }
   })
-  ipcMain.handle('浮窗:置顶', (_事件, 值: unknown) => {
+  注册通道('浮窗:置顶', (_事件, 值: unknown) => {
     置顶 = Boolean(值)
     if (浮窗 && !浮窗.isDestroyed()) 浮窗.setAlwaysOnTop(置顶, 'floating')
     return { ok: true, 置顶, message: 置顶 ? '浮窗已置顶' : '已取消置顶' }
   })
-  ipcMain.handle('浮窗:状态', () => 浮窗状态())
-  ipcMain.handle('浮窗:打开主窗口', () => {
+  注册通道('浮窗:状态', () => 浮窗状态())
+  注册通道('浮窗:打开主窗口', () => {
     const 主 = BrowserWindow.getAllWindows().find((项) => 项 !== 浮窗 && !项.isDestroyed() && !是页面浮窗窗口(项))
     if (!主) return { ok: false, message: '主窗口未打开' }
     if (主.isMinimized()) 主.restore()

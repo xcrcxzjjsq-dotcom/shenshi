@@ -1,6 +1,21 @@
 import path from 'node:path'
-import { app, BrowserWindow, ipcMain, screen } from 'electron'
+import { app, BrowserWindow, ipcMain, screen, type IpcMainInvokeEvent } from 'electron'
 import { 广播, 频道, 获取主窗口 } from './事件总线'
+import { 注册通道 } from './ipc'
+
+/**
+ * 快速窗是独立的 资源/快速窗.html，不是 dist-renderer/index.html，
+ * 全局来源校验认不出它，所以单独给这两个通道开一个判据。
+ */
+function 是快速窗页(事件: IpcMainInvokeEvent): boolean {
+  const 地址 = 事件.senderFrame?.url ?? ''
+  if (!地址) return false
+  try {
+    return decodeURIComponent(地址).includes('/资源/快速窗.html')
+  } catch {
+    return false
+  }
+}
 
 let 窗口: BrowserWindow | null = null
 
@@ -50,7 +65,7 @@ export function 隐藏快速窗(): void {
 
 /** 注册快速窗专用 IPC：提交后把文本广播给主窗口当前会话，随即收起小窗 */
 export function 注册快速窗Ipc(): void {
-  ipcMain.handle('快速窗:提交', (_事件, 文本: unknown) => {
+  注册通道('快速窗:提交', (_事件, 文本: unknown) => {
     const 内容 = String(文本 ?? '').trim()
     if (内容) {
       // 先把主窗口带到前台；否则提交成功但用户看不到输入/发送结果。
@@ -64,9 +79,9 @@ export function 注册快速窗Ipc(): void {
     }
     隐藏快速窗()
     return { ok: true }
-  })
-  ipcMain.handle('快速窗:关闭', () => {
+  }, 是快速窗页)
+  注册通道('快速窗:关闭', () => {
     隐藏快速窗()
     return { ok: true }
-  })
+  }, 是快速窗页)
 }

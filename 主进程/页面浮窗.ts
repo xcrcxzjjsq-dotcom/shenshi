@@ -2,6 +2,7 @@ import path from 'node:path'
 import { app, BrowserWindow, ipcMain, screen, shell } from 'electron'
 import { 处置浏览器宿主, 读取内置浏览器状态, 网页会话 } from './浏览器/内置浏览器'
 import { 注册浮窗浏览器Ipc } from './浏览器/浮窗浏览器'
+import { 注册通道 } from './ipc'
 
 /**
  * 页面浮窗：把某个主页面（知识、任务、能力市场、运行记录、编码、浏览器）单独弹成一个窗口。
@@ -171,6 +172,6 @@ export function 是页面浮窗窗口(窗口: BrowserWindow): boolean {
 }
 
 export function 注册页面浮窗Ipc(): void {
-  ipcMain.handle('浮窗:页面', (_事件, 页面: unknown) => 打开页面浮窗(页面))
+  注册通道('浮窗:页面', (_事件, 页面: unknown) => 打开页面浮窗(页面))
   注册浮窗浏览器Ipc()
 }

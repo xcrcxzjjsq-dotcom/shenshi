@@ -153,6 +153,9 @@ export function 操作浮窗浏览器(窗口: BrowserWindow, 参数: 浮窗浏�
 }
 
 export function 注册浮窗浏览器Ipc(): void {
+  // 唯一保留原生 handle 的通道：调用方是浮窗浏览器自身加载的外部网页，
+  // 天然过不了「只信应用页面」的来源校验。安全性由作用域保证——
+  // 它只能操作发起调用的那个窗口自己的浏览器视图，不能跨窗口。
   ipcMain.handle('浮窗浏览器:操作', (事件, 参数: 浮窗浏览器操作) => {
     const 窗口 = BrowserWindow.fromWebContents(事件.sender)
     if (!窗口) return 读状态(null)

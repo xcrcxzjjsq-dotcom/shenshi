@@ -205,7 +205,7 @@ const 总线 = new 命令总线()
   return 下一个()
 })
 
-function 注册通道(
+export function 注册通道(
   通道: string,
   处理: (事件: IpcMainInvokeEvent, ...参数: any[]) => unknown,
   额外可信?: (事件: IpcMainInvokeEvent) => boolean
