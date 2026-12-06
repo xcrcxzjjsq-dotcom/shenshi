@@ -1,9 +1,10 @@
 /**
  * 输入框下方的工具快捷条：
- * 一行小图标，左键把预设指令填进输入框，悬停出说明，右键可隐藏/排序/恢复。
+ * 一行小图标，左键把预设指令填进输入框，悬停出说明，右键进管理。
  * 顺序与隐藏项记在 localStorage，不进设置库（属于纯界面偏好）。
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 interface 快捷动作 {
   id: string
@@ -103,7 +104,15 @@ export function 输入快捷条(属性: {
   const [隐藏, 设隐藏] = useState<string[]>(() => 读隐藏())
   const [菜单, 设菜单] = useState<{ id: string; x: number; y: number } | null>(null)
   const [提示, 设提示] = useState<{ id: string; x: number; y: number } | null>(null)
+  const [管理开, 设管理开] = useState(false)
+  /** 右键落点：面板以它为锚，右下放不下就翻到左/上方 */
+  const 管理锚 = useRef({ x: 8, y: 92 })
+  /** 面板实际位置 */
+  const [管理位, 设管理位] = useState({ x: 8, y: 92 })
+  const [拖中, 设拖中] = useState<string | null>(null)
+  const [拖过, 设拖过] = useState<string | null>(null)
   const 根 = useRef<HTMLDivElement>(null)
+  const 管理根 = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!菜单) return
@@ -122,38 +131,118 @@ export function 输入快捷条(属性: {
     }
   }, [菜单])
 
-  const 可见 = 列表.filter((id) => !隐藏.includes(id))
-  const 动作表 = new Map(内置动作.map((项) => [项.id, 项]))
-  const 当前 = 菜单 ? 动作表.get(菜单.id) : null
+  useEffect(() => {
+    if (!管理开) return
+    const 关 = (事件: MouseEvent) => {
+      if (管理根.current?.contains(事件.target as Node)) return
+      设管理开(false)
+    }
+    const 键盘 = (事件: KeyboardEvent) => {
+      if (事件.key === 'Escape') 设管理开(false)
+    }
+    // 延后一拍再监听：打开面板的那次点击不该立刻把它关掉
+    const 计时 = window.setTimeout(() => window.addEventListener('mousedown', 关), 0)
+    window.addEventListener('keydown', 键盘)
+    return () => {
+      window.clearTimeout(计时)
+      window.removeEventListener('mousedown', 关)
+      window.removeEventListener('keydown', 键盘)
+    }
+  }, [管理开])
 
-  const 移 = (id: string, 方向: -1 | 1) => {
-    const 位置 = 列表.indexOf(id)
-    const 目标 = 位置 + 方向
-    if (位置 < 0 || 目标 < 0 || 目标 >= 列表.length) return
-    const 新 = [...列表]
-    ;[新[位置], 新[目标]] = [新[目标], 新[位置]]
+  // 面板以右键落点为锚：优先摆在鼠标右下方；右边放不下就翻到左侧，下边放不下就翻到上方
+  const 摆位 = () => {
+    const 元素 = 管理根.current
+    if (!元素) return
+    const 宽 = 元素.offsetWidth
+    const 高 = 元素.offsetHeight
+    const 锚 = 管理锚.current
+    let 左 = 锚.x
+    let 上 = 锚.y
+    if (左 + 宽 + 8 > window.innerWidth) 左 = Math.max(8, 锚.x - 宽)
+    if (上 + 高 + 8 > window.innerHeight) 上 = Math.max(8, 锚.y - 高)
+    设管理位({ x: 左, y: 上 })
+  }
+
+  useLayoutEffect(() => {
+    if (!管理开) return
+    摆位()
+    const 元素 = 管理根.current
+    if (!元素 || typeof ResizeObserver === 'undefined') return
+    // 增删条目会改变面板高度，高度一变就重新贴着锚点摆一次（等这一帧布局结束再量）
+    const 观察 = new ResizeObserver(() => requestAnimationFrame(摆位))
+    观察.observe(元素)
+    return () => 观察.disconnect()
+  }, [管理开])
+
+  const 可见 = 列表.filter((id) => !隐藏.includes(id))
+  const 已隐藏 = 列表.filter((id) => 隐藏.includes(id))
+  const 动作表 = new Map(内置动作.map((项) => [项.id, 项]))
+  const 当前 = 菜单 && 菜单.id ? 动作表.get(菜单.id) : null
+
+  const 存序 = (新: string[]) => {
     设列表(新)
     存列表(新)
+  }
+
+  const 移 = (id: string, 方向: -1 | 1) => {
+    const 位 = 列表.indexOf(id)
+    const 目标 = 位 + 方向
+    if (位 < 0 || 目标 < 0 || 目标 >= 列表.length) return
+    const 新 = [...列表]
+    ;[新[位], 新[目标]] = [新[目标], 新[位]]
+    存序(新)
+  }
+
+  /** 把 源 拖到 目标 的位置（目标原来的项顺延） */
+  const 拖到 = (源: string, 目标: string) => {
+    if (!源 || !目标 || 源 === 目标) return
+    const 新 = 列表.filter((id) => id !== 源)
+    const 位 = 新.indexOf(目标)
+    if (位 < 0) return
+    新.splice(位, 0, 源)
+    存序(新)
   }
 
   const 收起 = (id: string) => {
     const 新 = [...new Set([...隐藏, id])]
     设隐藏(新)
     存隐藏(新)
-    设菜单(null)
+  }
+
+  const 加回 = (id: string) => {
+    const 新 = 隐藏.filter((项) => 项 !== id)
+    设隐藏(新)
+    存隐藏(新)
   }
 
   const 恢复 = () => {
     设隐藏([])
     存隐藏([])
-    const 新 = 内置动作.map((项) => 项.id)
-    设列表(新)
-    存列表(新)
+    存序(内置动作.map((项) => 项.id))
+  }
+
+  const 打开管理 = () => {
+    const 锚 = 菜单 ? { x: 菜单.x + 2, y: 菜单.y + 2 } : { x: 140, y: 140 }
+    管理锚.current = 锚
     设菜单(null)
+    设管理位(锚)
+    设管理开(true)
   }
 
   return (
-    <div className="x-快捷条" ref={根} role="toolbar" aria-label="工具快捷条">
+    <div
+      className="x-快捷条"
+      ref={根}
+      role="toolbar"
+      aria-label="工具快捷条"
+      onContextMenu={(事件) => {
+        if ((事件.target as Element).closest('.x-快捷钮')) return
+        事件.preventDefault()
+        设提示(null)
+        设菜单({ id: '', x: 事件.clientX, y: 事件.clientY })
+      }}
+    >
       <div className="x-快捷条组">
         {可见.map((id) => {
           const 动作 = 动作表.get(id)
@@ -165,8 +254,16 @@ export function 输入快捷条(属性: {
               className="x-快捷钮"
               aria-label={动作.名}
               onMouseEnter={(事件) => {
+                // 管理面板开着时不弹提示，免得两个浮层打架
+                if (管理开) return
                 const 框 = 事件.currentTarget.getBoundingClientRect()
-                设提示({ id, x: 框.left + 框.width / 2, y: 框.top })
+                // 提示是 translate(-50%) 居中的：靠窗口左缘的按钮要钳住，否则左半截会被裁掉
+                const 半宽 = 180
+                设提示({
+                  id,
+                  x: Math.min(Math.max(框.left + 框.width / 2, 半宽 + 8), window.innerWidth - 半宽 - 8),
+                  y: 框.top
+                })
               }}
               onMouseLeave={() => 设提示(null)}
               onClick={() => {
@@ -183,36 +280,127 @@ export function 输入快捷条(属性: {
             </button>
           )
         })}
-        {可见.length === 0 ? <span className="x-快捷空">右键可恢复快捷工具</span> : null}
+        {可见.length === 0 ? <span className="x-快捷空">右键可添加常用工具</span> : null}
       </div>
-      <button type="button" className="x-快捷更多" aria-label="快捷条设置" title="快捷条设置：右键任一图标可隐藏或排序" onClick={(事件) => {
-        const 框 = 事件.currentTarget.getBoundingClientRect()
-        设菜单({ id: 可见[0] || '', x: 框.left, y: 框.top })
-      }}>
-        ⋯
-      </button>
 
-      {提示 && !菜单 ? (
-        <div className="x-快捷提示" style={{ left: 提示.x, top: 提示.y - 8 }} role="tooltip">
-          <strong>{动作表.get(提示.id)?.名}</strong>
-          <span>{动作表.get(提示.id)?.说明}</span>
-          <i>点击填入 · 右键调整</i>
-        </div>
-      ) : null}
+      {/* 提示与右键菜单挂到 body：它们原先留在对话区里，被对话区所在的层叠上下文压住，
+          贴左的按钮一悬停就被左侧导航栏盖掉半截，z-index 再高也没用 */}
+      {提示 && !菜单
+        ? createPortal(
+            <div className="x-快捷提示" style={{ left: 提示.x, top: 提示.y - 8 }} role="tooltip">
+              <strong>{动作表.get(提示.id)?.名}</strong>
+              <span>{动作表.get(提示.id)?.说明}</span>
+              <i>点击填入 · 右键管理</i>
+            </div>,
+            document.body
+          )
+        : null}
 
-      {菜单 ? (
-        <div className="x-快捷菜单" style={{ left: Math.min(菜单.x, window.innerWidth - 220), top: Math.min(菜单.y, window.innerHeight - 200) }} role="menu">
-          <div className="x-快捷菜单头">{当前 ? 当前.名 : '快捷条'}</div>
-          {当前 ? (
-            <>
-              <button type="button" role="menuitem" onClick={() => { 移(当前.id, -1); 设菜单(null) }}>前移</button>
-              <button type="button" role="menuitem" onClick={() => { 移(当前.id, 1); 设菜单(null) }}>后移</button>
-              <button type="button" role="menuitem" onClick={() => 收起(当前.id)}>隐藏这一项</button>
-            </>
-          ) : null}
-          <button type="button" role="menuitem" onClick={恢复}>恢复默认全部</button>
-        </div>
-      ) : null}
+      {菜单
+        ? createPortal(
+            <div
+              className="x-快捷菜单"
+              style={{ left: Math.max(8, Math.min(菜单.x, window.innerWidth - 220)), top: Math.min(菜单.y, window.innerHeight - 220) }}
+              role="menu"
+            >
+              <div className="x-快捷菜单头">{当前 ? 当前.名 : '快捷工具'}</div>
+              {当前 ? (
+                <>
+                  <button type="button" role="menuitem" onClick={() => { 移(当前.id, -1); 设菜单(null) }}>前移</button>
+                  <button type="button" role="menuitem" onClick={() => { 移(当前.id, 1); 设菜单(null) }}>后移</button>
+                  <button type="button" role="menuitem" onClick={() => { 收起(当前.id); 设菜单(null) }}>隐藏这一项</button>
+                </>
+              ) : null}
+              <button type="button" role="menuitem" onClick={打开管理}>管理快捷工具…</button>
+              <button type="button" role="menuitem" onClick={() => { 恢复(); 设菜单(null) }}>恢复默认全部</button>
+            </div>,
+            document.body
+          )
+        : null}
+
+      {管理开
+        ? createPortal(
+            <div
+              className="x-快捷管理"
+              ref={管理根}
+              role="dialog"
+              aria-label="快捷工具管理"
+              style={{ left: 管理位.x, top: 管理位.y }}
+            >
+              <div className="x-快捷管理头">
+                <b>快捷工具管理</b>
+                <button type="button" className="x-快捷管理关" aria-label="关闭" onClick={() => 设管理开(false)}>×</button>
+              </div>
+              <div className="x-快捷管理节">显示中 · 按住拖动换位置</div>
+              <div className="x-快捷管理列">
+                {可见.length === 0 ? <div className="x-快捷管理空">全部隐藏了，从下面添加几个回来。</div> : null}
+                {可见.map((id) => {
+                  const 动作 = 动作表.get(id)
+                  if (!动作) return null
+                  return (
+                    <div
+                      key={id}
+                      className="x-快捷管理项"
+                      data-拖过={拖过 === id && 拖中 !== id ? '是' : '否'}
+                      draggable
+                      onDragStart={(事件) => {
+                        设拖中(id)
+                        事件.dataTransfer.effectAllowed = 'move'
+                        事件.dataTransfer.setData('text/plain', id)
+                      }}
+                      onDragOver={(事件) => {
+                        事件.preventDefault()
+                        事件.dataTransfer.dropEffect = 'move'
+                        if (拖中 && 拖中 !== id) 设拖过(id)
+                      }}
+                      onDrop={(事件) => {
+                        事件.preventDefault()
+                        const 源 = 拖中 || 事件.dataTransfer.getData('text/plain')
+                        if (源) 拖到(源, id)
+                        设拖中(null)
+                        设拖过(null)
+                      }}
+                      onDragEnd={() => {
+                        设拖中(null)
+                        设拖过(null)
+                      }}
+                    >
+                      <span className="x-快捷抓手" aria-hidden="true">
+                        <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor">
+                          <circle cx="3" cy="2.6" r="1.3" /><circle cx="7" cy="2.6" r="1.3" />
+                          <circle cx="3" cy="7" r="1.3" /><circle cx="7" cy="7" r="1.3" />
+                          <circle cx="3" cy="11.4" r="1.3" /><circle cx="7" cy="11.4" r="1.3" />
+                        </svg>
+                      </span>
+                      <span className="x-快捷管理图" aria-hidden="true">{图标(动作.图标)}</span>
+                      <span className="x-快捷管理名">{动作.名}</span>
+                      <button type="button" className="x-快捷管理钮" onClick={() => 收起(id)}>移除</button>
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="x-快捷管理节">已隐藏 · 点添加放回工具条</div>
+              <div className="x-快捷管理列">
+                {已隐藏.length === 0 ? <div className="x-快捷管理空">没有隐藏项。</div> : null}
+                {已隐藏.map((id) => {
+                  const 动作 = 动作表.get(id)
+                  if (!动作) return null
+                  return (
+                    <div key={id} className="x-快捷管理项" data-拖过="否">
+                      <span className="x-快捷管理图" aria-hidden="true">{图标(动作.图标)}</span>
+                      <span className="x-快捷管理名">{动作.名}</span>
+                      <button type="button" className="x-快捷管理钮" onClick={() => 加回(id)}>添加</button>
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="x-快捷管理脚">
+                <button type="button" className="x-快捷管理钮" onClick={恢复}>恢复默认</button>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   )
 }

@@ -1,0 +1,10 @@
+{
+  "address": "127.0.0.1:18790",
+  "baseUrl": "http://127.0.0.1:18790",
+  "configPath": "D:\\软件建设\\神识\\原始软件\\发布包-新\\win-unpacked\\设置\\设置\\网关\\网关.json",
+  "dataDir": "D:\\软件建设\\神识\\原始软件\\发布包-新\\win-unpacked\\设置\\设置\\网关\\运行",
+  "localKey": "xm-local-2e9fywdxprtj2tcswkqw7amzrxjadq4p",
+  "pid": 21244,
+  "startedAt": "2026-12-06T00:57:42.614198+00:00",
+  "version": "0.2.0"
+}

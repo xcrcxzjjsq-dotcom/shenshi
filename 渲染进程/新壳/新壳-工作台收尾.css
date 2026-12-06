@@ -136,7 +136,7 @@
 .x-轨脚 { flex: 0 0 auto; padding: 8px 0 0; }
 .x-设置入口 { width: 100%; }
 .x-设置标识 { width: 20px; height: 20px; flex: 0 0 20px; border-radius: 5px; }
-.x-壳[data-导航收='是'] .x-神识导航挂载 { display: none; }
+.x-壳[data-导航窄='是'] .x-神识导航挂载 { display: none; }
 
 .x-神识导航挂载 { min-height: 0; animation: x-神识展开 150ms ease; }
 @keyframes x-神识展开 { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }

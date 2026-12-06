@@ -764,14 +764,19 @@
 /* ============================================================
    窗口四角：回到克制的 10px，不再是大弧度胶囊
    ============================================================ */
+:root {
+  /* 窗口四角半径的唯一事实源：壳、焦点外框、左右外侧面板都读它 */
+  --x-窗圆角: 10px;
+}
+
 .x-壳 {
-  border-radius: 10px;
+  border-radius: var(--x-窗圆角, 10px);
 }
 
 .x-设置窗,
 .x-抽屉,
 .x-会话抽屉面板 {
-  border-radius: 10px;
+  border-radius: var(--x-窗圆角, 10px);
 }
 
 :root[data-最大化='是'] .x-壳,
@@ -878,16 +883,19 @@
 /* ---- 顶栏外观快捷面板：主题 / 字号 / 动效 ---- */
 .x-外观遮罩 {
   position: fixed;
-  inset: 0;
-  z-index: var(--x-z-顶栏);
+  top: 34px; /* 让出顶栏：遮罩若盖住主题按钮，就再也点不开 / 点不回去了 */
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--x-z-外观遮罩, 150);
   background: transparent;
 }
 
 .x-外观面板 {
   position: fixed;
-  top: 30px;
+  top: 36px; /* 与遮罩上沿对齐：面板别压住右上角的最小化 / 最大化 / 关闭 */
   right: 10px;
-  z-index: var(--x-z-抽屉);
+  z-index: var(--x-z-外观面板, 151);
   display: flex;
   width: 252px;
   flex-direction: column;

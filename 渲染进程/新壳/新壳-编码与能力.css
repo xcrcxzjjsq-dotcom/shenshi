@@ -1255,3 +1255,10 @@
   font-weight: 600;
 }
 
+
+/* ===== 1.11.1 新手体验修复：编码页与外层页面统一纯色底，不再铺点阵 ===== */
+.x-编码页 .x-画布中,
+.x-编码页 .x-编码画布 {
+  background-image: none;
+  background-color: transparent;
+}

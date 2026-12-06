@@ -3,11 +3,40 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { execFile } from 'node:child_process'
 import type { 中枢硬件 } from '../../共享/模型中枢'
+import { 数据子目录 } from '../数据层/数据根'
 
 const GB = 1024 ** 3
 const 缓存毫秒 = 10 * 60 * 1000
+const 磁盘缓存毫秒 = 7 * 24 * 60 * 60 * 1000
 let 缓存: { 时间: number; 档案: 中枢硬件 } | null = null
 let 探测中: Promise<中枢硬件> | null = null
+let 后台刷新: Promise<void> | null = null
+
+function 缓存文件(): string {
+  return path.join(数据子目录('模型中枢'), '硬件档案.json')
+}
+
+/** 上次落盘的硬件档案；硬件很少变，跨启动复用能省掉两次 PowerShell 冷启动 */
+function 读磁盘缓存(): 中枢硬件 | null {
+  try {
+    const 档案 = JSON.parse(fs.readFileSync(缓存文件(), 'utf8')) as 中枢硬件 & { 保存时间?: number }
+    if (!档案 || typeof 档案.指纹 !== 'string' || !档案.指纹) return null
+    if (!档案.保存时间 || Date.now() - 档案.保存时间 > 磁盘缓存毫秒) return null
+    const { 保存时间: _忽略, ...本体 } = 档案
+    return 本体 as 中枢硬件
+  } catch {
+    return null
+  }
+}
+
+function 写磁盘缓存(档案: 中枢硬件): void {
+  try {
+    fs.mkdirSync(path.dirname(缓存文件()), { recursive: true })
+    fs.writeFileSync(缓存文件(), JSON.stringify({ ...档案, 保存时间: Date.now() }), 'utf8')
+  } catch {
+    // 缓存写失败不影响本次探测结果
+  }
+}
 
 function 执行(命令: string, 参数: string[], 超时 = 5000): Promise<string> {
   return new Promise((解决) => {
@@ -20,10 +49,6 @@ function 执行(命令: string, 参数: string[], 超时 = 5000): Promise<string
       解决('')
     }
   })
-}
-
-async function 逻辑核心(): Promise<number> {
-  return Math.max(1, os.cpus().length || 4)
 }
 
 async function 物理核心(逻辑: number): Promise<number> {
@@ -161,36 +186,62 @@ function 指纹(档案: Omit<中枢硬件, '指纹'>): string {
   ].join('|')
 }
 
-/** 探测本机硬件；10 分钟内复用，界面刷新不会反复起子进程 */
+/** 真正起子进程探测；物理核心与显卡并行，省掉一次 PowerShell 冷启动 */
+async function 探测真实(): Promise<中枢硬件> {
+  const 逻辑 = Math.max(1, os.cpus().length || 4)
+  const [物理, 显卡] = await Promise.all([物理核心(逻辑), 读取显卡()])
+  const 基础: Omit<中枢硬件, '指纹'> = {
+    平台: `${process.platform} ${os.arch()}`,
+    CPU型号: (os.cpus()[0]?.model || '未知 CPU').replace(/\s+/g, ' ').trim(),
+    物理核心: 物理,
+    逻辑核心: 逻辑,
+    内存GB: Math.round((os.totalmem() / GB) * 10) / 10,
+    可用内存GB: Math.round((os.freemem() / GB) * 10) / 10,
+    显卡名称: 显卡.名称,
+    显存GB: 显卡.显存GB,
+    可用显存GB: 显卡.可用显存GB,
+    计算后端: 显卡.计算后端,
+    磁盘剩余GB: 磁盘剩余GB()
+  }
+  const 档案: 中枢硬件 = { ...基础, 指纹: 指纹(基础) }
+  写磁盘缓存(档案)
+  return 档案
+}
+
+function 触发后台刷新(): void {
+  if (后台刷新) return
+  后台刷新 = 探测真实()
+    .then((档案) => {
+      缓存 = { 时间: Date.now(), 档案 }
+    })
+    .catch(() => {
+      // 后台刷新失败就继续用磁盘档案
+    })
+    .finally(() => {
+      后台刷新 = null
+    })
+}
+
+/** 探测本机硬件；有磁盘档案立刻返回并后台刷新，否则并行探测一次 */
 export async function 探测中枢硬件(强制 = false): Promise<中枢硬件> {
   const 现在 = Date.now()
   if (!强制 && 缓存 && 现在 - 缓存.时间 < 缓存毫秒) return 缓存.档案
   if (探测中) return 探测中
 
-  探测中 = (async () => {
-    const 逻辑 = await 逻辑核心()
-    const 物理 = await 物理核心(逻辑)
-    const 显卡 = await 读取显卡()
-    const 基础: Omit<中枢硬件, '指纹'> = {
-      平台: `${process.platform} ${os.arch()}`,
-      CPU型号: (os.cpus()[0]?.model || '未知 CPU').replace(/\s+/g, ' ').trim(),
-      物理核心: 物理,
-      逻辑核心: 逻辑,
-      内存GB: Math.round((os.totalmem() / GB) * 10) / 10,
-      可用内存GB: Math.round((os.freemem() / GB) * 10) / 10,
-      显卡名称: 显卡.名称,
-      显存GB: 显卡.显存GB,
-      可用显存GB: 显卡.可用显存GB,
-      计算后端: 显卡.计算后端,
-      磁盘剩余GB: 磁盘剩余GB()
+  if (!强制) {
+    const 磁盘 = 读磁盘缓存()
+    if (磁盘) {
+      缓存 = { 时间: 现在, 档案: 磁盘 }
+      触发后台刷新()
+      return 磁盘
     }
-    const 档案: 中枢硬件 = { ...基础, 指纹: 指纹(基础) }
+  }
+
+  探测中 = 探测真实()
+  try {
+    const 档案 = await 探测中
     缓存 = { 时间: Date.now(), 档案 }
     return 档案
-  })()
-
-  try {
-    return await 探测中
   } finally {
     探测中 = null
   }

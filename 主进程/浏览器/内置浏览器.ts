@@ -163,7 +163,7 @@ function 空白状态(): 内置网页状态 {
   }
 }
 
-function 网页会话(): Session {
+export function 网页会话(): Session {
   if (独立会话) return 独立会话
   独立会话 = session.fromPartition('persist:神识内置浏览器')
   独立会话.setPermissionRequestHandler((内容, 权限, 回调, 详情) => {
@@ -368,6 +368,10 @@ function 应用边界(视图: WebContentsView, 窗口: BrowserWindow, 边界: �
   const y = Math.max(0, Math.round(Number(边界.y) || 0))
   const width = Math.max(1, Math.min(Math.round(Number(边界.width) || 1), 宽 - x))
   const height = Math.max(1, Math.min(Math.round(Number(边界.height) || 1), 高 - y))
+  // 尺寸没变就不要再 setBounds：浮窗里 ResizeObserver 和原生视图重排会互相触发，
+  // 每帧重建一次 surface 会把主进程内存冲到几个 G
+  const 旧 = 视图.getBounds()
+  if (旧.x === x && 旧.y === y && 旧.width === width && 旧.height === height) return
   视图.setBounds({ x, y, width, height })
 }
 
@@ -481,12 +485,35 @@ export function 打开内置浏览器(窗口: BrowserWindow, 地址?: string, �
     const 新项 = 创建标签(窗口, 目标, 边界)
     活动id = 新项.id
   } else {
-    宿主窗口 = 窗口
+    const 旧宿主 = 宿主窗口
     if (边界) 当前边界 = 边界
+    // 已经挂在这个窗口上：只按边界校正可见性，不再 add/remove 视图。
+    // 反复迁移会让两个窗口互相抢焦点、主进程内存一路涨到几个 G。
+    if (旧宿主 === 窗口) {
+      if (当前边界) 应用边界(现有.视图, 窗口, 当前边界)
+      现有.视图.setVisible(!现有.错误)
+      return 读取内置浏览器状态()
+    }
+    if (旧宿主 && !旧宿主.isDestroyed()) {
+      try {
+        旧宿主.contentView.removeChildView(现有.视图)
+      } catch {
+        // 旧窗口销毁中，忽略
+      }
+    }
+    宿主窗口 = 窗口
+    窗口.contentView.addChildView(现有.视图)
     现有.视图.setVisible(true)
     现有.错误 = ''
     查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
-    void 现有.视图.webContents.loadURL(目标).catch((错误) => {
+    // 同址复用（例如浮窗关掉后主窗把视图接回来）不重新加载，避免白屏和丢滚动位置
+    let 现址 = ''
+    try {
+      现址 = 现有.视图.webContents.getURL()
+    } catch {
+      现址 = ''
+    }
+    if (目标 && 目标 !== 现址) void 现有.视图.webContents.loadURL(目标).catch((错误) => {
       if (导航被取消(错误) || 下载导航.has(现有.视图.webContents.id) || 是下载导航(目标) || 刚触发下载()) return
       if (!现有.错误) 现有.错误 = '网页加载失败，请检查网址或网络'
     })
@@ -538,6 +565,33 @@ export function 关闭标签(id?: string): 内置网页状态 {
   下一个.视图.setVisible(!下一个.错误)
   if (宿主窗口 && 当前边界) 应用边界(下一个.视图, 宿主窗口, 当前边界)
   return 读取内置浏览器状态()
+}
+
+export function 设置内置浏览器可见(可见: boolean, 窗口?: BrowserWindow): void {
+  // 主窗和浮窗都可能喊「切走了」，只有当前宿主窗口有资格改可见性
+  if (窗口 && 宿主窗口 && 窗口 !== 宿主窗口) return
+  if (!可见) {
+    隐藏全部()
+    return
+  }
+  const 项 = 活动标签()
+  if (!项 || 项.视图.webContents.isDestroyed()) return
+  if (!项.错误) 项.视图.setVisible(true)
+}
+
+/** 宿主窗口被关掉时调用：把视图藏起来并解除宿主，避免后续按死窗口算边界 */
+export function 处置浏览器宿主(窗口: BrowserWindow): void {
+  if (宿主窗口 !== 窗口) return
+  隐藏全部()
+  // 窗口正在销毁，把视图从它的 contentView 上摘下来，别让视图挂在死窗口上
+  for (const 项 of 标签们) {
+    try {
+      窗口.contentView.removeChildView(项.视图)
+    } catch {
+      // 窗口已销毁或视图已移除
+    }
+  }
+  宿主窗口 = null
 }
 
 export function 设置内置浏览器边界(窗口: BrowserWindow, 边界: 浏览器边界): void {

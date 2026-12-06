@@ -30,8 +30,8 @@
 .x-消息徽 {
   display: inline-grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 7px;
   background: var(--x-字);
   color: var(--x-面);
@@ -1170,8 +1170,8 @@
   background: color-mix(in srgb, var(--x-主) 8%, var(--x-面));
 }
 .x-提问关 {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border: 0;
   border-radius: 5px;
   background: transparent;
@@ -1537,27 +1537,17 @@
   margin: 0;
 }
 
-/* 收起开关 */
-.x-导航收钮 {
-  display: inline-flex;
+/* 轨脚底行：设置入口占满整行（导航展开/收起键已挪到对话区左下角） */
+.x-轨脚行 {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--x-次);
-  cursor: pointer;
-  flex: 0 0 auto;
+  gap: 4px;
+  width: 100%;
 }
-.x-导航收钮:hover {
-  background: var(--x-块);
-  color: var(--x-字);
-}
-.x-导航收钮图 {
-  transition: transform 0.18s ease;
+
+.x-轨脚行 .x-设置入口 {
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 /* 全局搜索：不放图标、不加底色，保持纯净 */
@@ -1577,38 +1567,33 @@
   outline: none !important;
 }
 
-/* 收起态：轨变窄为图标列 */
-.x-壳[data-导航收='是'] .x-轨 {
-  width: 60px;
-  flex: 0 0 60px;
+/* 窄轨（宽度拉到只剩图标）：内容图标化，宽度仍由 --x-导航宽 决定，可以继续拖 */
+.x-壳[data-导航窄='是'] .x-轨 {
   padding: 40px 8px 10px;
   align-items: center;
   gap: 4px;
 }
-.x-壳[data-导航收='是'] .x-导航收钮图 {
-  transform: rotate(180deg);
-}
 /* 窄轨放不下一行，改为图标上下排列 */
-.x-壳[data-导航收='是'] .x-轨头行 {
+.x-壳[data-导航窄='是'] .x-轨头行 {
   flex-direction: column;
   gap: 6px;
   width: 100%;
   margin-bottom: 10px;
 }
-.x-壳[data-导航收='是'] .x-轨头行 .x-全局搜索壳 {
+.x-壳[data-导航窄='是'] .x-轨头行 .x-全局搜索壳 {
   flex: 0 0 auto;
 }
-.x-壳[data-导航收='是'] .x-导航 {
+.x-壳[data-导航窄='是'] .x-导航 {
   width: 100%;
   align-items: center;
 }
-.x-壳[data-导航收='是'] .x-导航按钮 {
+.x-壳[data-导航窄='是'] .x-导航按钮 {
   justify-content: center;
   padding: 0;
   height: 40px;
   width: 100%;
 }
-.x-壳[data-导航收='是'] .x-导航按钮 .x-导航名 {
+.x-壳[data-导航窄='是'] .x-导航按钮 .x-导航名 {
   display: none;
 }
 
@@ -1623,41 +1608,41 @@
   cursor: pointer;
   color: var(--x-次);
 }
-.x-壳[data-导航收='是'] .x-全局搜索 {
+.x-壳[data-导航窄='是'] .x-全局搜索 {
   width: 36px;
   height: 36px;
   justify-content: center;
   padding: 0;
 }
-.x-壳[data-导航收='是'] .x-全局搜索 input,
-.x-壳[data-导航收='是'] .x-全局搜索 .x-全局搜索键,
-.x-壳[data-导航收='是'] .x-全局搜索清 {
+.x-壳[data-导航窄='是'] .x-全局搜索 input,
+.x-壳[data-导航窄='是'] .x-全局搜索 .x-全局搜索键,
+.x-壳[data-导航窄='是'] .x-全局搜索清 {
   display: none;
 }
 
 /* 轨脚：设置按钮图标化、版本号隐藏、队列入口只留点 + 数字 */
-.x-壳[data-导航收='是'] .x-轨脚 {
+.x-壳[data-导航窄='是'] .x-轨脚 {
   padding: 8px 0;
   align-items: center;
   width: 100%;
 }
-.x-壳[data-导航收='是'] .x-轨脚 .x-导航按钮 {
+.x-壳[data-导航窄='是'] .x-轨脚 .x-导航按钮 {
   justify-content: center;
   padding: 0;
   width: 100%;
 }
-.x-壳[data-导航收='是'] .x-轨脚 .x-导航名 {
+.x-壳[data-导航窄='是'] .x-轨脚 .x-导航名 {
   display: none;
 }
-.x-壳[data-导航收='是'] .x-轨脚 .x-小字 {
+.x-壳[data-导航窄='是'] .x-轨脚 .x-小字 {
   display: none;
 }
-.x-壳[data-导航收='是'] .x-队列入口 {
+.x-壳[data-导航窄='是'] .x-队列入口 {
   justify-content: center;
   padding: 6px 4px;
   gap: 4px;
 }
-.x-壳[data-导航收='是'] .x-队列入口名 {
+.x-壳[data-导航窄='是'] .x-队列入口名 {
   display: none;
 }
 
@@ -1991,11 +1976,42 @@
 .x-作曲目录行 {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
-  min-height: 28px;
-  margin-top: 16px;
-  padding: 5px 4px 0;
+  min-height: 18px;
+  margin-top: 6px;
+  padding: 0 4px;
+}
+
+/* 辅助信息为空时（只有快捷键虚位）不占高度，免得把工具条顶起来 */
+.x-作曲目录行:has(.x-作曲辅助:empty) {
+  display: none;
+}
+/* 工具条与工作目录同一行：竖线把两种操作分开 */
+.x-作曲工具行 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 8px 2px 2px;
+}
+
+.x-作曲工具行 .x-快捷条 {
+  min-width: 0;
+  flex: 0 1 auto;
+  margin: 0;
+}
+
+.x-作曲分隔 {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  background: var(--x-线强);
+}
+.x-作曲工具行 .x-作曲目录 {
+  max-width: 46%;
+  flex: none;
+  padding: 0 2px;
 }
 .x-作曲目录 {
   display: flex;
@@ -2194,14 +2210,17 @@
 .x-神识外侧 {
   left: 0;
   width: var(--x-抽屉宽, 0px);
-  border-top-left-radius: 30px;
-  border-bottom-left-radius: 30px;
+  border-top-left-radius: var(--x-窗圆角, 10px);
+  border-bottom-left-radius: var(--x-窗圆角, 10px);
   border-right: 1px solid var(--x-线);
   box-shadow: var(--x-影侧);
   z-index: 60;
 }
 /* 左侧会话列表改成窗口内抽屉：实色底，把下面内容整块盖住，不再扩窗 */
 .x-神识抽屉 {
+  /* 顶部让出 38px 顶栏，保证标签栏第一格永远能点到，也跟遮罩起点对齐 */
+  top: 38px;
+  border-top-left-radius: 0;
   background: var(--x-面);
   overflow: hidden;
 }
@@ -2221,29 +2240,33 @@
   right: 0;
   width: var(--x-外侧右);
   border-left: 1px solid var(--x-线);
-  border-top-right-radius: 30px;
-  border-bottom-right-radius: 30px;
+  border-top-right-radius: var(--x-窗圆角, 10px);
+  border-bottom-right-radius: var(--x-窗圆角, 10px);
 }
 :root[data-最大化='是'] .x-神识外侧,
 :root[data-最大化='是'] .x-结果外侧 { border-radius: 0; }
 
-/* 整窗焦点外框：独立最上层，左右外侧展开时一起包住，圆角与窗口一致。 */
+/* 整窗焦点外框：独立最上层，左右外侧展开时一起包住。圆角必须与 .x-壳 的 18px 完全一致，
+   否则 30px 的弧线会跑到窗口透明区，四角各露出一段悬空蓝弧。 */
 .x-窗口外框 {
   position: fixed;
   inset: 0;
   z-index: 200;
   border: 1px solid transparent;
-  border-radius: 30px;
+  border-radius: var(--x-窗圆角, 10px);
   pointer-events: none;
   transition: border-color 120ms ease;
 }
+/* 焦点提示只用极淡的中性描边：1px 主色在 10px 圆角上会被抗锯齿摊薄成发白的蓝弧，
+   四角观感像瑕疵，所以不再用主题蓝。 */
 :root:root:root body .x-窗口外框[data-焦点='是'] {
-  border-color: var(--x-主) !important;
+  border-color: color-mix(in srgb, var(--x-字) 10%, transparent) !important;
 }
 :root[data-最大化='是'] .x-窗口外框 { border-radius: 0; }
 
-/* 右侧工作区展开入口：输入框外右下角的方框箭头图标。 */
-.x-输入区 { padding-bottom: 44px; }
+/* 右侧工作区展开入口：输入框外右下角的方框箭头图标。
+   底部留白从 44 收到 12：输入框与工具条整体沉到窗口底，抽屉按钮正好落在工具行右端同一水平线上（工具行只占左侧 916px，右端 65px 空着，不打架）。 */
+.x-输入区 { padding-bottom: 12px; }
 .x-结果抽屉 {
   position: absolute;
   right: 12px;
@@ -2269,6 +2292,43 @@
   color: var(--x-字);
 }
 .x-结果抽屉 svg { display: block; }
+
+/* 左侧导航展开入口：与右下角同款同尺寸，摆在对话区左下角对称位 */
+.x-导航抽屉 {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--x-次);
+  writing-mode: horizontal-tb;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+/* 彩色房子图标自带存在感，hover 不再铺灰底，只做轻微放大 */
+.x-导航抽屉:hover {
+  background: transparent;
+  color: inherit;
+}
+
+.x-导航抽屉 svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  transition: transform 140ms ease;
+}
+
+.x-导航抽屉:hover svg { transform: scale(1.06); }
 .x-结果抽屉 .x-结果数 {
   position: absolute;
   top: -3px;
@@ -2283,8 +2343,8 @@
 /* 输入框直角，且聚焦时不再显示蓝色选中线。 */
 :root:root:root body .x-作曲卡 { border-radius: 12px; }
 :root:root:root body .x-作曲卡:focus-within {
-  border-color: var(--x-线强) !important;
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--x-字) 4%, transparent);
+  border-color: var(--x-主) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--x-主) 14%, transparent), 0 4px 16px color-mix(in srgb, var(--x-字) 8%, transparent);
 }
 
 /* 顶栏去掉 LOGO 与品牌字后，搜索框与导航列表上移到窗口最顶端。
@@ -2300,7 +2360,7 @@
 .x-轨 *,
 .x-轨头行,
 .x-轨头行 * { -webkit-app-region: no-drag; }
-.x-壳[data-导航收='是'] .x-轨 { padding-top: 8px; }
+.x-壳[data-导航窄='是'] .x-轨 { padding-top: 8px; }
 
 /* 导航右沿、结果工作区左沿的分割拉手：可拖动改宽，松手记住 */
 .x-轨 {
@@ -2681,9 +2741,10 @@
 .x-输入浮层 {
   /* 贴着作曲卡上沿弹出：52px 会落在工具条里，浮层向上生长时直接盖住输入框 */
   bottom: calc(100% + 10px);
-  border-color: var(--x-线);
+  border-color: var(--x-线强);
   border-radius: 10px;
-  box-shadow: none;
+  background: var(--x-浮层面, var(--x-面));
+  box-shadow: 0 16px 40px color-mix(in srgb, var(--x-字) 16%, transparent);
 }
 .x-添加浮层 { width: 280px; padding: 4px; }
 .x-添加浮层 > button { gap: 1px; padding: 8px 10px; border-radius: 6px; }
@@ -2900,8 +2961,8 @@
   background: color-mix(in srgb, var(--x-主) 12%, transparent);
 }
 .x-工作区色 {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -3355,37 +3416,20 @@
   line-height: 26px;
 }
 
-.x-快捷更多 {
-  flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--x-弱);
-  font-size: 14px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.x-快捷更多:hover {
-  background: var(--x-块);
-  color: var(--x-次);
-}
-
 .x-快捷提示 {
   position: fixed;
-  z-index: var(--x-z-工具提示);
+  z-index: var(--x-z-提示置顶, 200);
   display: flex;
-  max-width: 240px;
+  width: max-content;
+  max-width: 340px;
   flex-direction: column;
   gap: 2px;
   padding: 8px 10px;
-  border: 1px solid var(--x-线);
+  border: 1px solid var(--x-线强);
   border-radius: 9px;
-  background: var(--x-面);
-  box-shadow: var(--x-影小);
+  background: var(--x-浮层面, var(--x-面));
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--x-字) 16%, transparent);
+  white-space: nowrap;
   pointer-events: none;
   transform: translate(-50%, -100%);
 }
@@ -3412,7 +3456,7 @@
 
 .x-快捷菜单 {
   position: fixed;
-  z-index: var(--x-z-下拉);
+  z-index: var(--x-z-提示置顶, 200);
   display: flex;
   width: 190px;
   flex-direction: column;
@@ -3446,6 +3490,140 @@
   background: var(--x-块);
 }
 
+/* ---- 快捷工具管理：拖动排序 / 移除 / 添加 ---- */
+.x-快捷管理 {
+  position: fixed;
+  z-index: var(--x-z-提示置顶, 200);
+  display: flex;
+  width: 300px;
+  max-height: calc(100vh - 16px);
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  background: var(--x-浮层面, var(--x-面));
+  box-shadow: 0 18px 44px color-mix(in srgb, var(--x-字) 16%, transparent);
+  overflow-y: auto;
+}
+
+.x-快捷管理头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.x-快捷管理头 b {
+  color: var(--x-字);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.x-快捷管理关 {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--x-弱);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.x-快捷管理关:hover {
+  background: var(--x-块);
+  color: var(--x-字);
+}
+
+.x-快捷管理节 {
+  color: var(--x-弱);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.x-快捷管理列 {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.x-快捷管理空 {
+  padding: 6px 8px;
+  color: var(--x-弱);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.x-快捷管理项 {
+  display: flex;
+  height: 30px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--x-字);
+  font-size: 12px;
+  transition: background 0.12s ease, box-shadow 0.12s ease;
+}
+
+.x-快捷管理项:hover {
+  background: var(--x-块);
+}
+
+.x-快捷管理项[data-拖过='是'] {
+  box-shadow: inset 0 2px 0 var(--x-主);
+}
+
+.x-快捷抓手 {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--x-弱);
+  cursor: grab;
+}
+
+.x-快捷管理项:active .x-快捷抓手 {
+  cursor: grabbing;
+}
+
+.x-快捷管理图 {
+  display: inline-flex;
+  color: var(--x-弱);
+}
+
+.x-快捷管理名 {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-快捷管理钮 {
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: var(--x-面);
+  color: var(--x-次);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.x-快捷管理钮:hover {
+  border-color: var(--x-主);
+  color: var(--x-主);
+}
+
+.x-快捷管理脚 {
+  display: flex;
+  justify-content: flex-end;
+}
+
 @media (max-width: 760px) {
   .x-快捷条 {
     margin: 6px 0 0;
@@ -3456,3 +3634,231 @@
     height: 24px;
   }
 }
+/* ===== 1.11.1 新手体验修复：未接入模型横幅 ===== */
+.x-未配模型条 {
+  display: flex;
+  width: min(780px, calc(100% - 96px));
+  margin: 0 auto 8px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--x-危) 32%, var(--x-线));
+  border-radius: var(--x-圆小);
+  background: var(--x-危浅);
+  color: var(--x-字);
+  font-size: 12px;
+  line-height: 18px;
+}
+.x-未配模型文 { flex: 1; min-width: 0; }
+.x-未配模型文 b { color: var(--x-危); font-weight: 600; }
+.x-未配模型钮 {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--x-危);
+  border-radius: 8px;
+  background: var(--x-危);
+  color: var(--x-面);
+  font-size: 12px;
+  cursor: pointer;
+}
+.x-未配模型钮:hover { filter: brightness(1.06); }
+@media (max-width: 900px) {
+  .x-未配模型条 { width: calc(100% - 40px); }
+}
+/* ------------------------------ 主导航整块收起 / 边缘拖出 ------------------------------ */
+
+/* 收起：主导航区整块隐藏（0 宽），对话区直接占满窗口；要用时点对话区左下角按钮，或从左边缘往右拖 */
+:root:root:root body .x-壳[data-导航收='是'] .x-轨 {
+  width: 0;
+  min-width: 0;
+  flex: 0 0 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  border-right: 0 none !important;
+}
+
+/* 隐藏态没有可抓的右边，在窗口最左留 5px 热区：向右拖直接把导航拉出来（先落到图标窄轨再跟手变宽） */
+.x-轨拉手-藏 {
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  z-index: 75;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+  -webkit-app-region: no-drag;
+}
+.x-轨拉手-藏:hover {
+  background: color-mix(in srgb, var(--x-主) 18%, transparent);
+}
+/* ------------------------------ 顶栏标签页（浏览器式） ------------------------------ */
+
+.x-顶栏 {
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0 6px 0 4px;
+}
+
+.x-标签栏 {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 100%;
+  /* 左上角 38px 被导航轨（z 更高）盖住，标签从导航右沿开始排 */
+  padding-left: calc(var(--x-导航实宽, 0px) + 8px);
+  /* 不能裁切：会话格的下拉菜单要能展开到标签栏外面；标签多了靠 flex 压缩 */
+  overflow: visible;
+  -webkit-app-region: no-drag;
+}
+.x-标签栏::-webkit-scrollbar { display: none; }
+
+.x-标签 {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  max-width: 180px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--x-次);
+  font-size: 12px;
+  flex: 0 1 auto;
+  min-width: 56px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+/* Safari 式常亮：活动标签是一枚白色胶囊，字色最重，两侧分割线断开 */
+.x-标签[data-选='是'] {
+  z-index: 1;
+  margin: 0 3px;
+  color: var(--x-字);
+  background: var(--x-区-主);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--x-字) 12%, transparent),
+    0 0 0 0.5px color-mix(in srgb, var(--x-字) 7%, transparent);
+}
+/* 标签之间的竖向分割线：只有相邻两格才画，活动标签自己和它右边那条一起隐掉 */
+.x-标签 + .x-标签::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: color-mix(in srgb, var(--x-字) 20%, transparent);
+  pointer-events: none;
+}
+.x-标签[data-选='是']::before,
+.x-标签[data-选='是'] + .x-标签::before {
+  display: none;
+}
+.x-标签:hover:not([data-选='是']) { background: var(--x-块); }
+
+.x-标签名 {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  height: 100%;
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.x-标签[data-选='是'] .x-标签名 { font-weight: 600; }
+
+.x-标签关 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--x-弱);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+  -webkit-app-region: no-drag;
+}
+.x-标签:hover .x-标签关,
+.x-标签[data-选='是'] .x-标签关 { opacity: 1; }
+.x-标签关:hover { background: var(--x-块); color: var(--x-字); }
+
+/* 「新会话」下拉跟在标签后面，不再绝对居中占一条 */
+.x-顶对话 {
+  position: static;
+  flex: 0 1 auto;
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 240px;
+}
+
+.x-窗口钮组 { margin-left: auto; }
+/* 每个标签页一层容器：display:contents 不生成盒子，页面照旧直接参与壳层布局；非活动标签整页收进 display:none 但保持挂载，切回来状态还在 */
+.x-面页 { display: contents; }
+.x-面页[data-选='否'] { display: none; }
+
+/* 标签拖动排序：拖动中半透明、落点画一条主色竖线 */
+.x-标签 { user-select: none; }
+.x-标签[data-拖='是'] { opacity: 0.45; }
+.x-标签[data-过='是'] { box-shadow: inset 2px 0 0 var(--x-主); }
+/* 「会话」格：把原来的「新会话 ⌄」搬进标签栏，跟页面标签一样能拖动换位，不再钉在中间 */
+.x-会话格 {
+  max-width: 240px;
+  padding: 0 2px;
+  background: transparent;
+}
+.x-会话格:hover { background: var(--x-块); }
+.x-会话格[data-拖='是'] { opacity: 0.45; }
+.x-会话格 .x-顶对话 {
+  max-width: 100%;
+  -webkit-app-region: no-drag;
+}
+.x-会话格 .x-顶对话钮 { max-width: 100%; color: var(--x-次); }
+.x-会话格 .x-顶对话钮:hover:not(:disabled),
+.x-会话格 .x-顶对话钮[aria-expanded='true'] { color: var(--x-字); }
+/* 页面标签右键菜单：关闭 / 置顶 / 浮窗（会话格右键走它自己的菜单） */
+.x-标签菜单 {
+  position: fixed;
+  z-index: var(--x-z-浮层高, 120);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 148px;
+  padding: 4px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-区-主);
+  box-shadow: var(--x-影侧);
+}
+.x-标签菜单项 {
+  height: 26px;
+  padding: 0 10px;
+  border: 0 none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--x-字);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 26px;
+  text-align: left;
+  cursor: pointer;
+}
+.x-标签菜单项:hover:not(:disabled) { background: var(--x-块); }
+.x-标签菜单项:disabled { color: var(--x-弱); cursor: default; }

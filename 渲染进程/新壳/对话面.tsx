@@ -123,6 +123,9 @@ export function 对话面(属性: {
   神识列表宿主: HTMLDivElement | null
   结果区宿主: HTMLDivElement | null
   on结果展开: (开: boolean) => void
+  /** 左侧导航是否收起；与右侧工作区共用同一种「一颗按钮两头用」的交互 */
+  导航收起: boolean
+  on切换导航: () => void
   顶栏对话宿主: HTMLDivElement | null
 }) {
   const [会话列表, 设会话列表] = useState<会话[]>([])
@@ -267,7 +270,6 @@ export function 对话面(属性: {
   const [任务总览, 设任务总览] = useState<任务运行记录[]>([])
   const [任务产物, 设任务产物] = useState<任务产物总览项[]>([])
   const [结果开, 设结果开] = useState(() => 读本地(本地键.结果区) === '开')
-  const [工作区视图请求, 设工作区视图请求] = useState<{ 视图: '结果' | '客卿' | '浏览器'; 键: number } | null>(null)
   const 结果开自动 = useRef(false)
   /** 用户手动收起过结果区时不再因产物到达自动弹开；发新消息后重置 */
   const 手动收结果 = useRef(false)
@@ -432,15 +434,7 @@ export function 对话面(属性: {
   }, [结果开, 属性.on结果展开])
   useEffect(() => () => 属性.on结果展开(false), [])
 
-  // 导航栏「浏览器」：把右侧工作区铺开并切到浏览器视图
-  useEffect(() => {
-    const 处理 = () => {
-      设结果开(true)
-      设工作区视图请求({ 视图: '浏览器', 键: Date.now() })
-    }
-    window.addEventListener('神识:打开浏览器工作区', 处理)
-    return () => window.removeEventListener('神识:打开浏览器工作区', 处理)
-  }, [])
+  // 导航栏「浏览器」已改成顶栏标签页，不再占用右侧工作区
 
   useEffect(() => {
     let 取消 = false
@@ -2268,6 +2262,36 @@ export function 对话面(属性: {
           </div>
         ) : null}
         <div className="x-输入区">
+          {/* 左侧导航的展开 / 收起：与右下角那颗同款同尺寸，放在对话区左下角对称位 */}
+          <button
+            type="button"
+            className="x-导航抽屉"
+            title={属性.导航收起 ? '展开主导航' : '收起主导航'}
+            aria-label={属性.导航收起 ? '展开主导航' : '收起主导航'}
+            aria-expanded={!属性.导航收起}
+            onClick={属性.on切换导航}
+          >
+            <svg className="x-导航房" viewBox="3 3.8 18 18.2" width="24" height="24" aria-hidden="true">
+              <defs>
+                <linearGradient id="x-house-roof" x1="4" y1="4.4" x2="20" y2="12.4" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stopColor="#FF8043" />
+                  <stop offset="1" stopColor="#E4561B" />
+                </linearGradient>
+                <linearGradient id="x-house-wall" x1="6" y1="10" x2="18" y2="21" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stopColor="#FFD94B" />
+                  <stop offset="1" stopColor="#F3BB08" />
+                </linearGradient>
+                <linearGradient id="x-house-door" x1="12" y1="15" x2="12" y2="20.6" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stopColor="#FFFFFF" />
+                  <stop offset="1" stopColor="#EDEDED" />
+                </linearGradient>
+              </defs>
+              <rect x="4.6" y="10.4" width="14.8" height="10.2" rx="1.8" fill="url(#x-house-wall)" />
+<path d="M6.2 11.2 12 5.6l5.8 5.6z" fill="url(#x-house-roof)" />
+              <path d="M6.2 11.1 12 5.5l5.8 5.6" fill="none" stroke="url(#x-house-roof)" strokeWidth="3.7" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M10.3 20.6v-4.2a1.7 1.7 0 0 1 3.4 0v4.2z" fill="url(#x-house-door)" />
+            </svg>
+          </button>
           {待确认 && 确认可见 ? (
             <div className="x-审批" data-类型={待确认.kind}>
               <div className="x-审批头">
@@ -2464,6 +2488,16 @@ export function 对话面(属性: {
             </div>
           ) : null}
           {任务目录提示 ? <div className="x-任务栏提示" data-态={/失败|错误|不可用|无法|不能/.test(任务目录提示) ? '错' : '成'} role="status">{任务目录提示}</div> : null}
+          {模型库 && !模型库.当前模型id && !模型库.模型列表.length ? (
+            <div className="x-未配模型条" role="alert">
+              <span className="x-未配模型文">
+                <b>还没有接入模型。</b>现在发消息会立刻失败。先打开「设置 → 模型」接一个云端供应商并填入 API Key，或导入本地 GGUF 模型。
+              </span>
+              <button type="button" className="x-未配模型钮" onClick={() => 属性.on去设置模型('')}>
+                去接入模型
+              </button>
+            </div>
+          ) : null}
           <Composer
             会话id={当前}
             草稿={草稿}
@@ -2611,20 +2645,33 @@ export function 对话面(属性: {
           on打开会话={设当前}
           on选择工作区={() => void 选择任务目录()}
           on收起={() => { 手动收结果.current = true; 设结果开(false) }}
-          视图请求={工作区视图请求 ?? undefined}
-          on视图请求消费={() => 设工作区视图请求(null)}
         />,
         属性.结果区宿主
       ) : null}
-      {!结果开 ? (
-        <button type="button" className="x-结果抽屉" title="打开右侧工作区" aria-label="打开右侧工作区" onClick={() => { 手动收结果.current = false; 设结果开(true) }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
-            <path d="m14 8-4 4 4 4" />
-          </svg>
-          {任务产物.length ? <i className="x-结果数">{任务产物.length}</i> : null}
-        </button>
-      ) : null}
+      {/* 展开与收回共用一个按钮：展开后同一个位置变成反向箭头，点一下收回去 */}
+      <button
+        type="button"
+        className="x-结果抽屉"
+        data-开={结果开 ? '是' : '否'}
+        title={结果开 ? '收起右侧工作区' : '打开右侧工作区'}
+        aria-label={结果开 ? '收起右侧工作区' : '打开右侧工作区'}
+        aria-expanded={结果开}
+        onClick={() => {
+          if (结果开) {
+            手动收结果.current = true
+            设结果开(false)
+          } else {
+            手动收结果.current = false
+            设结果开(true)
+          }
+        }}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
+          {结果开 ? <path d="m10 8 4 4-4 4" /> : <path d="m14 8-4 4 4 4" />}
+        </svg>
+        {任务产物.length ? <i className="x-结果数">{任务产物.length}</i> : null}
+      </button>
 
       {任务菜单 && 菜单任务 ? createPortal(
         <div

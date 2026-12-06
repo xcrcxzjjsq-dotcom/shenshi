@@ -378,8 +378,7 @@ export function 资料库面(属性: {
             <div className="x-资源空">
               <span className="x-资源空标" aria-hidden="true">🗂️</span>
               <strong>还没有产物</strong>
-              <span>在对话中让神识生成文档、表格或图片，完成后会落到这里，并保留来源任务。</span>
-              <span>在下方输入框描述任务，神识会生成文档、表格或图片到此处。</span>
+              <span>这里没有输入框：回到左侧「神识」对话页描述任务，生成的文档、表格或图片会自动归档到这里，并保留来源任务。</span>
             </div>
           ) : (
             <div className="x-资料产物列">

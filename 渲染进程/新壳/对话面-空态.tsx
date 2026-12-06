@@ -204,16 +204,6 @@ export function 对话面空态(props: 对话面空态Props) {
             {项}
           </button>
         ))}
-        {可换批 ? (
-          <button
-            type="button"
-            className="x-起步换"
-            title="换一批模板"
-            onClick={() => 设批次((旧) => 旧 + 1)}
-          >
-            换一批 ↻
-          </button>
-        ) : null}
       </div>
 
       <div className="x-起步网格">
@@ -250,6 +240,19 @@ export function 对话面空态(props: 对话面空态Props) {
           </div>
         ) : null}
       </div>
+
+      {可换批 ? (
+        <div className="x-起步尾">
+          <button
+            type="button"
+            className="x-起步换"
+            title="再换一批模板"
+            onClick={() => 设批次((旧) => 旧 + 1)}
+          >
+            换一批 ↻
+          </button>
+        </div>
+      ) : null}
     </div>
   )
 }

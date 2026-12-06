@@ -634,6 +634,16 @@ export interface 浏览器权限询问 {
 }
 
 /** 内置浏览器当前页面状态 */
+/** 浮窗浏览器的页面状态 */
+export interface 浮窗网页状态 {
+  地址: string
+  标题: string
+  可后退: boolean
+  可前进: boolean
+  加载中: boolean
+  错误: string
+}
+
 export interface 内置网页状态 {
   地址: string
   标题: string
@@ -2729,6 +2739,24 @@ export interface 版本回退结果 {
   message: string
 }
 
+/** 内核命令总线的通道统计；只含计数与耗时，不含参数内容 */
+export interface 总线通道统计 {
+  通道: string
+  调用: number
+  失败: number
+  平均毫秒: number
+  最大毫秒: number
+}
+
+/** 单次调用的现场摘要；不含参数，避免密钥进内存快照 */
+export interface 总线调用记录 {
+  通道: string
+  耗时毫秒: number
+  成功: boolean
+  错误?: string
+  时间: number
+}
+
 export interface 小M接口 {
   版本: {
     最近(条数?: number): Promise<版本事件[]>
@@ -2825,6 +2853,7 @@ export interface 小M接口 {
     置顶(值: boolean): Promise<{ ok: boolean; 置顶: boolean; message: string }>
     状态(): Promise<{ 打开: boolean; 会话id: string; 置顶: boolean }>
     打开主窗口(): Promise<{ ok: boolean; message: string }>
+    页面(面: string): Promise<{ ok: boolean; message: string }>
   }
   聊天: {
     发送(请求: 发送请求): Promise<发送结果>
@@ -2982,6 +3011,7 @@ export interface 小M接口 {
   浏览器: {
     打开(地址?: string, 边界?: 浏览器边界): Promise<内置网页状态>
     设置边界(边界: 浏览器边界): Promise<void>
+    设可见(可见: boolean): Promise<void>
     状态(): Promise<内置网页状态>
     后退(): Promise<void>
     前进(): Promise<void>
@@ -3016,6 +3046,14 @@ export interface 小M接口 {
     打开下载位置(id: string): Promise<void>
     打开下载文件(id: string): Promise<void>
     清空下载(): Promise<void>
+  }
+  /** 页面浮窗里那份独立的浏览器视图（不和主窗共用，避免原生层泄漏） */
+  浮窗浏览器: {
+    操作(参数: {
+      边界?: { x: number; y: number; width: number; height: number }
+      动作?: '去' | '后退' | '前进' | '刷新' | '停止'
+      地址?: string
+    }): Promise<浮窗网页状态>
   }
   办公: {
     打开窗口(路径: string): Promise<void>
@@ -3214,6 +3252,8 @@ export interface 小M接口 {
     打开日志目录(): Promise<void>
   }
   系统: {
+    总线统计(): Promise<总线通道统计[]>
+    总线最近(条数?: number): Promise<总线调用记录[]>
     选择附件(): Promise<附件内容[]>
     选择文件夹附件(): Promise<附件内容[]>
     检索上下文(目录: string, 查询: string, 类型: 对话上下文类型): Promise<对话上下文条目[]>
@@ -3268,6 +3308,9 @@ export interface 小M接口 {
       切换最大化(): Promise<boolean>
       关闭(): Promise<void>
       是否最大化(): Promise<boolean>
+      /** 自绘拖动：按住标题条时调用，主进程按光标跟随移动窗口 */
+      开始拖动(): Promise<void>
+      停止拖动(): Promise<void>
     }
   }
   /** OpenClaw 网关：真实握手、运行数据和执行层 */

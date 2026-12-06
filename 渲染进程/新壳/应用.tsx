@@ -6,6 +6,7 @@
  * 任务队列、主题与窗口控制。
  */
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { 桥 } from '../接口/桥接'
 import { 提示 } from '../组件/提示框'
 import { 错误文本 } from './反馈'
@@ -16,6 +17,7 @@ import { 能力面, 知识面 } from './资源页'
 import type { 能力页签 } from './能力面'
 import type { 知识页签 } from './资源页'
 import { 编码面 } from './编码'
+import { 浏览面 } from './浏览页'
 import { 设置窗口 } from './设置窗口'
 import { 全局搜索, type 全局搜索动作, type 全局搜索目标 } from './全局搜索'
 import { 任务通知提示 } from './任务通知提示'
@@ -40,14 +42,16 @@ const 外观主题表: { 名: string; 底: string; 主: string; 线: string }[] 
 ]
 import 神识标识 from '../../资源/神识标识.svg'
 
-type 面 = '对话' | '工作台' | '能力' | '炼神' | '知识' | '编码'
+type 面 = '对话' | '工作台' | '能力' | '炼神' | '知识' | '编码' | '浏览器'
+/** 标签栏里的一格：要么是页面，要么是「会话」——会话格显示当前对话标题，跟页面标签一样能拖动换位 */
+type 标签键 = 面 | '会话'
 
 const 导航全部 = ['对话', '工作台', '能力', '炼神', '知识', '编码', '浏览器']
 const 导航可隐藏 = ['知识', '编码', '浏览器']
 const 导航显示名: Record<string, string> = {
   对话: '神识',
-  工作台: '阵法',
-  能力: '内阁',
+  工作台: '运行记录',
+  能力: '能力市场',
   炼神: '任务',
   知识: '知识',
   编码: '编码',
@@ -92,9 +96,25 @@ function 导航图形({ 名 }: { 名: string }) {
 export function 新壳应用() {
   const [面, 设面] = useState<面>(() => {
     const 值 = 读本地(本地键.面)
-    return 值 === '工作台' || 值 === '能力' || 值 === '炼神' || 值 === '知识' || 值 === '编码' ? 值 : '对话'
+    return 值 === '工作台' || 值 === '能力' || 值 === '炼神' || 值 === '知识' || 值 === '编码' || 值 === '浏览器' ? 值 : '对话'
+  })
+  /** 顶栏标签页：像浏览器一样，点导航就在标签栏新开一格，关掉才消失；「神识」常驻不可关 */
+  const [标签列, 设标签列] = useState<标签键[]>(() => {
+    const 存 = 读本地(本地键.标签列)
+      .split('|')
+      .filter((项) => 导航全部.includes(项) || 项 === '会话') as 标签键[]
+    const 初次面 = 读本地(本地键.面)
+    if (导航全部.includes(初次面) && !存.includes(初次面 as 面)) 存.push(初次面 as 面)
+    if (!存.includes('对话')) 存.unshift('对话')
+    if (!存.includes('会话')) 存.push('会话')
+    return 存.length ? 存 : ['对话', '会话']
   })
   const [模型刷新键, 设模型刷新键] = useState(0)
+  /** 拖动标签换位置：拖的是哪一格、当前悬停在哪一格（「会话」格也能拖） */
+  const [拖标签, 设拖标签] = useState<标签键 | ''>('')
+  const [拖过标签, 设拖过标签] = useState<标签键 | ''>('')
+  /** 页面标签右键菜单：关闭 / 置顶 / 浮窗 */
+  const [标签菜单, 设标签菜单] = useState<{ 键: 面; x: number; y: number } | null>(null)
   const [初会话, 设初会话] = useState(() => 读本地(本地键.会话))
   const [设置开, 设设置开] = useState(false)
   const [设置页, 设设置页] = useState('通用')
@@ -142,12 +162,14 @@ export function 新壳应用() {
     }
   })
   const [导航收起, 设导航收起] = useState(() => 读本地(本地键.导航收起) === '1')
-  /** 导航宽度：右侧拉手可调，160–460，记住上次 */
+  /** 导航宽度：右侧拉手可调，最窄 60（只剩图标），拉宽到 97 以上才出现文字，记住上次 */
   const [导航宽, 设导航宽] = useState(() => {
     const 值 = Number(读本地(本地键.导航宽))
-    return Number.isFinite(值) && 值 >= 160 ? Math.min(460, Math.round(值)) : 216
+    return Number.isFinite(值) && 值 >= 60 ? Math.min(460, Math.round(值)) : 216
   })
   const 导航宽引用 = useRef(导航宽)
+  /** 窄轨：宽度只够放图标（不比 160 更宽时文字会被截成「能力…」，直接切成图标列）。收起 = 整块隐藏 */
+  const 导航窄 = 导航收起 || 导航宽 < 160
   /** 外侧工作区宽度：左（神识列表）240–560、右（结果）320–720，拖手可调并记住 */
   const [外侧自定宽, 设外侧自定宽] = useState(() => {
     const 左值 = Number(读本地(本地键.外侧左宽))
@@ -171,6 +193,42 @@ export function 新壳应用() {
     写本地(本地键.面, 面)
   }, [面])
   useEffect(() => {
+    // 面可能被别处（快速提问、打开会话）直接切走，标签列要跟上；新标签插在「会话」格左边
+    设标签列((旧) => {
+      if (旧.includes(面)) return 旧
+      const 位 = 旧.indexOf('会话')
+      const 新 = [...旧]
+      新.splice(位 < 0 ? 新.length : 位, 0, 面)
+      return 新
+    })
+    写本地(本地键.标签列, 标签列.join('|'))
+  }, [面, 标签列])
+  useEffect(() => {
+    // 浏览器标签页切走时把原生网页层藏起来，切回再显示，避免它盖在其它页面上
+    void window.小M.浏览器.设可见(面 === '浏览器').catch(() => undefined)
+  }, [面])
+  useEffect(() => {
+    if (!标签菜单) return
+    const 点外 = (事件: PointerEvent) => {
+      const 目标 = 事件.target instanceof HTMLElement ? 事件.target : null
+      if (目标?.closest('.x-标签菜单')) return
+      设标签菜单(null)
+    }
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key === 'Escape') 设标签菜单(null)
+    }
+    // 窗口失焦（点到别的窗口或桌面）时也收起来，避免菜单挂在最上层
+    const 失焦 = () => 设标签菜单(null)
+    window.addEventListener('pointerdown', 点外)
+    window.addEventListener('keydown', 按键)
+    window.addEventListener('blur', 失焦)
+    return () => {
+      window.removeEventListener('pointerdown', 点外)
+      window.removeEventListener('keydown', 按键)
+      window.removeEventListener('blur', 失焦)
+    }
+  }, [标签菜单])
+  useEffect(() => {
     写本地(本地键.导航收起, 导航收起 ? '1' : '0')
   }, [导航收起])
   useEffect(() => {
@@ -182,7 +240,9 @@ export function 新壳应用() {
   useEffect(() => {
     导航宽引用.current = 导航宽
     document.documentElement.style.setProperty('--x-导航宽', `${导航宽}px`)
-  }, [导航宽])
+    // 导航实际占位：收起是 0，用来把顶栏标签避开被导航盖住的左上角
+    document.documentElement.style.setProperty('--x-导航实宽', 导航收起 ? '0px' : `${导航宽}px`)
+  }, [导航宽, 导航收起])
   useEffect(() => {
     外侧自定宽引用.current = 外侧自定宽
   }, [外侧自定宽])
@@ -294,7 +354,7 @@ export function 新壳应用() {
         设能力页签(
           页 === '连接器' ? '连接器' : 页 === '技能' ? '功法' : 页 === '插件' ? '法宝' : 页 === '专家个性' || 页 === '专家' || 页 === '专家团' ? '客卿' : '功法'
         )
-        设面('能力')
+        切面('能力')
         return
       }
       设设置页(页)
@@ -322,7 +382,7 @@ export function 新壳应用() {
         return
       }
       设快速待发文本(内容)
-      设面('对话')
+      切面('对话')
     })
     return () => {
       停()
@@ -333,7 +393,7 @@ export function 新壳应用() {
     const 停 = 桥.事件.打开会话(({ 会话id }) => {
       if (!会话id) return
       设初会话(会话id)
-      设面('对话')
+      切面('对话')
     })
     return () => {
       停()
@@ -405,7 +465,7 @@ export function 新壳应用() {
       设能力页签(
         页 === '连接器' ? '连接器' : 页 === '技能' ? '功法' : 页 === '插件' ? '法宝' : 页 === '专家个性' || 页 === '专家' || 页 === '专家团' ? '客卿' : '功法'
       )
-      设面('能力')
+      切面('能力')
       return
     }
     打开设置页(页)
@@ -415,13 +475,89 @@ export function 新壳应用() {
 
   const 切面 = (目标: 面) => {
     document.documentElement.style.setProperty('--x-滚动', '0')
+    设标签列((旧) => {
+      if (旧.includes(目标)) return 旧
+      // 新开的标签插在「会话」格左边，会话格默认守住最右
+      const 位 = 旧.indexOf('会话')
+      const 新 = [...旧]
+      新.splice(位 < 0 ? 新.length : 位, 0, 目标)
+      return 新
+    })
     设面(目标)
+  }
+
+  /** 拖动标签换位置：把源标签插到目标标签当前所在的位置，「会话」格也能拖 */
+  const 移动标签 = (源: 标签键, 到: 标签键) => {
+    if (源 === 到) return
+    设标签列((旧) => {
+      if (!旧.includes(源) || !旧.includes(到)) return 旧
+      const 剩 = 旧.filter((项) => 项 !== 源)
+      const 目标位 = 剩.indexOf(到)
+      剩.splice(目标位, 0, 源)
+      return 剩
+    })
+  }
+
+  /** 置顶：把这一格挪到标签栏最前 */
+  const 置顶标签 = (目标: 面) => {
+    设标签列((旧) => {
+      const 位 = 旧.indexOf(目标)
+      if (位 <= 0) return 旧
+      const 新 = [...旧]
+      新.splice(位, 1)
+      新.unshift(目标)
+      return 新
+    })
+  }
+
+  /** 浮窗：对话走会话浮窗，其它页面开一个独立的页面浮窗 */
+  const 浮窗标签 = (目标: 面) => {
+    if (目标 === '对话') {
+      if (!初会话) {
+        提示('当前还没有会话，先在对话页发一条消息再浮窗')
+        return
+      }
+      void 桥.浮窗
+        .打开(初会话)
+        .then((结果) => {
+          if (!结果.ok) 提示(结果.message)
+        })
+        .catch((错误) => 提示(`打开浮窗失败：${错误文本(错误)}`))
+      return
+    }
+    void 桥.浮窗
+      .页面(目标)
+      .then((结果) => {
+        if (!结果.ok) {
+          提示(结果.message)
+          return
+        }
+        // 浏览器这类原生网页层全进程只有一份，浮窗接管后主窗必须让开，
+        // 否则两个窗口会反复抢同一个视图，主进程内存会暴涨
+        if (目标 === '浏览器' && 面 === '浏览器') 切面('对话')
+      })
+      .catch((错误) => 提示(`打开浮窗失败：${错误文本(错误)}`))
+  }
+
+  /** 关标签：关的正好是当前页就退到左邻（跳过「会话」格）；「神识」和「会话」常驻不可关 */
+  const 关标签 = (目标: 标签键) => {
+    if (目标 === '对话' || 目标 === '会话') return
+    const 位 = 标签列.indexOf(目标)
+    const 剩 = 标签列.filter((项) => 项 !== 目标)
+    设标签列(剩)
+    if (面 === 目标) {
+      const 前 = 剩.slice(0, Math.max(0, 位)).filter((项): 项 is 面 => 项 !== '会话')
+      const 后 = 剩.slice(Math.max(0, 位)).filter((项): 项 is 面 => 项 !== '会话')
+      设面(前.length ? 前[前.length - 1] : (后[0] || '对话'))
+    }
   }
 
   const 打开设置 = (模型id?: string) => {
     设设置页(模型id ? '模型' : '')
     设设置模型id(模型id || '')
     设设置键((旧) => 旧 + 1)
+    // 设置与右侧工作区互斥：同时开会把聊天区压到不可读
+    设结果展开(false)
     设设置开(true)
   }
 
@@ -429,6 +565,7 @@ export function 新壳应用() {
     设设置页(页)
     设设置模型id('')
     设设置键((旧) => 旧 + 1)
+    设结果展开(false)
     设设置开(true)
   }
 
@@ -472,20 +609,8 @@ export function 新壳应用() {
     }
   }
 
-  /** 浏览器不再铺满主区域，而是在右侧工作区里打开 */
-  const 打开浏览器工作区 = () => {
-    if (面 !== '对话') 切面('对话')
-    window.setTimeout(() => {
-      window.dispatchEvent(new Event('神识:打开浏览器工作区'))
-    }, 面 === '对话' ? 20 : 260)
-  }
-
   const 打开全局目标 = (目标: 全局搜索目标) => {
     if (目标.类 === '页面') {
-      if (目标.页 === '浏览器') {
-        打开浏览器工作区()
-        return
-      }
       切面(目标.页)
       if (目标.词) window.setTimeout(() => 定位文字(目标.词!), 300)
       return
@@ -549,15 +674,21 @@ export function 新壳应用() {
     切面('工作台')
   }
 
-  /** 导航右侧拉手：拖动改宽度，松手记住 */
+  /** 导航右侧拉手：拖动改宽度，松手记住。整块收起时从左边缘拖出，先落到图标窄轨再跟手变宽 */
   const 拉导航宽 = (事件: ReactPointerEvent<HTMLDivElement>) => {
-    if (事件.button !== 0 || 导航收起) return
+    if (事件.button !== 0) return
     事件.preventDefault()
-    const 起X = 事件.clientX
-    const 起宽 = 导航宽引用.current
+    const 从藏拉 = 导航收起
+    if (从藏拉) {
+      导航宽引用.current = 60
+      设导航宽(60)
+      设导航收起(false)
+    }
+    const 起X = 从藏拉 ? 0 : 事件.clientX
+    const 起宽 = 从藏拉 ? 0 : 导航宽引用.current
     document.documentElement.dataset.拉宽 = '是'
     const 动 = (动事件: PointerEvent) => {
-      设导航宽(Math.min(460, Math.max(160, 起宽 + 动事件.clientX - 起X)))
+      设导航宽(Math.min(460, Math.max(60, 起宽 + 动事件.clientX - 起X)))
     }
     const 松 = () => {
       写本地(本地键.导航宽, String(Math.round(导航宽引用.current)))
@@ -674,12 +805,81 @@ export function 新壳应用() {
         className="x-壳"
         data-面={面}
         data-导航收={导航收起 ? '是' : '否'}
+        data-导航窄={导航窄 ? '是' : '否'}
         data-程序焦点={程序焦点 ? '是' : '否'}
         data-外左="否"
         data-外右={结果外侧开 && 外侧宽.右 > 0 ? '是' : '否'}
       >
       <div className="x-顶栏">
-        <div className="x-顶对话" ref={设顶栏对话宿主} />
+        {/* 标签栏：像浏览器一样，导航点开的每个页面各占一格，关掉才消失 */}
+        <div className="x-标签栏" role="tablist" aria-label="打开的页面">
+          {标签列.map((项) => {
+            const 面值 = 项 === '会话' ? null : 项
+            const 格类 = 面值 ? 'x-标签' : 'x-标签 x-会话格'
+            return (
+              <div
+                key={项}
+                className={格类}
+                data-面={面值 || ''}
+                data-选={面值 && 面 === 面值 ? '是' : '否'}
+                data-会话={面值 ? '否' : '是'}
+                data-拖={拖标签 === 项 ? '是' : '否'}
+                data-过={拖过标签 === 项 && 拖标签 !== 项 ? '是' : '否'}
+                draggable
+                onClick={面值 ? () => 切面(面值) : undefined}
+                onDragStart={(事件) => {
+                  设拖标签(项)
+                  事件.dataTransfer.effectAllowed = 'move'
+                  事件.dataTransfer.setData('text/plain', 项)
+                }}
+                onDragOver={(事件) => {
+                  if (!拖标签 || 拖标签 === 项) return
+                  事件.preventDefault()
+                  事件.dataTransfer.dropEffect = 'move'
+                  if (拖过标签 !== 项) 设拖过标签(项)
+                }}
+                onDragLeave={() => {
+                  if (拖过标签 === 项) 设拖过标签('')
+                }}
+                onDrop={(事件) => {
+                  事件.preventDefault()
+                  if (拖标签) 移动标签(拖标签, 项)
+                  设拖标签('')
+                  设拖过标签('')
+                }}
+                onDragEnd={() => {
+                  设拖标签('')
+                  设拖过标签('')
+                }}
+                onContextMenu={(事件) => {
+                  事件.preventDefault()
+                  if (!面值) {
+                    // 会话格：右键就是它自己的那份菜单，等同点标题右边的 ⌄
+                    const 钮 = 事件.currentTarget.querySelector('.x-顶对话钮')
+                    if (钮 instanceof HTMLElement) 钮.click()
+                    return
+                  }
+                  设标签菜单({ 键: 面值, x: 事件.clientX, y: 事件.clientY })
+                }}
+              >
+                {面值 ? (
+                  <button
+                    type="button"
+                    role="tab"
+                    className="x-标签名"
+                    aria-selected={面 === 面值}
+                    title={导航显示名[面值] || 面值}
+                    onClick={() => 切面(面值)}
+                  >
+                    {导航显示名[面值] || 面值}
+                  </button>
+                ) : (
+                  <div className="x-顶对话" ref={设顶栏对话宿主} />
+                )}
+              </div>
+            )
+          })}
+        </div>
         <div className="x-窗口钮组">
           <button
             type="button"
@@ -718,10 +918,11 @@ export function 新壳应用() {
             ✕
           </button>
         </div>
-        {外观开 ? (
-          <>
-            <div className="x-外观遮罩" onClick={() => 设外观开(false)} />
-            <div className="x-外观面板" role="dialog" aria-label="外观快捷设置">
+        {外观开
+          ? createPortal(
+              <>
+                <div className="x-外观遮罩" onClick={() => 设外观开(false)} />
+                <div className="x-外观面板" role="dialog" aria-label="外观快捷设置">
               <div className="x-外观组">
                 <span className="x-外观题">主题</span>
                 <div className="x-外观谱">
@@ -796,15 +997,30 @@ export function 新壳应用() {
                 onClick={() => {
                   设外观开(false)
                   设设置页('外观')
+                  设结果展开(false)
                   设设置开(true)
                 }}
               >
                 打开完整外观设置 ›
               </button>
             </div>
-          </>
-        ) : null}
+              </>,
+              document.body
+            )
+          : null}
       </div>
+
+      {/* 导航整块收起后没有可抓的边，在窗口最左留一条 5px 热区，向右拖即可把导航拉出来 */}
+      {导航收起 ? (
+        <div
+          className="x-轨拉手-藏"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="从边缘拖出导航"
+          title="向右拖动展开导航"
+          onPointerDown={拉导航宽}
+        />
+      ) : null}
 
       <aside
         className="x-轨"
@@ -825,20 +1041,7 @@ export function 新壳应用() {
           />
         ) : null}
         <div className="x-轨头行">
-          <全局搜索 on打开={打开全局目标} 紧凑={导航收起} on展开={() => 设导航收起(false)} />
-          <button
-            type="button"
-            className="x-导航收钮"
-            aria-label={导航收起 ? '展开主导航' : '收起主导航'}
-            aria-expanded={!导航收起}
-            title={导航收起 ? '展开主导航' : '收起主导航'}
-            onClick={() => 设导航收起((旧) => !旧)}
-          >
-            <svg className="x-导航收钮图" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="4" y="5" width="16" height="14" rx="2" />
-              <path d="M14 9l-4 3 4 3" />
-            </svg>
-          </button>
+          <全局搜索 on打开={打开全局目标} 紧凑={导航窄} on展开={() => 设导航收起(false)} />
         </div>
         <nav className="x-导航" aria-label="主导航" title="右键可自定义导航">
           {导航顺序
@@ -850,7 +1053,7 @@ export function 新壳应用() {
                   className="x-导航按钮"
                   data-面={项}
                   title={导航显示名[项] || 项}
-                  data-选={项 !== '浏览器' && 面 === 项 ? '是' : '否'}
+                  data-选={面 === 项 ? '是' : '否'}
                   aria-expanded={项 === '对话' ? 神识展开 : undefined}
                   onClick={() => {
                     // L10：设置浮层打开时点击侧边栏导航，先关闭浮层再切面
@@ -858,13 +1061,11 @@ export function 新壳应用() {
                       设设置开(false)
                       设模型刷新键((旧) => 旧 + 1)
                     }
-                    if (项 === '浏览器') {
-                      打开浏览器工作区()
-                      return
-                    }
                     if (项 === '对话') {
-                      if (面 === '对话' && !导航收起) 设神识展开((旧) => !旧)
+                      if (面 === '对话' && !导航窄) 设神识展开((旧) => !旧)
                       else 设神识展开(true)
+                      // 图标窄轨下点「对话」多半是想看完整导航，顺手把它拉回可用宽度
+                      if (导航窄 && 导航宽 < 160) 设导航宽(216)
                       if (导航收起) 设导航收起(false)
                     }
                     if (项 === '工作台') 设任务定位({ 页: '运行记录', 键: Date.now() })
@@ -888,10 +1089,12 @@ export function 新壳应用() {
               </span>
             </button>
           ) : null}
-          <button type="button" className="x-导航按钮 x-设置入口" onClick={() => 打开设置()} title="设置">
-            <img className="x-设置标识" src={神识标识} alt="" />
-            <span className="x-导航名">设置</span>
-          </button>
+          <div className="x-轨脚行">
+            <button type="button" className="x-导航按钮 x-设置入口" onClick={() => 打开设置()} title="设置">
+              <img className="x-设置标识" src={神识标识} alt="" />
+              <span className="x-导航名">设置</span>
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -1088,38 +1291,54 @@ export function 新壳应用() {
         </div>
       ) : null}
 
-      {面 === '对话' ? (
-        <对话面
-          on去设置模型={(id) => 打开设置(id)}
-          on去设置页={打开设置页}
-          模型刷新键={模型刷新键}
-          初会话={初会话}
-          自动朗读={自动朗读}
-          on去任务页={() => 显示工作台('运行记录')}
-          on当前会话={(id) => {
-            if (id && id !== 初会话) 设初会话(id)
-          }}
-          神识展开={神识展开}
-          神识列表宿主={神识列表宿主}
-          结果区宿主={结果区宿主}
-          on结果展开={设结果展开}
-          顶栏对话宿主={顶栏对话宿主}
-        />
-      ) : 面 === '工作台' ? (
-        <工作台面
-          定位={任务定位}
-          on定位消费={() => 设任务定位(undefined)}
-          on打开会话={打开会话}
-        />
-      ) : 面 === '炼神' ? (
-        <悬赏面 on打开会话={打开会话} />
-      ) : 面 === '能力' ? (
-        <能力面 on打开会话={打开会话} 初始页签={能力页签} 初始搜索={能力定位?.词} 搜索键={能力定位?.键} />
-      ) : 面 === '知识' ? (
-        <知识面 定位={知识定位} on打开会话={打开会话} />
-      ) : (
-        <编码面 定位文件={编码定位} />
-      )}
+      {标签列.filter((项): 项 is 面 => 项 !== '会话').map((项) => (
+        <div key={项} className="x-面页" data-面={项} data-选={面 === 项 ? '是' : '否'}>
+          {项 === '对话' ? (
+            <对话面
+              on去设置模型={(id) => 打开设置(id)}
+              on去设置页={打开设置页}
+              模型刷新键={模型刷新键}
+              初会话={初会话}
+              自动朗读={自动朗读}
+              on去任务页={() => 显示工作台('运行记录')}
+              on当前会话={(id) => {
+                if (id && id !== 初会话) 设初会话(id)
+              }}
+              神识展开={神识展开}
+              神识列表宿主={神识列表宿主}
+              结果区宿主={结果区宿主}
+              on结果展开={设结果展开}
+              导航收起={导航收起}
+              on切换导航={() => {
+                if (导航收起) {
+                  设导航收起(false)
+                  // 从「完全隐藏」回来时，窄到只剩图标就顺手给回一个能看文字的宽度
+                  if (导航宽 < 160) 设导航宽(216)
+                } else {
+                  设导航收起(true)
+                }
+              }}
+              顶栏对话宿主={顶栏对话宿主}
+            />
+          ) : 项 === '工作台' ? (
+            <工作台面
+              定位={任务定位}
+              on定位消费={() => 设任务定位(undefined)}
+              on打开会话={打开会话}
+            />
+          ) : 项 === '炼神' ? (
+            <悬赏面 on打开会话={打开会话} />
+          ) : 项 === '能力' ? (
+            <能力面 on打开会话={打开会话} 初始页签={能力页签} 初始搜索={能力定位?.词} 搜索键={能力定位?.键} />
+          ) : 项 === '知识' ? (
+            <知识面 定位={知识定位} on打开会话={打开会话} />
+          ) : 项 === '浏览器' ? (
+            <浏览面 on关闭={() => 关标签('浏览器')} 激活={项 === 面} />
+          ) : (
+            <编码面 定位文件={编码定位} />
+          )}
+        </div>
+      ))}
 
       {设置开 ? (
         <设置窗口
@@ -1153,6 +1372,54 @@ export function 新壳应用() {
       ) : null}
       {/* 焦点外框盖在整窗最上层，左右外侧面板展开时一起包住 */}
       <div className="x-窗口外框" data-焦点={程序焦点 ? '是' : '否'} aria-hidden="true" />
+      {标签菜单 ? createPortal(
+        <div
+          className="x-标签菜单"
+          role="menu"
+          aria-label={`${导航显示名[标签菜单.键] || 标签菜单.键} 标签操作`}
+          style={{
+            left: Math.max(8, Math.min(标签菜单.x, window.innerWidth - 168)),
+            top: Math.max(8, Math.min(标签菜单.y, window.innerHeight - 136))
+          }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className="x-标签菜单项"
+            disabled={标签菜单.键 === '对话'}
+            title={标签菜单.键 === '对话' ? '「神识」是主页，不能关闭' : '关闭这个标签'}
+            onClick={() => {
+              关标签(标签菜单.键)
+              设标签菜单(null)
+            }}
+          >
+            关闭标签
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="x-标签菜单项"
+            onClick={() => {
+              置顶标签(标签菜单.键)
+              设标签菜单(null)
+            }}
+          >
+            置顶
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="x-标签菜单项"
+            onClick={() => {
+              浮窗标签(标签菜单.键)
+              设标签菜单(null)
+            }}
+          >
+            浮窗
+          </button>
+        </div>,
+        document.body
+      ) : null}
     </>
   )
 }

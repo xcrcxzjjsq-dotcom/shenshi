@@ -20,6 +20,7 @@ import { 绑定主窗口 } from './事件总线'
 import { 打开设置窗口 } from './设置窗口'
 import { 显示快速窗, 注册快速窗Ipc } from './快速窗'
 import { 注册浮窗Ipc } from './浮窗'
+import { 注册页面浮窗Ipc } from './页面浮窗'
 import { 启动提醒调度, 停止提醒调度 } from './提醒/提醒调度'
 import { 确保技能目录 } from './技能/技能库'
 import { 启动进化调度, 停止进化调度, 启动检查更新 } from './进化/调度器'
@@ -436,6 +437,7 @@ if (!单实例锁) {
     ;(app as unknown as NodeJS.EventEmitter).on('开放爪:重设热键', 注册全局热键)
     注册快速窗Ipc()
     注册浮窗Ipc()
+  注册页面浮窗Ipc()
     启动提醒调度()
     启动炼神调度()
     启动进化调度()

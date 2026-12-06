@@ -225,7 +225,7 @@ export async function 解析聊天目标(设置: 应用设置): Promise<解析�
   确保中枢表()
   const 全部 = 可用模型()
   if (全部.length === 0) {
-    throw new Error('还没有可用的模型：请在「模型中枢」里添加云端供应商，或导入本地 GGUF 模型')
+    throw new Error('还没有可用的模型：请打开「设置 → 模型」接入一个云端供应商，或导入本地 GGUF 模型')
   }
   const 当前id = 读取当前模型id()
   const 当前 = 全部.find((项) => 项.id === 当前id) ?? 全部[0]
@@ -265,7 +265,7 @@ export async function* 中枢流式对话(
     确保中枢表()
     const 全部 = 可用模型()
     if (全部.length === 0) {
-      throw new Error('还没有可用的模型：请在「模型中枢」里添加云端供应商，或导入本地 GGUF 模型')
+      throw new Error('还没有可用的模型：请打开「设置 → 模型」接入一个云端供应商，或导入本地 GGUF 模型')
     }
     const 当前 = 全部.find((项) => 项.id === 读取当前模型id()) ?? 全部[0]
     候选.push(当前)

@@ -2,6 +2,7 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { 新壳应用 } from './新壳/应用'
 import { 浮窗应用 } from './新壳/浮窗应用'
+import { 页浮窗应用 } from './新壳/页浮窗应用'
 import { 当前动效偏好, 应用动效偏好, type 动效偏好 } from './新壳/设置窗口-共享'
 import { 错误边界 } from './组件/错误边界'
 import { 确认框宿主 } from './组件/确认框'
@@ -32,7 +33,9 @@ import './新壳/新壳-设置重排.css'
 import './新壳/新壳-皮肤.css'
 
 const 容器 = document.getElementById('root')
-const 是浮窗 = new URLSearchParams(window.location.search).get('浮窗') === '1'
+const 参数 = new URLSearchParams(window.location.search)
+const 是浮窗 = 参数.get('浮窗') === '1'
+const 是页浮窗 = 参数.get('页浮窗') === '1'
 
 /* 动态效果是全局偏好：每个窗口启动时先落实一次，并跟随设置窗口的切换 */
 function 接上动效偏好(): void {
@@ -57,7 +60,7 @@ if (容器) {
   createRoot(容器).render(
     <React.StrictMode>
       <错误边界>
-        {是浮窗 ? <浮窗应用 /> : <新壳应用 />}
+        {是浮窗 ? <浮窗应用 /> : 是页浮窗 ? <页浮窗应用 /> : <新壳应用 />}
         <确认框宿主 />
         <提示宿主 />
       </错误边界>

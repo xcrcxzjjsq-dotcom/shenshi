@@ -1779,3 +1779,14 @@
     font-size: 23px;
   }
 }
+/* ===== 1.11.1 新手体验修复：换一批移到卡片下方居中，不再挤在分类行 ==== */
+.x-起步尾 {
+  display: flex;
+  justify-content: center;
+  padding: 2px 0 4px;
+}
+.x-起步尾 .x-起步换 {
+  margin-left: 0;
+  height: 28px;
+  padding: 0 14px;
+}

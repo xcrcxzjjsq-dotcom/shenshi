@@ -370,7 +370,7 @@ export function 快捷键页(属性: 页面属性) {
     { 名称: '主窗口', 标题: '呼出 / 隐藏主窗口', 说明: '主窗口隐藏时也能从系统级唤出。' },
     { 名称: '语音输入', 标题: '语音输入', 说明: '呼出主窗口并直接开始录音。' },
     { 名称: '打开设置', 标题: '打开设置', 说明: '从主窗口右侧打开设置抽屉。' },
-    { 名称: '快速提问', 标题: '快速提问', 说明: '不打开主窗口，直接弹出轻量提问框；留空表示不注册。' }
+    { 名称: '快速提问', 标题: '快速提问', 说明: '不打开主窗口，直接弹出轻量提问框；默认 Ctrl+Alt+Q，点「清除」置空即不注册。' }
   ]
 
   const 捕获 = (事件: React.KeyboardEvent<HTMLInputElement>, 名称: keyof 快捷键设置) => {
@@ -439,7 +439,7 @@ export function 快捷键页(属性: 页面属性) {
         ))}
         <行
           标题="恢复默认"
-          说明="恢复 Ctrl+Alt+Space、Ctrl+Alt+Shift+V 与 Ctrl+Alt+;；快速提问仍留空。"
+          说明="恢复 Ctrl+Alt+Space、Ctrl+Alt+Shift+V、Ctrl+Alt+; 与 Ctrl+Alt+Q。"
           控件={
             <button
               type="button"
@@ -450,7 +450,7 @@ export function 快捷键页(属性: 页面属性) {
                     主窗口: 'Ctrl+Alt+Space',
                     语音输入: 'Ctrl+Alt+Shift+V',
                     打开设置: 'Ctrl+Alt+;',
-                    快速提问: ''
+                    快速提问: 'Ctrl+Alt+Q'
                   }
                 }).then(() => window.setTimeout(() => void 刷新注册态(), 500))
               }

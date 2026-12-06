@@ -1,0 +1,8 @@
+version: 1.11.0
+files:
+  - url: ShenShi-Setup-1.11.0.exe
+    sha512: CwK+VpLQfuf3RRNNXzRRgxvbiXIVFgXkCjD3De7sreCNA1az3skIpu6PwJa0i1XJDJ9G0Xhnl3fPj0YvuCFqXw==
+    size: 179414153
+path: ShenShi-Setup-1.11.0.exe
+sha512: CwK+VpLQfuf3RRNNXzRRgxvbiXIVFgXkCjD3De7sreCNA1az3skIpu6PwJa0i1XJDJ9G0Xhnl3fPj0YvuCFqXw==
+releaseDate: '2026-12-06T00:54:05.496Z'

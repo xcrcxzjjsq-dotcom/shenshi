@@ -7,11 +7,13 @@ import { 写本地, 写本地对象, 读本地, 读本地对象, 本地键, 站�
  * 内置浏览器面：标签、地址、书签、历史、站点权限与下载。
  * 从应用壳拆出，网页容器仍由预加载暴露的 window.小M.浏览器 驱动。
  */
-export function 浏览面(属性: { on关闭: () => void }) {
+export function 浏览面(属性: { on关闭: () => void; 激活?: boolean }) {
+  const 激活 = 属性.激活 !== false
   const 视口 = useRef<HTMLDivElement | null>(null)
   const 恢复会话 = useRef(读本地对象<{ 标签们?: string[]; 活动?: string }>(本地键.浏览会话))
   const [地址, 设地址] = useState('https://cn.bing.com')
   const [状态, 设状态] = useState<内置网页状态 | null>(null)
+  const [慢载, 设慢载] = useState(false)
   const [提示, 设提示] = useState('')
   const [输入聚焦, 设输入聚焦] = useState(false)
   const [查找词, 设查找词] = useState('')
@@ -25,6 +27,11 @@ export function 浏览面(属性: { on关闭: () => void }) {
   const [查找开, 设查找开] = useState(false)
   const [侧栏, 设侧栏] = useState<'' | '书签' | '历史' | '下载' | '权限'>('')
   const 会话签名 = useRef('')
+  const 边界镜 = useRef('')
+  const 状态镜 = useRef<内置网页状态 | null>(null)
+  const 地址镜 = useRef('')
+  状态镜.current = 状态
+  地址镜.current = 地址
 
   const 刷新权限 = async () => {
     try {
@@ -50,6 +57,10 @@ export function 浏览面(属性: { on关闭: () => void }) {
     const 同步边界 = async (首次: boolean) => {
       const 边界 = 取边界()
       if (!边界) return
+      const 签名 = `${边界.x},${边界.y},${边界.width},${边界.height}`
+      // 尺寸没变就不再发 IPC：浮窗里 ResizeObserver 容易被原生视图重排带着反复触发
+      if (!首次 && 签名 === 边界镜.current) return
+      边界镜.current = 签名
       try {
         if (首次) {
           const 保存 = 恢复会话.current
@@ -97,9 +108,43 @@ export function 浏览面(属性: { on关闭: () => void }) {
       window.clearInterval(轮询)
       观察.disconnect()
       window.removeEventListener('resize', 缩放)
-      void window.小M.浏览器.关闭().catch(() => undefined)
+      // 卸载（切标签 / 关浮窗）时只交给主进程按宿主窗口收视图，不在这里全局关闭，
+      // 否则主窗和浮窗会互相把对方的浏览标签清空
     }
   }, [])
+
+  // 网页视图是全局唯一的，主窗和浮窗谁在前台谁把它接过来：
+  // 浮窗关掉、或从浮窗切回主窗时，这里把视图重新挂到自己的窗口上（同址不重载）
+  useEffect(() => {
+    let 上次 = 0
+    const 自愈 = () => {
+      if (!激活) return
+      if (document.visibilityState !== 'visible') return
+      const 现在 = Date.now()
+      // 两个窗口抢同一份网页视图时 focus 会来回抖，这里限流，避免把主进程拖爆
+      if (现在 - 上次 < 900) return
+      const 边界 = 取边界()
+      if (!边界) return
+      const 当前 = 状态镜.current
+      // 还没第一次打开过就交给上面的同步边界，别用初始地址把已恢复的会话页顶掉
+      if (!当前) return
+      上次 = 现在
+      void window.小M.浏览器
+        .打开(当前.地址 || 地址镜.current, 边界)
+        .then((值) => 设状态(值))
+        .catch(() => undefined)
+    }
+    window.addEventListener('focus', 自愈)
+    document.addEventListener('visibilitychange', 自愈)
+    // 切回这个标签时立刻把视图接过来，不等下一次 focus
+    if (激活) 自愈()
+    return () => {
+      window.removeEventListener('focus', 自愈)
+      document.removeEventListener('visibilitychange', 自愈)
+    }
+    // 取边界读的是视口 ref，切激活态时重新绑一次即可
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [激活])
 
   useEffect(() => {
     if (!状态) return
@@ -136,6 +181,16 @@ export function 浏览面(属性: { on关闭: () => void }) {
   useEffect(() => {
     if (状态?.地址 && !输入聚焦) 设地址(状态.地址)
   }, [状态?.地址, 输入聚焦])
+
+  // 内置视图偶发一直停在「加载中」：超时后给出可操作提示，避免用户干等
+  useEffect(() => {
+    if (!状态?.加载中) {
+      设慢载(false)
+      return
+    }
+    const 计时 = window.setTimeout(() => 设慢载(true), 12000)
+    return () => window.clearTimeout(计时)
+  }, [状态?.加载中, 状态?.地址])
 
   const 前往 = async () => {
     const 边界 = 取边界()
@@ -583,8 +638,37 @@ export function 浏览面(属性: { on关闭: () => void }) {
           </div>
         ) : (
           <div className="x-浏览占位">
-            <div className="x-浏览占位题">内置浏览器</div>
-            <div className="x-小字">输入网址后回车；页面运行在独立会话里，不继承桌面权限。</div>
+            <div className="x-浏览占位题">{状态?.加载中 ? '正在加载网页…' : '内置浏览器'}</div>
+            <div className="x-小字">
+              {状态?.加载中
+                ? 慢载
+                  ? '加载时间比预期长，可能被网络或站点拦截。可以重试，或先用系统浏览器打开。'
+                  : '正在连接站点，请稍候。'
+                : '输入网址后回车；页面运行在独立会话里，不继承桌面权限。'}
+            </div>
+            {状态?.加载中 && 慢载 ? (
+              <div className="x-浏览错作">
+                <button
+                  type="button"
+                  className="x-按钮"
+                  data-主="是"
+                  onClick={() => {
+                    const 边界 = 取边界()
+                    const 目标 = 状态?.地址 || 地址
+                    if (!边界 || !目标) return 设提示('浏览器区域还没准备好，请稍等')
+                    void window.小M.浏览器
+                      .打开(目标, 边界)
+                      .then(设状态)
+                      .catch((错误) => 设提示(`打开失败：${错误文本(错误)}`))
+                  }}
+                >
+                  重试
+                </button>
+                <button type="button" className="x-按钮" onClick={() => void 执行(() => window.小M.浏览器.打开外部(), '已交给系统浏览器')}>
+                  外部打开
+                </button>
+              </div>
+            ) : null}
           </div>
         )}
       </div>

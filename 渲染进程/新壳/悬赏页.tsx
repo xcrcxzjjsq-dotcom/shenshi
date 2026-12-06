@@ -267,7 +267,7 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
   return (
     <div className={属性?.嵌入 ? 'x-炼神 x-嵌入' : 'x-炼神'}>
       {/* 修为概览与派单操作合用一行，页头标题不再占位 */}
-      <section className="x-炼神英雄" aria-label="修为概览">
+      <section className="x-炼神英雄" aria-label="进度概览">
         <div className="x-炼神境界">
           <div className="x-炼神徽" aria-hidden="true">
             <span>{档案 ? 档案.境界序号 + 1 : '—'}</span>
@@ -275,19 +275,19 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
           </div>
           <div className="x-炼神境界文">
             <span className="x-炼神境界名">{档案?.境界名 || '读取中'}</span>
-            <span className="x-炼神修为数">{档案?.修为 ?? 0} <em>修为</em></span>
+            <span className="x-炼神修为数">{档案?.修为 ?? 0} <em>经验值</em></span>
             <div className="x-炼神轨" aria-hidden="true">
               <i style={{ width: `${档案?.进度 ?? 0}%` }} />
             </div>
             <span className="x-小字">
-              {档案?.下一境界名 ? `还差 ${档案.还差} 到 ${档案.下一境界名}` : '已达化神'}
+              {档案?.下一境界名 ? `还差 ${档案.还差} 经验升到「${档案.下一境界名}」` : '已是最高境界'}
             </span>
           </div>
         </div>
         <div className="x-炼神指标">
           <div className="x-炼神指标项">
             <b>{档案?.本周获得 ?? 0}<em>/{周目标}</em></b>
-            <span>本周周课</span>
+            <span>本周目标</span>
           </div>
           <div className="x-炼神指标项" data-热={连续结算 > 0 ? '是' : '否'}>
             <b>{连续结算}<em> 天</em></b>
@@ -296,10 +296,6 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
           <div className="x-炼神指标项">
             <b>{档案?.通过率 ?? 0}<em>%</em></b>
             <span>验收通过率</span>
-          </div>
-          <div className="x-炼神指标项">
-            <b>{修行待领}</b>
-            <span>待领修行</span>
           </div>
         </div>
         <div className="x-炼神操作">

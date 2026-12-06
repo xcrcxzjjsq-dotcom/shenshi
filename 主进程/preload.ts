@@ -136,7 +136,8 @@ const 接口: 小M接口 = {
     最小化: () => ipcRenderer.invoke('浮窗:最小化'),
     置顶: (值: boolean) => ipcRenderer.invoke('浮窗:置顶', 值),
     状态: () => ipcRenderer.invoke('浮窗:状态'),
-    打开主窗口: () => ipcRenderer.invoke('浮窗:打开主窗口')
+    打开主窗口: () => ipcRenderer.invoke('浮窗:打开主窗口'),
+    页面: (面: string) => ipcRenderer.invoke('浮窗:页面', 面)
   },
   聊天: {
     发送: (请求: 发送请求) => ipcRenderer.invoke('聊天:发送', 请求),
@@ -279,6 +280,7 @@ const 接口: 小M接口 = {
       ipcRenderer.invoke('浏览器:打开', 地址, 边界),
     设置边界: (边界: { x: number; y: number; width: number; height: number }) =>
       ipcRenderer.invoke('浏览器:设置边界', 边界) as Promise<void>,
+    设可见: (可见: boolean) => ipcRenderer.invoke('浏览器:设可见', 可见) as Promise<void>,
     状态: () => ipcRenderer.invoke('浏览器:状态'),
     后退: () => ipcRenderer.invoke('浏览器:后退') as Promise<void>,
     前进: () => ipcRenderer.invoke('浏览器:前进') as Promise<void>,
@@ -310,6 +312,13 @@ const 接口: 小M接口 = {
     打开下载位置: (id: string) => ipcRenderer.invoke('浏览器:打开下载位置', id) as Promise<void>,
     打开下载文件: (id: string) => ipcRenderer.invoke('浏览器:打开下载文件', id) as Promise<void>,
     清空下载: () => ipcRenderer.invoke('浏览器:清空下载') as Promise<void>
+  },
+  浮窗浏览器: {
+    操作: (参数: {
+      边界?: { x: number; y: number; width: number; height: number }
+      动作?: '去' | '后退' | '前进' | '刷新' | '停止'
+      地址?: string
+    }) => ipcRenderer.invoke('浮窗浏览器:操作', 参数)
   },
   办公: {
     打开窗口: (路径: string) => ipcRenderer.invoke('办公:打开窗口', 路径) as Promise<void>,
@@ -494,6 +503,9 @@ const 接口: 小M接口 = {
     打开日志目录: () => ipcRenderer.invoke('进化:打开日志目录') as Promise<void>
   },
   系统: {
+    总线统计: () => ipcRenderer.invoke('系统:总线统计') as Promise<import('../共享/类型').总线通道统计[]>,
+    总线最近: (条数?: number) =>
+      ipcRenderer.invoke('系统:总线最近', 条数) as Promise<import('../共享/类型').总线调用记录[]>,
     选择附件: () => ipcRenderer.invoke('系统:选择附件') as Promise<附件内容[]>,
     选择文件夹附件: () => ipcRenderer.invoke('系统:选择文件夹附件') as Promise<附件内容[]>,
     检索上下文: (目录: string, 查询: string, 类型: import('../共享/类型').对话上下文类型) =>
@@ -537,7 +549,9 @@ const 接口: 小M接口 = {
       最小化: () => ipcRenderer.invoke('系统:窗口最小化') as Promise<void>,
       切换最大化: () => ipcRenderer.invoke('系统:窗口切换最大化') as Promise<boolean>,
       关闭: () => ipcRenderer.invoke('系统:窗口关闭') as Promise<void>,
-      是否最大化: () => ipcRenderer.invoke('系统:窗口是否最大化') as Promise<boolean>
+      是否最大化: () => ipcRenderer.invoke('系统:窗口是否最大化') as Promise<boolean>,
+      开始拖动: () => ipcRenderer.invoke('系统:窗口开始拖动') as Promise<void>,
+      停止拖动: () => ipcRenderer.invoke('系统:窗口停止拖动') as Promise<void>
     }
   },
   // 旧 OpenClaw 网关已停用。保留只读兼容壳，旧页面若仍被打开会收到明确提示，

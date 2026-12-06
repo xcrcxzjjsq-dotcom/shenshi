@@ -1,0 +1,347 @@
+x64:
+  firstOrDefaultFilePatterns:
+    - '!资源{,/**/*}'
+    - '!发布包-新{,/**/*}'
+    - '!**/node_modules/**'
+    - node_modules/**/*
+    - '!node_modules/better-sqlite3/build/Release/obj/**/*'
+    - '!node_modules/better-sqlite3/build/Release/*.iobj'
+    - '!node_modules/better-sqlite3/build/Release/*.ipdb'
+    - '!node_modules/better-sqlite3/build/Release/*.pdb'
+    - '!node_modules/better-sqlite3/build/Release/*.lib'
+    - '!node_modules/better-sqlite3/build/Release/test_extension.*'
+    - '!node_modules/better-sqlite3/build/deps/**/*'
+    - '!node_modules/better-sqlite3/deps/**/*'
+    - '!node_modules/better-sqlite3/src/**/*'
+    - '!node_modules/**/*.map'
+    - '!node_modules/**/*.d.ts'
+    - '!node_modules/**/*.md'
+    - '!node_modules/**/test/**/*'
+    - '!node_modules/**/tests/**/*'
+    - '!node_modules/**/__tests__/**/*'
+    - '!node_modules/**/example/**/*'
+    - '!node_modules/**/examples/**/*'
+    - '!node_modules/@napi-rs/**/*'
+    - '!node_modules/pdfjs-dist/**/*'
+    - '!node_modules/pdf-parse/lib/pdf.js/v1.10.88/**/*'
+    - '!node_modules/pdf-parse/lib/pdf.js/v1.9.426/**/*'
+    - '!node_modules/pdf-parse/lib/pdf.js/v2.0.550/**/*'
+    - '!node_modules/**/*.d.cts'
+    - '!node_modules/**/*.d.mts'
+    - '!node_modules/docx/dist/*.iife.js'
+    - '!node_modules/docx/dist/*.mjs'
+    - '!node_modules/docx/dist/shapes.umd.cjs'
+    - '!node_modules/docx/dist/watermarks.umd.cjs'
+    - '!node_modules/docx/dist/charts.umd.cjs'
+    - '!node_modules/docx/dist/math.umd.cjs'
+    - '!node_modules/docx/dist/layout.umd.cjs'
+    - '!node_modules/docx/dist/html.umd.cjs'
+    - '!node_modules/docx/dist/macros.umd.cjs'
+    - '!node_modules/docx/dist/embedded-files.umd.cjs'
+    - '!node_modules/docx/dist/bibliography.umd.cjs'
+    - '!node_modules/docx/dist/shapes.cjs'
+    - '!node_modules/docx/dist/watermarks.cjs'
+    - '!node_modules/docx/dist/charts.cjs'
+    - '!node_modules/docx/dist/math.cjs'
+    - '!node_modules/docx/dist/layout.cjs'
+    - '!node_modules/docx/dist/html.cjs'
+    - '!node_modules/docx/dist/macros.cjs'
+    - '!node_modules/docx/dist/embedded-files.cjs'
+    - '!node_modules/docx/dist/bibliography.cjs'
+    - '!node_modules/exceljs/dist/**/*'
+    - '!node_modules/pdf-lib/dist/**/*'
+    - '!node_modules/pdf-lib/es/**/*'
+    - '!node_modules/pdf-lib/src/**/*'
+    - '!node_modules/pdf-lib/ts3.4/**/*'
+    - dist-main/**/*
+    - dist-renderer/**/*
+    - 资源/**/*
+    - '!资源/桌宠/原图/**/*'
+    - '!资源/运行时/**/*'
+    - '!资源/图标-[0-9]*.png'
+    - '!资源/图标-原始-神识.png'
+    - '!资源/*.py'
+    - '!资源/whisper/**/*'
+    - package.json
+    - '!**/*.{iml,hprof,orig,pyc,pyo,rbc,swp,csproj,sln,suo,xproj,cc,d.ts,mk,a,o,obj,forge-meta,pdb}'
+    - '!**/._*'
+    - '!**/electron-builder.{yaml,yml,json,json5,toml,ts}'
+    - '!**/{.git,.hg,.svn,CVS,RCS,SCCS,__pycache__,.DS_Store,thumbs.db,.gitignore,.gitkeep,.gitattributes,.npmignore,.idea,.vs,.flowconfig,.jshintrc,.eslintrc,.circleci,.yarn-integrity,.yarn-metadata.json,yarn-error.log,yarn.lock,package-lock.json,npm-debug.log,pnpm-lock.yaml,bun.lock,bun.lockb,appveyor.yml,.travis.yml,circle.yml,.nyc_output,.husky,.github,electron-builder.env}'
+    - '!.yarn{,/**/*}'
+    - '!.editorconfig'
+    - '!.yarnrc.yml'
+  nodeModuleFilePatterns:
+    - '**/*'
+    - node_modules/**/*
+    - '!node_modules/better-sqlite3/build/Release/obj/**/*'
+    - '!node_modules/better-sqlite3/build/Release/*.iobj'
+    - '!node_modules/better-sqlite3/build/Release/*.ipdb'
+    - '!node_modules/better-sqlite3/build/Release/*.pdb'
+    - '!node_modules/better-sqlite3/build/Release/*.lib'
+    - '!node_modules/better-sqlite3/build/Release/test_extension.*'
+    - '!node_modules/better-sqlite3/build/deps/**/*'
+    - '!node_modules/better-sqlite3/deps/**/*'
+    - '!node_modules/better-sqlite3/src/**/*'
+    - '!node_modules/**/*.map'
+    - '!node_modules/**/*.d.ts'
+    - '!node_modules/**/*.md'
+    - '!node_modules/**/test/**/*'
+    - '!node_modules/**/tests/**/*'
+    - '!node_modules/**/__tests__/**/*'
+    - '!node_modules/**/example/**/*'
+    - '!node_modules/**/examples/**/*'
+    - '!node_modules/@napi-rs/**/*'
+    - '!node_modules/pdfjs-dist/**/*'
+    - '!node_modules/pdf-parse/lib/pdf.js/v1.10.88/**/*'
+    - '!node_modules/pdf-parse/lib/pdf.js/v1.9.426/**/*'
+    - '!node_modules/pdf-parse/lib/pdf.js/v2.0.550/**/*'
+    - '!node_modules/**/*.d.cts'
+    - '!node_modules/**/*.d.mts'
+    - '!node_modules/docx/dist/*.iife.js'
+    - '!node_modules/docx/dist/*.mjs'
+    - '!node_modules/docx/dist/shapes.umd.cjs'
+    - '!node_modules/docx/dist/watermarks.umd.cjs'
+    - '!node_modules/docx/dist/charts.umd.cjs'
+    - '!node_modules/docx/dist/math.umd.cjs'
+    - '!node_modules/docx/dist/layout.umd.cjs'
+    - '!node_modules/docx/dist/html.umd.cjs'
+    - '!node_modules/docx/dist/macros.umd.cjs'
+    - '!node_modules/docx/dist/embedded-files.umd.cjs'
+    - '!node_modules/docx/dist/bibliography.umd.cjs'
+    - '!node_modules/docx/dist/shapes.cjs'
+    - '!node_modules/docx/dist/watermarks.cjs'
+    - '!node_modules/docx/dist/charts.cjs'
+    - '!node_modules/docx/dist/math.cjs'
+    - '!node_modules/docx/dist/layout.cjs'
+    - '!node_modules/docx/dist/html.cjs'
+    - '!node_modules/docx/dist/macros.cjs'
+    - '!node_modules/docx/dist/embedded-files.cjs'
+    - '!node_modules/docx/dist/bibliography.cjs'
+    - '!node_modules/exceljs/dist/**/*'
+    - '!node_modules/pdf-lib/dist/**/*'
+    - '!node_modules/pdf-lib/es/**/*'
+    - '!node_modules/pdf-lib/src/**/*'
+    - '!node_modules/pdf-lib/ts3.4/**/*'
+    - dist-main/**/*
+    - dist-renderer/**/*
+    - 资源/**/*
+    - '!资源/桌宠/原图/**/*'
+    - '!资源/运行时/**/*'
+    - '!资源/图标-[0-9]*.png'
+    - '!资源/图标-原始-神识.png'
+    - '!资源/*.py'
+    - '!资源/whisper/**/*'
+    - package.json
+nsis:
+  script: |-
+    !include "D:\软件建设\神识\原始软件\node_modules\app-builder-lib\templates\nsis\include\StdUtils.nsh"
+    !addincludedir "D:\软件建设\神识\原始软件\node_modules\app-builder-lib\templates\nsis\include"
+    !macro _isUpdated _a _b _t _f
+      ${StdUtils.TestParameter} $R9 "updated"
+      StrCmp "$R9" "true" `${_t}` `${_f}`
+    !macroend
+    !define isUpdated `"" isUpdated ""`
+
+    !macro _isForceRun _a _b _t _f
+      ${StdUtils.TestParameter} $R9 "force-run"
+      StrCmp "$R9" "true" `${_t}` `${_f}`
+    !macroend
+    !define isForceRun `"" isForceRun ""`
+
+    !macro _isKeepShortcuts _a _b _t _f
+      ${StdUtils.TestParameter} $R9 "keep-shortcuts"
+      StrCmp "$R9" "true" `${_t}` `${_f}`
+    !macroend
+    !define isKeepShortcuts `"" isKeepShortcuts ""`
+
+    !macro _isNoDesktopShortcut _a _b _t _f
+      ${StdUtils.TestParameter} $R9 "no-desktop-shortcut"
+      StrCmp "$R9" "true" `${_t}` `${_f}`
+    !macroend
+    !define isNoDesktopShortcut `"" isNoDesktopShortcut ""`
+
+    !macro _isDeleteAppData _a _b _t _f
+      ${StdUtils.TestParameter} $R9 "delete-app-data"
+      StrCmp "$R9" "true" `${_t}` `${_f}`
+    !macroend
+    !define isDeleteAppData `"" isDeleteAppData ""`
+
+    !macro _isForAllUsers _a _b _t _f
+      ${StdUtils.TestParameter} $R9 "allusers"
+      StrCmp "$R9" "true" `${_t}` `${_f}`
+    !macroend
+    !define isForAllUsers `"" isForAllUsers ""`
+
+    !macro _isForCurrentUser _a _b _t _f
+      ${StdUtils.TestParameter} $R9 "currentuser"
+      StrCmp "$R9" "true" `${_t}` `${_f}`
+    !macroend
+    !define isForCurrentUser `"" isForCurrentUser ""`
+
+    !macro addLangs
+      !insertmacro MUI_LANGUAGE "English"
+      !insertmacro MUI_LANGUAGE "German"
+      !insertmacro MUI_LANGUAGE "French"
+      !insertmacro MUI_LANGUAGE "SpanishInternational"
+      !insertmacro MUI_LANGUAGE "SimpChinese"
+      !insertmacro MUI_LANGUAGE "TradChinese"
+      !insertmacro MUI_LANGUAGE "Japanese"
+      !insertmacro MUI_LANGUAGE "Korean"
+      !insertmacro MUI_LANGUAGE "Italian"
+      !insertmacro MUI_LANGUAGE "Dutch"
+      !insertmacro MUI_LANGUAGE "Danish"
+      !insertmacro MUI_LANGUAGE "Swedish"
+      !insertmacro MUI_LANGUAGE "Norwegian"
+      !insertmacro MUI_LANGUAGE "Finnish"
+      !insertmacro MUI_LANGUAGE "Russian"
+      !insertmacro MUI_LANGUAGE "Portuguese"
+      !insertmacro MUI_LANGUAGE "PortugueseBR"
+      !insertmacro MUI_LANGUAGE "Polish"
+      !insertmacro MUI_LANGUAGE "Ukrainian"
+      !insertmacro MUI_LANGUAGE "Czech"
+      !insertmacro MUI_LANGUAGE "Slovak"
+      !insertmacro MUI_LANGUAGE "Hungarian"
+      !insertmacro MUI_LANGUAGE "Arabic"
+      !insertmacro MUI_LANGUAGE "Turkish"
+      !insertmacro MUI_LANGUAGE "Thai"
+      !insertmacro MUI_LANGUAGE "Vietnamese"
+    !macroend
+
+    !addincludedir "D:\软件建设\神识\原始软件\资源"
+    !include "D:\软件建设\神识\原始软件\资源\安装保留数据.nsh"
+    !include "C:\Users\ADMINI~1\AppData\Local\Temp\t-wDYXc4\2-messages.nsh"
+    !include "C:\Users\ADMINI~1\AppData\Local\Temp\t-wDYXc4\3-messages.nsh"
+    !addplugindir /x86-unicode "C:\Users\Administrator\AppData\Local\electron-builder\Cache\nsis-resources-3.4.1\nsis-resources-3.4.1-2pori\plugins\x86-unicode"
+
+    Var newStartMenuLink
+    Var oldStartMenuLink
+    Var newDesktopLink
+    Var oldDesktopLink
+    Var oldShortcutName
+    Var oldMenuDirectory
+
+    !include "common.nsh"
+    !include "MUI2.nsh"
+    !include "multiUser.nsh"
+    !include "allowOnlyOneInstallerInstance.nsh"
+
+    !ifdef BUILD_UNINSTALLER
+      !ifmacrodef customUnInstallSection
+        !define MUI_COMPONENTSPAGE_NODESC
+        !insertmacro MUI_UNPAGE_COMPONENTS
+      !endif
+    !endif
+
+    !ifdef INSTALL_MODE_PER_ALL_USERS
+      !ifdef BUILD_UNINSTALLER
+        RequestExecutionLevel user
+      !else
+        RequestExecutionLevel admin
+      !endif
+    !else
+      RequestExecutionLevel user
+    !endif
+
+    !ifdef BUILD_UNINSTALLER
+      SilentInstall silent
+    !else
+      Var appExe
+      Var launchLink
+    !endif
+
+    !ifdef ONE_CLICK
+      !include "oneClick.nsh"
+    !else
+      !include "assistedInstaller.nsh"
+    !endif
+
+    !insertmacro addLangs
+
+    !ifmacrodef customHeader
+      !insertmacro customHeader
+    !endif
+
+    Function .onInit
+      Call setInstallSectionSpaceRequired
+
+      SetOutPath $INSTDIR
+      ${LogSet} on
+
+      !ifmacrodef preInit
+        !insertmacro preInit
+      !endif
+
+      !ifdef DISPLAY_LANG_SELECTOR
+        !insertmacro MUI_LANGDLL_DISPLAY
+      !endif
+
+      !ifdef BUILD_UNINSTALLER
+        WriteUninstaller "${UNINSTALLER_OUT_FILE}"
+        !insertmacro quitSuccess
+      !else
+        !insertmacro check64BitAndSetRegView
+
+        !ifdef ONE_CLICK
+          !insertmacro ALLOW_ONLY_ONE_INSTALLER_INSTANCE
+        !else
+          ${IfNot} ${UAC_IsInnerInstance}
+            !insertmacro ALLOW_ONLY_ONE_INSTALLER_INSTANCE
+          ${EndIf}
+        !endif
+
+        !insertmacro initMultiUser
+
+        !ifmacrodef customInit
+          !insertmacro customInit
+        !endif
+
+        !ifmacrodef addLicenseFiles
+          InitPluginsDir
+          !insertmacro addLicenseFiles
+        !endif
+      !endif
+    FunctionEnd
+
+    !ifndef BUILD_UNINSTALLER
+      !include "installUtil.nsh"
+    !endif
+
+    Section "install" INSTALL_SECTION_ID
+      !ifndef BUILD_UNINSTALLER
+        # If we're running a silent upgrade of a per-machine installation, elevate so extracting the new app will succeed.
+        # For a non-silent install, the elevation will be triggered when the install mode is selected in the UI,
+        # but that won't be executed when silent.
+        !ifndef INSTALL_MODE_PER_ALL_USERS
+          !ifndef ONE_CLICK
+              ${if} $hasPerMachineInstallation == "1" # set in onInit by initMultiUser
+              ${andIf} ${Silent}
+                ${ifNot} ${UAC_IsAdmin}
+                  ShowWindow $HWNDPARENT ${SW_HIDE}
+                  !insertmacro UAC_RunElevated
+                  ${Switch} $0
+                    ${Case} 0
+                      ${Break}
+                    ${Case} 1223 ;user aborted
+                      ${Break}
+                    ${Default}
+                      MessageBox mb_IconStop|mb_TopMost|mb_SetForeground "Unable to elevate, error $0"
+                      ${Break}
+                  ${EndSwitch}
+                  Quit
+                ${else}
+                  !insertmacro setInstallModePerAllUsers
+                ${endIf}
+              ${endIf}
+          !endif
+        !endif
+        !include "installSection.nsh"
+      !endif
+    SectionEnd
+
+    Function setInstallSectionSpaceRequired
+      !insertmacro setSpaceRequired ${INSTALL_SECTION_ID}
+    FunctionEnd
+
+    !ifdef BUILD_UNINSTALLER
+      !include "uninstaller.nsh"
+    !endif

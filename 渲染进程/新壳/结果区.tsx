@@ -13,7 +13,6 @@ import { 内联预览, 预览纯文本 } from './预览内容'
 import { 错误文本 } from './反馈'
 import { 取末段 } from './壳工具'
 import { 专家团面 } from './专家团页'
-import { 浏览面 } from './浏览页'
 
 interface 结果区属性 {
   会话id: string
@@ -24,9 +23,6 @@ interface 结果区属性 {
   on打开会话: (会话id: string) => void
   on选择工作区: () => void
   on收起: () => void
-  /** 外部（导航栏）请求切到某个工作区视图；每次请求换一个键触发 */
-  视图请求?: { 视图: '结果' | '客卿' | '浏览器'; 键: number }
-  on视图请求消费?: () => void
 }
 
 type 结果页签 = '概览' | '文件' | '变更' | '预览'
@@ -64,7 +60,7 @@ function 差异行(内容: string | null): string[] {
 }
 
 export function 结果区(属性: 结果区属性) {
-  const [工作区视图, 设工作区视图] = useState<'结果' | '客卿' | '浏览器'>('结果')
+  const [工作区视图, 设工作区视图] = useState<'结果' | '客卿'>('结果')
   const [页签, 设页签] = useState<结果页签>('概览')
   const [文件, 设文件] = useState<任务工作区文件结果 | null>(null)
   const [变更, 设变更] = useState<任务工作区变更结果 | null>(null)
@@ -195,23 +191,6 @@ export function 结果区(属性: 结果区属性) {
       }, 0)
     }
   }
-
-  useEffect(() => {
-    if (!属性.视图请求) return
-    设工作区视图(属性.视图请求.视图)
-    属性.on视图请求消费?.()
-  }, [属性.视图请求?.键])
-
-  // 离开或卸载浏览器视图时收起原生网页层，避免它盖在其它界面上
-  useEffect(() => {
-    if (工作区视图 !== '浏览器') {
-      void window.小M.浏览器.关闭().catch(() => undefined)
-      return
-    }
-    return () => {
-      void window.小M.浏览器.关闭().catch(() => undefined)
-    }
-  }, [工作区视图])
 
   useEffect(() => {
     if (页签 !== '预览') 设文件加开(false)
@@ -347,22 +326,9 @@ export function 结果区(属性: 结果区属性) {
         >
           客卿团
         </button>
-        <button
-          type="button"
-          className="x-工作区视图钮"
-          data-选={工作区视图 === '浏览器' ? '是' : '否'}
-          aria-pressed={工作区视图 === '浏览器'}
-          onClick={() => 设工作区视图('浏览器')}
-        >
-          浏览器
-        </button>
       </div>
 
-      {工作区视图 === '浏览器' ? (
-        <div className="x-结果浏览">
-          <浏览面 on关闭={() => 设工作区视图('结果')} />
-        </div>
-      ) : 工作区视图 === '客卿' ? (
+      {工作区视图 === '客卿' ? (
         <div className="x-结果客卿">
           <专家团面 嵌入 on打开会话={属性.on打开会话} />
         </div>

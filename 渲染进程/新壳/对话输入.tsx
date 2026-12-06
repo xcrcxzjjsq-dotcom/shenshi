@@ -672,7 +672,11 @@ export function Composer(属性: {
                 {属性.团队id === 项.id ? <span className="x-专家钩" aria-hidden="true">✓</span> : null}
               </button>
             ))}
-            {!属性.团队.length ? <div className="x-专家空">暂无可用专家</div> : null}
+            {!属性.团队.length ? (
+              <div className="x-专家空">
+                还没有可选专家。到左侧「能力市场 → 专家」导入或新建，完成后会出现在这个列表里。
+              </div>
+            ) : null}
           </div>
         ) : null}
         {状态.浮层 === '触发' ? (
@@ -697,15 +701,21 @@ export function Composer(属性: {
           />
         ) : null}
       </div>
-      <输入快捷条 on插入={(文本) => { 插入文本(文本); 根.current?.querySelector('textarea')?.focus() }} />
-      <div className="x-作曲目录行">
+      <div className="x-作曲工具行">
         <button type="button" className="x-作曲目录" data-空={属性.工作目录 ? '否' : '是'} title={属性.工作目录 || '选择工作目录，把任务绑定到本地文件夹'} onClick={属性.on选择目录}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
           <span>{属性.工作目录 ? 取末段(属性.工作目录) : '选择工作目录'}</span>
-          <small>{属性.工作目录 ? '任务已绑定此文件夹' : '把任务绑定到本地文件夹'}</small>
+          {/* 绑定完成后只留文件夹名，那串「任务已绑定此文件夹」是废话 */}
+          {属性.工作目录 ? null : <small>把任务绑定到本地文件夹</small>}
         </button>
-        {属性.辅助信息 ? <div className="x-作曲辅助">{属性.辅助信息}</div> : null}
+        <span className="x-作曲分隔" aria-hidden="true" />
+        <输入快捷条 on插入={(文本) => { 插入文本(文本); 根.current?.querySelector('textarea')?.focus() }} />
       </div>
+      {属性.辅助信息 ? (
+        <div className="x-作曲目录行">
+          <div className="x-作曲辅助">{属性.辅助信息}</div>
+        </div>
+      ) : null}
     </div>
   )
 }

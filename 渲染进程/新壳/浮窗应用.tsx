@@ -48,6 +48,19 @@ export function 浮窗应用() {
   }
 
   useEffect(() => {
+    // 标题条自绘拖动，松手 / 失焦都要停，避免窗口一直跟着光标
+    const 停拖 = () => void 桥.系统.窗口控制.停止拖动().catch(() => undefined)
+    window.addEventListener('pointerup', 停拖)
+    window.addEventListener('pointercancel', 停拖)
+    window.addEventListener('blur', 停拖)
+    return () => {
+      window.removeEventListener('pointerup', 停拖)
+      window.removeEventListener('pointercancel', 停拖)
+      window.removeEventListener('blur', 停拖)
+    }
+  }, [])
+
+  useEffect(() => {
     void 载入()
     void 桥.浮窗.状态().then((态) => 设置顶(态.置顶)).catch(() => undefined)
     const 停 = 桥.事件.聊天((事件) => {
@@ -128,7 +141,15 @@ export function 浮窗应用() {
 
   return (
     <div className="x-浮窗根">
-      <header className="x-浮窗头" onDoubleClick={() => void 桥.浮窗.打开主窗口()}>
+      <header
+        className="x-浮窗头"
+        onDoubleClick={() => void 桥.浮窗.打开主窗口()}
+        onPointerDown={(事件) => {
+          if (事件.button !== 0) return
+          if ((事件.target as HTMLElement).closest('button')) return
+          void 桥.系统.窗口控制.开始拖动().catch(() => undefined)
+        }}
+      >
         <div className="x-浮窗标">
           <span className="x-浮窗纹" aria-hidden="true" />
           <span>神识 · 浮窗对话</span>

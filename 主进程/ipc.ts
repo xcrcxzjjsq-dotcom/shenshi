@@ -3,13 +3,14 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, Notification, powerSaveBlocker, screen, session, shell, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron'
+import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, Notification, powerSaveBlocker, screen, session, shell, type IpcMainEvent, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron'
 import mammoth from 'mammoth'
 import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
 import { 读取设置, 读取设置供界面, 保存设置, 归一化设置, 默认设置, 重置推理服务令牌 } from './数据层/设置仓库'
 import { 删除密钥, 密钥键 } from './数据层/密钥仓库'
 import { 校验通道参数 } from './ipc校验'
+import { 命令总线 } from './内核/命令总线'
 import { 审计统计, 读取审计, 校验审计链, 审计设置变更, 审计目录, 追加审计 } from './数据层/审计链'
 import { 最近版本, 回到改动前, 回到时间点, 版本目录 } from './数据层/版本库'
 import { 列出定义, 保存定义, 删除定义, 列出运行, 列出悬赏, 建编排表, 列出定义版本, 回滚版本 } from './编排/仓库'
@@ -97,6 +98,7 @@ import { 检索对话上下文, 读取上下文附件 } from './上下文检索'
 import {
   打开内置浏览器,
   设置内置浏览器边界,
+  设置内置浏览器可见,
   读取内置浏览器状态,
   内置浏览器后退,
   内置浏览器前进,
@@ -180,18 +182,35 @@ function IPC来源可信(事件: IpcMainInvokeEvent): boolean {
   return false
 }
 
-/** 所有 IPC 统一经过来源校验，避免逐个 handler 漏掉安全检查 */
+/**
+ * 所有 IPC 统一过命令总线：来源可信 → 参数校验 → 执行。
+ *
+ * 总线只管编排，不知道「来源可信」和「参数校验」怎么实现，具体判据仍留在本文件，
+ * 这样内核层对 electron 零依赖。后续要加的权限、风险、确认、沙箱、审计、遥测，
+ * 都是往这里再 push 一个中间件，不改任何 handler。
+ */
+const 总线 = new 命令总线()
+
+总线.使用('来源可信', (上下文, 下一个) => {
+  const 额外 = 上下文.额外可信
+  if (!(额外?.(上下文.事件) || IPC来源可信(上下文.事件 as IpcMainInvokeEvent))) {
+    throw new Error('拒绝来自未知页面的请求')
+  }
+  return 下一个()
+})
+
+总线.使用('参数校验', (上下文, 下一个) => {
+  校验通道参数(上下文.通道, 上下文.参数)
+  return 下一个()
+})
 
 function 注册通道(
   通道: string,
   处理: (事件: IpcMainInvokeEvent, ...参数: any[]) => unknown,
   额外可信?: (事件: IpcMainInvokeEvent) => boolean
 ): void {
-  ipcMain.handle(通道, (事件, ...参数) => {
-    if (!(额外可信?.(事件) || IPC来源可信(事件))) throw new Error('拒绝来自未知页面的请求')
-    校验通道参数(通道, 参数)
-    return 处理(事件, ...参数)
-  })
+  总线.注册(通道, 处理, 额外可信)
+  ipcMain.handle(通道, (事件, ...参数) => 总线.调用(通道, 事件, ...参数))
 }
 
 // 安装进度从市场层经事件总线推到渲染层；键与市场卡一致：市场id_条目id
@@ -978,6 +997,9 @@ export function 注册IPC(): void {
     if (!边界) throw new Error('缺少浏览器显示区域')
     设置内置浏览器边界(窗口, 边界)
   })
+  注册通道('浏览器:设可见', (事件, 可见: boolean) =>
+    设置内置浏览器可见(Boolean(可见), BrowserWindow.fromWebContents(事件.sender) ?? undefined)
+  )
   注册通道('浏览器:状态', () => 读取内置浏览器状态())
   注册通道('浏览器:后退', () => 内置浏览器后退())
   注册通道('浏览器:前进', () => 内置浏览器前进())
@@ -1480,6 +1502,9 @@ export function 注册IPC(): void {
   })
 
   // ---------- 系统 ----------
+  // 内核总线的自检入口：哪个通道最热、最慢、最近失败。只读，不含参数内容。
+  注册通道('系统:总线统计', () => 总线.统计快照())
+  注册通道('系统:总线最近', (_事件, 条数?: number) => 总线.最近调用(Number(条数) || 50))
   注册通道('系统:选择附件', async () => {
     const 结果 = await dialog.showOpenDialog({
       title: '选择要附上的文件',
@@ -1996,13 +2021,20 @@ export function 注册IPC(): void {
     桌宠提示值 = String(提示 || '')
     // 桌宠页面每 1.4s 轮询一次「桌宠:取状态」，无需再推事件
   })
-  ipcMain.handle('桌宠:取状态', () => ({ 状态: 桌宠状态值, 提示: 桌宠提示值 }))
-  ipcMain.on('桌宠:拖动', (_事件, dx: number, dy: number) => {
+  // 桌宠窗口是 data:text/html 内联页，过不了 file:// 来源校验，
+  // 所以按 webContents 精确放行——只认这一个页面，不认任何别的。
+  const 是桌宠页 = (事件: IpcMainEvent | IpcMainInvokeEvent): boolean =>
+    Boolean(桌宠窗口 && !桌宠窗口.isDestroyed() && 事件.sender === 桌宠窗口.webContents)
+
+  注册通道('桌宠:取状态', () => ({ 状态: 桌宠状态值, 提示: 桌宠提示值 }), 是桌宠页)
+  ipcMain.on('桌宠:拖动', (事件, dx: number, dy: number) => {
+    if (!是桌宠页(事件)) return
     if (!桌宠窗口 || 桌宠窗口.isDestroyed()) return
     const [x, y] = 桌宠窗口.getPosition()
     桌宠窗口.setPosition(x + Math.round(Number(dx) || 0), y + Math.round(Number(dy) || 0))
   })
-  ipcMain.on('桌宠:打开聊天', () => {
+  ipcMain.on('桌宠:打开聊天', (事件) => {
+    if (!是桌宠页(事件)) return
     const 主 = BrowserWindow.getAllWindows().find((窗口) => 窗口 !== 桌宠窗口 && !窗口.isDestroyed())
     if (!主) return
     if (主.isMinimized()) 主.restore()
@@ -2012,7 +2044,8 @@ export function 注册IPC(): void {
       .executeJavaScript("(()=>{const t=document.querySelector('textarea');t?.focus();return !!t})()", true)
       .catch(() => {})
   })
-  ipcMain.on('桌宠:打开设置', () => {
+  ipcMain.on('桌宠:打开设置', (事件) => {
+    if (!是桌宠页(事件)) return
     const 主 = BrowserWindow.getAllWindows().find((窗口) => 窗口 !== 桌宠窗口 && !窗口.isDestroyed())
     if (!主) return
     if (主.isMinimized()) 主.restore()
@@ -2093,20 +2126,16 @@ export function 注册IPC(): void {
     if (窗口.isMaximized()) 窗口.unmaximize()
     const 基准 = 已有?.基准 ?? 窗口.getNormalBounds()
     const 工作区 = screen.getDisplayMatching(基准).workArea
-    const 可扩展 = Math.max(0, 工作区.width - 基准.width)
+    // 只向右扩，且左沿与纵向位置固定：面板出现时窗口不得自己跳位置或左移。
+    const 右侧余量 = Math.max(0, 工作区.x + 工作区.width - 基准.x - 基准.width)
     const 请求总宽 = 左请求 + 右请求
-    const 比例 = 请求总宽 > 可扩展 && 请求总宽 > 0 ? 可扩展 / 请求总宽 : 1
-    const 左 = Math.floor(左请求 * 比例)
-    const 右 = Math.floor(右请求 * 比例)
-    const 宽 = 基准.width + 左 + 右
-    let x = 基准.x - 左
-    if (x < 工作区.x) x = 工作区.x
-    if (x + 宽 > 工作区.x + 工作区.width) x = 工作区.x + 工作区.width - 宽
-    窗口.setBounds({ x: Math.max(工作区.x, x), y: 基准.y, width: 宽, height: 基准.height })
-    外侧窗口状态.set(窗口.id, { 基准, 左, 右 })
+    const 右 = Math.max(0, Math.min(请求总宽, 右侧余量))
+    const 宽 = 基准.width + 右
+    窗口.setBounds({ x: 基准.x, y: 基准.y, width: 宽, height: 基准.height })
+    外侧窗口状态.set(窗口.id, { 基准, 左: 0, 右 })
     // 窗口关闭时清理条目，避免 Map 泄漏
     窗口.once('closed', () => 外侧窗口状态.delete(窗口.id))
-    return { 左, 右 }
+    return { 左: 0, 右 }
   })
 
   // 拖动神识列表右沿：窗口向左扩展，面板与聊天区此消彼长，分割线跟手。
@@ -2171,6 +2200,33 @@ export function 注册IPC(): void {
   注册通道('系统:窗口关闭', (事件) => {
     BrowserWindow.fromWebContents(事件.sender)?.close()
   })
+
+  // 无边框窗口的 `-webkit-app-region: drag` 在部分机器上不生效，
+  // 浮窗标题条改成渲染层按住 → 主进程按光标每帧 setPosition
+  let 拖动计时: ReturnType<typeof setInterval> | null = null
+  let 拖动目标: { 窗口: BrowserWindow; 差x: number; 差y: number } | null = null
+  const 结束拖动 = () => {
+    if (拖动计时) clearInterval(拖动计时)
+    拖动计时 = null
+    拖动目标 = null
+  }
+  注册通道('系统:窗口开始拖动', (事件) => {
+    const 窗口 = BrowserWindow.fromWebContents(事件.sender)
+    if (!窗口) return
+    结束拖动()
+    const 光标 = screen.getCursorScreenPoint()
+    const [左, 上] = 窗口.getPosition()
+    拖动目标 = { 窗口, 差x: 光标.x - 左, 差y: 光标.y - 上 }
+    拖动计时 = setInterval(() => {
+      if (!拖动目标 || 拖动目标.窗口.isDestroyed()) {
+        结束拖动()
+        return
+      }
+      const 点 = screen.getCursorScreenPoint()
+      拖动目标.窗口.setPosition(Math.round(点.x - 拖动目标.差x), Math.round(点.y - 拖动目标.差y))
+    }, 16)
+  })
+  注册通道('系统:窗口停止拖动', () => 结束拖动())
 
   注册通道('系统:窗口是否最大化', (事件) => Boolean(BrowserWindow.fromWebContents(事件.sender)?.isMaximized()))
 

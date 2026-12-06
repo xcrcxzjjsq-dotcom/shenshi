@@ -60,7 +60,8 @@ body,
   padding: 8px 10px 8px 14px;
   border-bottom: 1px solid var(--f-线);
   background: linear-gradient(180deg, var(--x-白-52), var(--x-白-63));
-  -webkit-app-region: drag;
+  /* 不交给系统拖拽：有的机器上 app-region 拖不动，改由渲染层按住 + 主进程 setPosition */
+  -webkit-app-region: no-drag;
 }
 
 .x-浮窗标 {

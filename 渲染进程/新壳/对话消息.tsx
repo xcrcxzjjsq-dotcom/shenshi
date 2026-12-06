@@ -889,7 +889,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           !属性.忙 &&
           !属性.流.文本 &&
           属性.草稿为空 &&
-          属性.消息们[属性.消息们.length - 1]?.role === 'assistant' ? (
+          属性.消息们[属性.消息们.length - 1]?.role === 'assistant' &&
+          !/本轮生成失败|没有可用的模型|还没有可用的模型/.test(
+            String(属性.消息们[属性.消息们.length - 1]?.content || '')
+          ) ? (
             <跟进推荐条
               会话id={属性.当前}
               刷新键={`${属性.已载会话}:${属性.消息们.length}:${属性.任务总览数}:${属性.忙 ? 1 : 0}`}

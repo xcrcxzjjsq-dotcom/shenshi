@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { app, BrowserWindow, ipcMain, screen, shell } from 'electron'
+import { 是页面浮窗窗口 } from './页面浮窗'
 
 let 浮窗: BrowserWindow | null = null
 let 当前会话id = ''
@@ -145,7 +146,7 @@ export function 注册浮窗Ipc(): void {
   })
   ipcMain.handle('浮窗:状态', () => 浮窗状态())
   ipcMain.handle('浮窗:打开主窗口', () => {
-    const 主 = BrowserWindow.getAllWindows().find((项) => 项 !== 浮窗 && !项.isDestroyed())
+    const 主 = BrowserWindow.getAllWindows().find((项) => 项 !== 浮窗 && !项.isDestroyed() && !是页面浮窗窗口(项))
     if (!主) return { ok: false, message: '主窗口未打开' }
     if (主.isMinimized()) 主.restore()
     主.show()

@@ -45,6 +45,15 @@ const 预设表: 预设[] = [
   { 名称: '自定义', 协议: 'custom', 地址: '' }
 ]
 
+/** 新手最常卡住的一步：API Key 去哪儿拿。给出各家的密钥页面直达链接。 */
+const 申请入口表: Record<string, { 网址: string; 说明: string }> = {
+  火山方舟: { 网址: 'https://console.volcengine.com/ark', 说明: '进「API Key 管理」新建' },
+  DeepSeek: { 网址: 'https://platform.deepseek.com/api_keys', 说明: '进「API keys」新建' },
+  阿里云百炼: { 网址: 'https://bailian.console.aliyun.com/', 说明: '进「API-KEY 管理」新建' },
+  智谱: { 网址: 'https://open.bigmodel.cn/usercenter/apikeys', 说明: '进「API Keys」新建' },
+  OpenAI: { 网址: 'https://platform.openai.com/api-keys', 说明: '进「API keys」新建' }
+}
+
 function 字节文本(字节: number): string {
   if (!Number.isFinite(字节) || 字节 <= 0) return ''
   if (字节 >= 1024 ** 3) return `${(字节 / 1024 ** 3).toFixed(1)} GB`
@@ -148,6 +157,8 @@ export function 模型中枢页() {
   const 一键 = 概览?.一键设置
   const 一键性能 = 一键?.性能模式 || '均衡'
   const 一键上下文档 = 一键?.上下文档 || '自动'
+  // 一键设置默认收起：新用户先看「当前模型」和「怎么接入」，高级开关按需展开
+  const [一键开, 设一键开] = useState(false)
   const 本地模型 = useMemo(() => (概览?.模型列表 || []).filter((项) => 项.来源 === '本地'), [概览])
   const 云端模型 = useMemo(() => (概览?.模型列表 || []).filter((项) => 项.来源 === '云端'), [概览])
   // 模型库按供应商分组；本地模型作为独立一组
@@ -332,7 +343,7 @@ export function 模型中枢页() {
             <div className="x-中枢引导">
               <div className="x-中枢空态图" aria-hidden="true">📋</div>
               <div className="x-中枢英雄名">还没有可用模型</div>
-              <div className="x-中枢英雄副">按下面三步接入第一个模型，通常两分钟内可用。</div>
+              <div className="x-中枢英雄副">下面两条路任选其一，通常两分钟内可用；接入成功后这里会显示当前模型。</div>
               <div className="x-中枢引导步">
                 <div className="x-中枢引导卡">
                   <span className="x-中枢引导序" aria-hidden="true">1</span>
@@ -374,12 +385,9 @@ export function 模型中枢页() {
                 <div className="x-中枢引导卡">
                   <span className="x-中枢引导序" aria-hidden="true">3</span>
                   <div className="x-中枢引导主">
-                    <b>一键配置并测试连接</b>
-                    <span>接入后自动设为当前模型并验证连通性。</span>
+                    <b>选中模型即接入</b>
+                    <span>供应商读取到模型列表后，勾选并点「接入所选模型」，会自动设为当前模型。</span>
                   </div>
-                  <button type="button" className="x-按钮 x-小钮" disabled data-主="是">
-                    即将支持
-                  </button>
                 </div>
               </div>
             </div>
@@ -409,6 +417,9 @@ export function 模型中枢页() {
             <span className="x-设置卡说">只保留三个常用开关；具体参数由硬件自动规划，需要时再进高级。</span>
           </div>
           <div className="x-设置卡右">
+            <button type="button" className="x-按钮 x-小钮" onClick={() => 设一键开((旧) => !旧)}>
+              {一键开 ? '收起' : '展开调整'}
+            </button>
             <button
               type="button"
               className="x-按钮 x-小钮"
@@ -419,6 +430,7 @@ export function 模型中枢页() {
             </button>
           </div>
         </div>
+        {一键开 ? (
         <div className="x-设置卡体">
           <div className="x-中枢一键组">
           <div className="x-中枢一键行">
@@ -466,6 +478,7 @@ export function 模型中枢页() {
           </div>
           </div>
         </div>
+        ) : null}
       </section>
 
       {/* ---------- 硬件与运行时 ---------- */}
@@ -1325,6 +1338,25 @@ function 供应商弹窗组件(属性: {
             placeholder={协议 === 'ollama' || 协议 === 'lmstudio' ? '本机服务通常留空' : '只保存在本机'}
           />
         </label>
+        {协议 === 'ollama' || 协议 === 'lmstudio' ? (
+          <div className="x-中枢提示行">
+            本机服务不需要 API Key；先在本机启动 {预设.名称} 并下载一个模型，再点下面的按钮读取。
+          </div>
+        ) : (
+          <div className="x-中枢提示行">
+            API Key 要去供应商控制台申请，不是登录密码。
+            {申请入口表[预设.名称] ? (
+              <>
+                <a className="x-中枢外链" href={申请入口表[预设.名称].网址} target="_blank" rel="noreferrer">
+                  打开{预设.名称}密钥页面 ↗
+                </a>
+                （{申请入口表[预设.名称].说明}，复制后粘贴到上面）
+              </>
+            ) : (
+              '填你所用服务商控制台里生成的 Key。'
+            )}
+          </div>
+        )}
         {错误 ? <div className="x-中枢警告">{错误}</div> : null}
         {模型列表.length ? (
           <div className="x-中枢选模型">
@@ -1358,12 +1390,20 @@ function 供应商弹窗组件(属性: {
           </div>
         ) : null}
         <div className="x-中枢弹窗脚">
-          <button type="button" className="x-按钮" disabled={保存中 || !地址.trim()} onClick={() => void 保存()}>
+          <button
+            type="button"
+            className="x-按钮"
+            data-主={模型列表.length ? '否' : '是'}
+            disabled={保存中 || !地址.trim()}
+            onClick={() => void 保存()}
+          >
             {保存中 ? '读取中…' : 模型列表.length ? '重新读取' : '保存并读取模型'}
           </button>
-          <button type="button" className="x-按钮" data-主="是" disabled={保存中 || !地址.trim()} onClick={() => void 完成()}>
-            {模型列表.length ? '接入所选模型' : '保存供应商'}
-          </button>
+          {模型列表.length ? (
+            <button type="button" className="x-按钮" data-主="是" disabled={保存中} onClick={() => void 完成()}>
+              接入所选模型
+            </button>
+          ) : null}
         </div>
       </div>
     </div>
