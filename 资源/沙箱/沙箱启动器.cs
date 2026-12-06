@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Threading;
 
@@ -240,9 +242,17 @@ public class 沙箱启动器
 
     [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr p);
 
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern bool SetFileSecurity(string 路径, uint 信息, byte[] 描述符);
+
     static void 错(string 文本)
     {
         Console.Error.WriteLine("❌ " + 文本);
+    }
+
+    static void 警(string 文本)
+    {
+        Console.Error.WriteLine("⚠ " + 文本);
     }
 
     static int 运行Icacls(string 路径, string 参数, out string 输出)
@@ -254,11 +264,16 @@ public class 沙箱启动器
         si.RedirectStandardError = true;
         si.Arguments = "\"" + 路径.Replace("\"", "\\\"") + "\" " + (参数 == null ? "" : 参数.Replace('|', ' '));
         var p = Process.Start(si);
-        var sb = new StringBuilder();
-        sb.Append(p.StandardOutput.ReadToEnd());
-        sb.Append(p.StandardError.ReadToEnd());
-        p.WaitForExit();
-        输出 = sb.ToString().Trim();
+        var 输出任务 = p.StandardOutput.ReadToEndAsync();
+        var 错误任务 = p.StandardError.ReadToEndAsync();
+        // icacls 在个别目录（如 C:\Users）会长时间无响应，必须限时，避免整个命令被吊死。
+        if (!p.WaitForExit(8000))
+        {
+            try { p.Kill(); } catch { }
+            输出 = "icacls 超时（8s）";
+            return 124;
+        }
+        输出 = (输出任务.Result + 错误任务.Result).Trim();
         return p.ExitCode;
     }
 
@@ -267,6 +282,85 @@ public class 沙箱启动器
         string 输出;
         int 退出码 = 运行Icacls(路径, "/remove:g|*" + sidText + (递归 ? "|/T" : "") + "|/Q", out 输出);
         if (退出码 != 0) 错("清理沙箱 ACL 失败（icacls 退出码 " + 退出码 + "）：" + 输出);
+    }
+
+    /// <summary>读根目录 DACL 判断沙箱 SID 是否已有 ACE；单目录读取是毫秒级。</summary>
+    static bool 工作区已授权(string 路径, string sidText)
+    {
+        string 输出;
+        int 退出码 = 运行Icacls(路径, "/Q", out 输出);
+        return 退出码 == 0 && 输出.IndexOf(sidText, StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    /// <summary>检查祖先目录是否已有本沙箱的非继承 RX ACE。</summary>
+    static bool 祖先已授权(string 路径, SecurityIdentifier sid)
+    {
+        try
+        {
+            var acl = Directory.GetAccessControl(路径);
+            foreach (FileSystemAccessRule 规则 in acl.GetAccessRules(true, false, typeof(SecurityIdentifier)))
+            {
+                if (规则.AccessControlType != AccessControlType.Allow) continue;
+                if (!sid.Equals(规则.IdentityReference)) continue;
+                if ((规则.FileSystemRights & FileSystemRights.ReadAndExecute) == FileSystemRights.ReadAndExecute) return true;
+            }
+        }
+        catch
+        {
+            // 读不到 ACL 时交给授权阶段统一报错
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 给祖先目录写非继承 RX ACE。必须走 SetFileSecurity 而不是 Set-Acl/icacls：
+    /// 后两者设置 DACL 时会让 Windows 对整个子树重刷继承，几万文件要 7~15 秒；
+    /// SetFileSecurity 只改目标目录本身，实测毫秒级且不向子项传播。
+    /// </summary>
+    static bool 授权祖先(string 路径, SecurityIdentifier sid, out string 错误)
+    {
+        try
+        {
+            var 安全 = new FileSecurity(路径, AccessControlSections.Access);
+            安全.AddAccessRule(new FileSystemAccessRule(
+                sid,
+                FileSystemRights.ReadAndExecute,
+                InheritanceFlags.None,
+                PropagationFlags.None,
+                AccessControlType.Allow));
+            if (!SetFileSecurity(路径, DACL_SECURITY_INFORMATION, 安全.GetSecurityDescriptorBinaryForm()))
+            {
+                错误 = "SetFileSecurity 失败，Win32 错误 " + Marshal.GetLastWin32Error();
+                return false;
+            }
+            错误 = "";
+            return true;
+        }
+        catch (Exception e)
+        {
+            错误 = e.Message;
+            return false;
+        }
+    }
+
+    static void 撤销祖先(string 路径, SecurityIdentifier sid)
+    {
+        try
+        {
+            var 安全 = new FileSecurity(路径, AccessControlSections.Access);
+            安全.RemoveAccessRule(new FileSystemAccessRule(
+                sid,
+                FileSystemRights.ReadAndExecute,
+                InheritanceFlags.None,
+                PropagationFlags.None,
+                AccessControlType.Allow));
+            if (!SetFileSecurity(路径, DACL_SECURITY_INFORMATION, 安全.GetSecurityDescriptorBinaryForm()))
+                警("清理上级目录授权失败：" + 路径 + " Win32 " + Marshal.GetLastWin32Error());
+        }
+        catch (Exception e)
+        {
+            警("清理上级目录授权失败：" + 路径 + " " + e.Message);
+        }
     }
 
     static IntPtr 取配置Sid(string 名)
@@ -627,21 +721,58 @@ public class 沙箱启动器
 
             IntPtr sid = 取配置Sid(profile);
             string sidText = Sid文本(sid);
+            var 祖先Sid = new SecurityIdentifier(sidText);
             string aclOut;
             bool 已注册工作区 = false;
             var 已注册额外目录 = new System.Collections.Generic.List<string>();
             var 已注册额外文件 = new System.Collections.Generic.List<string>();
+            var 已注册祖先 = new System.Collections.Generic.List<string>();
             int code = 124;
             bool 超时 = false;
             try
             {
                 引用注册(cwd, profile);
                 已注册工作区 = true;
-                int acl1 = 运行Icacls(cwd, "/grant|*" + sidText + ":(OI)(CI)M|/T|/Q", out aclOut);
-                if (acl1 != 0)
+                // 工作区 ACE 会话内复用：首次授予后保留，后续命令只读根 DACL 判断，毫秒级返回。
+                // 否则每条命令都要让 Windows 把可继承 ACE 传播到整个工作区（几万文件约 7s）再回收一次。
+                // 递归 /T 更糟：会枚举 .git 临时文件，遇到文件消失直接整体失败。
+                if (!工作区已授权(cwd, sidText))
                 {
-                    错("工作区授权失败（icacls 退出码 " + acl1 + "）：" + aclOut);
-                    return 90;
+                    int acl1 = 运行Icacls(cwd, "/grant|*" + sidText + ":(OI)(CI)M|/Q", out aclOut);
+                    if (acl1 != 0)
+                    {
+                        错("工作区授权失败（icacls 退出码 " + acl1 + "）：" + aclOut);
+                        return 90;
+                    }
+                }
+
+                // 祖先目录只授 RX（不带继承），让沙箱进程能逐级遍历并解析当前目录；
+                // 否则 PowerShell 会把位置退回 C:\，所有相对路径都会指向错误的位置。
+                // 盘符根通常不允许普通账户改 ACL，跳过即可，不影响目录解析。
+                try
+                {
+                    string 完整 = Path.GetFullPath(cwd).TrimEnd('\\');
+                    string 根 = (Path.GetPathRoot(完整) ?? "").TrimEnd('\\');
+                    string 父 = Path.GetDirectoryName(完整);
+                    while (!string.IsNullOrEmpty(父) && !string.Equals(父.TrimEnd('\\'), 根, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!祖先已授权(父, 祖先Sid))
+                        {
+                            引用注册(父, profile);
+                            string 祖先错误;
+                            if (授权祖先(父, 祖先Sid, out 祖先错误)) 已注册祖先.Add(父);
+                            else
+                            {
+                                引用释放(父, profile);
+                                警("上级目录授权失败：" + 父 + " " + 祖先错误);
+                            }
+                        }
+                        父 = Path.GetDirectoryName(父);
+                    }
+                }
+                catch (Exception e)
+                {
+                    警("上级目录授权异常：" + e.Message);
                 }
 
                 foreach (var 目录 in grantDirs)
@@ -660,7 +791,8 @@ public class 沙箱启动器
                     if (已注册过) continue;
                     引用注册(完整目录, profile);
                     已注册额外目录.Add(完整目录);
-                    int acl2 = 运行Icacls(完整目录, "/grant|*" + sidText + ":(OI)(CI)M|/T|/Q", out aclOut);
+                    // 同样只写根目录 ACE，靠继承覆盖已有子项，避免大目录递归授权拖慢启动。
+                    int acl2 = 运行Icacls(完整目录, "/grant|*" + sidText + ":(OI)(CI)M|/Q", out aclOut);
                     if (acl2 != 0)
                     {
                         错("执行目录授权失败（icacls 退出码 " + acl2 + "）：" + aclOut);
@@ -707,13 +839,18 @@ public class 沙箱启动器
             }
             finally
             {
-                // 只有最后一个存活使用者才移除 ACE，避免撤掉长驻沙箱进程仍需要的授权。
-                if (已注册工作区 && 引用释放(cwd, profile))
-                    移除授权(cwd, sidText, true);
+                // 只有最后一个存活使用者才移除额外目录/文件的 ACE；工作区 ACE 保留复用，
+                // 与安装目录 RX 授权同一策略，避免下一条命令再付一次全量传播成本。
+                if (已注册工作区) 引用释放(cwd, profile);
+                foreach (var 祖先 in 已注册祖先)
+                {
+                    if (引用释放(祖先, profile))
+                        撤销祖先(祖先, 祖先Sid);
+                }
                 foreach (var 目录 in 已注册额外目录)
                 {
                     if (引用释放(目录, profile))
-                        移除授权(目录, sidText, true);
+                        移除授权(目录, sidText, false);
                 }
                 foreach (var 文件 in 已注册额外文件)
                 {
