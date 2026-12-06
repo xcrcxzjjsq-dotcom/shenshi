@@ -460,24 +460,6 @@ export function 定时任务面板(属性: 定时任务面板属性) {
               </label>
             </div>
 
-            <label className="x-定时字段">
-              <span className="x-字段名">执行门槛</span>
-              <select
-                className="x-下拉小"
-                value={草稿.权限档}
-                onChange={(事件) => 设草稿({ ...草稿, 权限档: 事件.target.value as 定时任务['权限档'] })}
-              >
-                {权限档们.map((项) => (
-                  <option key={项.名} value={项.值}>
-                    {项.名}
-                  </option>
-                ))}
-              </select>
-              <div className="x-小字" data-危={草稿.权限档 === '全部' || 草稿.权限档 === 'ROOT' ? '是' : undefined}>
-                只影响这一个任务；到点无人值守执行时按这里选的档位放行工具，不写权限就跟随全局门槛。
-              </div>
-            </label>
-
             {草稿.重复 === '一次' ? (
               <label className="x-定时字段">
                 <span className="x-字段名">执行时间</span>

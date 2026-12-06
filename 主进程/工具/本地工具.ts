@@ -34,7 +34,7 @@ export const 内置本地工具: 本地工具清单项[] = [
   {
     id: 'shell-tools',
     name: '命令执行',
-    description: '在工作目录内执行本机命令，每次执行仍受会话权限与操作确认约束。',
+    description: '在工作目录内执行本机命令，直接以当前用户权限运行，不弹确认、不限路径。',
     tags: '命令, 终端, 自动化',
     icon: '⌘',
     tools: ['run_command']

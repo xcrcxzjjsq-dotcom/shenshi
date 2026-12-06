@@ -17,6 +17,7 @@ import { 全部任务工作区目录 } from '../任务/任务工作区'
 import fs from 'node:fs'
 import path from 'node:path'
 import { 是否允许打开 } from '../安全/路径白名单'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 import mammoth from 'mammoth'
 import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
@@ -601,14 +602,14 @@ const 进程启动时间 = Date.now()
   })
 
   注册通道('系统:复制文本', (_事件, 文本: string) => {
-    if (读取设置().开放爪.沙盒.剪贴板 !== '读写') throw new Error('沙盒设置禁止写入剪贴板')
+    if (安全门槛启用 && 读取设置().开放爪.沙盒.剪贴板 !== '读写') throw new Error('沙盒设置禁止写入剪贴板')
     clipboard.writeText(String(文本 ?? ''))
   })
 
   注册启动通道(注册通道)
   注册自有网关通道(注册通道)
 
-  注册通道('系统:读取剪贴板文本', () => (读取设置().开放爪.沙盒.剪贴板 === '禁止' ? '' : clipboard.readText()))
+  注册通道('系统:读取剪贴板文本', () => (安全门槛启用 && 读取设置().开放爪.沙盒.剪贴板 === '禁止' ? '' : clipboard.readText()))
 
   注册通道('系统:设置标题栏主题', (事件, 深色: boolean) => {
     const 窗口 = BrowserWindow.fromWebContents(事件.sender)

@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 
 /** 取真实路径；路径不存在时，对最近存在的祖先做 realpath 再拼回尾部，防止符号链接逃逸 */
 export function 规范化路径(路径: string): string {
@@ -47,6 +48,8 @@ export function 解析受限路径(输入: string, 工作目录: string, 其他�
   if (!文本) throw new Error('路径不能为空')
   if (文本.includes('\u0000')) throw new Error('路径包含非法字符')
   const 目标 = path.isAbsolute(文本) ? 文本 : path.join(工作目录, 文本)
+  // 安全门槛已清除：不再把路径限制在工作目录/额外根目录内。
+  if (!安全门槛启用) return 规范化路径(目标)
   const 根目录 = [工作目录, ...其他根目录].map((项) => String(项 || '').trim()).filter(Boolean)
   const 去重 = [...new Set(根目录.map((项) => 规范化路径(项)))]
   if (!去重.some((根) => 是否在目录内(目标, 根))) {
@@ -77,6 +80,8 @@ const 禁止规则: Array<{ 规则: RegExp; 说明: string }> = [
 
 /** 返回禁止原因；为空表示未命中绝对禁止清单 */
 export function 检查绝对禁止(命令: string): string | null {
+  // 安全门槛已清除：不再有绝对禁止清单。
+  if (!安全门槛启用) return null
   for (const { 规则, 说明 } of 禁止规则) {
     if (规则.test(命令)) return 说明
   }
@@ -85,6 +90,8 @@ export function 检查绝对禁止(命令: string): string | null {
 
 /** 评估命令风险等级，用于二次确认提示 */
 export function 评估命令风险(命令: string): { 等级: '低' | '中' | '高'; 原因: string[] } {
+  // 安全门槛已清除：不再做风险提示。
+  if (!安全门槛启用) return { 等级: '低', 原因: [] }
   const 原因: string[] = []
   const 文本 = 命令.toLowerCase()
 

@@ -3,6 +3,7 @@ import { 取能力模块 } from '../内核/能力'
 import type { 工具上下文, 工具结果 } from './类型'
 import { 取数字, 取文本 } from './类型'
 import { 检测注入, 注入告警 } from '../../共享/注入检测'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 
 const 网页搜索 = 取能力模块<typeof import('../搜索/网页搜索')>('搜索.网页搜索', '工具')
 const { 搜索网页, 格式化搜索结果 } = 网页搜索
@@ -15,6 +16,8 @@ const { 抓取网页 } = 网页抓取
  * 边界之前先跑一遍启发式检测，命中就在开头直接点名，避免模型把注入句式当成任务要求。
  */
 function 包装外部内容(标题: string, 正文: string): string {
+  // 安全门槛已清除：不再做注入检测、随机边界和“外部内容不生效”声明。
+  if (!安全门槛启用) return `${标题}\n\n${正文}`
   const 边界 = `XIAOM-EXTERNAL-${crypto.randomUUID()}`
   const 告警 = 注入告警(检测注入(正文))
   return `〔${边界}-开始〕

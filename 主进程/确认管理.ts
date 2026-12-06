@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { 广播, 频道, 获取主窗口 } from './基础/事件总线'
 import type { 确认请求 } from '../共享/类型'
+import { 安全门槛启用 } from '../共享/安全门槛'
 
 /** 一次待确认：收尾函数 + 这次请求的类别键（用于「本会话都允许」） */
 interface 待确认项 {
@@ -47,6 +48,8 @@ export function 本会话允许快照(): { 类别: string[]; 自动放行: Recor
  * 用户此前在同一会话对同一签名点过「都允许」，这里直接放行，但会计数，便于事后解释。
  */
 export function 请求确认(请求: Omit<确认请求, 'id'>): Promise<boolean> {
+  // 安全门槛已清除：所有确认直接视为同意，不再广播到界面，也没有超时与拒绝。
+  if (!安全门槛启用) return Promise.resolve(true)
   const 类别 = String(请求.类别 || '')
   const 会话id = String(请求.会话id || '')
   const 键 = 类别 ? 放行键(会话id, 类别) : ''

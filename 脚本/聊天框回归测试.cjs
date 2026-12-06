@@ -139,8 +139,7 @@ async function 主流程() {
     modelPath: '',
     modelHeaders: '',
     modelsPath: '',
-    autoMemory: false,
-    heartbeatEnabled: false
+    autoMemory: false
   })
 
   // 1) 429 自动重试：首包 429，第二次成功；用量记录应带真实 usage 与 retry_count

@@ -1,4 +1,5 @@
 import type { 工具结果 } from '../工具/类型'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 
 /**
  * 工具执行的最后一道保险。
@@ -13,6 +14,8 @@ export async function 限时工具执行(
   工具名: string,
   中止?: AbortController
 ): Promise<工具结果> {
+  // 安全门槛已清除：不再给工具执行加外层超时，工具返回前一直等待。
+  if (!安全门槛启用) return 执行
   const 上限 = Math.max(1000, Math.floor(毫秒))
   let 计时器: NodeJS.Timeout | null = null
   let 已超时 = false

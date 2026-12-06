@@ -486,11 +486,6 @@ const 接口: 小M接口 = {
   进化: {
     列表: () => ipcRenderer.invoke('进化:列表'),
     立即复盘: () => ipcRenderer.invoke('进化:立即复盘'),
-    心跳状态: () => ipcRenderer.invoke('进化:心跳状态'),
-    立即心跳: () => ipcRenderer.invoke('进化:立即心跳'),
-    后台心跳状态: () => ipcRenderer.invoke('进化:后台心跳状态'),
-    安装后台心跳: () => ipcRenderer.invoke('进化:安装后台心跳'),
-    卸载后台心跳: () => ipcRenderer.invoke('进化:卸载后台心跳'),
     检查更新: () => ipcRenderer.invoke('进化:检查更新'),
     应用更新: () => ipcRenderer.invoke('进化:应用更新'),
     全量迭代: () => ipcRenderer.invoke('进化:全量迭代'),

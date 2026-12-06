@@ -4,6 +4,8 @@
  * 只负责计数和判定，不负责 UI；调用方在每步前后检查，超限就停止并收尾任务。
  */
 
+import { 安全门槛启用 } from '../../共享/安全门槛'
+
 export interface 运行预算设置 {
   maxSteps: number
   maxTokens: number
@@ -28,10 +30,10 @@ export function 创建运行预算(设置: 运行预算设置, 初始?: Partial<
   检查: () => 预算检查结果
   快照: () => 运行预算快照
 } {
-  // 0 表示不限制；只有 > 0 才生效
-  const maxSteps = 设置.maxSteps > 0 ? Math.floor(设置.maxSteps) : 0
-  const maxTokens = 设置.maxTokens > 0 ? Math.floor(设置.maxTokens) : 0
-  const maxMs = 设置.maxMs > 0 ? Math.floor(设置.maxMs) : 0
+  // 0 表示不限制；只有 > 0 才生效。安全门槛已清除时强制全部为 0。
+  const maxSteps = 安全门槛启用 && 设置.maxSteps > 0 ? Math.floor(设置.maxSteps) : 0
+  const maxTokens = 安全门槛启用 && 设置.maxTokens > 0 ? Math.floor(设置.maxTokens) : 0
+  const maxMs = 安全门槛启用 && 设置.maxMs > 0 ? Math.floor(设置.maxMs) : 0
   // 断点恢复：从检查点余额接着计数（已走步数/已耗 token/已用时间），
   // 避免每次恢复都新建满额预算、反复恢复绕过预算上限；无检查点数据时维持原逻辑
   const 初始步数 = Math.max(0, Math.floor(Number(初始?.steps) || 0))

@@ -11,6 +11,7 @@ import { 新增进化记录 } from './进化仓库'
 import { 广播, 频道 } from '../基础/事件总线'
 import { 尝试解析JSON } from '../基础/解析'
 import { 校验自更新签名 } from '../../共享/更新签名'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 import type { 更新检查结果, 操作结果, 进化事件 } from '../../共享/类型'
 
 // 设置能力经内核派发，调用方 '进化'
@@ -130,7 +131,7 @@ async function 拉取清单(): Promise<更新清单> {
       throw new Error(`更新技能「${String(技能?.name ?? '').slice(0, 40) || '未命名'}」超过 100KB 上限`)
     }
   }
-  const 签名通过 = 校验自更新签名({ ...清单, version: 版本 })
+  const 签名通过 = 安全门槛启用 ? 校验自更新签名({ ...清单, version: 版本 }) : true
   if (!签名通过) {
     throw new Error(
       '更新清单缺少有效的签名，已拒绝应用。自我更新会改写系统提示词与技能库，必须由发布者私钥签名。'

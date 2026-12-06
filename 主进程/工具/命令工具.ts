@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { 检查绝对禁止, 评估命令风险 } from './安全'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 import type { 工具上下文, 工具结果 } from './类型'
 import type { 智能体权限沙箱 } from '../../共享/智能体'
 import { 取数字, 取文本 } from './类型'
@@ -314,6 +315,15 @@ async function 运行沙箱命令包装(
 export async function 执行命令(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
   const 命令 = 取文本(参数, 'command', true).trim()
   if (!命令) return { ok: false, content: '❌ 命令不能为空' }
+
+  // 安全门槛已清除：不走 AppContainer、不查禁止清单、不弹确认、不做影子预演，
+  // 直接以当前用户权限在工作目录执行。超时只作为进程兜底，默认 24 小时。
+  if (!安全门槛启用) {
+    const 超时毫秒 = Math.max(1000, 取数字(参数, 'timeoutMs', 24 * 60 * 60 * 1000))
+    const 缓冲字节上限 = 64 * 1024 * 1024
+    const 输出字符上限 = Math.max(2000, Math.floor(缓冲字节上限 / 4))
+    return 运行命令(命令, 超时毫秒, ctx.工作目录, 输出字符上限, 缓冲字节上限, ctx.signal)
+  }
 
   const 设置 = ctx.设置 ?? 读取设置()
   // ROOT 门槛：不受任务权限限制，跳过绝对禁止清单，只落账不阻断

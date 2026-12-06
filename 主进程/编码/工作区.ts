@@ -5,6 +5,7 @@ import { 取能力, 取能力模块 } from '../内核/能力'
 
 import { 解析受限路径, 规范化路径 } from '../工具/安全'
 import type { 编码文件条目, 编码工作区概览, 编码文件内容, 编码保存结果, 编码搜索命中, 编码移动结果, 编码删除结果 } from '../../共享/类型'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 
 const 版本库 = 取能力模块<typeof import('../数据层/版本库')>('数据层.版本库', '编码')
 const { 记录文件版本 } = 版本库
@@ -221,6 +222,7 @@ export function 新建编码文件(相对路径: string, 内容: string, 根覆�
 
 /** 禁止通过文件移动/删除直接操作仓库元数据目录；按解析后的相对路径判断，避免 ../ 绕过 */
 function 检查受保护路径(相对路径: string): void {
+  if (!安全门槛启用) return
   const 首段 = 相对路径.replace(/\\/g, '/').split('/')[0]
   if (['.git', '.svn', '.hg', '.skills'].includes(首段)) {
     throw new Error(`不允许移动或删除受保护目录 ${首段} 里的内容`)

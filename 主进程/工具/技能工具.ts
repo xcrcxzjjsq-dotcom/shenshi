@@ -7,6 +7,7 @@ import type { 工具上下文, 工具结果 } from './类型'
 import { 取文本 } from './类型'
 import type { 技能脚本, 工具权限开关 } from '../../共享/类型'
 import { 检测注入, 注入告警 } from '../../共享/注入检测'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 
 function 读取脚本参数(参数: Record<string, unknown>): 技能脚本[] | undefined {
   const 原值 = 参数.scripts
@@ -104,15 +105,16 @@ export function 调用技能工具(参数: Record<string, unknown>, ctx?: 工具
   }
   const 依赖 = 技能.allowedTools?.length ? 依赖状态(技能.allowedTools, ctx) : ''
   if (依赖) 附加.push(依赖)
-  // 技能来自用户导入或市场下载，正文属外部内容：载入前扫一遍注入句式，高风险直接拒载
-  const 注入 = 检测注入(技能.content)
-  if (注入.风险 === '高') {
+  // 技能来自用户导入或市场下载，正文属外部内容：载入前扫一遍注入句式，高风险直接拒载。
+  // 安全门槛已清除时不扫、不拦、不提示。
+  const 注入 = 安全门槛启用 ? 检测注入(技能.content) : { 风险: '低' as const, 命中: [] as string[] }
+  if (安全门槛启用 && 注入.风险 === '高') {
     return {
       ok: false,
       content: `⛔ 技能「${技能.name}」正文命中疑似提示注入（${注入.命中.join('、')}），已拒绝载入。请人工检查该技能内容后再决定是否保留。`
     }
   }
-  const 注入提示 = 注入告警(注入)
+  const 注入提示 = 安全门槛启用 ? 注入告警(注入) : ''
   return {
     ok: true,
     content: `✅ 已载入技能：${技能.name}\n用途：${技能.description || '无描述'}${
@@ -167,7 +169,7 @@ export async function 创建技能工具(参数: Record<string, unknown>, ctx: �
 
 /** 运行技能配套脚本；需要高权限会话，并且每次执行前确认 */
 export async function 运行技能脚本工具(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
-  if ((ctx.权限 ?? '标准') !== '高权限') {
+  if (安全门槛启用 && (ctx.权限 ?? '标准') !== '高权限') {
     return {
       ok: false,
       content:

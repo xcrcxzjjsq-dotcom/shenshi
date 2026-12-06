@@ -224,8 +224,6 @@ function 记忆页(属性: { on变更: () => void }) {
 
 function 进化页() {
   const [记录们, 设记录们] = useState<进化记录[]>([])
-  const [心跳, 设心跳] = useState<{ 最后心跳: number; 次数: number; 失败案例: number; 进化版本: number } | null>(null)
-  const [后台, 设后台] = useState<{ 支持: boolean; 已安装: boolean; 任务名: string; 说明: string } | null>(null)
   // 反馈统一走全局提示条
   const 设提示 = (文本: string) => 反馈提示(文本)
   const [进度, 设进度] = useState('')
@@ -241,15 +239,9 @@ function 进化页() {
     if (显示载入) 设载入(true)
     设载入错误('')
     try {
-      const [日志, 心跳状态, 后台状态] = await Promise.all([
-        window.小M.进化.列表(),
-        window.小M.进化.心跳状态(),
-        window.小M.进化.后台心跳状态()
-      ])
+      const 日志 = await window.小M.进化.列表()
       if (请求序号.current !== 序) return
       设记录们(日志)
-      设心跳(心跳状态)
-      设后台(后台状态)
     } catch (错误) {
       if (请求序号.current === 序) 设载入错误(错误文本(错误))
     } finally {
@@ -298,30 +290,15 @@ function 进化页() {
         <button type="button" className="x-按钮" data-主="是" disabled={Boolean(忙)} onClick={() => void 动作('复盘', window.小M.进化.立即复盘)}>
           {忙 === '复盘' ? '复盘中…' : '立即复盘'}
         </button>
-        <button type="button" className="x-按钮" disabled={Boolean(忙)} onClick={() => void 动作('心跳', window.小M.进化.立即心跳)}>
-          {忙 === '心跳' ? '运行中…' : '运行心跳'}
-        </button>
-        {后台?.支持 ? (
-          <button
-            type="button"
-            className="x-按钮"
-            disabled={Boolean(忙)}
-            onClick={() =>
-              void 动作(后台.已安装 ? '卸载后台心跳' : '安装后台心跳', 后台.已安装 ? window.小M.进化.卸载后台心跳 : window.小M.进化.安装后台心跳)
-            }
-          >
-            {后台.已安装 ? '卸载后台心跳' : '安装后台心跳'}
-          </button>
-        ) : null}
         <button type="button" className="x-按钮" disabled={Boolean(忙)} onClick={() => void 打开日志目录()}>
           打开日志目录
         </button>
-        <span className="x-小字">{心跳 ? `进化版本 v${心跳.进化版本}` : 载入错误 ? '读取失败' : 载入 ? '读取中' : '暂无心跳数据'}</span>
+        <span className="x-小字">{载入错误 ? '读取失败' : 载入 ? '读取中' : `共 ${记录们.length} 条复盘记录`}</span>
       </div>
 
       {进度 ? <div className="x-成长提示" role="status">{进度}</div> : null}
 
-      {载入 && !载入错误 ? <载入占位 标题="正在读取进化状态…" 说明="复盘记录、心跳与运行状态会一起回来。" 紧凑 /> : null}
+      {载入 && !载入错误 ? <载入占位 标题="正在读取进化状态…" 说明="复盘记录与运行状态会一起回来。" 紧凑 /> : null}
       {!载入 && 载入错误 ? (
         <加载失败
           标题="进化状态读取失败"
@@ -334,28 +311,7 @@ function 进化页() {
 
       {!载入 && !载入错误 ? (
         <>
-          <div className="x-成长统计">
-        <div className="x-成长统计卡">
-          <span className="x-成长统计数">{心跳?.次数 ?? 0}</span>
-          <span className="x-小字">心跳次数</span>
-        </div>
-        <div className="x-成长统计卡">
-          <span className="x-成长统计数">{心跳?.失败案例 ?? 0}</span>
-          <span className="x-小字">待复盘失败</span>
-        </div>
-        <div className="x-成长统计卡">
-          <span className="x-成长统计数">{心跳?.最后心跳 ? 多久前(心跳.最后心跳) : '从未'}</span>
-          <span className="x-小字">最近心跳</span>
-        </div>
-        <div className="x-成长统计卡">
-          <span className="x-成长统计数">{后台?.已安装 ? '已装' : '未装'}</span>
-          <span className="x-小字">后台心跳</span>
-        </div>
-      </div>
-
-      {后台?.说明 ? <div className="x-小字 x-成长说明">{后台.说明}</div> : null}
-
-      <div className="x-成长列">
+          <div className="x-成长列">
         {日志们.length === 0 ? <div className="x-成长空">还没有复盘记录。点「立即复盘」让神识读近期对话、失败任务和技能反馈。</div> : null}
         {日志们.map((记录) => {
           const 开 = 展开 === 记录.id
@@ -782,22 +738,6 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
                       </>
                     ) : (
                       <div className="x-成长空行">该任务没有产物；工具写出的文件会在这里列出。</div>
-                    )}
-                  </div>
-                  <div className="x-成长分区">
-                    <div className="x-成长分区题">权限决策 · {任务.permissions?.length || 0}</div>
-                    {任务.permissions?.length ? (
-                      <>
-                        {任务.permissions.slice(-10).map((决策) => (
-                          <div key={决策.id} className="x-成长权限行" data-决={决策.decision}>
-                            <span className="x-成长权限动">{决策.action}</span>
-                            <span className="x-成长权限标" title={决策.target}>{决策.target}</span>
-                            <span className="x-小字">{决策.decision === 'allow' ? '允许' : '拒绝'} · {决策.scope}{决策.sandbox?.是否沙箱 === false ? ' · 未沙箱' : ''}</span>
-                          </div>
-                        ))}
-                      </>
-                    ) : (
-                      <div className="x-成长空行">该任务没有触发权限门；允许/拒绝会逐条记录在这里。</div>
                     )}
                   </div>
                   <div className="x-成长分区">

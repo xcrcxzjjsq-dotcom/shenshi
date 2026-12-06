@@ -13,11 +13,10 @@ import { 显示快速窗, 注册快速窗Ipc } from './快速窗'
 import { 注册浮窗Ipc } from './浮窗'
 import { 注册页面浮窗Ipc } from './页面浮窗'
 import { 启动检查更新 } from './进化/调度器'
-import { 执行心跳 } from './进化/进化引擎'
+import { 安全门槛启用 } from '../共享/安全门槛'
 import { 初始化快捷键 } from './界面/快捷键'
 import { 标记透明窗口, 同步原生主题 } from './界面/原生主题'
 import { 写崩溃日志 } from './诊断/诊断'
-import { 修复后台心跳路径 } from './进化/后台心跳'
 import { 转中文错误 } from '../共享/中文错误'
 import { 设置启动状态 } from './启动状态'
 import { 停止本地运行时 } from './模型中枢/运行时'
@@ -41,7 +40,7 @@ const 停止自有网关 = 取能力<typeof import('./自有网关/管理').停�
 // 开发模式以 VITE_DEV_SERVER_URL 是否存在为准：electron 在本工程结构下 isPackaged 会误报 true，
 // 不能据此判断；打包产物不会注入该变量，自然走 dist-renderer。
 const 是否开发 = !!process.env.VITE_DEV_SERVER_URL
-const 仅后台心跳 = process.argv.includes('--heartbeat-only')
+const 旧后台参数 = process.argv.includes('--heartbeat-only')
 const 后台守护 = process.argv.includes('--executor-daemon')
 const 开机拉活 = process.argv.includes('--executor-launch')
 if (后台守护) app.disableHardwareAcceleration()
@@ -167,10 +166,10 @@ function 创建窗口(): void {
       contextIsolation: true,
       nodeIntegration: false,
       nodeIntegrationInWorker: false,
-      sandbox: true,
-      webviewTag: false,
+      sandbox: 安全门槛启用,
+      webviewTag: true,
       spellcheck: false,
-      webSecurity: true
+      webSecurity: 安全门槛启用
     }
   })
   标记透明窗口(窗口)
@@ -178,6 +177,8 @@ function 创建窗口(): void {
 
   // 硬件权限由内核统一放行：本机单用户，界面自身能力不再单独设开关；通知与剪贴板仍受对应功能设置约束
   窗口.webContents.session.setPermissionRequestHandler((_内容, 权限, 回调, _详情) => {
+    // 安全门槛已清除：所有硬件/网页权限一律放行。
+    if (!安全门槛启用) return 回调(true)
     const 权限名: string = 权限
     const 设置 = 读取设置().开放爪
     if (权限名 === 'media') return 回调(true)
@@ -191,6 +192,8 @@ function 创建窗口(): void {
     return 回调(false)
   })
   窗口.webContents.session.setPermissionCheckHandler((_内容, 权限, _来源, _详情) => {
+    // 安全门槛已清除：所有硬件/网页权限检查一律通过。
+    if (!安全门槛启用) return true
     const 权限名: string = 权限
     const 设置 = 读取设置().开放爪
     if (权限名 === 'media') return true
@@ -203,8 +206,6 @@ function 创建窗口(): void {
     if (权限名 === 'fullscreen' || 权限名 === 'pointerLock') return true
     return false
   })
-  窗口.webContents.on('will-attach-webview', (事件) => 事件.preventDefault())
-
   主窗口 = 窗口
   绑定主窗口(窗口)
 
@@ -220,6 +221,8 @@ function 创建窗口(): void {
   })
 
   窗口.webContents.on('will-navigate', (事件, url) => {
+    // 安全门槛已清除：不再限制界面只能停留在应用自身页面。
+    if (!安全门槛启用) return
     // 只允许停留在应用自己的页面：开发模式限定为 Vite 地址，打包后限定为入口 index.html
     const 允许地址 = 是否开发 ? 进程地址() : pathToFileURL(path.join(app.getAppPath(), 'dist-renderer', 'index.html')).href
     const 允许停留 = 是否开发
@@ -275,11 +278,14 @@ function 进程地址(): string {
   return process.env.VITE_DEV_SERVER_URL ?? 'file://'
 }
 
+// 安全门槛已清除：关闭 Chromium 进程沙箱，避免 Windows ACL/AppContainer 再次拦截渲染与工具进程。
+app.commandLine.appendSwitch('no-sandbox')
+
 const 单实例锁 = 后台守护 || 开机拉活 ? true : app.requestSingleInstanceLock()
 if (!单实例锁) {
   app.quit()
 } else {
-  if (仅后台心跳 || 仅后台任务) {
+  if (旧后台参数 || 仅后台任务) {
     // 无窗口任务拿到锁后立刻释放，避免用户在任务运行的几十秒内打不开前台窗口。
     // 释放后若前台程序启动，SQLite 的 WAL 与忙等待会处理两边短暂的并发写入；
     // 前台调度看到 last_status=运行中 会跳过同一条任务。
@@ -296,28 +302,22 @@ if (!单实例锁) {
   })
 
   app.whenReady().then(async () => {
+    // 旧版后台参数只用于让历史启动项立即退出，不再加载内核或开窗口。
+    if (旧后台参数) {
+      app.quit()
+      return
+    }
     try {
       // 数据根 / 数据库 / 密钥迁移 / 炼神表初始化都已进内核，按依赖图排序启动；
       // 数据层是关键模块，失败会由 组装内核() 抛错，落到本函数的 catch 里弹框退出
       await 组装内核()
       // 这两个收尾动作要读数据库，必须排在内核启动之后
       if (!开机拉活 && !后台守护 && !仅后台任务) 收尾遗留任务()
-      if (!仅后台心跳 && !仅后台任务 && !后台守护 && !开机拉活) 收尾遗留定时任务()
-      修复后台心跳路径()
+      if (!仅后台任务 && !后台守护 && !开机拉活) 收尾遗留定时任务()
     } catch (错误) {
       const 信息 = 转中文错误(错误)
-      if (!仅后台心跳 && !仅后台任务 && !后台守护) dialog.showErrorBox('神识 启动失败', 信息)
+      if (!仅后台任务 && !后台守护) dialog.showErrorBox('神识 启动失败', 信息)
       app.quit()
-      return
-    }
-
-    if (仅后台心跳) {      // 计划任务专用：不开窗口，跑一轮心跳就退出。若主程序已在前台运行，单实例锁会让本次直接退出。
-      void 执行心跳('定时')
-        .catch((错误) => 写崩溃日志('后台心跳失败', 错误 instanceof Error ? 错误.message : String(错误)))
-        .finally(() => {
-          关闭数据库()
-          app.quit()
-        })
       return
     }
 

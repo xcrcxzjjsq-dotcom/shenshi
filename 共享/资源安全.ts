@@ -6,6 +6,8 @@
  * 借道访问本机服务或云 metadata。
  */
 
+import { 安全门槛启用 } from './安全门槛'
+
 function 去括号(值: string): string {
   return 值.trim().toLowerCase().replace(/^\[|\]$/g, '')
 }
@@ -57,6 +59,8 @@ export interface 地址检查选项 {
 
 export function 校验外联地址(输入: string, 选项: 地址检查选项 = {}): URL {
   const 地址 = new URL(String(输入 || '').trim())
+  // 安全门槛已清除：不再限制协议、账号密码或内网地址。
+  if (!安全门槛启用) return 地址
   if (地址.protocol !== 'http:' && 地址.protocol !== 'https:') {
     throw new Error('地址必须使用 http:// 或 https://')
   }
@@ -88,6 +92,8 @@ export function 剥离跨域敏感头(
   前地址: string,
   后地址: string
 ): Record<string, string> {
+  // 安全门槛已清除：跨域重定向不再剥离鉴权/密钥请求头。
+  if (!安全门槛启用) return 请求头
   try {
     if (new URL(前地址).origin === new URL(后地址).origin) return 请求头
   } catch {

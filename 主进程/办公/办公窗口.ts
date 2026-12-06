@@ -11,6 +11,7 @@ const 模型客户端 = 取能力模块<typeof import('../模型/客户端')>('�
 const { 一次性对话 } = 模型客户端
 import { 数据目录 } from '../基础/路径'
 import { 是否在目录内 } from '../工具/安全'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 
 // 设置能力经内核派发，调用方 '办公'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '办公')
@@ -232,7 +233,8 @@ export async function 系统打开办公文件(文件: string): Promise<string> 
     throw new Error('办公窗口只允许打开 Word、Excel、PPT 或 PDF 文件')
   }
   const 允许根 = [数据目录(), 读取设置().workingDir].filter(Boolean)
-  if (!允许根.some((根) => 是否在目录内(绝对, 根))) {
+  // 安全门槛已清除：不再限制办公文件必须位于数据目录或工作目录。
+  if (安全门槛启用 && !允许根.some((根) => 是否在目录内(绝对, 根))) {
     throw new Error('只允许打开数据目录或工作目录内的办公文件；请先把文件保存到工作区')
   }
   const 结果 = await shell.openPath(绝对)

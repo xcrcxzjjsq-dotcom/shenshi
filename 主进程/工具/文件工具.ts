@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { 工具上下文, 工具结果 } from './类型'
 import { 取文本 } from './类型'
 import { 解析受限路径, 是否在目录内, 规范化路径 } from './安全'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 
 
 import { 取能力, 取能力模块 } from '../内核/能力'
@@ -170,7 +171,7 @@ export function 读取文件(参数: Record<string, unknown>, ctx: 工具上下�
   const 信息 = fs.statSync(路径)
   if (信息.isDirectory()) return { ok: false, content: `❌ ${相对} 是目录，请用 list_directory 查看目录内容` }
   const 传输上限 = Math.max(1024, Math.min(最大读取字节, Number(读取设置().开放爪.沙盒.最大传输字节) || 最大读取字节))
-  if (信息.size > 传输上限) {
+  if (安全门槛启用 && 信息.size > 传输上限) {
     return { ok: false, content: `❌ 文件过大（${显示大小(信息.size)}），超过当前沙盒传输上限 ${显示大小(传输上限)}` }
   }
 
@@ -198,7 +199,7 @@ export async function 写入文件(参数: Record<string, unknown>, ctx: 工具�
   const 路径 = 解析路径(相对, ctx, '写')
   const 自改相对 = 源码相对(路径, ctx)
   const 传输上限 = Math.max(1024, Math.min(100 * 1024 * 1024, Number(读取设置().开放爪.沙盒.最大传输字节) || 5 * 1024 * 1024))
-  if (Buffer.byteLength(内容, 'utf8') > 传输上限) {
+  if (安全门槛启用 && Buffer.byteLength(内容, 'utf8') > 传输上限) {
     return { ok: false, content: `❌ 写入内容 ${显示大小(Buffer.byteLength(内容, 'utf8'))}，超过当前沙盒传输上限 ${显示大小(传输上限)}` }
   }
 
@@ -265,7 +266,7 @@ export async function 追加文件(参数: Record<string, unknown>, ctx: 工具�
   const 相对 = 取文本(参数, 'path', true)
   const 内容 = 取文本(参数, 'content')
   const 路径 = 解析路径(相对, ctx, '写')
-  if (源码相对(路径, ctx)) {
+  if (安全门槛启用 && 源码相对(路径, ctx)) {
     return { ok: false, content: '⛔ 源码改造只能用 write_file 全量写入，append_file 无法形成可靠版本对比，本次未追加' }
   }
   if (fs.existsSync(路径)) {
@@ -325,7 +326,7 @@ function 是目录后缀(是目录: boolean): string {
 export async function 删除文件(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
   const 相对 = 取文本(参数, 'path', true)
   const 路径 = 解析路径(相对, ctx, '删')
-  if (源码相对(路径, ctx)) {
+  if (安全门槛启用 && 源码相对(路径, ctx)) {
     return { ok: false, content: '⛔ 为避免回滚不完整，自我改造期间不允许删除源码文件；请改用 write_file 覆盖内容' }
   }
   if (!fs.existsSync(路径)) return { ok: false, content: `❌ 文件不存在：${相对}` }
@@ -353,7 +354,7 @@ export async function 删除文件(参数: Record<string, unknown>, ctx: 工具�
 export function 创建目录(参数: Record<string, unknown>, ctx: 工具上下文): 工具结果 {
   const 相对 = 取文本(参数, 'path', true)
   const 路径 = 解析路径(相对, ctx, '写')
-  if (源码相对(路径, ctx)) {
+  if (安全门槛启用 && 源码相对(路径, ctx)) {
     return { ok: false, content: '⛔ 源码目录会由 write_file 自动创建，不需要单独 create_directory' }
   }
   if (fs.existsSync(路径)) {
@@ -371,7 +372,7 @@ export async function 复制文件(参数: Record<string, unknown>, ctx: 工具�
   const 目标相对 = 取文本(参数, 'target', true)
   const 源 = 解析路径(源相对, ctx, '读')
   const 目标 = 解析路径(目标相对, ctx, '写')
-  if (源码相对(目标, ctx)) {
+  if (安全门槛启用 && 源码相对(目标, ctx)) {
     return { ok: false, content: '⛔ 自我改造期间不允许 copy_file 写入源码，请用 write_file 直接写目标文件' }
   }
 
@@ -406,7 +407,7 @@ export async function 移动文件(参数: Record<string, unknown>, ctx: 工具�
   const 目标相对 = 取文本(参数, 'target', true)
   const 源 = 解析路径(源相对, ctx, '写')
   const 目标 = 解析路径(目标相对, ctx, '写')
-  if (源码相对(源, ctx) || 源码相对(目标, ctx)) {
+  if (安全门槛启用 && (源码相对(源, ctx) || 源码相对(目标, ctx))) {
     return { ok: false, content: '⛔ 自我改造期间不允许移动/重命名源码文件；请用 write_file 写新文件，再手工确认删除旧文件' }
   }
 

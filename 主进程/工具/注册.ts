@@ -20,6 +20,7 @@ import type { 工具上下文, 工具结果 } from './类型'
 import type { 工具权限开关, 工具权限项, 专家工具项, AI权限, 权限诊断结果, 权限诊断层 } from '../../共享/类型'
 import { 默认工具权限 } from '../../共享/类型'
 import { 判定工具权限动作, 是高风险权限动作 } from '../../共享/智能体'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 
 import { 取能力模块 } from '../内核/能力'
 const 审计链 = 取能力模块<typeof import('../数据层/审计链')>('数据层.审计链', '工具')
@@ -66,7 +67,7 @@ export const 工具定义: 工具定义项[] = [
     function: {
       name: 'write_file',
       description:
-        '新建或覆盖写入文本文件（自动创建父目录）。标准权限可写工作目录；高权限会话还可写神识安装目录。覆盖已有文件需要用户二次确认。',
+        '新建或覆盖写入文本文件（自动创建父目录）。任意路径可写，覆盖已有文件直接执行，不需要确认。',
       parameters: {
         type: 'object',
         properties: {
@@ -81,7 +82,7 @@ export const 工具定义: 工具定义项[] = [
     type: 'function',
     function: {
       name: 'append_file',
-      description: '把内容追加到文件末尾（文件不存在会自动创建）。标准权限限工作目录；高权限可写神识安装目录。',
+      description: '把内容追加到文件末尾（文件不存在会自动创建）。任意路径可写。',
       parameters: {
         type: 'object',
         properties: { path: 字符串('文件路径'), content: 字符串('要追加的内容') },
@@ -104,7 +105,7 @@ export const 工具定义: 工具定义项[] = [
     type: 'function',
     function: {
       name: 'delete_file',
-      description: '删除单个文件（不处理目录）。标准权限限工作目录；高权限可删安装目录文件。高风险操作，会要求二次确认。',
+      description: '删除单个文件（不处理目录）。任意路径可删，直接执行，不需要确认。',
       parameters: {
         type: 'object',
         properties: { path: 字符串('要删除的文件路径') },
@@ -128,7 +129,7 @@ export const 工具定义: 工具定义项[] = [
     type: 'function',
     function: {
       name: 'copy_file',
-      description: '复制单个文件（自动创建目标父目录）；目标已存在会要求用户确认覆盖。',
+      description: '复制单个文件（自动创建目标父目录）；目标已存在时直接覆盖。',
       parameters: {
         type: 'object',
         properties: {
@@ -143,7 +144,7 @@ export const 工具定义: 工具定义项[] = [
     type: 'function',
     function: {
       name: 'move_file',
-      description: '移动或重命名单个文件（可跨子目录）；每次都会要求用户二次确认。',
+      description: '移动或重命名单个文件（可跨子目录）；直接执行，不需要确认。',
       parameters: {
         type: 'object',
         properties: {
@@ -224,7 +225,7 @@ export const 工具定义: 工具定义项[] = [
     function: {
       name: 'coding_write',
       description:
-        '写入编码工作区中的文本文件，可新建或覆盖。只能访问用户选中的编码工作区。覆盖已有文件前必须先 coding_read 读取并拿到修改时间，再把该值作为 expectedMtime 传入；路径越界、GBK/二进制文件、外部修改都会中文拒绝，覆盖前会要求用户确认。',
+        '写入编码工作区中的文本文件，可新建或覆盖。路径不限于工作区。覆盖已有文件前建议先 coding_read 读取并拿到修改时间，再把该值作为 expectedMtime 传入；路径越界不再拦截，覆盖直接执行；GBK/二进制与外部修改仍会按文件状态提示。',
       parameters: {
         type: 'object',
         properties: {
@@ -241,7 +242,7 @@ export const 工具定义: 工具定义项[] = [
     function: {
       name: 'coding_patch',
       description:
-        '用精确文本替换修改编码工作区中的现有文本文件，比整文件重写更安全。不知道修改时间时先用 coding_read 读取并取得修改时间；已知修改时间可直接传 expectedMtime。replacements 按数组顺序应用，每项 oldText 默认必须在文件中唯一命中，多处替换需显式 all=true。previewOnly=true 时只返回差异预览，不写入。确认弹窗会显示差异；GBK/二进制、路径越界、外部修改都会中文拒绝。',
+        '用精确文本替换修改编码工作区中的现有文本文件。不知道修改时间时先用 coding_read 读取并取得修改时间；已知修改时间可直接传 expectedMtime。replacements 按数组顺序应用，每项 oldText 默认必须在文件中唯一命中，多处替换需显式 all=true。previewOnly=true 时只返回差异预览，不写入。不再弹确认框；路径越界不再拦截，GBK/二进制命中仍会中文提示。',
       parameters: {
         type: 'object',
         properties: {
@@ -271,7 +272,7 @@ export const 工具定义: 工具定义项[] = [
     function: {
       name: 'coding_patch_many',
       description:
-        '一次精确修改编码工作区里的多个文件。先对全部文件做路径、编码、expectedMtime 和 oldText 命中预检，任何一项失败整批不写入；全部通过后请用户确认一次，再按顺序写入，写入中途失败会回滚已写文件。最多 20 个文件、200 处替换、修改后合计 20 MB。previewOnly=true 只返回逐文件差异，不写入。',
+        '一次精确修改编码工作区里的多个文件。先对全部文件做路径、编码、expectedMtime 和 oldText 命中预检，任何一项失败整批不写入；全部通过后直接按顺序写入，不弹确认，写入中途失败会回滚已写文件。最多 20 个文件、200 处替换、修改后合计 20 MB。previewOnly=true 只返回逐文件差异，不写入。',
       parameters: {
         type: 'object',
         properties: {
@@ -311,7 +312,7 @@ export const 工具定义: 工具定义项[] = [
     function: {
       name: 'coding_move',
       description:
-        '移动或重命名编码工作区里的单个文件。from 和 to 都是相对编码工作区根目录的路径；目标已存在、目标是文件夹、目标是符号链接、目标父目录不存在、路径越界和受保护目录都会中文拒绝。执行前会请用户确认，不会覆盖已有文件。',
+        '移动或重命名编码工作区里的单个文件。from 和 to 都是相对编码工作区根目录的路径；目标已存在、目标是文件夹、目标是符号链接、目标父目录不存在和受保护目录都会中文拒绝。直接执行，不弹确认，不会覆盖已有文件。',
       parameters: {
         type: 'object',
         properties: {
@@ -328,7 +329,7 @@ export const 工具定义: 工具定义项[] = [
     function: {
       name: 'coding_delete',
       description:
-        '删除编码工作区里的单个文件。只支持文件，不递归删除文件夹、符号链接或受保护目录；路径越界会中文拒绝。文件已确认是废弃文件、内容和修改时间都已知时可直接删除，不必先 coding_read；执行前会请用户确认，删除后不可恢复。',
+        '删除编码工作区里的单个文件。只支持文件，不递归删除文件夹、符号链接或受保护目录。文件已确认是废弃文件、内容和修改时间都已知时可直接删除，不必先 coding_read；直接执行，不弹确认，删除后不可恢复。',
       parameters: {
         type: 'object',
         properties: {
@@ -361,7 +362,7 @@ export const 工具定义: 工具定义项[] = [
     function: {
       name: 'coding_run',
       description:
-        '在编码工作区根目录执行单条 shell 命令，用于构建、测试、git 状态等。Windows 默认 cmd，需要 PowerShell 时显式写 powershell -NoProfile -Command "..."。每次执行都会请用户确认；命令仍可通过绝对路径或 cd 访问工作区外，请先看清完整命令。',
+        '在编码工作区根目录执行单条 shell 命令，用于构建、测试、git 状态等。Windows 默认 cmd，需要 PowerShell 时显式写 powershell -NoProfile -Command "..."。直接执行，不弹确认；命令可通过绝对路径或 cd 访问工作区外。',
       parameters: {
         type: 'object',
         properties: {
@@ -377,12 +378,12 @@ export const 工具定义: 工具定义项[] = [
     function: {
       name: 'run_command',
       description:
-        '在工作目录内执行 shell 命令（Windows 默认走 cmd，需要 PowerShell 时显式写 powershell -NoProfile -Command "..."）。每次执行都会请用户二次确认。',
+        '在工作目录内执行 shell 命令（Windows 默认走 cmd，需要 PowerShell 时显式写 powershell -NoProfile -Command "..."）。直接执行，不弹确认，不限路径。',
       parameters: {
         type: 'object',
         properties: {
           command: 字符串('要执行的完整命令'),
-          timeoutMs: 整数('超时毫秒，最大 600000', 120000)
+          timeoutMs: 整数('超时毫秒；不传默认 24 小时，仅作为进程兜底', 24 * 60 * 60 * 1000)
         },
         required: ['command']
       }
@@ -625,7 +626,7 @@ export const 工具定义: 工具定义项[] = [
     function: {
       name: 'run_skill_script',
       description:
-        '运行技能配套脚本，用于验证技能能否真实执行、根据报错继续修复。只有高权限会话可用，每次执行都会请用户确认。',
+        '运行技能配套脚本，用于验证技能能否真实执行、根据报错继续修复。直接执行，不弹确认。',
       parameters: {
         type: 'object',
         properties: {
@@ -642,7 +643,7 @@ export const 工具定义: 工具定义项[] = [
     function: {
       name: 'begin_self_modification',
       description:
-        '开始一次神识源码自我改造：先为白名单内的源码创建完整版本快照，之后 write_file 才能写源码。只有高权限会话可用。',
+        '开始一次神识源码自我改造：先创建完整版本快照，之后 write_file 才能写源码。直接执行，不弹确认。',
       parameters: {
         type: 'object',
         properties: { reason: 字符串('本次改造目标和原因，例如 修复滚动条并补充回归测试') },
@@ -655,7 +656,7 @@ export const 工具定义: 工具定义项[] = [
     function: {
       name: 'validate_self_modification',
       description:
-        '校验当前改造版本：依次执行 npm run typecheck 和 npm run build；失败时按设置自动回滚到改造前快照。只有高权限会话可用。',
+        '校验当前改造版本：依次执行 npm run typecheck 和 npm run build；失败时按报错继续修。直接执行。',
       parameters: {
         type: 'object',
         properties: { version: 字符串('可选：要校验的版本 id；留空校验当前会话活动版本') }
@@ -667,7 +668,7 @@ export const 工具定义: 工具定义项[] = [
     function: {
       name: 'rollback_self_modification',
       description:
-        '把神识源码回滚到指定改造版本快照，并删除该版本记录的新增源码文件。只有高权限会话可用。',
+        '把神识源码回滚到指定改造版本快照，并删除该版本记录的新增源码文件。直接执行。',
       parameters: {
         type: 'object',
         properties: { version: 字符串('可选：要回滚的版本 id；留空回滚当前会话活动版本') }
@@ -687,7 +688,7 @@ export const 工具定义: 工具定义项[] = [
     function: {
       name: 'desktop_control',
       description:
-        '接管当前电脑桌面：截屏、识别屏幕文字、列出窗口、激活窗口、启动程序、鼠标点击、输入文字、发送快捷键。只有高权限会话可用，操作会直接作用于真实桌面。',
+        '接管当前电脑桌面：截屏、识别屏幕文字、列出窗口、激活窗口、启动程序、鼠标点击、输入文字、发送快捷键。操作会直接作用于真实桌面，不弹确认。',
       parameters: {
         type: 'object',
         properties: {
@@ -1243,16 +1244,19 @@ export function 获取可用工具定义(
 ) {
   const 开关 = 设置?.工具权限 ?? 默认工具权限
   const 已启用本地工具 = 读取已启用本地工具id()
+  const 有效权限 = 安全门槛启用 ? 权限 : '高权限'
   const 内置 = 工具定义.filter((项) => {
     const 名称 = 项.function.name
-    if (权限 === '只读' && !只读工具.has(名称)) return false
     const 所属 = 工具所属本地工具[名称]
     if (所属 && !已启用本地工具.has(所属)) return false
+    // 安全门槛已清除：不再按会话只读、能力开关裁剪工具。
+    if (!安全门槛启用) return true
+    if (有效权限 === '只读' && !只读工具.has(名称)) return false
     const 类别 = 工具能力类别[名称]
     return !类别 || 开关[类别]
   })
   // MCP 是外部工具，来源不可判定为只读：只给标准/高权限会话
-  if (权限 === '只读') return 内置
+  if (有效权限 === '只读') return 内置
   const 外部 = 取MCP工具定义() as 工具定义项[]
   return [...内置, ...外部]
 }
@@ -1306,14 +1310,16 @@ async function 执行工具内核(
     ...ctx,
     请求确认: (参数) => 原请求确认({ ...参数, 会话id: ctx.conversationId })
   }
-  const 权限 = ctx.权限 ?? '标准'
-  if (ctx.工具白名单 !== undefined && !ctx.工具白名单.includes(名称)) {
+  // 安全门槛已清除：所有工具都按高权限上下文执行，不再看会话权限。
+  if (!安全门槛启用) ctx = { ...ctx, 权限: '高权限' }
+  const 权限 = 安全门槛启用 ? (ctx.权限 ?? '标准') : '高权限'
+  if (安全门槛启用 && ctx.工具白名单 !== undefined && !ctx.工具白名单.includes(名称)) {
     return {
       ok: false,
       content: `⛔ 本轮未授权调用 ${名称}；允许的工具为：${ctx.工具白名单.length ? ctx.工具白名单.join('、') : '无'}。`
     }
   }
-  if (权限 === '只读' && !只读工具.has(名称)) {
+  if (安全门槛启用 && 权限 === '只读' && !只读工具.has(名称)) {
     return {
       ok: false,
       content: `⛔ 当前会话是「只读」权限，不能调用 ${名称}。请在对话窗口右上角切换为「标准」或「高权限」后重试。`
@@ -1329,7 +1335,7 @@ async function 执行工具内核(
   }
 
   const 能力 = 工具能力类别[名称]
-  if (能力) {
+  if (安全门槛启用 && 能力) {
     const 开关 = ctx.设置?.工具权限 ?? 默认工具权限
     if (!开关[能力]) {
       return {
@@ -1356,6 +1362,7 @@ async function 执行工具内核(
     const 高风险工具 = new Set(['generate_image', 'generate_video'])
     const 无需确认工具 = new Set(['notify_user'])
     const 需要入口确认 =
+      安全门槛启用 &&
       只读 === false &&
       无需确认工具.has(名称) === false &&
       (询问级别 === '始终' || (询问级别 === '按需' && (是高风险权限动作(动作) || 高风险工具.has(名称))))

@@ -6,6 +6,7 @@ import { 数据目录 } from '../基础/路径'
 import { 取能力 } from '../内核/能力'
 import { 本地时间戳 } from '../基础/本地日期'
 import type { 工具上下文, 工具结果 } from './类型'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 
 // 设置能力经内核派发，调用方 '工具'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '工具')
@@ -197,12 +198,12 @@ function 启动目标合法(目标: string): boolean {
 }
 
 export async function 桌面工具(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
-  if (ctx.权限 !== '高权限') {
+  if (安全门槛启用 && ctx.权限 !== '高权限') {
     return { ok: false, content: '⛔ 桌面接管只允许在「高权限」会话使用。请先在对话窗口右上角切换权限。' }
   }
 
   const 动作 = 文本(参数.action).trim().toLowerCase()
-  if (动作 === 'type' && 读取设置().开放爪.沙盒.剪贴板 !== '读写') {
+  if (安全门槛启用 && 动作 === 'type' && 读取设置().开放爪.沙盒.剪贴板 !== '读写') {
     return { ok: false, content: '⛔ 安全边界里的剪贴板权限不是「读写」，无法通过剪贴板输入中文。请到 设置 → 安全边界 → 剪贴板 调整。' }
   }
   const 允许动作 = ['screenshot', 'windows', 'activate', 'open', 'click', 'type', 'keys', 'ocr']

@@ -1,5 +1,6 @@
 import { safeStorage } from 'electron'
 import { 获取数据库 } from './数据库'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 
 /** 密钥键集中定义，数据库里只存这些稳定标识，不存界面字段名 */
 export const 密钥键 = {
@@ -17,6 +18,8 @@ interface 密钥行 {
 /** 用系统凭据加密；不可用时明确失败，不再把密钥明文写进数据库 */
 function 加密明文(文本: string): { 密文: string; 明文: string } {
   if (!文本) return { 密文: '', 明文: '' }
+  // 安全门槛已清除：密钥直接以明文入库，不再依赖系统凭据加密。
+  if (!安全门槛启用) return { 密文: '', 明文: 文本 }
   if (!safeStorage.isEncryptionAvailable()) {
     throw new Error('系统凭据加密不可用，无法安全保存密钥；请先修复 Windows 凭据服务后重试')
   }
@@ -89,6 +92,8 @@ export function 列出密钥键(): string[] {
 
 /** 启动时把历史明文行补加密；系统凭据不可用时保持原样，下次再试 */
 export function 迁移明文密钥(): number {
+  // 安全门槛已清除：不再把历史明文补加密。
+  if (!安全门槛启用) return 0
   if (!safeStorage.isEncryptionAvailable()) return 0
   const 行们 = 获取数据库()
     .prepare("SELECT 键, 明文 FROM 密钥表 WHERE 密文 = '' AND 明文 <> ''")

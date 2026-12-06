@@ -142,7 +142,6 @@ async function 主流程() {
     modelHeaders: '',
     modelsPath: '',
     autoMemory: false,
-    heartbeatEnabled: false,
     主题: '浅色',
     操作询问级别: '按需',
     defaultPermission: '标准',

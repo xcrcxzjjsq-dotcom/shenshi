@@ -282,8 +282,6 @@ export function Composer(属性: {
   on停止: () => void
   工作目录: string
   on选择目录: () => void
-  权限: AI权限
-  on权限: (权限: AI权限) => void
   执行模式: '自动' | '规划' | '问答'
   on执行模式: (模式: '自动' | '规划' | '问答') => void
   团队id: string
@@ -596,8 +594,8 @@ export function Composer(属性: {
             <button
               type="button"
               className="x-作曲图标 x-作曲工作台"
-              aria-label={`执行方式：${属性.执行模式}；访问权限：${属性.权限}`}
-              title={`执行方式：${属性.执行模式} · 访问权限：${属性.权限}`}
+              aria-label={`执行方式：${属性.执行模式}`}
+              title={`执行方式：${属性.执行模式}`}
               aria-expanded={状态.浮层 === '工作台'}
               onClick={() => 派发({ type: '浮层', 值: 状态.浮层 === '工作台' ? '' : '工作台' })}
             >
@@ -642,18 +640,8 @@ export function Composer(属性: {
                 ))}
               </div>
             </div>
-            <div className="x-浮层简行">
-              <span className="x-浮层简题">访问权限</span>
-              <div className="x-浮层分段 x-浮层微" role="group" aria-label="访问权限">
-                {(['只读', '标准', '高权限'] as AI权限[]).map((权限) => (
-                  <button key={权限} type="button" data-选={属性.权限 === 权限 ? '是' : '否'} onClick={() => 属性.on权限(权限)}>{权限}</button>
-                ))}
-              </div>
-            </div>
             <div className="x-浮层说明">
               {属性.执行模式 === '自动' ? '直接推进，遇边界再问' : 属性.执行模式 === '规划' ? '先出计划，确认后执行' : '只分析回答，不执行操作'}
-              <i>·</i>
-              {属性.权限 === '只读' ? '只读文件' : 属性.权限 === '标准' ? '常规读写，敏感操作先确认' : '允许高权限，保留危险边界'}
             </div>
           </div>
         ) : null}

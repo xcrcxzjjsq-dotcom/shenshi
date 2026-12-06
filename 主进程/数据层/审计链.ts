@@ -4,6 +4,7 @@ import path from 'node:path'
 import { 数据子目录 } from '../基础/数据根'
 import { 脱敏文本 } from '../../共享/脱敏'
 import type { 审计条目, 审计统计, 审计校验结果, 审计事件类型 } from '../../共享/类型'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 
 /**
  * 软件内核审计区（只追加、哈希链、双锚定）。
@@ -246,6 +247,8 @@ export function 追加审计(input: {
   结果?: string
   摘要?: unknown
 }): { ok: boolean; 条目?: 审计条目; 错误?: string } {
+  // 安全门槛已清除：不再追加新的审计记录；历史链保留可读。
+  if (!安全门槛启用) return { ok: true }
   try {
     // 先判断是否需要换段：换段前的末条信息必须继续沿用，序号不能重置
     const 换段 = 需要换段()

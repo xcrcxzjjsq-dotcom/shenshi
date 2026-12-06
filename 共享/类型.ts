@@ -1365,13 +1365,7 @@ export interface 应用设置 {
   selfModifyMaxVersions: number
   /** 校验失败时是否自动回滚 */
   selfModifyAutoRollback: boolean
-  /** 30 分钟心跳总开关 */
-  heartbeatEnabled: boolean
-  /** 心跳间隔分钟（10-120） */
-  heartbeatIntervalMinutes: number
-  /** 心跳时是否允许调用模型做失败复盘（默认关闭，避免持续产生费用） */
-  heartbeatModelReview: boolean
-  /** 是否在心跳里自动对高失败率技能触发 best-of-N 优化（默认关闭） */
+  /** 是否自动对高失败率技能触发 best-of-N 优化（默认关闭） */
   技能进化自动: boolean
   /** 自动触发的失败率阈值（0-1，失败次数/总使用次数，达到才触发） */
   技能进化失败率阈值: number
@@ -2184,8 +2178,6 @@ export interface 改造版本 {
   message: string
   /** 快照存储方式：内容寻址（sha256 去重 + 硬链接）或整文件复制 */
   存储?: '内容寻址' | '整文件'
-  /** 快照完整性校验结果 */
-  完整性?: '已校验' | '待校验' | '损坏'
   /** 相对上一版源码的行级差异统计 */
   差异?: { 文件: number; 新增行: number; 删除行: number }
 }
@@ -3293,11 +3285,6 @@ export interface 小M接口 {
   进化: {
     列表(): Promise<进化记录[]>
     立即复盘(): Promise<操作结果>
-    心跳状态(): Promise<{ 最后心跳: number; 次数: number; 失败案例: number; 进化版本: number }>
-    立即心跳(): Promise<操作结果>
-    后台心跳状态(): Promise<{ 支持: boolean; 已安装: boolean; 任务名: string; 说明: string }>
-    安装后台心跳(): Promise<操作结果>
-    卸载后台心跳(): Promise<操作结果>
     检查更新(): Promise<更新检查结果>
     应用更新(): Promise<操作结果>
     全量迭代(): Promise<操作结果>

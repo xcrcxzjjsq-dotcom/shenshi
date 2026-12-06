@@ -21,7 +21,6 @@ import type {
   任务模板,
   专家团信息,
   对话队列状态,
-  确认请求,
   附件内容,
   项目,
   技能信息,
@@ -236,7 +235,6 @@ export function 对话面(属性: {
   }
   const [工具复制, 设工具复制] = useState('')
   const [工具记录, 设工具记录] = useState<工具项[]>([])
-  const [待确认, 设待确认] = useState<确认请求 | null>(null)
   /** 结构化提问（ask_user_question 工具）弹窗 */
   const [待提问, 设待提问] = useState<{
     id: string
@@ -250,8 +248,6 @@ export function 对话面(属性: {
   const [提问选中集, 设提问选中集] = useState<Set<string>>(new Set())
   const [提问单选, 设提问单选] = useState('')
   const [提问自定义, 设提问自定义] = useState('')
-  /** 「本会话都允许」需要点两次才生效，避免手滑把权限授予整个会话 */
-  const [确认持久, 设确认持久] = useState(false)
   const [划词, 设划词] = useState<{ x: number; y: number; 文本: string } | null>(null)
   const [划词开, 设划词开] = useState(true)
   const [跟进方式, 设跟进方式] = useState<'引导' | '队列'>('队列')
@@ -312,7 +308,6 @@ export function 对话面(属性: {
   const 历史底稿 = useRef('')
   const [任务步展开, 设任务步展开] = useState(false)
   const [模型库, 设模型库] = useState<中枢概览 | null>(null)
-  const 确认队列 = useRef<确认请求[]>([])
   const 底 = useRef<HTMLDivElement | null>(null)
   const [录音中, 设录音中] = useState(false)
   const [语音提示, 设语音提示] = useState('')
@@ -367,16 +362,6 @@ export function 对话面(属性: {
     设标题菜单开(false)
     历史游标.current = -1
     历史底稿.current = ''
-    // 切走会话时不能只把审批条藏起来：主进程仍在等这次确认，会白占该会话的运行槽位到 5 分钟超时。
-    // 逐条拒绝不属于当前会话的确认（含排队中的），属于当前会话的再补上来。
-    const 跨会话确认 = [待确认, ...确认队列.current].filter(
-      (项): 项 is 确认请求 => Boolean(项 && 项.会话id && 项.会话id !== 当前)
-    )
-    if (跨会话确认.length) {
-      跨会话确认.forEach((项) => { void 桥.确认回复(项.id, false).catch(() => {}) })
-      确认队列.current = 确认队列.current.filter((项) => !跨会话确认.includes(项))
-      if (待确认 && 跨会话确认.includes(待确认)) 设待确认(确认队列.current.shift() ?? null)
-    }
     if (待提问 && 待提问.会话id !== 当前) {
       void 桥.结构化提问取消(待提问.id).catch(() => {})
       设待提问(null)
@@ -1004,8 +989,6 @@ export function 对话面(属性: {
   }, [任务步])
 
   const 当前排队位 = 全局队列.排队.findIndex((项) => 项.conversationId === 当前) + 1
-  // 确认请求带会话 id：别的会话的审批不能盖在当前会话上，否则用户会误以为是在审批眼前的对话
-  const 确认可见 = Boolean(待确认 && (!待确认.会话id || 待确认.会话id === 当前))
   const 提问可见 = Boolean(待提问 && 待提问.会话id === 当前)
 
   const 任务状态映射 = useMemo(() => {
@@ -1238,47 +1221,6 @@ export function 对话面(属性: {
     },
     []
   )
-
-  // 高风险动作的二次确认：多条排队，一次只占一条，避免把输入框彻底盖住
-  useEffect(() => {
-    const 停 = 桥.事件.确认((请求: 确认请求) => {
-      设待确认((当前) => {
-        if (当前) {
-          确认队列.current.push(请求)
-          return 当前
-        }
-        return 请求
-      })
-    })
-    const 停取消 = 桥.事件.确认取消(({ id }) => {
-      确认队列.current = 确认队列.current.filter((项) => 项.id !== id)
-      设待确认((当前) => {
-        if (!当前 || 当前.id !== id) return 当前
-        return 确认队列.current.shift() ?? null
-      })
-    })
-    return () => {
-      停()
-      停取消()
-    }
-  }, [])
-
-  const 回复确认 = async (同意: boolean, 范围: '一次' | '本会话' = '一次'): Promise<void> => {
-    const 单 = 待确认
-    if (!单) return
-    设确认持久(false)
-    try {
-      await 桥.确认回复(单.id, 同意, 范围)
-    } catch (错误) {
-      设聊天错误(`确认回复失败：${错误文本(错误)}`)
-    }
-    // 无论成功失败都要推进队列，否则审批条永久卡死
-    设待确认(确认队列.current.shift() ?? null)
-  }
-
-  useEffect(() => {
-    设确认持久(false)
-  }, [待确认])
 
   const 最近回复 = useMemo(() => {
     for (let 序 = 消息们.length - 1; 序 >= 0; 序 -= 1) {
@@ -2292,52 +2234,6 @@ export function 对话面(属性: {
               <path d="M10.3 20.6v-4.2a1.7 1.7 0 0 1 3.4 0v4.2z" fill="url(#x-house-door)" />
             </svg>
           </button>
-          {待确认 && 确认可见 ? (
-            <div className="x-审批" data-类型={待确认.kind}>
-              <div className="x-审批头">
-                <span className="x-审批标">需要你确认</span>
-                <span className="x-审批题">{待确认.title}</span>
-              </div>
-              <div className="x-审批提示">神识已走到需要授权的边界，确认后继续。</div>
-              {待确认.detail ? <div className="x-审批细">{待确认.detail}</div> : null}
-              {待确认.路径 && 待确认.路径.length ? (
-                <div className="x-审批路">
-                  {待确认.路径.map((项) => (
-                    <span key={项} className="x-审批路项">
-                      {项}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-              <div className="x-审批底">
-                <span className="x-小字">风险：{待确认.risk || '未标注'}</span>
-                <div className="x-审批钮">
-                  <button type="button" className="x-按钮" onClick={() => void 回复确认(false)}>
-                    拒绝
-                  </button>
-                  {待确认.类别 ? (
-                    <button
-                      type="button"
-                      className="x-按钮"
-                      title="直到关闭本会话前，同类工具调用不再询问；需要再点一次确认"
-                      onClick={() => {
-                        if (!确认持久) {
-                          设确认持久(true)
-                          return
-                        }
-                        void 回复确认(true, '本会话')
-                      }}
-                    >
-                      {确认持久 ? `再点一次：本会话都允许 ${待确认.类别}` : `本会话都允许 ${待确认.类别}`}
-                    </button>
-                  ) : null}
-                  <button type="button" className="x-按钮" data-危险="是" onClick={() => void 回复确认(true)}>
-                    允许这一次
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : null}
           {/* 结构化提问弹窗（ask_user_question 工具） */}
           {提问可见 && 待提问 ? (
             <div className="x-提问卡" role="dialog" aria-label="神识在问你">
@@ -2529,8 +2425,6 @@ export function 对话面(属性: {
             on停止={() => void 停止()}
             工作目录={任务目录}
             on选择目录={() => void 选择任务目录()}
-            权限={会话权限}
-            on权限={(权限) => void 切权限(权限)}
             执行模式={执行模式}
             on执行模式={(模式) => void 切执行模式(模式)}
             团队id={召集团队}
@@ -2624,7 +2518,7 @@ export function 对话面(属性: {
             ) : null}
             </>}
             辅助信息={<>
-              {忙 && !确认可见 ? (
+              {忙 ? (
                 <span className="x-后台条" role="status" aria-live="polite">
                   <span className="x-后台脉冲" aria-hidden="true" />
                   <span>正在后台推进{工具记录.length ? ` · ${工具记录.length} 项` : ''}</span>

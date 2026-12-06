@@ -6,6 +6,7 @@ import { 执行命令 } from './命令工具'
 import { 读取编码概览, 读取编码文件, 列出编码目录, 搜索编码文件, 保存编码文件, 新建编码文件, 移动编码文件, 删除编码文件 } from '../编码/工作区'
 import { 读取编码Git状态, 读取编码Git差异, 读取编码Git历史, 读取编码Git提交详情 } from '../编码/Git'
 import { 解析受限路径 } from './安全'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 
 function 显示大小(字节: number): string {
   if (字节 < 1024) return `${字节} B`
@@ -187,10 +188,10 @@ function 准备单文件补丁(
   if (!当前.可编辑) {
     throw new Error(`${当前.相对路径} 的编码为 ${当前.编码}，编码工作区不会写回，以免破坏原编码`)
   }
-  if (!Number.isFinite(修订)) {
+  if (安全门槛启用 && !Number.isFinite(修订)) {
     throw new Error(`修改 ${当前.相对路径} 前请先 coding_read 读取文件，并把返回的修改时间作为 expectedMtime 传入`)
   }
-  if (Math.abs(当前.修改时间 - 修订) > 1) {
+  if (安全门槛启用 && Math.abs(当前.修改时间 - 修订) > 1) {
     throw new Error(`${当前.相对路径} 已被其他程序修改（当前修改时间 ${当前.修改时间}），请重新 coding_read 后再改`)
   }
 

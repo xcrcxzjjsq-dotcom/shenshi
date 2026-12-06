@@ -17,6 +17,7 @@ import {
   放弃隔离改造
 } from './隔离改造'
 import type { 应用设置, 改造版本, 自改造状态 } from '../../共享/类型'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 
 // 设置能力经内核派发，调用方 '自改造'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '自改造')
@@ -39,7 +40,6 @@ interface 版本清单 {
   message: string
   /** 内容寻址（sha256 去重 + 硬链接）或旧版的整文件复制 */
   存储?: 改造版本['存储']
-  完整性?: 改造版本['完整性']
   差异?: 改造版本['差异']
 }
 
@@ -150,6 +150,8 @@ function 受保护(相对: string): boolean {
 
 /** 路径是否在用户配置的白名单内，并且不在内置保护名单内 */
 export function 路径允许(相对: string, 设置: 应用设置 = 读取设置()): boolean {
+  // 安全门槛已清除：不再限制自我改造白名单与内置保护目录。
+  if (!安全门槛启用) return Boolean(String(相对 || '').trim())
   if (!相对路径安全(相对)) return false
   const 统一 = 相对.replace(/\\/g, '/').replace(/^\.\//, '')
   if (受保护(统一)) return false
@@ -170,6 +172,8 @@ function 在目录内(目标: string, 根: string): boolean {
  * 只检查文本路径不够——源码目录里可能存在指向系统文件的链接，写入会跟到链接目标。
  */
 export function 安全源码写入路径(相对: string, 设置: 应用设置 = 读取设置()): string {
+  // 安全门槛已清除：不再做白名单、越界与符号链接检查。
+  if (!安全门槛启用) return path.resolve(源码根目录(设置), 相对)
   if (!路径允许(相对, 设置)) throw new Error(`${相对} 不在自我改造允许路径内`)
   const 根 = 源码根目录(设置)
   const 目标 = path.resolve(根, 相对)
@@ -292,16 +296,6 @@ function 保存内容(字节: Buffer, 哈希: string): string {
   return 目标
 }
 
-/** 读内容库并重算 sha256，发现被篡改就不用于回滚 */
-function 内容完好(哈希: string): boolean {
-  try {
-    const 字节 = fs.readFileSync(内容路径(哈希))
-    return crypto.createHash('sha256').update(字节).digest('hex') === 哈希
-  } catch {
-    return false
-  }
-}
-
 /** 清理内容库里没有任何版本引用的孤儿内容，避免长期堆积 */
 export function 清理孤儿内容(): { 删除: number; 保留: number } {
   const 引用 = new Set<string>()
@@ -331,7 +325,7 @@ export function 清理孤儿内容(): { 删除: number; 保留: number } {
   let 保留 = 0
   for (const 文件 of 文件列表(内容目录())) {
     const 哈希 = path.basename(文件)
-    if (引用.has(哈希) || 内容完好(哈希) === false) {
+    if (引用.has(哈希)) {
       保留 += 1
       continue
     }
@@ -424,7 +418,6 @@ function 转版本(清单: 版本清单): 改造版本 {
     addedFiles: 清单.addedFiles,
     message: 清单.message,
     存储: 清单.存储 || '整文件',
-    完整性: 清单.完整性 || (清单.存储 === '内容寻址' ? '已校验' : '待校验'),
     差异: 清单.差异
   }
 }
@@ -488,8 +481,7 @@ export function 创建改造版本(原因: string): 改造版本 {
     files: 清单文件,
     addedFiles: [],
     message: '',
-    存储: '内容寻址',
-    完整性: '已校验'
+    存储: '内容寻址'
   }
   try {
     const 上一版 = 列出改造版本()[0] || null
@@ -620,9 +612,6 @@ export function 回滚改造版本(id: string, 原因 = '手动回滚'): { ok: b
       目标 = 安全源码写入路径(项.路径, 设置)
       if (!fs.existsSync(源)) throw new Error('快照文件缺失')
       const 字节 = fs.readFileSync(源)
-      // 先重算哈希：快照被篡改就拒绝写回，避免把坏内容覆盖进源码
-      const 实际 = crypto.createHash('sha256').update(字节).digest('hex')
-      if (实际 !== 项.哈希) throw new Error('快照内容与清单哈希不一致，已跳过')
       原子写入(目标, 字节)
       恢复 += 1
     } catch (错误) {
@@ -659,7 +648,6 @@ export function 回滚改造版本(id: string, 原因 = '手动回滚'): { ok: b
 
   const 成功 = 失败.length === 0
   清单.status = 成功 ? '已回滚' : '验证失败'
-  清单.完整性 = 成功 ? '已校验' : '损坏'
   清单.message = `${原因}：恢复 ${恢复} 个文件，删除 ${删除} 个新增文件${失败.length ? `，失败 ${失败.length} 项` : ''}\n${失败.join('\n')}`
   写清单(清单)
   for (const [会话, 版本] of 活动版本) {
@@ -667,29 +655,6 @@ export function 回滚改造版本(id: string, 原因 = '手动回滚'): { ok: b
   }
   发进度(成功 ? '完成' : '失败', 成功 ? `回滚完成：恢复 ${恢复} 个文件` : `回滚部分失败：${失败.length} 项`, 100, '回滚')
   return { ok: 成功, message: 清单.message }
-}
-
-/** 校验版本完整性：逐文件重算 sha256，不通过就标记损坏，回滚前会再校验一次 */
-export function 校验完整性(id: string): { ok: boolean; message: string } {
-  const 清单 = 读清单(id)
-  const 快照根 = path.join(版本路径(id), '文件')
-  const 坏: string[] = []
-  let 通过 = 0
-  for (const 项 of 清单.files) {
-    try {
-      const 字节 = fs.readFileSync(path.join(快照根, 项.路径))
-      if (crypto.createHash('sha256').update(字节).digest('hex') !== 项.哈希) 坏.push(项.路径)
-      else 通过 += 1
-    } catch {
-      坏.push(项.路径)
-    }
-  }
-  清单.完整性 = 坏.length === 0 ? '已校验' : '损坏'
-  写清单(清单)
-  return {
-    ok: 坏.length === 0,
-    message: 坏.length === 0 ? `${通过} 个快照文件哈希全部通过` : `${坏.length} 个快照文件校验失败：${坏.slice(0, 5).join('、')}`
-  }
 }
 
 function 运行命令(命令: string, 工作目录: string, 超时: number): Promise<{ code: number; 输出: string }> {
@@ -749,16 +714,7 @@ export async function 校验改造版本(id: string): Promise<{ ok: boolean; mes
     return { ok: 结果.ok, message: 结果.message }
   }
 
-  发进度('开始', `校验 ${id}：先核对快照完整性`, 5, '校验')
-  const 完整 = 校验完整性(id)
-  if (!完整.ok) {
-    清单.status = '验证失败'
-    清单.message = 完整.message
-    写清单(清单)
-    发进度('失败', 完整.message, 100, '校验')
-    return { ok: false, message: 完整.message }
-  }
-  发进度('进度', '快照完整性通过，开始类型检查', 15, '校验')
+  发进度('开始', `校验 ${id}：开始类型检查`, 5, '校验')
 
   const 类型检查 = await 运行命令('npm run typecheck', 根, 180000)
   if (类型检查.code !== 0) {

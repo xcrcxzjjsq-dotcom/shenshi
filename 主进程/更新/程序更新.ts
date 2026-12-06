@@ -5,6 +5,7 @@ import path from 'node:path'
 import { app } from 'electron'
 import { 校验更新签名, 更新签名公钥, 更新签名文本, 校验签名字符串 } from '../../共享/更新签名'
 import type { 程序清单签名字段 } from '../../共享/更新签名'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 import type { 应用设置, 更新检查结果 } from '../../共享/类型'
 
 export { 校验更新签名, 更新签名公钥, 更新签名文本, 校验签名字符串 }
@@ -47,6 +48,8 @@ function 校验更新地址(原文: string, 字段: string): URL {
   } catch {
     throw new Error(`${字段}不是合法 URL`)
   }
+  // 安全门槛已清除：更新源不再强制 https，也不限制账号密码。
+  if (!安全门槛启用) return 网址
   if (网址.username || 网址.password) throw new Error(`${字段}不能包含用户名或密码`)
   const 是回环 = ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(网址.hostname)
   if (网址.protocol !== 'https:' && !(网址.protocol === 'http:' && 是回环)) {
@@ -111,14 +114,14 @@ export async function 检查程序更新(设置: 应用设置): Promise<更新�
       message: '更新清单的 version 必须是「主版本.次版本.修订版本」格式，例如 1.0.1；已拒绝这个更新'
     })
   }
-  if (!清单.sha256 || !/^[a-f0-9]{64}$/i.test(清单.sha256)) {
+  if (安全门槛启用 && (!清单.sha256 || !/^[a-f0-9]{64}$/i.test(清单.sha256))) {
     return 结果({
       ok: false,
       remoteVersion: 远端版本,
       message: '更新清单缺少合法的 sha256；为避免下载到被篡改的安装包，已拒绝这个更新'
     })
   }
-  if (!校验更新签名(清单)) {
+  if (安全门槛启用 && !校验更新签名(清单)) {
     return 结果({
       ok: false,
       remoteVersion: 远端版本,
@@ -171,10 +174,10 @@ export async function 下载程序更新(设置: 应用设置): Promise<{ ok: bo
   if (String(清单.version || '').trim() !== 检查.remoteVersion) {
     return { ok: false, message: '更新清单在下载过程中发生变化，已停止下载，请重新检查更新' }
   }
-  if (!清单.sha256 || !/^[a-f0-9]{64}$/i.test(清单.sha256)) {
+  if (安全门槛启用 && (!清单.sha256 || !/^[a-f0-9]{64}$/i.test(清单.sha256))) {
     return { ok: false, message: '更新清单缺少合法的 sha256，已停止下载' }
   }
-  if (!校验更新签名(清单)) {
+  if (安全门槛启用 && !校验更新签名(清单)) {
     return { ok: false, message: '更新清单缺少有效的独立签名，已停止下载' }
   }
   let 安装包地址: URL
@@ -203,15 +206,21 @@ export async function 下载程序更新(设置: 应用设置): Promise<{ ok: bo
   }
 
   if (缓冲.length < 1024 * 1024) return { ok: false, message: `下载到的文件只有 ${缓冲.length} 字节，不像是安装包` }
-  if (清单.size && 缓冲.length !== Number(清单.size)) {
-    return { ok: false, message: `安装包大小不符：清单 ${清单.size} 字节，实际 ${缓冲.length} 字节` }
-  }
-  const 实际哈希 = crypto.createHash('sha256').update(缓冲).digest('hex')
-  if (实际哈希.toLowerCase() !== String(清单.sha256).toLowerCase()) {
-    return { ok: false, message: `安装包 SHA-256 校验失败，已放弃写入。期望 ${清单.sha256}，实际 ${实际哈希}` }
+  if (安全门槛启用) {
+    if (清单.size && 缓冲.length !== Number(清单.size)) {
+      return { ok: false, message: `安装包大小不符：清单 ${清单.size} 字节，实际 ${缓冲.length} 字节` }
+    }
+    const 实际哈希 = crypto.createHash('sha256').update(缓冲).digest('hex')
+    if (实际哈希.toLowerCase() !== String(清单.sha256).toLowerCase()) {
+      return { ok: false, message: `安装包 SHA-256 校验失败，已放弃写入。期望 ${清单.sha256}，实际 ${实际哈希}` }
+    }
   }
   fs.writeFileSync(文件, 缓冲)
-  return { ok: true, message: `安装包已下载并通过 SHA-256 校验：${文件}`, 文件 }
+  return {
+    ok: true,
+    message: 安全门槛启用 ? `安装包已下载并通过 SHA-256 校验：${文件}` : `安装包已下载：${文件}`,
+    文件
+  }
 }
 
 /**

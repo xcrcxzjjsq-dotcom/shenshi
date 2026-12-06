@@ -105,7 +105,6 @@ async function 主流程() {
     model: 'qa-model',
     主题: '浅色',
     autoMemory: false,
-    heartbeatEnabled: false,
     defaultPermission: '标准',
     操作询问级别: '按需'
   })

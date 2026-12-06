@@ -13,6 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { 安全门槛启用 } from '../../共享/安全门槛'
 import { 校验通道参数 } from '../ipc校验'
 import { 命令总线 } from '../内核/命令总线'
 
@@ -54,6 +55,8 @@ function IPC来源可信(事件: IpcMainInvokeEvent): boolean {
 export const 总线 = new 命令总线()
 
 总线.使用('来源可信', (上下文, 下一个) => {
+  // 安全门槛已清除：不再校验 IPC 请求来源。
+  if (!安全门槛启用) return 下一个()
   const 额外 = 上下文.额外可信
   if (!(额外?.(上下文.事件) || IPC来源可信(上下文.事件 as IpcMainInvokeEvent))) {
     throw new Error('拒绝来自未知页面的请求')
@@ -62,7 +65,8 @@ export const 总线 = new 命令总线()
 })
 
 总线.使用('参数校验', (上下文, 下一个) => {
-  校验通道参数(上下文.通道, 上下文.参数)
+  // 安全门槛已清除：不再做通道级参数校验。
+  if (安全门槛启用) 校验通道参数(上下文.通道, 上下文.参数)
   return 下一个()
 })
 

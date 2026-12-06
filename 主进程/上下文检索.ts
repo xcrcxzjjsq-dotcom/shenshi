@@ -3,6 +3,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { 解析附件文件 } from './附件/解析附件'
 import type { 附件内容, 对话上下文条目 } from '../共享/类型'
+import { 安全门槛启用 } from '../共享/安全门槛'
 
 const 忽略目录 = new Set(['.git', 'node_modules', 'dist', 'dist-main', 'dist-renderer', 'build', 'coverage', '.next', '.cache', '发布包'])
 const 最大扫描条目 = 5000
@@ -95,7 +96,7 @@ export async function 读取上下文附件(根原文: string, 条目: 对话上
     return { name: `gitCommit-${条目.路径.slice(0, 10)}.patch`, content: 截断, size: Buffer.byteLength(内容) }
   }
   const 目标 = fs.realpathSync(path.resolve(根, 条目.路径))
-  if (!在根内(根, 目标)) throw new Error('上下文路径超出当前工作目录')
+  if (安全门槛启用 && !在根内(根, 目标)) throw new Error('上下文路径超出当前工作目录')
   if (条目.类型 === 'folder' && !fs.statSync(目标).isDirectory()) throw new Error('所选文件夹不存在')
   if (条目.类型 === 'file' && !fs.statSync(目标).isFile()) throw new Error('所选文件不存在')
   return 解析附件文件(目标)
