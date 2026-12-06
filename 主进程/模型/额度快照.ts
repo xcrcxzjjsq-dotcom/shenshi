@@ -1,5 +1,11 @@
 import type { 模型额度快照 } from '../../共享/类型'
-import { 读取元数据, 写入元数据 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
+
+// 元数据经内核派发，调用方 '模型'；惰性包装，避免模块循环加载时提前取能力
+const 读取元数据 = (...参数: Parameters<typeof import('../数据层/设置仓库').读取元数据>) =>
+  取能力<typeof import('../数据层/设置仓库').读取元数据>('数据层.读取元数据', '模型')(...参数)
+const 写入元数据 = (...参数: Parameters<typeof import('../数据层/设置仓库').写入元数据>) =>
+  取能力<typeof import('../数据层/设置仓库').写入元数据>('数据层.写入元数据', '模型')(...参数)
 
 function 键(baseUrl: string, model: string): string {
   return `模型额度:${String(baseUrl || '').trim()}::${String(model || '').trim()}`

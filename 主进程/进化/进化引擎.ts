@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { 数据目录 } from '../基础/路径'
-import { 读取元数据, 写入元数据 } from '../数据层/设置仓库'
 import { 取能力 } from '../内核/能力'
 import { 按时间取消息, 最近工具消息 } from '../数据层/消息仓库'
 import { 新增进化记录, 列出进化记录 } from './进化仓库'
@@ -22,6 +21,12 @@ import { 广播, 频道 } from '../事件总线'
 import { 尝试解析JSON } from '../解析'
 import { 本地日期, 本地时间戳 } from '../本地日期'
 import type { 操作结果, 进化事件, 技能脚本 } from '../../共享/类型'
+
+// 元数据经内核派发，调用方 '进化'；惰性包装，避免模块循环加载时提前取能力
+const 读取元数据 = (...参数: Parameters<typeof import('../数据层/设置仓库').读取元数据>) =>
+  取能力<typeof import('../数据层/设置仓库').读取元数据>('数据层.读取元数据', '进化')(...参数)
+const 写入元数据 = (...参数: Parameters<typeof import('../数据层/设置仓库').写入元数据>) =>
+  取能力<typeof import('../数据层/设置仓库').写入元数据>('数据层.写入元数据', '进化')(...参数)
 
 // 设置能力经内核派发，调用方 '进化'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '进化')

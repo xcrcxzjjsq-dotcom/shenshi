@@ -1,8 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { 读取元数据, 写入元数据 } from '../数据层/设置仓库'
-
+import { 取能力 } from '../内核/能力'
 import type { 任务执行模式, 任务模式结果 } from '../../共享/类型'
+
+// 元数据经内核派发，调用方 '任务'；惰性包装，避免模块循环加载时提前取能力
+const 读取元数据 = (...参数: Parameters<typeof import('../数据层/设置仓库').读取元数据>) =>
+  取能力<typeof import('../数据层/设置仓库').读取元数据>('数据层.读取元数据', '任务')(...参数)
+const 写入元数据 = (...参数: Parameters<typeof import('../数据层/设置仓库').写入元数据>) =>
+  取能力<typeof import('../数据层/设置仓库').写入元数据>('数据层.写入元数据', '任务')(...参数)
 
 /**
  * 任务级工作目录：只在用户显式给某个会话选过目录时生效。
