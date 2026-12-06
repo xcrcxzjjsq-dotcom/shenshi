@@ -1,0 +1,65 @@
+/**
+ * 知识库 域通道注册。
+ *
+ * 从 ipc.ts 整段搬出，业务逻辑原样保留，只把注册入口换成注入的注册器。
+ */
+
+import { 注册通道 } from './基础'
+import { 列文档, 列集合, 删除文档, 删除集合, 新建集合, 检索知识库, 添加文档, 清空知识库, 设文档集合, 重建概念索引 } from '../数据层/知识库仓库'
+import { 索引文件夹 } from '../知识/扫描'
+import { 读取设置 } from '../数据层/设置仓库'
+import { dialog } from 'electron'
+import type { 注册器 } from './基础'
+
+export let 知识索引控制器: AbortController | null = null
+
+export function 注册知识库通道(注册通道: 注册器): void {
+注册通道('知识库:列表', () => 列文档())
+  注册通道('知识库:集合列表', () => 列集合())
+  注册通道('知识库:新建集合', (_事件, 名称: string) => 新建集合(String(名称 || '')))
+  注册通道('知识库:设文档集合', (_事件, 标题: string, 集合: string) =>
+    设文档集合(String(标题 || ''), String(集合 || ''))
+  )
+  注册通道('知识库:删除集合', (_事件, 名称: string) => 删除集合(String(名称 || '')))
+  注册通道('知识库:添加', (_事件, 标题: string, 来源: string, 全文: string, 集合?: string) =>
+    添加文档(String(标题 || ''), String(来源 || ''), String(全文 || ''), String(集合 || '默认'))
+  )
+  注册通道('知识库:删除', (_事件, 标题: string) => 删除文档(String(标题 || '')))
+  注册通道('知识库:清空', () => 清空知识库())
+  注册通道('知识库:检索', (_事件, 查询: string, 上限?: number, 集合?: string | string[]) =>
+    检索知识库(String(查询 || ''), Number(上限) || 4, Array.isArray(集合) ? 集合.map(String) : 集合 ? String(集合) : undefined)
+  )
+  注册通道('知识库:重建概念索引', () => 重建概念索引())
+  // 文件夹索引：不传路径就弹系统选择框；传了路径直接索引（自检与批处理可用）
+ 注册通道('知识库:索引文件夹', async (事件, 路径?: string) => {
+    if (知识索引控制器) throw new Error('已有索引任务正在运行；请先取消再开始新的索引')
+    let 目录 = String(路径 || 读取设置().知识库目录 || '').trim()
+    if (!目录) {
+      const 选择 = await dialog.showOpenDialog({
+        title: '选择要索引的文件夹',
+        properties: ['openDirectory', 'createDirectory'],
+        buttonLabel: '索引这个文件夹'
+      })
+      if (选择.canceled || !选择.filePaths.length) throw new Error('没有选择文件夹')
+      目录 = 选择.filePaths[0]
+    }
+    const 控制器 = new AbortController()
+    知识索引控制器 = 控制器
+    try {
+      return await 索引文件夹(目录, (状态) => {
+        try {
+          事件.sender.send('知识库:进度', 状态)
+        } catch {
+          // 窗口关了就不再汇报
+        }
+      }, 控制器.signal)
+    } finally {
+      if (知识索引控制器 === 控制器) 知识索引控制器 = null
+    }
+  })
+  注册通道('知识库:取消索引', () => {
+    if (!知识索引控制器) return { 已取消: false }
+    知识索引控制器.abort()
+    return { 已取消: true }
+  })
+}

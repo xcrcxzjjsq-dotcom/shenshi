@@ -443,6 +443,15 @@ if (!单实例锁) {
       写崩溃日志('读取本地运行时设置失败', 错误 instanceof Error ? 错误.message : String(错误))
     }
 
+    // 设置保存成功后由注册层发信号，应用级副作用回到这里统一执行
+    app.on('设置:应用开放爪' as never, (...参数: unknown[]) => {
+      try {
+        应用开放爪设置(参数[0] as Parameters<typeof 应用开放爪设置>[0])
+      } catch (错误) {
+        写崩溃日志('应用开放爪设置失败', 错误 instanceof Error ? 错误.message : String(错误))
+      }
+    })
+
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) 创建窗口()
       else 显示主窗口()
