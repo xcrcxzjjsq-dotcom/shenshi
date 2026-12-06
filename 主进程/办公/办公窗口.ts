@@ -4,8 +4,11 @@ import path from 'node:path'
 import JSZip from 'jszip'
 import mammoth from 'mammoth'
 import ExcelJS from 'exceljs'
-import { 一次性对话, type 消息负载 } from '../模型/客户端'
-import { 取能力 } from '../内核/能力'
+import type { 消息负载 } from '../模型中枢/传输'
+import { 取能力, 取能力模块 } from '../内核/能力'
+
+const 模型客户端 = 取能力模块<typeof import('../模型/客户端')>('模型中枢.客户端', '办公')
+const { 一次性对话 } = 模型客户端
 import { 数据目录 } from '../基础/路径'
 import { 是否在目录内 } from '../工具/安全'
 

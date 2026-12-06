@@ -1,6 +1,7 @@
-import { 取能力 } from '../内核/能力'
+import { 取能力, 取能力模块 } from '../内核/能力'
 import { 文本相似度 } from '../数据层/本地向量'
-import { 一次性对话 } from '../模型/客户端'
+const 模型客户端 = 取能力模块<typeof import('../模型/客户端')>('模型中枢.客户端', '记忆')
+const { 一次性对话 } = 模型客户端
 import { 尝试解析JSON } from '../基础/解析'
 import type { 应用设置, 规范条目 } from '../../共享/类型'
 

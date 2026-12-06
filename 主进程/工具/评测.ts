@@ -1,7 +1,9 @@
 import crypto from 'node:crypto'
 import type { 工具评测结果 } from '../../共享/类型'
-import { 取能力 } from '../内核/能力'
-import { 流式对话 } from '../模型/客户端'
+import { 取能力, 取能力模块 } from '../内核/能力'
+
+const 模型客户端 = 取能力模块<typeof import('../模型/客户端')>('模型中枢.客户端', '工具')
+const { 流式对话 } = 模型客户端
 import { 工具定义 } from './注册'
 
 // 设置能力经内核派发，调用方 '工具'

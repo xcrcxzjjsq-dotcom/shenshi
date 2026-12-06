@@ -1,7 +1,10 @@
 import { 取能力, 取能力模块 } from '../内核/能力'
 
 
-import { 一次性对话, type 消息负载 } from '../模型/客户端'
+import type { 消息负载 } from '../模型中枢/传输'
+
+const 模型客户端 = 取能力模块<typeof import('../模型/客户端')>('模型中枢.客户端', '定时')
+const { 一次性对话 } = 模型客户端
 import { 运行对话, 停止生成 } from '../模型/代理循环'
 import { 工具定义, 获取可用工具定义 } from '../工具/注册'
 import { 发送分类通知 } from '../系统通知'

@@ -1,6 +1,9 @@
-import { 取能力 } from '../内核/能力'
+import { 取能力, 取能力模块 } from '../内核/能力'
 import { 搜索网页 } from '../搜索/网页搜索'
-import { 一次性对话, type 消息负载 } from '../模型/客户端'
+import type { 消息负载 } from '../模型中枢/传输'
+
+const 模型客户端 = 取能力模块<typeof import('../模型/客户端')>('模型中枢.客户端', '任务')
+const { 一次性对话 } = 模型客户端
 import { 创建情报任务 } from './炼神仓库'
 import { 列出改造版本 } from '../自改造/版本库'
 import type { 操作结果 } from '../../共享/类型'

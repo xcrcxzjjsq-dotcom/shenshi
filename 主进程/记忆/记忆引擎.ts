@@ -1,5 +1,9 @@
-import * as 记忆库 from '../数据层/记忆仓库'
-import { 一次性对话 } from '../模型/客户端'
+import { 取能力模块 } from '../内核/能力'
+
+const 记忆库 = 取能力模块<typeof import('../数据层/记忆仓库')>('数据层.记忆仓库', '记忆')
+
+const 模型客户端 = 取能力模块<typeof import('../模型/客户端')>('模型中枢.客户端', '记忆')
+const { 一次性对话 } = 模型客户端
 import { 尝试解析JSON } from '../基础/解析'
 import type { 应用设置, 记忆条目 } from '../../共享/类型'
 
