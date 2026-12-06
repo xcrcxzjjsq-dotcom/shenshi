@@ -21,7 +21,11 @@ import type { 工具上下文, 工具结果 } from './类型'
 import type { 工具权限开关, 工具权限项, 专家工具项, AI权限, 权限诊断结果, 权限诊断层 } from '../../共享/类型'
 import { 默认工具权限 } from '../../共享/类型'
 import { 判定工具权限动作, 是高风险权限动作 } from '../../共享/智能体'
-import { 审计工具调用 } from '../数据层/审计链'
+
+import { 取能力模块 } from '../内核/能力'
+const 审计链 = 取能力模块<typeof import('../数据层/审计链')>('数据层.审计链', '工具')
+const { 审计工具调用 } = 审计链
+
 
 export interface 工具定义项 {
   type: 'function'

@@ -5,8 +5,11 @@ import { 检查绝对禁止, 评估命令风险 } from './安全'
 import type { 工具上下文, 工具结果 } from './类型'
 import type { 智能体权限沙箱 } from '../../共享/智能体'
 import { 取数字, 取文本 } from './类型'
-import { 取能力 } from '../内核/能力'
-import { 追加审计 } from '../数据层/审计链'
+import { 取能力, 取能力模块 } from '../内核/能力'
+
+const 审计链 = 取能力模块<typeof import('../数据层/审计链')>('数据层.审计链', '工具')
+const { 追加审计 } = 审计链
+
 
 // 设置能力经内核派发，调用方 '工具'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '工具')

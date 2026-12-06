@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
-import { 取能力 } from '../内核/能力'
-import { 保存密钥, 读取密钥, 删除密钥 } from '../数据层/密钥仓库'
+import { 取能力, 取能力模块 } from '../内核/能力'
+
 import type {
   中枢供应商,
   中枢供应商协议,
@@ -12,6 +12,9 @@ import type {
   中枢运行时档案,
   中枢一键设置
 } from '../../共享/模型中枢'
+
+const 密钥仓库 = 取能力模块<typeof import('../数据层/密钥仓库')>('数据层.密钥仓库', '模型中枢')
+const { 保存密钥, 读取密钥, 删除密钥 } = 密钥仓库
 
 // 数据库能力经内核派发，调用方 '模型中枢'
 const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '模型中枢')

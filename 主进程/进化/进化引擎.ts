@@ -15,12 +15,15 @@ import {
 import { 技能目录, 列出技能, 读取技能, 保存技能 } from '../技能/技能库'
 import { 记住 } from '../记忆/记忆引擎'
 
-import { 确保提醒 } from '../数据层/提醒仓库'
+
 import { 提升进化版本 } from '../自改造/版本库'
 import { 广播, 频道 } from '../基础/事件总线'
 import { 尝试解析JSON } from '../基础/解析'
 import { 本地日期, 本地时间戳 } from '../基础/本地日期'
 import type { 操作结果, 进化事件, 技能脚本 } from '../../共享/类型'
+
+const 提醒仓库 = 取能力模块<typeof import('../数据层/提醒仓库')>('数据层.提醒仓库', '进化')
+const { 确保提醒 } = 提醒仓库
 
 const 消息仓库 = 取能力模块<typeof import('../数据层/消息仓库')>('数据层.消息仓库', '进化')
 const { 按时间取消息, 最近工具消息 } = 消息仓库

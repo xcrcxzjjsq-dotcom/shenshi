@@ -2,9 +2,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { 数据子目录 } from '../基础/数据根'
-import { 追加审计 } from '../数据层/审计链'
+
 import { 隔离删除 } from './提交'
-import { 记录文件版本 } from '../数据层/版本库'
+
+import { 取能力模块 } from '../内核/能力'
+const 审计链 = 取能力模块<typeof import('../数据层/审计链')>('数据层.审计链', '沙箱')
+const { 追加审计 } = 审计链
+const 版本库 = 取能力模块<typeof import('../数据层/版本库')>('数据层.版本库', '沙箱')
+const { 记录文件版本 } = 版本库
+
 
 /**
  * 命令级影子预演。

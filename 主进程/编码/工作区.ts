@@ -1,10 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import iconv from 'iconv-lite'
-import { 取能力 } from '../内核/能力'
-import { 记录文件版本 } from '../数据层/版本库'
+import { 取能力, 取能力模块 } from '../内核/能力'
+
 import { 解析受限路径, 规范化路径 } from '../工具/安全'
 import type { 编码文件条目, 编码工作区概览, 编码文件内容, 编码保存结果, 编码搜索命中, 编码移动结果, 编码删除结果 } from '../../共享/类型'
+
+const 版本库 = 取能力模块<typeof import('../数据层/版本库')>('数据层.版本库', '编码')
+const { 记录文件版本 } = 版本库
 
 // 设置能力经内核派发，调用方 '编码'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '编码')
