@@ -35,10 +35,6 @@ export function 核心提示词路径(): string {
   return path.join(数据目录(), '系统提示核心.md')
 }
 
-export function 提示词补丁路径(): string {
-  return path.join(数据目录(), '提示词补丁.md')
-}
-
 export function 读取核心提示词(): string {
   try {
     const 路径 = 核心提示词路径()
@@ -50,55 +46,6 @@ export function 读取核心提示词(): string {
     // 读取失败退回内置版本
   }
   return 默认核心提示词
-}
-
-/** 注入系统提示的补丁上限：超出后按「完整段落」丢弃最旧的，并在文件头记账，避免静默截断 */
-const 补丁字数上限 = 4000
-
-export function 读取提示词补丁(): string {
-  try {
-    const 路径 = 提示词补丁路径()
-    if (!fs.existsSync(路径)) return ''
-    return fs.readFileSync(路径, 'utf-8').trim().slice(0, 补丁字数上限)
-  } catch {
-    return ''
-  }
-}
-
-/** 写入核心提示词（自进化 / 全量迭代使用） */
-export function 写入核心提示词(文本: string): void {
-  fs.writeFileSync(核心提示词路径(), 文本.trim() + '\n', 'utf-8')
-}
-
-/** 把补丁文件压到上限内：按完整段落裁剪，丢弃条数写在文件头，不静默丢内容 */
-function 整理补丁文件(): void {
-  const 路径 = 提示词补丁路径()
-  if (!fs.existsSync(路径)) return
-  const 原文 = fs.readFileSync(路径, 'utf-8')
-  if (原文.length <= 补丁字数上限) return
-
-  const 段落 = 原文.split(/(?=### 自进化补丁 )/)
-  const 文件头 = 段落[0].trim()
-  const 补丁段 = 段落.slice(1)
-  const 保留: string[] = []
-  let 字数 = 0
-  for (let i = 补丁段.length - 1; i >= 0; i -= 1) {
-    const 项 = 补丁段[i]
-    if (字数 + 项.length > 补丁字数上限 && 保留.length > 0) break
-    保留.unshift(项)
-    字数 += 项.length
-  }
-  const 丢弃 = 补丁段.length - 保留.length
-  const 说明 = 丢弃 > 0 ? `<!-- 已因超出 ${补丁字数上限} 字上限丢弃最旧的 ${丢弃} 条补丁（保留最近 ${保留.length} 条） -->\n` : ''
-  fs.writeFileSync(路径, `${文件头 ? 文件头 + '\n' : ''}${说明}${保留.join('')}`, 'utf-8')
-}
-
-/** 追加一条自进化补丁 */
-export function 追加提示词补丁(文本: string): void {
-  const 时间 = 本地日期()
-  const 段落 = `\n\n### 自进化补丁 ${时间}\n${文本.trim()}\n`
-  fs.appendFileSync(提示词补丁路径(), 段落, 'utf-8')
-  整理补丁文件()
 }
 
 export function 当前时间文本(): string {
@@ -219,7 +166,6 @@ export function 构建系统提示(
           : '自动审批：不弹确认，文件改动默认落在工作目录，工作目录外按单文件临时授权。'
   const 段落 = [
     读取核心提示词(),
-    读取提示词补丁(),
     `## 对话理解与表达
 - 先判断本轮在延续哪件事：用户只说短句、代词或「继续 / 接着 / 这个 / 它呢」时，结合最近对话理解，不要当新任务重开。
 - 用户纠正你或改变要求时，以最新要求为准；先说明改了什么，不要重复旧方案或为自己辩解。
@@ -241,7 +187,7 @@ export function 构建系统提示(
     知识块,
     稳定缓存
       ? `## 本地前缀缓存说明
-为保证跨轮 KV 前缀稳定，本轮没有自动注入知识库片段；需要时用知识库检索工具，不要凭记忆编造。`
+为保证跨轮 KV 前缀稳定，本轮没有自动注入知识库片段；需要时用知识库检索工具，不要凭空编造。`
       : '',
     `## 本地技能库（先用 use_skill 载入全文再执行）
 ${本地引擎 ? 技能索引().split('\n').slice(0, 10).join('\n') : 技能索引()}`,

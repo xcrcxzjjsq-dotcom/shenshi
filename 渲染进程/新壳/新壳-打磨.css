@@ -194,7 +194,7 @@
   font-size: 12px;
 }
 
-/* 记忆搜索框落在灰色页底上时，灰底控件几乎看不见，补成可识别的白面 */
+/* 成长页搜索框落在灰色页底上时，灰底控件几乎看不见，补成可识别的白面 */
 .x-成长搜索 {
   background: var(--x-面);
   box-shadow: var(--x-影小);
@@ -851,49 +851,3 @@
   gap: 6px;
 }
 
-/* 专属规范：新增输入与行 */
-.x-规范新增 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--x-线);
-}
-
-.x-规范新增 .x-设置输入 {
-  flex: 1;
-  min-width: 0;
-}
-
-.x-规范行 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  font-size: 12px;
-}
-
-.x-规范行:hover {
-  background: var(--x-面2);
-}
-
-.x-规范行[data-停='是'] .x-规范文 {
-  opacity: 0.55;
-  text-decoration: line-through;
-}
-
-.x-规范文 {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--x-字);
-}
-
-.x-规范文 em {
-  margin-left: 8px;
-  font-style: normal;
-  font-size: 11px;
-  color: var(--x-弱);
-}

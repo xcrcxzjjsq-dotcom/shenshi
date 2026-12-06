@@ -53,8 +53,7 @@ const 工具短名: Record<string, string> = {
   web_search: '联网',
   fetch_url: '抓网页',
   list_skills: '列技能',
-  use_skill: '用技能',
-  search_memory: '查记忆'
+  use_skill: '用技能'
 }
 
 function 工具文本(团队: 专家团信息): string {
@@ -1101,7 +1100,7 @@ export function 专家团面(属性: {
                     checked={Boolean(团队编辑.允许写入工具)}
                     onChange={(事件) => 设团队编辑((旧) => (旧 ? { ...旧, 允许写入工具: 事件.target.checked } : 旧))}
                   />
-                  <span>允许写工具（文件/文档/编码/记忆）</span>
+                  <span>允许写工具（文件/文档/编码）</span>
                 </label>
                 <label className="x-团队开关">
                   <input

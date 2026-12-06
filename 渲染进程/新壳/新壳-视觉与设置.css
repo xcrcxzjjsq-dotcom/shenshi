@@ -226,7 +226,6 @@
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--x-主) 18%, transparent);
 }
 
-.x-记忆列表,
 .x-知识列表,
 .x-技能列表,
 .x-授权列表 {
@@ -237,7 +236,6 @@
   padding-right: 6px;
 }
 
-.x-记忆列表,
 .x-知识列表,
 .x-技能列表 {
   max-height: 360px;
@@ -245,7 +243,6 @@
   padding-right: 6px;
 }
 
-.x-记忆行,
 .x-知识行,
 .x-技能行,
 .x-授权行 {
@@ -257,7 +254,6 @@
   border-bottom: 1px solid var(--x-线);
 }
 
-.x-记忆行:last-child,
 .x-知识行:last-child,
 .x-技能行:last-child,
 .x-授权行:last-child {
@@ -392,7 +388,6 @@
   color: var(--x-红-01);
 }
 
-.x-记忆行 > div,
 .x-知识行 > div,
 .x-技能行 > div,
 .x-授权行 > div {
@@ -400,17 +395,6 @@
   min-width: 0;
   flex-direction: column;
   gap: 2px;
-}
-
-.x-记忆内容 {
-  color: var(--x-字);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.x-记忆元 {
-  color: var(--x-弱);
-  font-size: 11px;
 }
 
 .x-设置目录 {
@@ -2272,5 +2256,6 @@ body {
   }}
 
 /* 结束：液态玻璃视觉层 */
+
 
 

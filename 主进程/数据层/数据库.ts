@@ -127,7 +127,7 @@ function 删表(连接: 数据库连接, schema: string, 表: string): void {
   连接.exec(`DROP TABLE IF EXISTS ${schema}."${表}"`)
 }
 
-/** 主库只保留不属于对话/记忆/设置/密钥的业务表 */
+/** 主库只保留不属于对话/设置/密钥的业务表 */
 function 建主表(连接: 数据库连接): void {
   连接.exec(`
     CREATE TABLE IF NOT EXISTS 技能安装表 (
@@ -146,15 +146,6 @@ function 建主表(连接: 数据库连接): void {
       program TEXT NOT NULL DEFAULT '',
       installed_at INTEGER NOT NULL DEFAULT 0,
       updated_at INTEGER NOT NULL DEFAULT 0
-    );
-
-    CREATE TABLE IF NOT EXISTS 进化日志表 (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      created_at INTEGER NOT NULL,
-      type TEXT NOT NULL,
-      title TEXT NOT NULL,
-      content TEXT NOT NULL,
-      applied INTEGER NOT NULL DEFAULT 0
     );
 
     CREATE TABLE IF NOT EXISTS 技能统计表 (

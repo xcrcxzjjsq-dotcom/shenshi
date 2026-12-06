@@ -72,7 +72,7 @@ export function 读取工具卡片(): 工具卡片[] {
       说明: 项.function.description.slice(0, 220),
       风险: 高风险.has(名称) ? '高风险' : 是只读工具(名称) ? '只读' : '写入',
       能力: 取工具能力类别(名称),
-      分类: 名称.includes('memory') ? '记忆' : 名称.includes('skill') ? '技能' : 名称.startsWith('web') || 名称 === 'fetch_url' || 名称 === 'generate_image' || 名称 === 'generate_video' || 名称 === 'collect_intelligence' ? '联网' : 名称 === 'spawn_agents' ? '智能体' : 名称.includes('self') ? '自改造' : 名称 === 'desktop_control' ? '桌面' : 名称 === 'run_command' ? '命令' : 名称.startsWith('coding') ? '编码' : '文件',
+      分类: 名称.includes('skill') ? '技能' : 名称.startsWith('web') || 名称 === 'fetch_url' || 名称 === 'generate_image' || 名称 === 'generate_video' || 名称 === 'collect_intelligence' ? '联网' : 名称 === 'spawn_agents' ? '智能体' : 名称.includes('self') ? '自改造' : 名称 === 'desktop_control' ? '桌面' : 名称 === 'run_command' ? '命令' : 名称.startsWith('coding') ? '编码' : '文件',
       可自动执行: !高风险.has(名称),
       已启用: 可用.has(名称)
     } satisfies 工具卡片

@@ -36,7 +36,6 @@ const 概念组列表: 概念组[] = [
     id: 'speed',
     words: ['速度', '延迟', '性能', '响应', '卡顿', '慢', '快', '首字', 'latency', 'performance', 'slow', 'fast']
   },
-  { id: 'memory', words: ['记忆', '偏好', '习惯', '长期记忆', 'memory', 'preference'] },
   {
     id: 'voice',
     words: [

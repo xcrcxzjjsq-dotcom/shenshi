@@ -85,7 +85,7 @@ export function 注册数据通道(注册通道: 注册器): void {
     const 确认 = await dialog.showMessageBox({
       type: 'warning',
       title: '确认恢复备份',
-      message: '恢复会用备份里的数据覆盖当前对话、记忆与技能。',
+      message: '恢复会用备份里的数据覆盖当前对话与技能。',
       detail: `备份目录：${选择.filePaths[0]}\n\n恢复前会自动把当前数据复制到「恢复前自动备份-日期」文件夹；恢复完成后神识 会自动重启。`,
       buttons: ['确认恢复并重启', '取消'],
       defaultId: 1,
@@ -101,3 +101,4 @@ export function 注册数据通道(注册通道: 注册器): void {
     return { ok: 结果.ok, message: 结果.message }
   })
 }
+

@@ -59,11 +59,11 @@ export async function* 流式对话(
   )
 }
 
-/** 非流式一次性对话：后台抽取、标题、记忆等 */
+/** 非流式一次性对话：后台抽取、标题等 */
 export async function 一次性对话(
   设置: 应用设置,
   消息: 消息负载[],
-  选项: { temperature?: number; maxTokens?: number; 记录用量?: boolean; 直连?: boolean; 超时毫秒?: number; 允许思考?: boolean; 用途?: '标题' | '记忆' | '视觉' | '嵌入' | '通用' } = {}
+  选项: { temperature?: number; maxTokens?: number; 记录用量?: boolean; 直连?: boolean; 超时毫秒?: number; 允许思考?: boolean; 用途?: '标题' | '视觉' | '嵌入' | '通用' } = {}
 ): Promise<string> {
   return 中枢一次性对话(设置, 消息, {
     temperature: 选项.temperature,
@@ -117,3 +117,5 @@ export function 旧补全模型列表地址(baseUrl: string, 自定义路径 = '
 
 /** 旧调用方仍需要「运行模式解析」的结果结构 */
 export { 解析运行设置兼容 as 解析运行设置 }
+
+

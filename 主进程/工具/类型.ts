@@ -15,7 +15,7 @@ export interface 确认参数 {
   detail: string
   risk: string
   kind: 'command' | 'file' | 'other'
-  /** 触发确认的工具名；用于「本会话都允许」记忆 */
+  /** 触发确认的工具名；用于「本会话都允许」归类 */
   类别?: string
   /** 由代理循环注入，停止该会话时撤回待确认 */
   会话id?: string

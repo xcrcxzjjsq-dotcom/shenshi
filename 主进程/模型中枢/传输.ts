@@ -498,7 +498,7 @@ export async function* 流式请求(
   }
 }
 
-/** 非流式一次性请求：后台抽取、标题、记忆等短任务使用 */
+/** 非流式一次性请求：后台抽取、标题等短任务使用 */
 export async function 一次性请求(
   目标: 请求目标,
   消息: 消息负载[],
@@ -583,3 +583,4 @@ interface RequestTargetLike {
   协议: string
   列表路径?: string
 }
+

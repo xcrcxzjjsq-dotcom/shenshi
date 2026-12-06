@@ -150,7 +150,7 @@ function 目录文件(目录: string, 前缀: string, 上限 = 40, 允许名单?
   return 结果
 }
 
-/** 生成诊断包：环境、脱敏设置、数据库概况、崩溃/进化日志 */
+/** 生成诊断包：环境、脱敏设置、数据库概况、崩溃日志 */
 export async function 生成诊断包(目标文件: string): Promise<string> {
   const 设置 = 读取设置()
   const 摘要 = [
@@ -175,11 +175,8 @@ export async function 生成诊断包(目标文件: string): Promise<string> {
   压缩.file('诊断摘要.txt', 摘要)
   压缩.file('设置-脱敏.json', JSON.stringify(脱敏设置(设置), null, 2))
   for (const 项 of 崩溃日志内容()) 压缩.file(项.名称, 项.内容)
-  for (const 项 of 目录文件(path.join(数据目录(), '进化日志'), '进化日志')) 压缩.file(项.名称, 项.内容)
   for (const 项 of 目录文件(数据目录(), '数据文件', 40, [
     '系统提示核心.md',
-    '提示词补丁.md',
-    '提示词补丁待审核.md',
     '版本.json'
   ])) 压缩.file(项.名称, 项.内容)
   压缩.file(
@@ -188,8 +185,7 @@ export async function 生成诊断包(目标文件: string): Promise<string> {
       '这个压缩包用于排查神识 的问题，包含：',
       '1. 诊断摘要.txt：版本、系统、数据库概况与脱敏后的设置。',
       '2. 崩溃日志/：主进程与界面进程的异常记录。',
-      '3. 进化日志/：自进化与定时复盘的记录。',
-      '4. 设置-脱敏.json：API Key 只保留首尾各 4 位，不会泄露完整密钥。',
+      '3. 设置-脱敏.json：API Key 只保留首尾各 4 位，不会泄露完整密钥。',
       '',
       '注意：所有业务数据库（数据/小M.db 与 对话、设置、API Key 下的分类库）都没有放进诊断包，避免泄露聊天内容和密钥；如需进一步排查，请用「备份数据」单独备份。',
       ''
@@ -363,7 +359,6 @@ export function 恢复备份(备份目录: string): { ok: boolean; message: stri
     { 名称: '连接器', 文件: path.join(备份目录, '连接器'), 目录: true, 目标: path.join(数据, '连接器') },
     { 名称: '审计', 文件: path.join(备份目录, '审计'), 目录: true, 目标: path.join(数据, '审计') },
     { 名称: '版本', 文件: path.join(备份目录, '版本'), 目录: true, 目标: path.join(数据, '版本') },
-    { 名称: '进化日志', 文件: path.join(备份目录, '进化日志'), 目录: true, 目标: path.join(数据, '进化日志') },
     { 名称: '崩溃日志', 文件: path.join(备份目录, '崩溃日志'), 目录: true, 目标: path.join(数据, '崩溃日志') },
     { 名称: '自改造', 文件: path.join(备份目录, '自改造'), 目录: true, 目标: path.join(数据, '自改造') },
     {
@@ -377,18 +372,6 @@ export function 恢复备份(备份目录: string): { ok: boolean; message: stri
       文件: path.join(备份目录, '系统提示核心.md'),
       目录: false,
       目标: path.join(数据, '系统提示核心.md')
-    },
-    {
-      名称: '提示词补丁.md',
-      文件: path.join(备份目录, '提示词补丁.md'),
-      目录: false,
-      目标: path.join(数据, '提示词补丁.md')
-    },
-    {
-      名称: '提示词补丁待审核.md',
-      文件: path.join(备份目录, '提示词补丁待审核.md'),
-      目录: false,
-      目标: path.join(数据, '提示词补丁待审核.md')
     },
     { 名称: '版本.json', 文件: path.join(备份目录, '版本.json'), 目录: false, 目标: path.join(数据, '版本.json') }
   )
@@ -404,12 +387,9 @@ export function 恢复备份(备份目录: string): { ok: boolean; message: stri
     { 名称: '技能库', 路径: path.join(数据, '技能库') },
     { 名称: '专家个性', 路径: path.join(数据, '专家个性') },
     { 名称: '插件', 路径: path.join(数据, '插件') },
-    { 名称: '进化日志', 路径: path.join(数据, '进化日志') },
     { 名称: '崩溃日志', 路径: path.join(数据, '崩溃日志') },
     { 名称: '自改造', 路径: path.join(数据, '自改造') },
     { 名称: '系统提示核心.md', 路径: path.join(数据, '系统提示核心.md') },
-    { 名称: '提示词补丁.md', 路径: path.join(数据, '提示词补丁.md') },
-    { 名称: '提示词补丁待审核.md', 路径: path.join(数据, '提示词补丁待审核.md') },
     { 名称: '版本.json', 路径: path.join(数据, '版本.json') }
   )
 
