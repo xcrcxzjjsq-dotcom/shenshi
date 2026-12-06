@@ -38,7 +38,6 @@ const 工具依赖映射: Array<[RegExp, keyof 工具权限开关]> = [
   [/^(delete|remove|coding_delete)$/i, '文件删除'],
   [/(web|http|fetch|browser|search|url)/i, '联网访问'],
   [/(computer|desktop|screen|screenshot|mouse|keyboard)/i, '桌面控制'],
-  [/(memory|记忆)/i, '长期记忆'],
   [/(script|脚本)/i, '技能脚本']
 ]
 

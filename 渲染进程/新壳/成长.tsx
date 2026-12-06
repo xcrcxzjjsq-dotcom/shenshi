@@ -1,19 +1,14 @@
 /**
- * 成长：记忆 / 进化 / 待办
- *
- * 这一页只做“后端已有能力”的可视化，不复制业务逻辑：
- * 数据仍由 记忆仓库、提醒仓库、进化引擎提供，页面只负责展示与触发。
- * 历史任务运行记录统一由任务页承载，不再在这里维护第二份列表。
+ * 待办：只保留提醒仓库的待办视图。
+ * 历史任务运行记录统一由任务页承载。
  */
 import { useEffect, useRef, useState } from 'react'
-import type { 记忆条目, 提醒条目, 进化记录, 任务运行记录, 任务统计 } from '../../共享/类型'
+import type { 提醒条目, 任务运行记录, 任务统计 } from '../../共享/类型'
 import { 错误文本 } from './反馈'
 import { 确认 } from '../组件/确认框'
 import { 反馈提示 } from '../组件/提示框'
 import type { 智能体调用树节点 } from '../../共享/智能体'
 import { 加载失败, 载入占位 } from './状态块'
-
-type 页签 = '记忆' | '进化' | '待办'
 
 function 取时间(时间戳: number): string {
   if (!时间戳) return ''
@@ -21,15 +16,6 @@ function 取时间(时间戳: number): string {
   return `${日期.getMonth() + 1}-${日期.getDate()} ${String(日期.getHours()).padStart(2, '0')}:${String(
     日期.getMinutes()
   ).padStart(2, '0')}`
-}
-
-function 多久前(时间戳: number): string {
-  if (!时间戳) return '从未'
-  const 差 = Date.now() - 时间戳
-  if (差 < 60_000) return '刚刚'
-  if (差 < 3_600_000) return `${Math.round(差 / 60_000)} 分钟前`
-  if (差 < 86_400_000) return `${Math.round(差 / 3_600_000)} 小时前`
-  return `${Math.round(差 / 86_400_000)} 天前`
 }
 
 function 本地输入值(时间: number): string {
@@ -62,283 +48,6 @@ function 状态文案(状态: string): string {
   if (状态 === '失败') return '失败'
   if (状态 === '已停止') return '已停止'
   return 状态 || '未知'
-}
-
-/* ============================== 记忆 ============================== */
-
-function 记忆页(属性: { on变更: () => void }) {
-  const [列表, 设列表] = useState<记忆条目[]>([])
-  const [搜索词, 设搜索词] = useState('')
-  const [内容, 设内容] = useState('')
-  const [分类, 设分类] = useState('事实')
-  const [标签, 设标签] = useState('')
-  // 反馈统一走全局提示条
-  const 设提示 = (文本: string) => 反馈提示(文本)
-  const [忙, 设忙] = useState(false)
-  const [载入, 设载入] = useState(true)
-  const [载入错误, 设载入错误] = useState('')
-  const 请求序号 = useRef(0)
-
-  const 刷新 = async (词 = 搜索词, 显示载入 = false) => {
-    const 序 = 请求序号.current + 1
-    请求序号.current = 序
-    if (显示载入) 设载入(true)
-    设忙(true)
-    设载入错误('')
-    try {
-      const 新列表 = 词.trim() ? await window.小M.记忆.检索(词.trim()) : await window.小M.记忆.列表()
-      if (请求序号.current !== 序) return
-      设列表(新列表)
-      设提示('')
-    } catch (错误) {
-      if (请求序号.current === 序) 设载入错误(错误文本(错误))
-    } finally {
-      if (请求序号.current === 序) {
-        设忙(false)
-        设载入(false)
-      }
-    }
-  }
-
-  useEffect(() => {
-    void 刷新('')
-  }, [])
-
-  const 新增 = async () => {
-    if (!内容.trim() || 忙) return
-    设忙(true)
-    try {
-      const 新 = await window.小M.记忆.新增(内容.trim(), 分类.trim(), 标签.trim())
-      设内容('')
-      设标签('')
-      设提示(`已记住：${新.content.slice(0, 40)}`)
-      await 刷新('')
-      属性.on变更()
-    } catch (错误) {
-      设提示(`新增失败：${错误文本(错误)}`)
-    } finally {
-      设忙(false)
-    }
-  }
-
-  const 删除 = async (条目: 记忆条目) => {
-    if (!(await 确认('删除这条记忆？', { 说明: 条目.content.slice(0, 120), 危险: true, 确认文字: '删除' }))) return
-    设忙(true)
-    try {
-      await window.小M.记忆.删除(条目.id)
-      await 刷新()
-      属性.on变更()
-    } catch (错误) {
-      设提示(`删除失败：${错误文本(错误)}`)
-    } finally {
-      设忙(false)
-    }
-  }
-
-  return (
-    <div className="x-成长页">
-      <div className="x-成长工具条">
-        <input
-          className="x-输入小 x-成长搜索"
-          placeholder="检索记忆：关键词、标签、分类…"
-          value={搜索词}
-          onChange={(事件) => 设搜索词(事件.target.value)}
-          onKeyDown={(事件) => {
-            if (事件.key === 'Enter') void 刷新()
-          }}
-        />
-        <button type="button" className="x-按钮" disabled={忙} onClick={() => void 刷新()}>
-          检索
-        </button>
-        {搜索词 ? (
-          <button
-            type="button"
-            className="x-按钮"
-            onClick={() => {
-              设搜索词('')
-              void 刷新('')
-            }}
-          >
-            清除
-          </button>
-        ) : null}
-        <span className="x-小字">{载入 ? '正在读取记忆…' : `${列表.length} 条长期记忆`}</span>
-      </div>
-
-      <div className="x-成长卡 x-成长表单">
-        <textarea
-          className="x-成长文本域"
-          placeholder="写下需要长期记住的事实、偏好或约定…"
-          value={内容}
-          rows={3}
-          onChange={(事件) => 设内容(事件.target.value)}
-        />
-        <div className="x-成长表单行">
-          <input className="x-输入小" value={分类} onChange={(事件) => 设分类(事件.target.value)} placeholder="分类，如 事实" />
-          <input className="x-输入小" value={标签} onChange={(事件) => 设标签(事件.target.value)} placeholder="标签，逗号分隔" />
-          <button type="button" className="x-按钮" data-主="是" disabled={忙 || !内容.trim()} onClick={() => void 新增()}>
-            记住
-          </button>
-        </div>
-      </div>
-
-      {载入 && !载入错误 ? <载入占位 标题="正在读取记忆…" 说明="长期事实、偏好与约定会在这里汇总。" 紧凑 /> : null}
-      {!载入 && 载入错误 ? (
-        <加载失败
-          标题="记忆读取失败"
-          详情={载入错误}
-          重试={() => void 刷新(搜索词, true)}
-          重试中={忙}
-          紧凑
-        />
-      ) : null}
-
-      <div className="x-成长列">
-        {!载入 && !载入错误 && 列表.length === 0 ? <div className="x-成长空">还没有记忆。可以从对话里自动提取，也可以在这里手动新增。</div> : null}
-        {列表.map((条目) => (
-          <div key={条目.id} className="x-成长卡">
-            <div className="x-成长卡头">
-              <span className="x-徽标" data-态="具">
-                {条目.category || '未分类'}
-              </span>
-              <span className="x-成长题">{条目.content}</span>
-              <span className="x-小字 x-成长右">
-                重要度 {条目.importance} · 使用 {条目.useCount} 次
-              </span>
-            </div>
-            <div className="x-成长脚">
-              <span className="x-小字">{条目.tags ? `标签：${条目.tags}` : '无标签'}</span>
-              <span className="x-小字">更新 {多久前(条目.updatedAt)}</span>
-              <button type="button" className="x-按钮 x-小钮" data-危="是" disabled={忙} onClick={() => void 删除(条目)}>
-                删除
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/* ============================== 进化 ============================== */
-
-function 进化页() {
-  const [记录们, 设记录们] = useState<进化记录[]>([])
-  // 反馈统一走全局提示条
-  const 设提示 = (文本: string) => 反馈提示(文本)
-  const [进度, 设进度] = useState('')
-  const [展开, 设展开] = useState(0)
-  const [忙, 设忙] = useState('')
-  const [载入, 设载入] = useState(true)
-  const [载入错误, 设载入错误] = useState('')
-  const 请求序号 = useRef(0)
-
-  const 刷新 = async (显示载入 = false) => {
-    const 序 = 请求序号.current + 1
-    请求序号.current = 序
-    if (显示载入) 设载入(true)
-    设载入错误('')
-    try {
-      const 日志 = await window.小M.进化.列表()
-      if (请求序号.current !== 序) return
-      设记录们(日志)
-    } catch (错误) {
-      if (请求序号.current === 序) 设载入错误(错误文本(错误))
-    } finally {
-      if (请求序号.current === 序) 设载入(false)
-    }
-  }
-
-  useEffect(() => {
-    void 刷新()
-    const 停 = window.小M.事件.进化((事件) => {
-      设进度(`${事件.message}${事件.进度 !== undefined ? ` · ${事件.进度}%` : ''}`)
-      if (事件.type === '完成' || 事件.type === '失败' || 事件.type === '更新已应用') void 刷新()
-    })
-    return 停
-  }, [])
-
-  const 动作 = async (名称: string, 执行: () => Promise<{ ok: boolean; message: string }>) => {
-    if (忙) return
-    设忙(名称)
-    设提示('')
-    try {
-      const 结果 = await 执行()
-      设提示(结果.message)
-      await 刷新()
-    } catch (错误) {
-      设提示(`${名称}失败：${错误文本(错误)}`)
-    } finally {
-      设忙('')
-    }
-  }
-
-  const 打开日志目录 = async () => {
-    try {
-      await window.小M.进化.打开日志目录()
-      设提示('已打开日志目录')
-    } catch (错误) {
-      设提示(`打开日志目录失败：${错误文本(错误)}`)
-    }
-  }
-
-  const 日志们 = 记录们.slice(0, 30)
-
-  return (
-    <div className="x-成长页">
-      <div className="x-成长工具条">
-        <button type="button" className="x-按钮" data-主="是" disabled={Boolean(忙)} onClick={() => void 动作('复盘', window.小M.进化.立即复盘)}>
-          {忙 === '复盘' ? '复盘中…' : '立即复盘'}
-        </button>
-        <button type="button" className="x-按钮" disabled={Boolean(忙)} onClick={() => void 打开日志目录()}>
-          打开日志目录
-        </button>
-        <span className="x-小字">{载入错误 ? '读取失败' : 载入 ? '读取中' : `共 ${记录们.length} 条复盘记录`}</span>
-      </div>
-
-      {进度 ? <div className="x-成长提示" role="status">{进度}</div> : null}
-
-      {载入 && !载入错误 ? <载入占位 标题="正在读取进化状态…" 说明="复盘记录与运行状态会一起回来。" 紧凑 /> : null}
-      {!载入 && 载入错误 ? (
-        <加载失败
-          标题="进化状态读取失败"
-          详情={载入错误}
-          重试={() => void 刷新(true)}
-          重试中={载入}
-          紧凑
-        />
-      ) : null}
-
-      {!载入 && !载入错误 ? (
-        <>
-          <div className="x-成长列">
-        {日志们.length === 0 ? <div className="x-成长空">还没有复盘记录。点「立即复盘」让神识读近期对话、失败任务和技能反馈。</div> : null}
-        {日志们.map((记录) => {
-          const 开 = 展开 === 记录.id
-          return (
-            <div key={记录.id} className="x-成长卡">
-              <div className="x-成长卡头">
-                <span className="x-徽标" data-态={记录.applied ? '好' : '待'}>
-                  {记录.applied ? '已应用' : '未应用'}
-                </span>
-                <span className="x-成长题">{记录.title}</span>
-                <span className="x-小字 x-成长右">{取时间(记录.createdAt)}</span>
-              </div>
-              {开 ? <pre className="x-成长日志">{记录.content}</pre> : null}
-              <div className="x-成长脚">
-                <span className="x-小字">{记录.type}</span>
-                <button type="button" className="x-按钮 x-小钮" onClick={() => 设展开(开 ? 0 : 记录.id)}>
-                  {开 ? '收起' : '查看全文'}
-                </button>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-        </>
-      ) : null}
-    </div>
-  )
 }
 
 /* ============================== 待办 ============================== */
@@ -841,30 +550,21 @@ function 取任务标题(任务: 任务运行记录): string {
   return 任务.conversationTitle || 任务.id.slice(0, 12)
 }
 
-/* ============================== 外壳 ============================== */
-
-export function 成长面(属性?: { 嵌入?: boolean; 固定页?: 页签 }) {
-  const [页, 设页] = useState<页签>('记忆')
-  const [记忆数, 设记忆数] = useState(0)
+/* ============================== 外壳 ============================== */export function 成长面(属性?: { 嵌入?: boolean; 固定页?: '待办' }) {
   const [待办数, 设待办数] = useState(0)
-  const 当前页 = 属性?.固定页 || 页
   const 嵌入 = Boolean(属性?.嵌入 || 属性?.固定页)
 
   const 刷新概览 = async () => {
     try {
-      const [记忆, 提醒] = await Promise.all([window.小M.记忆.列表(), window.小M.提醒.列表()])
-      设记忆数(记忆.length)
+      const 提醒 = await window.小M.提醒.列表()
       设待办数(提醒.filter((项) => !项.done).length)
     } catch {
-      // 概览失败不阻塞页面；各页自己会显示错误
+      // 概览失败不阻塞待办页
     }
   }
 
   useEffect(() => {
     void 刷新概览()
-  }, [当前页])
-
-  useEffect(() => {
     const 停提醒 = window.小M.事件.提醒(() => void 刷新概览())
     return 停提醒
   }, [])
@@ -874,31 +574,13 @@ export function 成长面(属性?: { 嵌入?: boolean; 固定页?: 页签 }) {
       {嵌入 ? null : (
         <div className="x-页头">
           <div className="x-页头文">
-            <h2 className="x-页头标题">成长</h2>
-            <p className="x-页头副">
-              记忆、进化、待办在一个地方收口：记忆 {记忆数} 条 · 未完成待办 {待办数} 条。任务运行记录请到「任务」页。
-            </p>
-          </div>
-          <div className="x-页头操作">
-            {(['记忆', '进化', '待办'] as 页签[]).map((项) => (
-              <button
-                key={项}
-                type="button"
-                className="x-成长页签"
-                data-选={页 === 项 ? '是' : '否'}
-                onClick={() => 设页(项)}
-              >
-                {项}
-              </button>
-            ))}
+            <h2 className="x-页头标题">待办</h2>
+            <p className="x-页头副">未完成待办 {待办数} 条。任务运行记录请到「任务」页。</p>
           </div>
         </div>
       )}
-
       <div className="x-成长体 x-滚动">
-        {当前页 === '记忆' ? <记忆页 on变更={() => void 刷新概览()} /> : null}
-        {当前页 === '进化' ? <进化页 /> : null}
-        {当前页 === '待办' ? <待办页 on变更={() => void 刷新概览()} /> : null}
+        <待办页 on变更={() => void 刷新概览()} />
       </div>
     </div>
   )

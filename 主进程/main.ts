@@ -12,7 +12,7 @@ import { 打开设置窗口 } from './设置窗口'
 import { 显示快速窗, 注册快速窗Ipc } from './快速窗'
 import { 注册浮窗Ipc } from './浮窗'
 import { 注册页面浮窗Ipc } from './页面浮窗'
-import { 启动检查更新 } from './进化/调度器'
+import { 启动检查更新 } from './更新/启动检查'
 import { 安全门槛启用 } from '../共享/安全门槛'
 import { 初始化快捷键 } from './界面/快捷键'
 import { 标记透明窗口, 同步原生主题 } from './界面/原生主题'
@@ -40,7 +40,6 @@ const 停止自有网关 = 取能力<typeof import('./自有网关/管理').停�
 // 开发模式以 VITE_DEV_SERVER_URL 是否存在为准：electron 在本工程结构下 isPackaged 会误报 true，
 // 不能据此判断；打包产物不会注入该变量，自然走 dist-renderer。
 const 是否开发 = !!process.env.VITE_DEV_SERVER_URL
-const 旧后台参数 = process.argv.includes('--heartbeat-only')
 const 后台守护 = process.argv.includes('--executor-daemon')
 const 开机拉活 = process.argv.includes('--executor-launch')
 if (后台守护) app.disableHardwareAcceleration()
@@ -285,7 +284,7 @@ const 单实例锁 = 后台守护 || 开机拉活 ? true : app.requestSingleInst
 if (!单实例锁) {
   app.quit()
 } else {
-  if (旧后台参数 || 仅后台任务) {
+  if (仅后台任务) {
     // 无窗口任务拿到锁后立刻释放，避免用户在任务运行的几十秒内打不开前台窗口。
     // 释放后若前台程序启动，SQLite 的 WAL 与忙等待会处理两边短暂的并发写入；
     // 前台调度看到 last_status=运行中 会跳过同一条任务。
@@ -302,11 +301,6 @@ if (!单实例锁) {
   })
 
   app.whenReady().then(async () => {
-    // 旧版后台参数只用于让历史启动项立即退出，不再加载内核或开窗口。
-    if (旧后台参数) {
-      app.quit()
-      return
-    }
     try {
       // 数据根 / 数据库 / 密钥迁移 / 炼神表初始化都已进内核，按依赖图排序启动；
       // 数据层是关键模块，失败会由 组装内核() 抛错，落到本函数的 catch 里弹框退出
@@ -423,7 +417,7 @@ if (!单实例锁) {
     注册快速窗Ipc()
     注册浮窗Ipc()
   注册页面浮窗Ipc()
-    // 窗口已建好，把内核里的调度模块推到「就绪」：提醒/炼神/进化/连接器/定时/情报从此刻开始
+    // 窗口已建好，把内核里的调度模块推到「就绪」：提醒/炼神/连接器/定时/情报从此刻开始
     await 内核就绪()
     setTimeout(() => {
       void 同步全部后台任务()
@@ -434,7 +428,7 @@ if (!单实例锁) {
         })
         .catch((错误) => 写崩溃日志('同步定时任务失败', 错误 instanceof Error ? 错误.message : String(错误)))
     }, 2500)
-    void 启动检查更新()
+    void 启动检查更新(读取设置())
 
     // 每天首次启动在后台留一份快照，放到系统用户数据目录，部署或清理安装目录都带不走。
     setTimeout(() => {

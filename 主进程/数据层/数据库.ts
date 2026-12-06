@@ -185,23 +185,6 @@ function 建主表(连接: 数据库连接): void {
     );
     CREATE INDEX IF NOT EXISTS 技能版本文件索引 ON 技能版本表(file, created_at);
 
-    CREATE TABLE IF NOT EXISTS 技能进化基线表 (
-      file TEXT PRIMARY KEY,
-      基线成功 INTEGER NOT NULL DEFAULT 0,
-      基线失败 INTEGER NOT NULL DEFAULT 0,
-      进化时间 INTEGER NOT NULL,
-      观察成功 INTEGER NOT NULL DEFAULT 0,
-      观察失败 INTEGER NOT NULL DEFAULT 0
-    );
-
-    CREATE TABLE IF NOT EXISTS 失败归因表 (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      标签 TEXT NOT NULL,
-      摘要 TEXT NOT NULL DEFAULT '',
-      created_at INTEGER NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS 失败归因标签索引 ON 失败归因表(标签, created_at);
-
     CREATE TABLE IF NOT EXISTS 任务运行表 (
       id TEXT PRIMARY KEY,
       conversation_id TEXT NOT NULL DEFAULT '',
@@ -214,9 +197,7 @@ function 建主表(连接: 数据库连接): void {
       ended_at INTEGER NOT NULL DEFAULT 0,
       steps_count INTEGER NOT NULL DEFAULT 0,
       failed_steps INTEGER NOT NULL DEFAULT 0,
-      artifacts_count INTEGER NOT NULL DEFAULT 0,
-      run_owner TEXT NOT NULL DEFAULT '',
-      heartbeat_at INTEGER NOT NULL DEFAULT 0
+      artifacts_count INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS 任务运行时间索引 ON 任务运行表(started_at);
     CREATE INDEX IF NOT EXISTS 任务运行状态索引 ON 任务运行表(status, started_at);
@@ -389,9 +370,7 @@ function 建主表(连接: 数据库连接): void {
       conversation_id TEXT NOT NULL DEFAULT '',
       run_count INTEGER NOT NULL DEFAULT 0,
       fail_count INTEGER NOT NULL DEFAULT 0,
-      created_at INTEGER NOT NULL,
-      run_owner TEXT NOT NULL DEFAULT '',
-      run_heartbeat INTEGER NOT NULL DEFAULT 0
+      created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS 定时任务下次运行索引 ON 定时任务表(enabled, next_run);
 
@@ -487,36 +466,6 @@ function 建对话表(连接: 数据库连接): void {
   补列(连接, 'duihua', '会话表', 'project_id', "TEXT NOT NULL DEFAULT ''")
 }
 
-function 建记忆表(连接: 数据库连接): void {
-  连接.exec(`
-    CREATE TABLE IF NOT EXISTS jiyi.记忆表 (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      content TEXT NOT NULL,
-      category TEXT NOT NULL DEFAULT '事实',
-      tags TEXT NOT NULL DEFAULT '',
-      importance INTEGER NOT NULL DEFAULT 3,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
-      use_count INTEGER NOT NULL DEFAULT 0
-    );
-  `)
-  // 记忆表：早期拆分类库版本缺 use_count，CREATE IF NOT EXISTS 不补列
-  补列(连接, 'jiyi', '记忆表', 'use_count', 'INTEGER NOT NULL DEFAULT 0')
-
-  连接.exec(`
-    CREATE TABLE IF NOT EXISTS jiyi.规范表 (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      content TEXT NOT NULL,
-      source TEXT NOT NULL DEFAULT '',
-      session_id TEXT NOT NULL DEFAULT '',
-      enabled INTEGER NOT NULL DEFAULT 1,
-      hit_count INTEGER NOT NULL DEFAULT 0,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL
-    );
-  `)
-}
-
 function 建设置表(连接: 数据库连接): void {
   连接.exec(`
     CREATE TABLE IF NOT EXISTS shezhi.设置表 (
@@ -543,7 +492,6 @@ function 建密钥表(连接: 数据库连接): void {
 
 function 建分类表(连接: 数据库连接): void {
   建对话表(连接)
-  建记忆表(连接)
   建设置表(连接)
   建密钥表(连接)
 }
@@ -562,14 +510,8 @@ function 升级旧列(连接: 数据库连接): void {
   补列(连接, 'main', '消息表', 'attachments', "TEXT NOT NULL DEFAULT '[]'")
   补列(连接, 'main', '消息表', 'sources', "TEXT NOT NULL DEFAULT '[]'")
 
-  补列(连接, 'main', '记忆表', 'use_count', 'INTEGER NOT NULL DEFAULT 0')
-
   补列(连接, 'main', '智能体权限表', 'sandbox_json', "TEXT NOT NULL DEFAULT '{}'")
 
-  补列(连接, 'main', '任务运行表', 'run_owner', "TEXT NOT NULL DEFAULT ''")
-  补列(连接, 'main', '任务运行表', 'heartbeat_at', 'INTEGER NOT NULL DEFAULT 0')
-  补列(连接, 'main', '定时任务表', 'run_owner', "TEXT NOT NULL DEFAULT ''")
-  补列(连接, 'main', '定时任务表', 'run_heartbeat', 'INTEGER NOT NULL DEFAULT 0')
   补列(连接, 'main', '知识库表', 'collection', "TEXT NOT NULL DEFAULT '默认'")
   连接.exec('CREATE INDEX IF NOT EXISTS main."知识库集合索引" ON "知识库表"(collection)')
   连接.exec(`INSERT OR IGNORE INTO main."知识集合表" (name, created_at) VALUES ('默认', ${Date.now()})`)
@@ -643,70 +585,6 @@ function 建消息索引(连接: 数据库连接, schema: string, 强制重建 =
     连接.exec(`INSERT INTO ${schema}.消息检索(rowid, content) SELECT rowid, content FROM ${schema}.消息表`)
   } catch (错误) {
     console.warn(`[FTS] 消息索引初始化回填失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
-  }
-}
-
-/** 记忆索引依赖的触发器：表已存在时也补齐，不再直接返回 */
-function 确保记忆触发器(连接: 数据库连接, schema: string): void {
-  连接.exec(`
-    CREATE TRIGGER IF NOT EXISTS ${schema}.记忆检索_插入 AFTER INSERT ON 记忆表 BEGIN
-      INSERT INTO 记忆检索(rowid, content, tags) VALUES (new.id, new.content, new.tags);
-    END;
-
-    CREATE TRIGGER IF NOT EXISTS ${schema}.记忆检索_删除 AFTER DELETE ON 记忆表 BEGIN
-      DELETE FROM 记忆检索 WHERE rowid = old.id;
-    END;
-
-    CREATE TRIGGER IF NOT EXISTS ${schema}.记忆检索_更新 AFTER UPDATE ON 记忆表 BEGIN
-      DELETE FROM 记忆检索 WHERE rowid = old.id;
-      INSERT INTO 记忆检索(rowid, content, tags) VALUES (new.id, new.content, new.tags);
-    END;
-  `)
-}
-
-function 回填记忆索引(连接: 数据库连接, schema: string): void {
-  try {
-    连接.exec(
-      `INSERT INTO ${schema}.记忆检索(rowid, content, tags)
-       SELECT id, content, tags FROM ${schema}.记忆表
-       WHERE id NOT IN (SELECT rowid FROM ${schema}.记忆检索)`
-    )
-  } catch (错误) {
-    console.warn(`[FTS] 记忆索引回填失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
-  }
-}
-
-/** 记忆全文索引：独立 FTS5 表，写入正文与标签，rowid 对齐记忆表 id */
-function 建记忆索引(连接: 数据库连接, schema: string, 强制重建 = false): void {
-  const 现状 = 连接
-    .prepare(`SELECT sql FROM ${schema}.sqlite_master WHERE type = 'table' AND name = '记忆检索'`)
-    .get() as { sql?: string } | undefined
-  // 早期拆库版本使用过外部内容表，和当前独立 FTS + rowid 对齐的触发器不兼容
-  if (现状 && String(现状.sql ?? '').includes('content=')) {
-    强制重建 = true
-  }
-  if (现状 && !强制重建) {
-    确保记忆触发器(连接, schema)
-    回填记忆索引(连接, schema)
-    return
-  }
-
-  for (const 触发器 of ['记忆检索_插入', '记忆检索_删除', '记忆检索_更新']) {
-    连接.exec(`DROP TRIGGER IF EXISTS ${schema}.${触发器}`)
-  }
-  连接.exec(`DROP TABLE IF EXISTS ${schema}.记忆检索`)
-
-  try {
-    连接.exec(`CREATE VIRTUAL TABLE ${schema}.记忆检索 USING fts5(content, tags, tokenize='trigram')`)
-  } catch {
-    连接.exec(`CREATE VIRTUAL TABLE ${schema}.记忆检索 USING fts5(content, tags, tokenize='unicode61')`)
-  }
-
-  确保记忆触发器(连接, schema)
-  try {
-    连接.exec(`INSERT INTO ${schema}.记忆检索(rowid, content, tags) SELECT id, content, tags FROM ${schema}.记忆表`)
-  } catch (错误) {
-    console.warn(`[FTS] 记忆索引初始化回填失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
   }
 }
 
@@ -804,21 +682,6 @@ function 迁移对话(连接: 数据库连接): void {
   for (const 表 of ['消息检索', '消息表', '会话表', '项目表']) {
     删表(连接, 'main', 表)
   }
-}
-
-function 迁移记忆(连接: 数据库连接): void {
-  if (!表存在(连接, 'main', '记忆表')) return
-  删索引触发器(连接, 'jiyi', ['记忆检索_插入', '记忆检索_删除', '记忆检索_更新'])
-  复制表(连接, 'main', 'jiyi', '记忆表', [
-    'id', 'content', 'category', 'tags', 'importance', 'created_at', 'updated_at', 'use_count'
-  ])
-  const 缺失 = 核对已复制(连接, 'main', 'jiyi', '记忆表', 'id')
-  if (缺失 > 0) {
-    throw new Error(`记忆库迁移校验失败（${缺失} 行未落库），旧数据仍保留在数据/小M.db，未删除`)
-  }
-  建记忆索引(连接, 'jiyi', true)
-  删表(连接, 'main', '记忆检索')
-  删表(连接, 'main', '记忆表')
 }
 
 function 迁移设置(连接: 数据库连接): void {
@@ -950,11 +813,9 @@ export function 初始化数据库(): 数据库连接 {
     升级旧列(连接)
     建分类表(连接)
     迁移对话(连接)
-    迁移记忆(连接)
     迁移设置(连接)
     迁移密钥(连接)
     建消息索引(连接, 'duihua')
-    建记忆索引(连接, 'jiyi')
   } catch (错误) {
     try {
       连接.close()

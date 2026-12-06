@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { 是否副作用工具 } from '../../主进程/智能体/幂等'
 
-test('文档生成、生图、生视频、记忆与技能写入都算副作用', () => {
+test('文档生成、生图、生视频与技能写入都算副作用', () => {
   for (const 名 of [
     'write_docx',
     'write_xlsx',
@@ -10,7 +10,6 @@ test('文档生成、生图、生视频、记忆与技能写入都算副作用',
     'write_pdf',
     'generate_image',
     'generate_video',
-    'save_memory',
     'create_skill',
     'run_skill_script',
     'spawn_agents'
@@ -20,7 +19,7 @@ test('文档生成、生图、生视频、记忆与技能写入都算副作用',
 })
 
 test('只读检索工具不算副作用，联网请求按外部副作用处理', () => {
-  for (const 名 of ['read_file', 'list_directory', 'search_files', 'coding_read', 'coding_search', 'search_memory', 'search_connectors']) {
+  for (const 名 of ['read_file', 'list_directory', 'search_files', 'coding_read', 'coding_search', 'search_connectors']) {
     assert.equal(是否副作用工具(名), false, `${名} 不应算副作用`)
   }
   // 联网检索会向外部服务发请求，恢复时不能静默重放

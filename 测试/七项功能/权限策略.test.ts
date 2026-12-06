@@ -9,7 +9,6 @@ test('自我改造、技能脚本和文档生成不再被当成只读工具', ()
   assert.equal(判定工具权限动作('run_skill_script'), 'execute')
   assert.equal(判定工具权限动作('write_docx'), 'write')
   assert.equal(判定工具权限动作('generate_image'), 'write')
-  assert.equal(判定工具权限动作('save_memory'), 'write')
   assert.equal(判定工具权限动作('spawn_agents'), 'execute')
 })
 

@@ -62,7 +62,7 @@ const 副作用工具集 = new Set([
   'write_file', 'append_file', 'delete_file', 'copy_file', 'move_file', 'create_directory',
   'coding_write', 'coding_patch', 'coding_patch_many', 'coding_move', 'coding_delete',
   'write_docx', 'write_xlsx', 'write_pptx', 'write_pdf',
-  'generate_image', 'generate_video', 'save_memory', 'create_skill',
+  'generate_image', 'generate_video', 'create_skill',
   'fetch_url', 'web_search', 'collect_intelligence'
 ])
 

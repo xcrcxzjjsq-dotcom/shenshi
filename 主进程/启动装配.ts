@@ -21,9 +21,7 @@ import { 沙箱模块 } from './沙箱/模块'
 import { 维护模块 } from './维护/模块'
 import { 技能模块 } from './技能/模块'
 import { 诊断模块 } from './诊断/模块'
-import { 记忆模块 } from './记忆/模块'
 import { 提醒模块 } from './提醒/模块'
-import { 进化模块 } from './进化/模块'
 import { 连接器模块 } from './连接器/模块'
 import { 炼神模块 } from './任务/炼神模块'
 import { 定时模块 } from './定时/模块'
@@ -34,6 +32,7 @@ import { 附件模块 } from './附件/模块'
 import { 自改造模块 } from './自改造/模块'
 import { 搜索模块 } from './搜索/模块'
 import { 推理后端模块 } from './推理后端/模块'
+import { 超进化模块 } from './超进化/模块'
 
 export async function 组装内核(): Promise<内核> {
   const 实例 = new 内核()
@@ -47,9 +46,7 @@ export async function 组装内核(): Promise<内核> {
     维护模块,
     技能模块,
     诊断模块,
-    记忆模块,
     提醒模块,
-    进化模块,
     连接器模块,
     炼神模块,
     定时模块,
@@ -59,7 +56,8 @@ export async function 组装内核(): Promise<内核> {
     附件模块,
     自改造模块,
     搜索模块,
-    推理后端模块
+    推理后端模块,
+    超进化模块
   ])
   // 启动钩子内部可能要用容器派发能力（如「维护」调沙箱的清理），
   // 所以要在启动前就把宿主挂上；启动失败时退出清理仍能读到它并收尾。

@@ -1,7 +1,10 @@
 import crypto from 'node:crypto'
 import { 获取数据库 } from './数据库'
 import { 读取智能体事件, 读取智能体权限, 读取智能体检查点 } from './智能体仓库'
-import { 取能力 } from '../内核/能力'
+import { 取能力, 取能力模块 } from '../内核/能力'
+const 超进化租约 = 取能力模块<typeof import('../超进化/租约')>('超进化.租约', '数据层')
+const { 获取租约, 续租, 释放租约, 租约有效 } = 超进化租约
+type 调度租约 = import('../超进化/租约').调度租约
 
 // 系统通知经内核派发，调用方 '数据层'；惰性调用，避免装配期就解析容器
 const 通知任务终态 = (...参数: Parameters<typeof import('../通知/任务通知').通知任务终态>) =>
@@ -10,6 +13,11 @@ import type { 智能体事件, 智能体权限决策记录, 智能体检查点 }
 
 const 本进程任务者 = `pid-${process.pid}`
 export const 任务运行失效毫秒 = 2 * 60_000
+const 本进程任务租约 = new Map<string, 调度租约>()
+
+function 任务租约域(runId: string): string {
+  return `task:${runId}`
+}
 
 export interface 任务计划项 {
   步骤: string
@@ -114,14 +122,22 @@ function 解析计划(文本: string): 任务计划项[] {
 export function 开始任务(输入: { id?: string; conversationId: string; goal: string; model?: string }): 任务运行记录 {
   const id = 输入.id || crypto.randomUUID()
   const 现在 = Date.now()
-  连接()
-    .prepare(
-      `INSERT INTO 任务运行表
-       (id, conversation_id, goal, status, plan_json, summary, model, started_at, ended_at,
-        steps_count, failed_steps, artifacts_count, run_owner, heartbeat_at)
-       VALUES (?, ?, ?, '运行中', '[]', '', ?, ?, 0, 0, 0, 0, ?, ?)`
-    )
-    .run(id, 输入.conversationId, 输入.goal.slice(0, 4000), 输入.model || '', 现在, 本进程任务者, 现在)
+  const lease = 获取租约(任务租约域(id), 本进程任务者, 任务运行失效毫秒)
+  本进程任务租约.set(id, lease)
+  try {
+    连接()
+      .prepare(
+        `INSERT INTO 任务运行表
+         (id, conversation_id, goal, status, plan_json, summary, model, started_at, ended_at,
+          steps_count, failed_steps, artifacts_count)
+         VALUES (?, ?, ?, '运行中', '[]', '', ?, ?, 0, 0, 0, 0)`
+      )
+      .run(id, 输入.conversationId, 输入.goal.slice(0, 4000), 输入.model || '', 现在)
+  } catch (错误) {
+    释放租约(lease)
+    本进程任务租约.delete(id)
+    throw 错误
+  }
   return 取任务(id)!
 }
 
@@ -254,8 +270,13 @@ export function 结束任务(runId: string, status: string, summary = ''): void 
   const 现在 = Date.now()
   if (status === '运行中') return
   连接值
-    .prepare('UPDATE 任务运行表 SET status = ?, summary = ?, ended_at = ?, run_owner = \'\', heartbeat_at = 0 WHERE id = ?')
+    .prepare('UPDATE 任务运行表 SET status = ?, summary = ?, ended_at = ? WHERE id = ?')
     .run(status, summary.slice(0, 2000), 现在, runId)
+  const lease = 本进程任务租约.get(runId)
+  if (lease) {
+    释放租约(lease)
+    本进程任务租约.delete(runId)
+  }
   const 行 = 连接值
     .prepare(
       `SELECT r.goal, r.started_at, r.ended_at, COALESCE(c.title, '') AS conversation_title
@@ -279,14 +300,16 @@ export function 结束任务(runId: string, status: string, summary = ''): void 
   }
 }
 
-/** 长任务运行期间续命；前台启动收尾时只回收心跳失效的 run */
-export function 刷新任务心跳(runId: string): boolean {
-  const 结果 = 连接()
-    .prepare(
-      "UPDATE 任务运行表 SET heartbeat_at = ? WHERE id = ? AND status = '运行中' AND ended_at = 0"
-    )
-    .run(Date.now(), String(runId || ''))
-  return 结果.changes > 0
+/** 长任务运行期间续租；前台启动收尾只回收租约失效的 run。 */
+export function 续任务租约(runId: string): boolean {
+  const 当前 = 本进程任务租约.get(runId)
+  if (!当前) return false
+  try {
+    本进程任务租约.set(runId, 续租(当前, 任务运行失效毫秒))
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function 任务列表(limit = 40): 任务运行记录[] {  const 行 = 连接()
@@ -439,30 +462,28 @@ export function 任务统计(): 任务统计 {
   }
 }
 
-/** 标记上次异常退出后仍停在「运行中」且心跳已失效的任务，避免界面永远显示正在跑 */
+/** 标记上次异常退出后仍停在「运行中」且租约已失效的任务，避免界面永远显示正在跑 */
 export function 收尾遗留任务(): number {
   const 现在 = Date.now()
-  const 失效点 = 现在 - 任务运行失效毫秒
   const 库 = 连接()
   const 行 = 库
     .prepare(
       `SELECT id FROM 任务运行表
-       WHERE status = '运行中' AND ended_at = 0
-         AND (heartbeat_at = 0 OR heartbeat_at < ?)`
+       WHERE status = '运行中' AND ended_at = 0`
     )
-    .all(失效点) as Array<{ id: string }>
-  if (行.length === 0) return 0
+    .all() as Array<{ id: string }>
+  const 失效 = 行.filter((项) => !租约有效(任务租约域(项.id)))
+  if (失效.length === 0) return 0
   const 事务 = 库.transaction(() => {
     let 数量 = 0
-    for (const 项 of 行) {
+    for (const 项 of 失效) {
       const 更新 = 库
         .prepare(
-          `UPDATE 任务运行表 SET status = '已中断', ended_at = ?, run_owner = '', heartbeat_at = 0,
+          `UPDATE 任务运行表 SET status = '已中断', ended_at = ?,
             failed_steps = (SELECT COUNT(*) FROM 任务步骤表 WHERE run_id = ? AND status = '失败')
-           WHERE id = ? AND status = '运行中' AND ended_at = 0
-             AND (heartbeat_at = 0 OR heartbeat_at < ?)`
+           WHERE id = ? AND status = '运行中' AND ended_at = 0`
         )
-        .run(现在, 项.id, 项.id, 失效点)
+        .run(现在, 项.id, 项.id)
       if (Number(更新.changes) > 0) {
         库
           .prepare(

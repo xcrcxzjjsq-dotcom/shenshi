@@ -248,6 +248,7 @@ export function 自改造卡() {
 
   useEffect(() => {
     void 刷新()
+    return 桥.事件.自改造(() => void 刷新())
   }, [])
 
   const 创建 = async () => {

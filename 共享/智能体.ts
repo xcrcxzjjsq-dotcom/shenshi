@@ -79,7 +79,6 @@ export function 判定工具权限动作(工具: string, 参数文本 = ''): 智
       'write_pdf',
       'generate_image',
       'generate_video',
-      'save_memory',
       'create_skill'
     ].includes(名)
   ) {

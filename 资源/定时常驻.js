@@ -3,6 +3,7 @@
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
+const crypto = require('crypto')
 const { spawn } = require('child_process')
 
 function 取参数(名) {
@@ -16,6 +17,21 @@ const 主程序 = 取参数('exe')
 const 工作目录 = 取参数('cwd')
 const 是否安装版 = 取参数('packaged') === '1'
 const 日志路径 = path.join(path.dirname(数据库路径), '定时常驻执行器.log')
+const 租约目录 = path.join(path.dirname(数据库路径), '..', '调度租约')
+
+function 租约文件(scope) {
+  const hash = crypto.createHash('sha256').update(scope).digest('hex')
+  return path.join(租约目录, `${hash}.json`)
+}
+
+function 租约有效(scope) {
+  try {
+    const lease = JSON.parse(fs.readFileSync(租约文件(scope), 'utf-8'))
+    return Boolean(lease && lease.scope === scope && Number(lease.expiresAt) > Date.now())
+  } catch {
+    return false
+  }
+}
 
 function 写日志(文本) {
   try {
@@ -46,34 +62,29 @@ function 找驱动() {
 
 let 库
 try {
-  // 需要写心跳失效的“运行中”任务，不能再用 readonly；异常退出后由守护自己回收。
+  // 需要写租约失效的“运行中”任务，不能再用 readonly；异常退出后由守护自己回收。
   库 = 找驱动()(数据库路径, { fileMustExist: true, timeout: 5_000 })
 } catch (错误) {
   写日志(`打开数据库失败：${错误 && 错误.message}`)
   process.exit(1)
 }
 
-/** 回收心跳失效的“运行中”任务；把状态置失败并保留原 next_run，下一次循环会重新到期执行 */
+/** 回收租约失效的“运行中”任务；把状态置失败并保留原 next_run，下一次循环会重新到期执行 */
 function 回收僵死任务() {
   try {
-    const 失效点 = Date.now() - 2 * 60_000
-    const 行 = 库
-      .prepare(
-        "select id from 定时任务表 where last_status = '运行中' and (run_heartbeat = 0 or run_heartbeat < ?)"
-      )
-      .all(失效点)
+    const 行 = 库.prepare("select id from 定时任务表 where last_status = '运行中'").all()
     for (const 项 of 行) {
+      if (租约有效(`timed:${String(项.id)}`)) continue
       const 更新 = 库
         .prepare(
-          `update 定时任务表 set last_status = '失败', last_result = ?,
-            fail_count = fail_count + 1, run_owner = '', run_heartbeat = 0
-           where id = ? and last_status = '运行中' and (run_heartbeat = 0 or run_heartbeat < ?)`
+          `update 定时任务表 set last_status = '失败', last_result = ?, fail_count = fail_count + 1
+           where id = ? and last_status = '运行中'`
         )
-        .run('上次执行被中断（常驻执行器回收僵死任务）', String(项.id), 失效点)
-      if (Number(更新.changes) > 0) 写日志(`回收僵死任务 ${项.id}`)
+        .run('上次执行被中断（常驻执行器回收失效租约）', String(项.id))
+      if (Number(更新.changes) > 0) 写日志(`回收失效租约任务 ${项.id}`)
     }
   } catch (错误) {
-    写日志(`回收僵死任务失败：${错误 && 错误.message}`)
+    写日志(`回收失效租约任务失败：${错误 && 错误.message}`)
   }
 }
 

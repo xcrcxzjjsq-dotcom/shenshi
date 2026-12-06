@@ -22,8 +22,6 @@ import { 安全门槛启用 } from '../../共享/安全门槛'
 // 设置能力经内核派发，调用方 '自改造'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '自改造')
 
-const 保存设置 = 取能力<typeof import('../数据层/设置仓库').保存设置>('数据层.保存设置', '自改造')
-
 interface 清单文件 {
   路径: string
   大小: number
@@ -45,7 +43,7 @@ interface 版本清单 {
 
 /** 造改进度统一从这里推给界面：进度面板读的是同一个事件通道 */
 function 发进度(类型: '开始' | '进度' | '完成' | '失败', 消息: string, 进度?: number, 阶段?: string): void {
-  广播(频道.进化, { type: 类型, message: 消息, at: Date.now(), 进度, 阶段 })
+  广播(频道.自改造, { type: 类型, message: 消息, at: Date.now(), 进度, 阶段 })
 }
 
 /** 当前会话正在进行的改造版本；应用重启后丢失，但磁盘上的版本仍可回滚 */
@@ -560,7 +558,6 @@ export function 自改造状态(会话id = ''): 自改造状态 {
     sourceDir: 源码根目录(设置),
     available: !原因,
     activeVersion: 会话id ? 取活动版本(会话id) : '',
-    evolutionVersion: 设置.evolutionVersion,
     versions: 列出改造版本(),
     unavailableReason: 原因
   }
@@ -772,12 +769,4 @@ export async function 校验改造版本(id: string): Promise<{ ok: boolean; mes
   写清单(清单)
   发进度('完成', `校验通过：${id}`, 100, '校验')
   return { ok: true, message: 清单.message }
-}
-
-/** 完成一次成功的进化后递增版本号，供界面和日志追溯 */
-export function 提升进化版本(): number {
-  const 设置 = 读取设置()
-  const 新版本 = Math.max(1, 设置.evolutionVersion || 1) + 1
-  保存设置({ evolutionVersion: 新版本 })
-  return 新版本
 }

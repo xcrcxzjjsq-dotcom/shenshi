@@ -1,6 +1,9 @@
 import crypto from 'node:crypto'
-import { 取能力 } from '../内核/能力'
+import { 取能力, 取能力模块 } from '../内核/能力'
 import type { 定时任务, 定时能力, 定时重复, 定时运行状态, 定时运行记录 } from '../../共享/类型'
+const 超进化租约 = 取能力模块<typeof import('../超进化/租约')>('超进化.租约', '定时')
+const { 获取租约, 续租, 释放租约, 租约有效 } = 超进化租约
+type 调度租约 = import('../超进化/租约').调度租约
 
 // 数据库能力经内核派发，调用方 '定时'
 const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '定时')
@@ -11,8 +14,13 @@ function 连接() {
 
 /** 当前进程的运行归属；每个前后台进程各不相同，防止旧进程改写新一轮结果 */
 const 本进程运行者 = `pid-${process.pid}-${crypto.randomUUID()}`
-export const 定时运行心跳间隔 = 15_000
+export const 定时租约续期间隔 = 15_000
 export const 定时运行失效毫秒 = 2 * 60_000
+const 本进程定时租约 = new Map<string, 调度租约>()
+
+function 定时租约域(id: string): string {
+  return `timed:${id}`
+}
 
 function 转重复(值: string): 定时重复 {
   return ['一次', '每天', '每周', '每月'].includes(值) ? (值 as 定时重复) : '每天'
@@ -183,49 +191,65 @@ export function 删除定时任务(id: string): void {
   连接().prepare('DELETE FROM 定时任务表 WHERE id = ?').run(String(id || ''))
 }
 
-/** 到点且未在运行（或运行心跳已失效）的任务 */
+/** 到点且未被活跃租约占用的任务 */
 export function 取到期任务(参照 = Date.now()): 定时任务[] {
   const 行 = 连接()
     .prepare(
       `SELECT * FROM 定时任务表
        WHERE enabled = 1 AND next_run > 0 AND next_run <= ?
-         AND (last_status != '运行中' OR run_heartbeat = 0 OR run_heartbeat < ?)
        ORDER BY next_run ASC`
     )
-    .all(参照, 参照 - 定时运行失效毫秒) as Array<Record<string, unknown>>
-  return 行.map(映射)
+    .all(参照) as Array<Record<string, unknown>>
+  return 行.map(映射).filter((任务) => !租约有效(定时租约域(任务.id)))
 }
 
 export function 标记运行中(id: string): void {
+  const lease = 获取租约(定时租约域(id), 本进程运行者, 定时运行失效毫秒)
+  本进程定时租约.set(id, lease)
   连接()
-    .prepare(
-      "UPDATE 定时任务表 SET last_status = '运行中', last_result = '', run_owner = ?, run_heartbeat = ? WHERE id = ?"
-    )
-    .run(本进程运行者, Date.now(), id)
+    .prepare("UPDATE 定时任务表 SET last_status = '运行中', last_result = '' WHERE id = ?")
+    .run(id)
 }
 
-/** 原子抢占：前台调度与 Windows 后台进程可能同时醒来，只有一方能拿到执行权；心跳失效可接管 */
+/** 原子抢占：前台调度与 Windows 后台进程可能同时醒来，只有一方能拿到执行权；租约过期可接管 */
 export function 尝试标记运行中(id: string): boolean {
-  const 现在 = Date.now()
+  const lease = (() => {
+    try {
+      return 获取租约(定时租约域(id), 本进程运行者, 定时运行失效毫秒)
+    } catch {
+      return null
+    }
+  })()
+  if (!lease) return false
   const 结果 = 连接()
-    .prepare(
-      `UPDATE 定时任务表
-       SET last_status = '运行中', last_result = '', run_owner = ?, run_heartbeat = ?
-       WHERE id = ?
-         AND (last_status != '运行中' OR run_heartbeat = 0 OR run_heartbeat < ?)`
-    )
-    .run(本进程运行者, 现在, String(id || ''), 现在 - 定时运行失效毫秒)
-  return 结果.changes > 0
+    .prepare("UPDATE 定时任务表 SET last_status = '运行中', last_result = '' WHERE id = ? AND last_status != '运行中'")
+    .run(String(id || ''))
+  if (结果.changes > 0) {
+    本进程定时租约.set(id, lease)
+    return true
+  }
+  // 上一轮显示“运行中”但租约已经过期：它已被本进程接管，允许覆盖状态。
+  const 接管 = 连接()
+    .prepare("UPDATE 定时任务表 SET last_status = '运行中', last_result = '' WHERE id = ? AND last_status = '运行中'")
+    .run(String(id || ''))
+  if (接管.changes > 0) {
+    本进程定时租约.set(id, lease)
+    return true
+  }
+  释放租约(lease)
+  return false
 }
 
-/** 本轮执行期间续命；只有当前归属者能刷新，避免旧进程把新进程的心跳写回 */
-export function 刷新定时任务心跳(id: string): boolean {
-  const 结果 = 连接()
-    .prepare(
-      "UPDATE 定时任务表 SET run_heartbeat = ? WHERE id = ? AND last_status = '运行中' AND run_owner = ?"
-    )
-    .run(Date.now(), String(id || ''), 本进程运行者)
-  return 结果.changes > 0
+/** 本轮执行期间续租；只有当前归属者能续，避免旧进程把新进程的租约写回 */
+export function 续定时任务租约(id: string): boolean {
+  const 当前 = 本进程定时租约.get(id)
+  if (!当前) return false
+  try {
+    本进程定时租约.set(id, 续租(当前, 定时运行失效毫秒))
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function 完成定时运行(
@@ -234,11 +258,9 @@ export function 完成定时运行(
 ): 定时任务 | null {
   const 任务 = 取定时任务(id)
   if (!任务) return null
-  const 归属 = 连接()
-    .prepare('SELECT run_owner FROM 定时任务表 WHERE id = ?')
-    .get(String(id)) as { run_owner?: string } | undefined
-  // 只有本轮归属者能写完成；旧进程被判定僵死后，即使稍后跑完也不能覆盖新一轮结果
-  if (!归属?.run_owner || 归属.run_owner !== 本进程运行者) return null
+  const lease = 本进程定时租约.get(id)
+  // 只有本轮租约持有者能写完成；旧进程被接管后，即使稍后跑完也不能覆盖新一轮结果
+  if (!lease) return null
   const 现在 = Date.now()
   const 下次 = 结果.手动 ? 任务.下次运行 : 计算下次运行({ ...任务, 启用: 任务.重复 !== '一次' }, 现在)
   // 手动“立即运行”不消耗一次性任务的原定时间；自动执行完成后才关闭一次性任务
@@ -249,8 +271,8 @@ export function 完成定时运行(
       `UPDATE 定时任务表 SET
         last_run = ?, last_status = ?, last_result = ?, conversation_id = ?,
         run_count = run_count + 1, fail_count = fail_count + ?,
-        enabled = ?, next_run = ?, run_owner = '', run_heartbeat = 0
-       WHERE id = ? AND last_status = '运行中' AND run_owner = ?`
+        enabled = ?, next_run = ?
+       WHERE id = ? AND last_status = '运行中'`
     )
     .run(
       现在,
@@ -260,9 +282,10 @@ export function 完成定时运行(
       结果.ok ? 0 : 1,
       仍启用 ? 1 : 0,
       仍启用 ? 下次 : 0,
-      id,
-      本进程运行者
+      id
     )
+  释放租约(lease)
+  本进程定时租约.delete(id)
   return 取定时任务(id)
 }
 
@@ -319,18 +342,14 @@ export function 读取定时运行记录(任务id: string, 上限 = 20): 定时�
   }))
 }
 
-/** 应用异常退出后，把心跳已失效的“运行中”任务标成失败，并算出下一次；避免一条任务永远不再跑 */
+/** 应用异常退出后，把租约已失效的“运行中”任务标成失败，并算出下一次；避免一条任务永远不再跑 */
 export function 收尾遗留定时任务(): number {
-  const 现在 = Date.now()
-  const 失效点 = 现在 - 定时运行失效毫秒
   const 行 = 连接()
-    .prepare(
-      `SELECT id FROM 定时任务表
-       WHERE last_status = '运行中' AND (run_heartbeat = 0 OR run_heartbeat < ?)`
-    )
-    .all(失效点) as Array<{ id: string }>
+    .prepare("SELECT id FROM 定时任务表 WHERE last_status = '运行中'")
+    .all() as Array<{ id: string }>
   let 数量 = 0
   for (const 项 of 行) {
+    if (租约有效(定时租约域(项.id))) continue
     const 任务 = 取定时任务(项.id)
     if (!任务) continue
     const 下次 = 计算下次运行({ ...任务, 启用: 任务.重复 !== '一次' }, Date.now())
@@ -338,11 +357,10 @@ export function 收尾遗留定时任务(): number {
     const 更新 = 连接()
       .prepare(
         `UPDATE 定时任务表 SET last_status = '失败', last_result = ?, enabled = ?, next_run = ?,
-          fail_count = fail_count + 1, run_owner = '', run_heartbeat = 0
-         WHERE id = ? AND last_status = '运行中'
-           AND (run_heartbeat = 0 OR run_heartbeat < ?)`
+          fail_count = fail_count + 1
+         WHERE id = ? AND last_status = '运行中'`
       )
-      .run('上次执行被中断（应用退出或进程被结束）', 仍启用 ? 1 : 0, 仍启用 ? 下次 : 0, 任务.id, 失效点)
+      .run('上次执行被中断（应用退出或进程被结束）', 仍启用 ? 1 : 0, 仍启用 ? 下次 : 0, 任务.id)
     if (Number(更新.changes) > 0) 数量 += 1
   }
   return 数量

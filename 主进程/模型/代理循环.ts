@@ -1,4 +1,4 @@
-﻿import crypto from 'node:crypto'
+import crypto from 'node:crypto'
 import { 取能力, 取能力模块 } from '../内核/能力'
 
 
@@ -31,7 +31,7 @@ const { 追加消息, 最近消息, 消息总数, 最后用户消息, 取消息,
 const 会话仓库 = 取能力模块<typeof import('../数据层/会话仓库')>('数据层.会话仓库', '模型')
 const { 触碰会话, 取会话权限 } = 会话仓库
 const 任务仓库 = 取能力模块<typeof import('../数据层/任务仓库')>('数据层.任务仓库', '模型')
-const { 开始任务, 更新任务计划, 开始步骤, 结束步骤, 记录任务产物, 结束任务, 取任务, 任务步骤, 刷新任务心跳 } = 任务仓库
+const { 开始任务, 更新任务计划, 开始步骤, 结束步骤, 记录任务产物, 结束任务, 取任务, 任务步骤, 续任务租约 } = 任务仓库
 const 知识库仓库 = 取能力模块<typeof import('../数据层/知识库仓库')>('数据层.知识库仓库', '模型')
 const { 检索知识库 } = 知识库仓库
 const 智能体仓库 = 取能力模块<typeof import('../数据层/智能体仓库')>('数据层.智能体仓库', '模型')
@@ -46,10 +46,6 @@ const 预算 = 取能力模块<typeof import('../智能体/预算')>('智能体.
 const { 创建运行预算 } = 预算
 const 执行守卫 = 取能力模块<typeof import('../智能体/执行守卫')>('智能体.执行守卫', '模型')
 const { 限时工具执行 } = 执行守卫
-const 记忆引擎 = 取能力模块<typeof import('../记忆/记忆引擎')>('记忆.引擎', '模型')
-const { 自动提取记忆 } = 记忆引擎
-const 记忆规范 = 取能力模块<typeof import('../记忆/规范')>('记忆.规范', '模型')
-const { 沉淀规范, 像长期要求 } = 记忆规范
 const 技能库 = 取能力模块<typeof import('../技能/技能库')>('技能.库', '模型')
 const { 记录技能结果 } = 技能库
 
@@ -61,8 +57,8 @@ const { 压缩长附件, 有长附件 } = 长文档
 const 隔离改造 = 取能力模块<typeof import('../自改造/隔离改造')>('自改造.隔离改造', '模型')
 const { 取隔离改造 } = 隔离改造
 
-/** 任务模式下每 30 秒刷新一次任务心跳，避免长任务被判超时 */
-const 任务心跳间隔 = 30_000
+/** 任务模式下每 30 秒续一次调度租约，避免长任务被误判为遗留 */
+const 任务租约续期间隔 = 30_000
 
 const 运行中 = new Map<string, AbortController>()
 
@@ -393,56 +389,6 @@ function 组装附件文本(附件: 附件内容[]): string {
   return `\n\n以下是用户附上的文件内容，请优先使用：\n\n${段落}`
 }
 
-function 收尾记忆提取(会话id: string, 设置: ReturnType<typeof 读取设置>): void {
-  if (!设置.autoMemory) return
-  try {
-    const 总数 = 消息总数(会话id)
-    const 最近用户 = 最后用户消息(会话id)?.content || ''
-    const 有长期信号 = /(记住|以后|今后|每次|一律|统一|我的|我是|我在|我住|我习惯|我喜欢|我不喜欢|偏好|称呼|叫我|不要|别用|必须|只能)/.test(
-      最近用户.slice(0, 500)
-    )
-    if (总数 % 8 !== 0 && !有长期信号) return
-    const 片段 = 最近消息(会话id, 8)
-      .map((项) => `${项.role === 'user' ? '用户' : 项.role === 'assistant' ? '神识' : '工具'}：${项.content.slice(0, 1200)}`)
-      .join('\n')
-    void 自动提取记忆(设置, 片段)
-  } catch {
-    // 记忆抽取失败不影响主流程
-  }
-}
-
-/* 同一句原话在 1 小时内只提炼一次，避免每轮收尾都花一次模型调用 */
-const 规范去重表 = new Map<string, number>()
-function 刚提炼过(文本: string): boolean {
-  const 键 = 文本.trim().slice(0, 400)
-  const 时间 = 规范去重表.get(键)
-  const 现在 = Date.now()
-  if (时间 && 现在 - 时间 < 3600_000) return true
-  规范去重表.set(键, 现在)
-  if (规范去重表.size > 300) {
-    for (const [旧键, 旧时] of 规范去重表) {
-      if (现在 - 旧时 > 3600_000) 规范去重表.delete(旧键)
-    }
-  }
-  return false
-}
-
-/**
- * 收尾时把用户这一轮的“长期要求”沉淀成一条规范。
- * 只在本轮最后一句用户话命中长期信号时才动模型；失败静默，不阻塞主流程。
- */
-function 收尾规范沉淀(会话id: string, 设置: ReturnType<typeof 读取设置>): void {
-  if (!设置.autoMemory) return
-  try {
-    const 原话 = 最后用户消息(会话id)?.content || ''
-    if (!像长期要求(原话)) return
-    if (刚提炼过(原话)) return
-    void 沉淀规范(设置, 原话, 会话id)
-  } catch {
-    // 规范沉淀失败不影响主流程
-  }
-}
-
 /** 把本轮载入过的技能按最终结果回写成败计数；中止（用户停止）不回写，避免误判 */function 回写本轮技能(载入: string[], 成功: boolean, 反馈: string): void {
   if (!载入 || 载入.length === 0) return
   for (const 文件 of 载入) {
@@ -646,14 +592,14 @@ export async function 运行对话(
   let 当前步骤: { 消息id: string; 正文: string; 思考: string; 已落库: boolean } | null = null
   /** 本轮载入技能与工具失败标志，提到 try 外以便 catch 回写成败 */
   const 本轮状态 = { 载入技能: [] as string[], 有工具失败: false }
-  // 长任务运行期间续命：前台启动收尾只回收心跳失效的 run，不会误伤正在跑的 Agent 任务。
-  const 任务心跳 = setInterval(() => {
+  // 长任务运行期间续租：前台启动收尾只回收租约失效的 run，不会误伤正在跑的 Agent 任务。
+  const 任务租约续期 = setInterval(() => {
     try {
-      刷新任务心跳(本轮任务.id)
+      续任务租约(本轮任务.id)
     } catch {
-      // 心跳写失败不能阻断模型/工具
+      // 租约续期失败不能阻断模型/工具
     }
-  }, 任务心跳间隔)
+  }, 任务租约续期间隔)
 
   // 重新生成时旧回答先保留；新回答至少产出一条并落库后再删旧消息，模型失败时不会把旧回答也丢掉
   const 替换旧回答 = (): void => {
@@ -1137,8 +1083,6 @@ export async function 运行对话(
         替换旧回答()
         发事件({ type: '完成', conversationId, messageId: 消息id, content: 正文 })
         收任务('成功', 正文.slice(0, 600))
-        收尾记忆提取(conversationId, 设置)
-        收尾规范沉淀(conversationId, 设置)
         回写本轮技能(本轮状态.载入技能, !本轮状态.有工具失败, 本轮状态.有工具失败 ? '本轮出现工具执行失败' : '本轮顺利完成')
         // 首轮回答后异步生成短标题，不阻塞本轮返回
         void 自动命名会话(conversationId)
@@ -1576,7 +1520,7 @@ export async function 运行对话(
     } catch {
       // 团队账本收尾失败不能影响任务状态
     }
-    clearInterval(任务心跳)
+    clearInterval(任务租约续期)
     try {
       收任务('已中断', '本轮没有正常收尾')
     } catch {

@@ -191,7 +191,7 @@ export async function 生成诊断包(目标文件: string): Promise<string> {
       '3. 进化日志/：自进化与定时复盘的记录。',
       '4. 设置-脱敏.json：API Key 只保留首尾各 4 位，不会泄露完整密钥。',
       '',
-      '注意：所有业务数据库（数据/小M.db 与 对话、记忆、设置、API Key 下的分类库）都没有放进诊断包，避免泄露聊天内容和密钥；如需进一步排查，请用「备份数据」单独备份。',
+      '注意：所有业务数据库（数据/小M.db 与 对话、设置、API Key 下的分类库）都没有放进诊断包，避免泄露聊天内容和密钥；如需进一步排查，请用「备份数据」单独备份。',
       ''
     ].join('\n')
   )
@@ -257,13 +257,12 @@ export function 恢复备份(备份目录: string): { ok: boolean; message: stri
 
   const 分类备份 = [
     { 名称: '对话.db', 表: ['会话表', '消息表'] },
-    { 名称: '记忆.db', 表: ['记忆表'] },
     { 名称: '设置.db', 表: ['设置表'] },
     { 名称: '密钥.db', 表: ['密钥表'] }
   ]
   const 存在分类 = 分类备份.filter((项) => fs.existsSync(path.join(备份目录, 项.名称)))
   if (存在分类.length > 0 && 存在分类.length < 分类备份.length) {
-    return { ok: false, message: '备份里的分类数据库不完整，缺少对话/记忆/设置/密钥中的一部分，已停止恢复', 重启: false }
+    return { ok: false, message: '备份里的分类数据库不完整，缺少对话/设置/密钥中的一部分，已停止恢复', 重启: false }
   }
   const 新格式 = 存在分类.length === 分类备份.length
 
@@ -311,7 +310,7 @@ export function 恢复备份(备份目录: string): { ok: boolean; message: stri
       return new Set<string>()
     }
   })()
-  const 主库有旧分类表 = ['会话表', '记忆表', '设置表'].some((项) => 主表.has(项))
+  const 主库有旧分类表 = ['会话表', '设置表'].some((项) => 主表.has(项))
 
   if (新格式) {
     if (主库有旧分类表) {
@@ -325,7 +324,7 @@ export function 恢复备份(备份目录: string): { ok: boolean; message: stri
     if (!主库有旧分类表) {
       return {
         ok: false,
-        message: '备份缺少对话/记忆/设置/密钥分类库，主库里也没有旧分类表，无法判断数据格式，已停止恢复',
+        message: '备份缺少对话/设置/密钥分类库，主库里也没有旧分类表，无法判断数据格式，已停止恢复',
         重启: false
       }
     }

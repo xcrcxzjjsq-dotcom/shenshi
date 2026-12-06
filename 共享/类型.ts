@@ -85,8 +85,6 @@ export interface 工具权限开关 {
   技能脚本: boolean
   /** 创建源码快照、写源码、校验与回滚 */
   自我改造: boolean
-  /** 读写长期记忆 */
-  长期记忆: boolean
   /** 创建子智能体副本、派发子任务并把改动合并回源码根 */
   子智能体: boolean
 }
@@ -102,7 +100,6 @@ export const 默认工具权限: 工具权限开关 = {
   技能管理: true,
   技能脚本: false,
   自我改造: true,
-  长期记忆: true,
   子智能体: true
 }
 
@@ -161,39 +158,6 @@ export interface 消息 {
   /** 助手回答引用的知识库来源（本轮检索命中，供回溯跳转） */
   sources?: 知识来源[]
   createdAt: number
-}
-
-/** 长期记忆条目 */
-export interface 记忆条目 {
-  id: number
-  content: string
-  category: string
-  tags: string
-  importance: number
-  createdAt: number
-  updatedAt: number
-  useCount: number
-}
-
-/** 记忆召回解释：命中的记忆、得分与可读理由 */
-export interface 记忆召回解释 {
-  条目: 记忆条目
-  得分: number
-  命中片段: string[]
-  理由: string
-}
-
-/** 用户规范：长期有效、默认必须遵守的做事规则 */
-export interface 规范条目 {
-  id: number
-  content: string
-  /** 来源：用户手填、对话沉淀 */
-  source: string
-  sessionId: string
-  enabled: boolean
-  hitCount: number
-  createdAt: number
-  updatedAt: number
 }
 
 /** 待办提醒条目 */
@@ -1348,13 +1312,10 @@ export interface 应用设置 {
   视频秒数: number
   /** 轮询任务最长等待分钟 */
   视频等待分钟: number
-  evolutionEnabled: boolean
-  evolutionTime: string
   manifestUrl: string
   /** 程序（安装包）更新清单地址，例如 https://example.com/xiaom/latest.json；留空则不检查 */
   程序更新源: string
   systemPromptExtra: string
-  autoMemory: boolean
   /** 改源码前是否必须人工确认 */
   selfModifyRequireApproval: boolean
   /** 允许 AI 自我改造的源码目录；留空默认 app.getAppPath() */
@@ -1365,14 +1326,6 @@ export interface 应用设置 {
   selfModifyMaxVersions: number
   /** 校验失败时是否自动回滚 */
   selfModifyAutoRollback: boolean
-  /** 是否自动对高失败率技能触发 best-of-N 优化（默认关闭） */
-  技能进化自动: boolean
-  /** 自动触发的失败率阈值（0-1，失败次数/总使用次数，达到才触发） */
-  技能进化失败率阈值: number
-  /** 自动触发所需的最小样本数（成功+失败达到才计入，避免偶然失败） */
-  技能进化最小样本: number
-  /** 同一技能两次自动进化之间的冷却天数 */
-  技能进化冷却天: number
   /** 单次请求上下文 token 预算（8000-128000） */
   contextTokenBudget: number
   /** 超出预算时把较早轮次压成要点，而不是整段丢掉 */
@@ -1393,16 +1346,12 @@ export interface 应用设置 {
   每日请求额度: number
   /** 额度使用率达到多少时在用量页标黄提醒（1-100） */
   额度提醒阈值: number
-  /** 每次注入长期记忆的条数（1-20） */
-  memoryInjectLimit: number
   /** 每次回答自动召回的资料库片段数（1-12，0 或未设置按 4） */
   知识召回条数?: number
   /** 对话自动召回限定的知识库集合；空或“全部”表示跨集合召回 */
   知识库集合?: string
   /** 多集合召回范围；空数组表示全部集合；与旧字段同时保存以兼容旧数据 */
   知识库集合列表?: string[]
-  /** 当前进化版本号，成功应用一次进化后递增 */
-  evolutionVersion: number
   主题: 界面主题
   /** 锁屏后仍保持后台运行（阻止应用被系统挂起） */
   锁屏运行?: boolean
@@ -2133,7 +2082,7 @@ export interface 专家团导出选项 {
   隐藏请求?: boolean
 }
 
-/** 技能历史版本：技能进化落盘时留存，支持对比与一键回滚 */
+/** 技能历史版本：技能改写或导入前留存，支持对比与一键回滚 */
 export interface 技能版本 {
   id: number
   file: string
@@ -2189,21 +2138,9 @@ export interface 自改造状态 {
   available: boolean
   /** 当前会话正在进行的版本 id；没有则为空 */
   activeVersion: string
-  /** 当前进化版本号 */
-  evolutionVersion: number
   versions: 改造版本[]
   /** 不可用原因 */
   unavailableReason: string
-}
-
-/** 进化 / 复盘日志 */
-export interface 进化记录 {
-  id: number
-  createdAt: number
-  type: string
-  title: string
-  content: string
-  applied: number
 }
 
 /** 用户附加的文件内容 */
@@ -2313,9 +2250,9 @@ export interface 确认请求 {
   类别?: string
 }
 
-/** 进化过程广播事件 */
-export interface 进化事件 {
-  type: '开始' | '进度' | '完成' | '失败' | '更新可用' | '更新已应用'
+/** 自改造过程广播事件 */
+export interface 自改造事件 {
+  type: '开始' | '进度' | '完成' | '失败'
   message: string
   at: number
   /** 0–100 的整体进度；缺省表示这一步不分进度 */
@@ -2967,20 +2904,6 @@ export interface 小M接口 {
     读取(path: string): Promise<自有网关控制结果>
     写入(path: string, 方法: string, 内容: unknown): Promise<自有网关控制结果>
   }
-  记忆: {
-    列表(): Promise<记忆条目[]>
-    检索(关键词: string): Promise<记忆条目[]>
-    解释召回(关键词: string): Promise<记忆召回解释[]>
-    删除(id: number): Promise<void>
-    新增(内容: string, 分类?: string, 标签?: string): Promise<记忆条目>
-  }
-  规范: {
-    列表(): Promise<规范条目[]>
-    新增(内容: string): Promise<{ 条目: 规范条目; 变更: '新增' | '合并' | '重复' }>
-    更新(id: number, 输入: { 内容?: string; 启用?: boolean }): Promise<void>
-    删除(id: number): Promise<void>
-    提示块(): Promise<string>
-  }
   提醒: {
     列表(): Promise<提醒条目[]>
     新增(标题: string, 备注: string, 到期: number): Promise<提醒条目>
@@ -3282,20 +3205,6 @@ export interface 小M接口 {
     回滚(id: string): Promise<操作结果>
     校验(id?: string): Promise<操作结果>
   }
-  进化: {
-    列表(): Promise<进化记录[]>
-    立即复盘(): Promise<操作结果>
-    检查更新(): Promise<更新检查结果>
-    应用更新(): Promise<操作结果>
-    全量迭代(): Promise<操作结果>
-    优化技能(): Promise<操作结果>
-    技能版本列表(file: string): Promise<技能版本[]>
-    技能用例列表(file: string): Promise<Array<{ id: number; 场景: string; 要点: string; 来源: string; createdAt: number }>>
-    进化基线(file: string): Promise<{ file: string; 基线成功: number; 基线失败: number; 观察成功: number; 观察失败: number; 进化时间: number; 基线失败率: number; 观察失败率: number; 改善: boolean | null } | null>
-    归因统计(): Promise<Array<{ 标签: string; 次数: number }>>
-    回滚技能版本(id: number): Promise<操作结果>
-    打开日志目录(): Promise<void>
-  }
   系统: {
     总线统计(): Promise<总线通道统计[]>
     总线最近(条数?: number): Promise<总线调用记录[]>
@@ -3439,7 +3348,7 @@ export interface 小M接口 {
     通知声音(回调: (声音: string) => void): () => void
     确认(回调: (请求: 确认请求) => void): () => void
     确认取消(回调: (数据: { id: string; 会话id: string }) => void): () => void
-    进化(回调: (事件: 进化事件) => void): () => void
+    自改造(回调: (事件: 自改造事件) => void): () => void
     快速提问(回调: (文本: string) => void): () => void
     提醒(回调: (条目: 提醒条目) => void): () => void
     会话更新(回调: (数据: { conversationId: string }) => void): () => void

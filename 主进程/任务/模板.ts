@@ -63,7 +63,7 @@ export const 任务模板清单: 任务模板[] = [
       '根据我提供的材料整理本周周报：本周完成、进行中、风险与阻塞、下周计划。每条尽量带证据或文件路径；没有材料的部分写“待补充”。',
     标签: ['文档', '写作'],
     建议权限: '只读',
-    工具: ['read_file', 'search_memory', 'write_file']
+    工具: ['read_file', 'write_file']
   },
   {
     id: 'sheet-chart',

@@ -64,14 +64,6 @@ export const 内置本地工具: 本地工具清单项[] = [
     tools: ['list_skills', 'use_skill', 'create_skill', 'run_skill_script']
   },
   {
-    id: 'memory-tools',
-    name: '长期记忆',
-    description: '保存和检索长期记忆，让跨对话的偏好、事实和结论可以被重新取回。',
-    tags: '记忆, 偏好, 跨对话',
-    icon: '◎',
-    tools: ['save_memory', 'search_memory']
-  },
-  {
     id: 'self-tools',
     name: '自我改造',
     description: '创建源码改造快照、校验改动并回滚到历史版本，只允许在设置授权的路径内工作。',

@@ -37,8 +37,6 @@ const 显示名: Record<string, string> = {
   use_skill: '调用技能',
   create_skill: '创建技能',
   run_skill_script: '运行技能脚本',
-  save_memory: '写入记忆',
-  search_memory: '检索记忆',
   search_connectors: '检索连接器',
   begin_self_modification: '开始自改造',
   validate_self_modification: '校验自改造',

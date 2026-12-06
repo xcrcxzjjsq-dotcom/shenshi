@@ -33,7 +33,6 @@ import { 注册启动通道 } from './启动'
 import { 注册自有网关通道 } from './自有网关'
 import { 应用标题栏主题 } from '../界面/原生主题'
 import { 注册设置窗口通道 } from './设置窗口'
-import { 记忆条数 } from '../数据层/记忆仓库'
 import { 注册开放爪通道 } from './开放爪'
 import { 安装程序更新, 检查程序更新 } from '../更新/程序更新'
 import { 注册数据通道 } from './数据'
@@ -743,8 +742,7 @@ const 进程启动时间 = Date.now()
 
   注册通道('系统:健康检查', () => {
     try {
-      const 条数 = 记忆条数()
-      return { ok: true, message: `本地数据库正常，记忆 ${条数} 条，当前版本 ${app.getVersion()}` }
+      return { ok: true, message: `本地数据库正常，当前版本 ${app.getVersion()}` }
     } catch (错误) {
       return { ok: false, message: `本地数据库异常：${错误 instanceof Error ? 错误.message : String(错误)}` }
     }

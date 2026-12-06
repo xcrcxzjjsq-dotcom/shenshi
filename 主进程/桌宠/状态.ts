@@ -131,8 +131,7 @@ export function 应用桌宠窗口(开启: boolean, 缩放 = 100, 形象 = '默�
     webPreferences: {
       contextIsolation: true,
       sandbox: true,
-      nodeIntegration: false,
-      preload: path.join(__dirname, '桌宠预加载.js')
+      nodeIntegration: false
     }
   })
   桌宠窗口.setAlwaysOnTop(true, 'floating')

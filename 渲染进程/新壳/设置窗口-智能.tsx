@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { 桥 } from '../接口/桥接'
 import { 卡, 行, 开关钮, 选择框, 分段, 读设置缓存, 写设置缓存, 读设置路径, 逐项默认上下文, 数字设置, 文本设置, 密钥设置, 写路径补丁, 设置入口 } from './设置/零件'
 import { 设置弹窗 } from './设置/弹窗'
-import { 本地工具卡, 自改造卡 } from './设置/服务卡'
+import { 本地工具卡 } from './设置/服务卡'
 import { 错误文本 } from './反馈'
 import { 忽略全局键 } from './按键范围'
 import { 提示 } from '../组件/提示框'
@@ -18,7 +18,6 @@ import type {
   工具权限项,
   应用信息,
   数据根信息,
-  记忆召回解释,
   启动状态,
   自有网关状态,
   语音转写状态,
@@ -35,8 +34,7 @@ import type {
   审计统计,
   审计条目,
   审计校验结果,
-  版本事件,
-  规范条目
+  版本事件
 } from '../../共享/类型'
 import { 模型中枢页 } from './模型中枢页'
 import { 对话流设置 } from './对话流页'
@@ -44,77 +42,6 @@ import type { MCP连接日志项 } from '../../共享/推理'
 
 
 import { 页面属性 } from './设置窗口-共享'
-import { 规范卡 } from './设置窗口-基础'
-
-export function 记忆页(属性: 页面属性) {
-  const 设 = 属性.设
-  const [召回词, 设召回词] = useState('')
-  const [召回果, 设召回果] = useState<记忆召回解释[] | null>(null)
-  const [召回中, 设召回中] = useState(false)
-
-  const 跑召回 = async () => {
-    const 词 = 召回词.trim()
-    if (!词) {
-      属性.提示('错误', '先输入一句要测试的话')
-      return
-    }
-    设召回中(true)
-    try {
-      设召回果(await 桥.记忆.解释召回(词))
-    } catch (错误) {
-      属性.提示('错误', 错误文本(错误))
-    } finally {
-      设召回中(false)
-    }
-  }
-
-  return (
-    <>
-      <规范卡 />
-      <卡 标题="长期记忆" 说明="召回解释测试只在这里；自动记忆开关与召回条数在「设置 → 对话」，记忆内容的新增、检索和删除在「知识 → 记忆」。">
-        <div className="x-知识召回">
-          <div className="x-设置分节">召回解释测试</div>
-          <div className="x-设置行说明">输入一句话，看看这一轮会召回哪些长期记忆、得分多少，以及命中的是哪些片段。</div>
-          <div className="x-知识召回条">
-            <input
-              className="x-输入小 x-设置输入"
-              value={召回词}
-              placeholder="例如：我的写作偏好是什么"
-              onChange={(事件) => 设召回词(事件.target.value)}
-              onKeyDown={(事件) => {
-                if (事件.key === 'Enter') void 跑召回()
-              }}
-            />
-            <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={召回中} onClick={() => void 跑召回()}>
-              {召回中 ? '召回中…' : '测试召回'}
-            </button>
-          </div>
-          {召回果 === null ? null : 召回果.length === 0 ? (
-            <div className="x-设置空">没有记忆被召回。换一句更贴近已保存记忆的话，或先开启自动记忆积累内容。</div>
-          ) : (
-            <div className="x-知识召回果">
-              {召回果.map((项, 序) => (
-                <div key={`${项.条目.id}_${序}`} className="x-知识召回项">
-                  <div className="x-知识召回头">
-                    <span className="x-知识召回名">{项.条目.content}</span>
-                    <span className="x-知识召回分">得分 {Number(项.得分 || 0).toFixed(2)}</span>
-                  </div>
-                  <div className="x-知识召回文">
-                    {项.理由}
-                    {项.命中片段.length > 0 ? ` · 命中：${项.命中片段.join('、')}` : ''}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </卡>
-      <卡 标题="进化">
-        <行 标题="启用进化" 说明="允许神识按反馈迭代提示词、技能与配置。" 控件={<开关钮 开={Boolean(设.evolutionEnabled)} 改={(值) => void 属性.保存({ evolutionEnabled: 值 })} />} />
-      </卡>
-    </>
-  )
-}
 
 /* ------------------------------ 智能体 ------------------------------ */
 

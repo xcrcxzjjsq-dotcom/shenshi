@@ -3,10 +3,13 @@
  *
  * 派单 = 让模型读最近的运行记录，挑出一处最值得做的改进，写成一条悬赏，
  * 然后立刻跑「自检闭环」这张图，产物落在待验收队列里等用户点头或驳回。
- * 全自动模式下由一个 20 分钟的心跳做这件事；任何时候都能手动「立即派单」。
+ * 全自动模式下由一个 20 分钟的调度租约做这件事；任何时候都能手动「立即派单」。
  */
 import { 广播 } from '../基础/事件总线'
 import { 取能力, 取能力模块 } from '../内核/能力'
+const 超进化租约 = 取能力模块<typeof import('../超进化/租约')>('超进化.租约', '编排')
+const { 获取租约, 续租, 释放租约 } = 超进化租约
+type 调度租约 = import('../超进化/租约').调度租约
 
 import type { 悬赏单, 修为档案 } from '../../共享/编排'
 import { 执行编排, 取运行产物 } from './执行'
@@ -24,7 +27,10 @@ const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取
 
 const 自动键 = '悬赏.自动派单'
 const 派单间隔毫秒 = 20 * 60 * 1000
-let 心跳: NodeJS.Timeout | null = null
+const 派单租约域 = 'orchestration:dispatch'
+const 派单进程 = `pid-${process.pid}-${Math.random().toString(36).slice(2, 10)}`
+let 派单定时器: NodeJS.Timeout | null = null
+let 派单租约: 调度租约 | null = null
 let 正在派单 = false
 
 function 发(悬赏: 悬赏单 | undefined, 文字: string): void {
@@ -235,29 +241,51 @@ export function 自动派单开着(): boolean {
 
 export function 切换自动派单(开启: boolean): { 开启: boolean } {
   写键值(自动键, 开启 ? '开' : '关')
-  if (开启) 启动心跳()
-  else if (心跳) {
-    clearInterval(心跳)
-    心跳 = null
-  }
+  if (开启) 启动自动派单调度()
+  else 停止自动派单调度()
   return { 开启 }
 }
 
-export function 启动心跳(): void {
-  if (心跳) return
-  心跳 = setInterval(() => {
-    void 心跳一次()
+export function 启动自动派单调度(): void {
+  if (派单定时器) return
+  try {
+    派单租约 = 获取租约(派单租约域, 派单进程, 派单间隔毫秒 + 60_000)
+  } catch {
+    // 另一个实例正在派单，本实例不重复起调度
+    return
+  }
+  派单定时器 = setInterval(() => {
+    void 调度一次()
   }, 派单间隔毫秒)
 }
 
-async function 心跳一次(): Promise<void> {
+export function 停止自动派单调度(): void {
+  if (派单定时器) {
+    clearInterval(派单定时器)
+    派单定时器 = null
+  }
+  if (派单租约) {
+    释放租约(派单租约)
+    派单租约 = null
+  }
+}
+
+async function 调度一次(): Promise<void> {
   if (!自动派单开着() || 正在派单) return
+  if (派单租约) {
+    try {
+      派单租约 = 续租(派单租约, 派单间隔毫秒 + 60_000)
+    } catch {
+      停止自动派单调度()
+      return
+    }
+  }
   const 统计 = 统计悬赏()
   // 手上已经有活就别再压单：待验收堆到 2 条就停
   if (统计.待验收 >= 2 || 统计.执行中 > 0) return
   try {
     await 立即派单('自动派单')
   } catch {
-    // 心跳失败不弹出打扰：失败会体现在悬赏单状态里
+    // 调度失败不弹出打扰：失败会体现在悬赏单状态里
   }
 }

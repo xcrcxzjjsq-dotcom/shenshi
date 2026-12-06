@@ -7,10 +7,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { 桥 } from '../接口/桥接'
 import { 卡, 行, 开关钮, 选择框, 分段, 读设置缓存, 写设置缓存, 读设置路径, 逐项默认上下文, 数字设置, 文本设置, 密钥设置, 写路径补丁 } from './设置/零件'
-import { 本地工具卡, 自改造卡 } from './设置/服务卡'
 import { 错误文本 } from './反馈'
 import { 忽略全局键 } from './按键范围'
-import { 确认 } from '../组件/确认框'
 import { 提示 } from '../组件/提示框'
 import { 加载失败, 载入占位 } from './状态块'
 import type {
@@ -18,7 +16,6 @@ import type {
   工具权限项,
   应用信息,
   数据根信息,
-  记忆召回解释,
   启动状态,
   自有网关状态,
   语音转写状态,
@@ -36,7 +33,6 @@ import type {
   审计条目,
   审计校验结果,
   版本事件,
-  规范条目,
   界面主题
 } from '../../共享/类型'
 import { 模型中枢页 } from './模型中枢页'
@@ -585,143 +581,5 @@ function 键位名(代码: string): string {
     Tab: 'Tab'
   }
   return 映射[代码] || ''
-}
-
-/* ------------------------------ 记忆与进化 ------------------------------ */
-
-/* ------------------------------ 专属规范 ------------------------------ */
-
-export function 规范卡() {
-  const [列表, 设列表] = useState<规范条目[]>([])
-  const [草稿, 设草稿] = useState('')
-  const [忙, 设忙] = useState(false)
-  const [消息, 设消息] = useState('')
-  const [错误, 设错误] = useState('')
-
-  const 刷新 = async () => {
-    try {
-      设列表(await 桥.规范.列表())
-    } catch (错) {
-      设错误(错误文本(错))
-    }
-  }
-
-  useEffect(() => {
-    void 刷新()
-  }, [])
-
-  const 添加 = async () => {
-    const 内容 = 草稿.trim()
-    if (!内容) {
-      设错误('先写一条规范再点加入')
-      return
-    }
-    设忙(true)
-    设错误('')
-    设消息('')
-    try {
-      const 结果 = await 桥.规范.新增(内容)
-      设消息(
-        结果.变更 === '新增' ? '已加入规范，下一轮对话起生效' : 结果.变更 === '合并' ? '已有近似规范，已合并成一条' : '这条规范已经存在'
-      )
-      if (结果.变更 !== '重复') 设草稿('')
-      await 刷新()
-    } catch (错) {
-      设错误(错误文本(错))
-    } finally {
-      设忙(false)
-    }
-  }
-
-  const 切启用 = async (项: 规范条目, 开: boolean) => {
-    try {
-      await 桥.规范.更新(项.id, { 启用: 开 })
-      await 刷新()
-    } catch (错) {
-      设错误(错误文本(错))
-    }
-  }
-
-  const 删一条 = async (项: 规范条目) => {
-    const 同意 = await 确认(`删除这条规范？删除后它不再影响 AI 的默认做法。\n\n${项.content}`, {
-      危险: true,
-      确认文字: '删除'
-    })
-    if (!同意) return
-    try {
-      await 桥.规范.删除(项.id)
-      设消息('已删除')
-      await 刷新()
-    } catch (错) {
-      设错误(错误文本(错))
-    }
-  }
-
-  const 启用数 = 列表.filter((项) => 项.enabled).length
-
-  return (
-    <卡
-      标题="专属规范"
-      说明="你定下的长期做事规则。启用中的规范会作为常驻规则写进每一轮提示词，AI 默认照做；与安全、权限、项目规则冲突时以后者为准。"
-      右={
-        <div className="x-授权头钮">
-          <span className="x-小字">{列表.length ? `启用 ${启用数} / 共 ${列表.length}` : '暂无规范'}</span>
-          <button type="button" className="x-按钮 x-小钮" disabled={忙} onClick={() => void 刷新()}>
-            刷新
-          </button>
-        </div>
-      }
-    >
-      {消息 ? (
-        <div className="x-设置读取提示" data-态="成">
-          <span>{消息}</span>
-        </div>
-      ) : null}
-      {错误 ? (
-        <div className="x-设置读取提示" data-态="错">
-          <span>{错误}</span>
-        </div>
-      ) : null}
-      <div className="x-规范新增">
-        <input
-          className="x-设置输入"
-          value={草稿}
-          maxLength={80}
-          placeholder="例如：回答先给结论；所有代码注释用中文；不要复述我的原话"
-          onChange={(事件) => 设草稿(事件.target.value)}
-          onKeyDown={(事件) => {
-            if (事件.key === 'Enter') void 添加()
-          }}
-        />
-        <button type="button" className="x-按钮 x-小钮" data-主="是" disabled={忙} onClick={() => void 添加()}>
-          加进规范
-        </button>
-      </div>
-      <div className="x-审计列表">
-        {列表.length === 0 ? (
-          <div className="x-设置空">
-            还没有规范。你可以手动加，也可以直接用平常的语气提要求（“以后…”“一律…”“不要…”“叫我…”），命中后会由模型压成一条规范自动进这里。
-          </div>
-        ) : (
-          列表.map((项) => (
-            <div key={项.id} className="x-规范行" data-停={项.enabled ? '否' : '是'}>
-              <span className="x-规范文" title={项.content}>
-                {项.content}
-                <em>
-                  {项.source || '用户'} · 已下发 {项.hitCount} 次
-                </em>
-              </span>
-              <span className="x-版本钮">
-                <开关钮 开={项.enabled} 改={(值) => void 切启用(项, 值)} />
-                <button type="button" className="x-按钮 x-小钮" onClick={() => void 删一条(项)}>
-                  删除
-                </button>
-              </span>
-            </div>
-          ))
-        )}
-      </div>
-    </卡>
-  )
 }
 

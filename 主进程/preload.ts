@@ -2,8 +2,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   小M接口,
   聊天事件,
+  自改造事件,
   确认请求,
-  进化事件,
   应用设置,
   附件内容,
   发送请求,
@@ -201,21 +201,6 @@ const 接口: 小M接口 = {
       ipcRenderer.invoke('自有网关:读取', 路径) as Promise<自有网关控制结果>,
     写入: (路径: string, 方法: string, 内容: unknown) =>
       ipcRenderer.invoke('自有网关:写入', 路径, 方法, 内容) as Promise<自有网关控制结果>
-  },
-  记忆: {
-    列表: () => ipcRenderer.invoke('记忆:列表'),
-    检索: (关键词: string) => ipcRenderer.invoke('记忆:检索', 关键词),
-    解释召回: (关键词: string) => ipcRenderer.invoke('记忆:解释召回', 关键词),
-    删除: (id: number) => ipcRenderer.invoke('记忆:删除', id) as Promise<void>,
-    新增: (内容: string, 分类?: string, 标签?: string) =>
-      ipcRenderer.invoke('记忆:新增', 内容, 分类, 标签)
-  },
-  规范: {
-    列表: () => ipcRenderer.invoke('规范:列表'),
-    新增: (内容: string) => ipcRenderer.invoke('规范:新增', 内容),
-    更新: (id: number, 输入: { 内容?: string; 启用?: boolean }) => ipcRenderer.invoke('规范:更新', id, 输入),
-    删除: (id: number) => ipcRenderer.invoke('规范:删除', id) as Promise<void>,
-    提示块: () => ipcRenderer.invoke('规范:提示块')
   },
   提醒: {
     列表: () => ipcRenderer.invoke('提醒:列表'),
@@ -483,20 +468,6 @@ const 接口: 小M接口 = {
     回滚: (id: string) => ipcRenderer.invoke('自改造:回滚', id),
     校验: (id?: string) => ipcRenderer.invoke('自改造:校验', id)
   },
-  进化: {
-    列表: () => ipcRenderer.invoke('进化:列表'),
-    立即复盘: () => ipcRenderer.invoke('进化:立即复盘'),
-    检查更新: () => ipcRenderer.invoke('进化:检查更新'),
-    应用更新: () => ipcRenderer.invoke('进化:应用更新'),
-    全量迭代: () => ipcRenderer.invoke('进化:全量迭代'),
-    优化技能: () => ipcRenderer.invoke('进化:优化技能'),
-    技能版本列表: (file: string) => ipcRenderer.invoke('进化:技能版本列表', file),
-    技能用例列表: (file: string) => ipcRenderer.invoke('进化:技能用例列表', file),
-    进化基线: (file: string) => ipcRenderer.invoke('进化:进化基线', file),
-    归因统计: () => ipcRenderer.invoke('进化:归因统计'),
-    回滚技能版本: (id: number) => ipcRenderer.invoke('进化:回滚技能版本', id),
-    打开日志目录: () => ipcRenderer.invoke('进化:打开日志目录') as Promise<void>
-  },
   系统: {
     总线统计: () => ipcRenderer.invoke('系统:总线统计') as Promise<import('../共享/类型').总线通道统计[]>,
     总线最近: (条数?: number) =>
@@ -672,7 +643,7 @@ const 接口: 小M接口 = {
     通知声音: (回调: (声音: string) => void) => 订阅<string>('通知:声音', 回调),
     确认: (回调: (请求: 确认请求) => void) => 订阅<确认请求>('确认:请求', 回调),
     确认取消: (回调: (数据: { id: string; 会话id: string }) => void) => 订阅<{ id: string; 会话id: string }>('确认:取消', 回调),
-    进化: (回调: (事件: 进化事件) => void) => 订阅<进化事件>('进化:事件', 回调),
+    自改造: (回调: (事件: 自改造事件) => void) => 订阅<自改造事件>('自改造:事件', 回调),
     快速提问: (回调: (文本: string) => void) => 订阅<string>('快速提问', 回调),
     提醒: (回调: (条目: 提醒条目) => void) => 订阅<提醒条目>('提醒:到期', 回调),
     会话更新: (回调: (数据: { conversationId: string }) => void) =>
