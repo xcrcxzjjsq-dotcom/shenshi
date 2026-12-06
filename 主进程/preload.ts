@@ -506,6 +506,8 @@ const 接口: 小M接口 = {
     总线统计: () => ipcRenderer.invoke('系统:总线统计') as Promise<import('../共享/类型').总线通道统计[]>,
     总线最近: (条数?: number) =>
       ipcRenderer.invoke('系统:总线最近', 条数) as Promise<import('../共享/类型').总线调用记录[]>,
+    总线模块汇总: () =>
+      ipcRenderer.invoke('系统:总线模块汇总') as Promise<import('../共享/类型').总线模块汇总[]>,
     内核健康: () =>
       ipcRenderer.invoke('系统:内核健康') as Promise<import('../共享/类型').内核健康快照 | null>,
     选择附件: () => ipcRenderer.invoke('系统:选择附件') as Promise<附件内容[]>,

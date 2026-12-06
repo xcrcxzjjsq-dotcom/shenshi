@@ -40,6 +40,35 @@ export interface 调用记录 {
   时间: number
 }
 
+/**
+ * 通道前缀 → 已注册模块名。
+ *
+ * 这条映射是「内核能不能看见自己」的分界线：落在表里的通道，
+ * 内核知道它属于哪个模块；落不进去的统一记作「未托管」，
+ * 并在汇总里如实计数——不假装全都在管内。
+ *
+ * 只收录当前已注册进内核的模块对应的前缀。以后某域注册成模块，
+ * 在这里加一行即可，不需要动 400 个注册点。
+ */
+const 模块前缀表: ReadonlyArray<readonly [string, string]> = [
+  ['数据:', '数据层'],
+  ['技能:', '技能'],
+  ['记忆:', '记忆'],
+  ['提醒:', '提醒'],
+  ['进化:', '进化'],
+  ['连接器:', '连接器'],
+  ['炼神:', '炼神'],
+  ['定时:', '定时']
+]
+
+/** 通道归属哪个模块；不属于任何已注册模块时返回「未托管」 */
+export function 推断归属(通道: string): string {
+  for (const [前缀, 模块] of 模块前缀表) {
+    if (通道.startsWith(前缀)) return 模块
+  }
+  return '未托管'
+}
+
 export class 命令总线 {
   private 中间件列表: Array<{ 名: string; 执行: 中间件 }> = []
   private 通道表 = new Map<string, 通道登记>()
@@ -140,15 +169,50 @@ export class 命令总线 {
     return this.通道表.size
   }
 
-  统计快照(): Array<{ 通道: string; 调用: number; 失败: number; 平均毫秒: number; 最大毫秒: number }> {
+  统计快照(): Array<{ 通道: string; 归属: string; 调用: number; 失败: number; 平均毫秒: number; 最大毫秒: number }> {
     return [...this.统计表.entries()]
       .map(([通道, 项]) => ({
         通道,
+        归属: 推断归属(通道),
         调用: 项.调用,
         失败: 项.失败,
         平均毫秒: 项.调用 > 0 ? Number((项.总耗时 / 项.调用).toFixed(3)) : 0,
         最大毫秒: 项.最大耗时
       }))
       .sort((甲, 乙) => 乙.最大毫秒 - 甲.最大毫秒)
+  }
+
+  /**
+   * 按模块聚合。
+   * 通道数取「已注册」而非「已调用」——注册了但启动期没人调，也是模块的暴露面。
+   */
+  模块汇总(): Array<{
+    模块: string
+    通道数: number
+    已调用: number
+    调用: number
+    失败: number
+    最大毫秒: number
+  }> {
+    const 表 = new Map<string, { 通道数: number; 已调用: number; 调用: number; 失败: number; 最大毫秒: number }>()
+    const 取 = (模块: string) => {
+      let 项 = 表.get(模块)
+      if (!项) {
+        项 = { 通道数: 0, 已调用: 0, 调用: 0, 失败: 0, 最大毫秒: 0 }
+        表.set(模块, 项)
+      }
+      return 项
+    }
+    for (const 通道 of this.通道表.keys()) 取(推断归属(通道)).通道数 += 1
+    for (const [通道, 项] of this.统计表) {
+      const 汇总 = 取(推断归属(通道))
+      汇总.已调用 += 1
+      汇总.调用 += 项.调用
+      汇总.失败 += 项.失败
+      if (项.最大耗时 > 汇总.最大毫秒) 汇总.最大毫秒 = 项.最大耗时
+    }
+    return [...表.entries()]
+      .map(([模块, 项]) => ({ 模块, ...项 }))
+      .sort((甲, 乙) => 乙.通道数 - 甲.通道数)
   }
 }

@@ -36,6 +36,12 @@ export class 内核 {
           `依赖缺失：${图.缺失.map((项) => `${项.模块} → ${项.依赖}`).join('、')}`
         )
       }
+      const 缺口 = this.容器.校验需要()
+      if (缺口.length > 0) {
+        throw new Error(
+          `能力需要无人提供：${缺口.map((项) => `${项.模块} 需要 ${项.需要}`).join('、')}`
+        )
+      }
     }
     this.图 = 图
     return 图
@@ -67,6 +73,11 @@ export class 内核 {
   健康(): 健康快照 {
     if (!this.图) throw new Error('内核尚未装配，没有健康数据')
     return 生成健康快照(this.容器, this.生命, this.图)
+  }
+
+  /** 声明了「需要」但没有任何模块「提供」的能力；空数组表示契约闭合 */
+  需要缺口(): Array<{ 模块: string; 需要: string; 用途: string }> {
+    return this.容器.校验需要()
   }
 
   /** 关键模块失败清单；非空说明这次启动不可用，调用方应退出 */

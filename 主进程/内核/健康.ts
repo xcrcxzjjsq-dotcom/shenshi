@@ -35,6 +35,8 @@ export interface 健康快照 {
     能力数: number
     缺失依赖数: number
     环数: number
+    /** 声明了「需要」但无人「提供」的能力条数 */
+    需要缺口数: number
   }
 }
 
@@ -70,7 +72,8 @@ export function 生成健康快照(容器: 能力容器, 生命: 生命周期管
       跳过数: 模块.filter((项) => 项.状态 === '跳过').length,
       能力数: 能力.length,
       缺失依赖数: 图.缺失.length,
-      环数: 图.环.length
+      环数: 图.环.length,
+      需要缺口数: 容器.校验需要().length
     }
   }
 }

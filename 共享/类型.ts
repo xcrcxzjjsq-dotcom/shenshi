@@ -2742,9 +2742,21 @@ export interface 版本回退结果 {
 /** 内核命令总线的通道统计；只含计数与耗时，不含参数内容 */
 export interface 总线通道统计 {
   通道: string
+  /** 所属模块；不在任何已注册模块前缀内时为「未托管」 */
+  归属: string
   调用: number
   失败: number
   平均毫秒: number
+  最大毫秒: number
+}
+
+/** 按模块聚合的通道暴露面与调用量 */
+export interface 总线模块汇总 {
+  模块: string
+  通道数: number
+  已调用: number
+  调用: number
+  失败: number
   最大毫秒: number
 }
 
@@ -2785,6 +2797,8 @@ export interface 内核健康快照 {
     能力数: number
     缺失依赖数: number
     环数: number
+    /** 声明了「需要」但无人「提供」的能力条数 */
+    需要缺口数: number
   }
 }
 
@@ -3285,6 +3299,7 @@ export interface 小M接口 {
   系统: {
     总线统计(): Promise<总线通道统计[]>
     总线最近(条数?: number): Promise<总线调用记录[]>
+    总线模块汇总(): Promise<总线模块汇总[]>
     内核健康(): Promise<内核健康快照 | null>
     选择附件(): Promise<附件内容[]>
     选择文件夹附件(): Promise<附件内容[]>

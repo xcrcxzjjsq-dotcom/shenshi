@@ -32,6 +32,8 @@ export class 生命周期管理器 {
   private 用时表 = new Map<string, number>()
   /** 关键模块的失败信息；非空表示这次启动是「不可用」的，调用方应退出 */
   private 致命错误表 = new Map<string, string>()
+  /** 每个模块已重试次数与首次失败时刻，用于按监督策略截断 */
+  private 重试表 = new Map<string, { 次数: number; 首次: number }>()
 
   /**
    * 按依赖图启动到「已启动」；默认单阶段 3 秒超时。
@@ -62,9 +64,7 @@ export class 生命周期管理器 {
 
       const 开始 = Date.now()
       try {
-        await this.阶段(清单, '初始化', 单阶段超时毫秒)
-        this.状态表.set(名称, '已初始化')
-        await this.阶段(清单, '启动', 单阶段超时毫秒)
+        await this.带重试(清单, 单阶段超时毫秒)
         this.状态表.set(名称, '已启动')
       } catch (错误) {
         失败集.add(名称)
@@ -157,6 +157,42 @@ export class 生命周期管理器 {
       用时毫秒: this.用时表.get(名称) ?? 0,
       错误: this.错误表.get(名称)
     }))
+  }
+
+  /**
+   * 初始化 + 启动，按监督策略重试。
+   *
+   * 只在这两段重试：协议承诺「初始化」只建对象、可安全重试，「启动」是资源获取。
+   * 「就绪」不重试——那里启动的是调度器，重复执行会重复注册定时器，比不重启更糟。
+   *
+   * 「永久」在时间窗耗尽后重置计数，允许长期被反复拉起；「临时」只花一次预算。
+   */
+  private async 带重试(清单: 模块清单, 超时毫秒: number): Promise<void> {
+    const 监督 = 清单.监督
+    const 上限 = 监督.重启 === '永不' ? 0 : Math.max(0, 监督.最大重启)
+    let 记录 = this.重试表.get(清单.名称)
+    if (!记录) {
+      记录 = { 次数: 0, 首次: Date.now() }
+      this.重试表.set(清单.名称, 记录)
+    }
+
+    for (;;) {
+      try {
+        await this.阶段(清单, '初始化', 超时毫秒)
+        this.状态表.set(清单.名称, '已初始化')
+        await this.阶段(清单, '启动', 超时毫秒)
+        return
+      } catch (错误) {
+        if (监督.重启 === '永久' && 监督.时间窗毫秒 > 0 && Date.now() - 记录.首次 > 监督.时间窗毫秒) {
+          记录.次数 = 0
+          记录.首次 = Date.now()
+        }
+        if (记录.次数 >= 上限) throw 错误
+        记录.次数 += 1
+        const 基数 = 监督.退避 === '指数' ? 100 * 2 ** (记录.次数 - 1) : 100 * 记录.次数
+        await new Promise<void>((解决) => setTimeout(解决, Math.min(基数, 2000)))
+      }
+    }
   }
 
   private async 阶段(

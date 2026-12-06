@@ -64,4 +64,21 @@ export class 能力容器 {
   有模块(名称: string): boolean {
     return this.模块表.has(名称)
   }
+
+  /**
+   * 校验每个模块声明的「需要」是否都能在某个模块的「提供」里找到。
+   * 返回找不到的项；空数组表示契约闭合。
+   *
+   * 只做静态比对，不涉及「谁有权调谁」——权限档要等能力派发真正接上才有意义。
+   */
+  校验需要(): Array<{ 模块: string; 需要: string; 用途: string }> {
+    const 提供集 = new Set(this.索引.keys())
+    const 缺口: Array<{ 模块: string; 需要: string; 用途: string }> = []
+    for (const 清单 of this.模块表.values()) {
+      for (const 项 of 清单.需要) {
+        if (!提供集.has(项.名)) 缺口.push({ 模块: 清单.名称, 需要: 项.名, 用途: 项.用途 })
+      }
+    }
+    return 缺口
+  }
 }
