@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { 导入技能原文, 导入技能压缩包, 列出技能, 设置技能启用, 记录技能来源, 记录技能图标, 保存技能 } from '../技能/技能库'
-import { 读取设置, 保存设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 保存密钥, 读取密钥, 删除密钥 } from '../数据层/密钥仓库'
 import type {
   外部插件配置,
@@ -33,6 +33,11 @@ import { 保存专家个性, 列出专家个性 } from '../专家/专家个性�
 import { 保存专家团, 列出专家团 } from '../专家/专家团库'
 import { 校验外联地址, 剥离跨域敏感头 } from '../../共享/资源安全'
 import { 本地化市场条目 } from './市场本地化'
+
+// 设置能力经内核派发，调用方 '市场'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '市场')
+
+const 保存设置 = 取能力<typeof import('../数据层/设置仓库').保存设置>('数据层.保存设置', '市场')
 
 /** 安装时把外部条目的名称与简介本地化；模型不可用则保留原文，不阻断安装。 */
 async function 本地化安装文本(名称: string, 简介: string): Promise<{ 名称: string; 简介: string }> {

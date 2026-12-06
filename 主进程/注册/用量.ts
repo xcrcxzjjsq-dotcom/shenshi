@@ -5,9 +5,12 @@
  */
 
 import { 注册通道 } from './基础'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 读取用量概览 } from '../模型中枢/用量仓库'
 import type { 注册器 } from './基础'
+
+// 设置能力经内核派发，调用方 '注册'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '注册')
 
 export function 注册用量通道(注册通道: 注册器): void {
   注册通道('用量:概览', () => {

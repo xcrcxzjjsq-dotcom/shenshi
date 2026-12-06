@@ -7,7 +7,6 @@ import { 取能力 } from './内核/能力'
 import { 收尾遗留任务 } from './数据层/任务仓库'
 import { 自动备份数据 } from './数据层/导出'
 import { 注册IPC, 应用开放爪设置 } from './ipc'
-import { 读取设置 } from './数据层/设置仓库'
 import { 绑定主窗口 } from './事件总线'
 import { 打开设置窗口 } from './设置窗口'
 import { 显示快速窗, 注册快速窗Ipc } from './快速窗'
@@ -26,6 +25,9 @@ import { 收尾遗留定时任务, 取定时任务 } from './定时/定时仓库
 import { 执行定时任务 } from './定时/定时执行器'
 import { 同步全部后台任务, 同步单条后台任务 } from './定时/Windows计划任务'
 import { 确保常驻执行器 } from './定时/常驻执行器'
+
+// 设置能力经内核派发，调用方 '内核'
+const 读取设置 = 取能力<typeof import('./数据层/设置仓库').读取设置>('数据层.读取设置', '内核')
 
 // 数据库能力经内核派发，调用方 '内核'
 const 关闭数据库 = 取能力<typeof import('./数据层/数据库').关闭数据库>('数据层.关闭', '内核')

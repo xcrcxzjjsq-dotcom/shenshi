@@ -3,9 +3,12 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { 数据目录 } from '../数据层/数据库'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 本地时间戳 } from '../本地日期'
 import type { 工具上下文, 工具结果 } from './类型'
+
+// 设置能力经内核派发，调用方 '工具'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '工具')
 
 const 执行文件 = promisify(execFile)
 

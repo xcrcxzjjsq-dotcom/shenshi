@@ -3,8 +3,11 @@ import fsSync from 'node:fs'
 import path from 'node:path'
 import type { 任务保存产物结果 } from '../../共享/类型'
 import { 任务产物总览 } from '../数据层/任务仓库'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 取任务工作区, 设任务工作区 } from './任务工作区'
+
+// 设置能力经内核派发，调用方 '任务'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '任务')
 
 const 最大文件数 = 200
 const 最大字节 = 512 * 1024 * 1024

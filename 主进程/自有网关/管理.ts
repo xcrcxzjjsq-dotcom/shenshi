@@ -3,7 +3,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { app } from 'electron'
 import { 安装目录, 数据子目录 } from '../数据层/数据根'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
+
+// 设置能力经内核派发，调用方 '自有网关'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '自有网关')
 
 /**
  * 神识 自有网关的进程生命周期。

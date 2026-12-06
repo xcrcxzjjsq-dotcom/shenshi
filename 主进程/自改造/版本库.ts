@@ -4,7 +4,7 @@ import crypto from 'node:crypto'
 import { exec } from 'node:child_process'
 import { app } from 'electron'
 import { 数据目录 } from '../数据层/数据库'
-import { 读取设置, 保存设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 本地时间戳 } from '../本地日期'
 import { 广播, 频道 } from '../事件总线'
 import {
@@ -17,6 +17,11 @@ import {
   放弃隔离改造
 } from './隔离改造'
 import type { 应用设置, 改造版本, 自改造状态 } from '../../共享/类型'
+
+// 设置能力经内核派发，调用方 '自改造'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '自改造')
+
+const 保存设置 = 取能力<typeof import('../数据层/设置仓库').保存设置>('数据层.保存设置', '自改造')
 
 interface 清单文件 {
   路径: string

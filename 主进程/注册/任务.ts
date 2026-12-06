@@ -9,7 +9,7 @@ import { 任务产物总览, 任务列表, 任务统计, 会话任务列表, 删
 import { 取任务工作区, 取任务执行模式, 设任务工作区, 设任务执行模式 } from '../任务/任务工作区'
 import { BrowserWindow, dialog } from 'electron'
 import { 获取主窗口 } from '../事件总线'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 默认工作目录 } from '../数据层/数据库'
 import { 列出工作区文件, 回滚单个文件, 回滚工作区, 读取工作区变更 } from '../任务/工作区基线'
 import { 保存任务产物到工作空间 } from '../任务/保存到工作空间'
@@ -18,6 +18,9 @@ import { 建立恢复视图, 构建调用树 } from '../智能体/恢复器'
 import { 重新生成回答 } from '../模型/代理循环'
 import { 提交对话 } from '../任务/对话队列'
 import type { 注册器 } from './基础'
+
+// 设置能力经内核派发，调用方 '注册'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '注册')
 
 export function 注册任务通道(注册通道: 注册器): void {
   注册通道('任务:列表', (_事件, 上限?: number) => 任务列表(Number(上限) || 40))

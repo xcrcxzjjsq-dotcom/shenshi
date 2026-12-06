@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { app } from 'electron'
 import { 数据目录 } from '../数据层/数据库'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 保存技能 } from '../技能/技能库'
 import { 追加提示词补丁 } from '../模型/提示词'
 import { 备份当前状态 } from './进化引擎'
@@ -11,6 +11,9 @@ import { 广播, 频道 } from '../事件总线'
 import { 尝试解析JSON } from '../解析'
 import { 校验自更新签名 } from '../../共享/更新签名'
 import type { 更新检查结果, 操作结果, 进化事件 } from '../../共享/类型'
+
+// 设置能力经内核派发，调用方 '进化'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '进化')
 
 const 默认版本 = '1.0.0'
 const 本地调试主机 = new Set(['127.0.0.1', 'localhost', '[::1]'])

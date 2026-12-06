@@ -10,10 +10,13 @@ import type { 导出格式 } from '../../共享/类型'
 import { 列出会话 } from '../数据层/会话仓库'
 import { app, dialog } from 'electron'
 import path from 'node:path'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 恢复备份, 生成诊断包 } from '../诊断/诊断'
 import { 安排重启 } from '../重启'
 import type { 注册器 } from './基础'
+
+// 设置能力经内核派发，调用方 '注册'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '注册')
 
 export function 注册数据通道(注册通道: 注册器): void {
 注册通道('数据:导出会话', async (_事件, 会话id: string, 格式: 导出格式 = 'md') => {

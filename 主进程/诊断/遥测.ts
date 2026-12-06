@@ -2,9 +2,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { app } from 'electron'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 数据子目录 } from '../数据层/数据根'
 import { 导出Grpc追踪 } from './otlp'
+
+// 设置能力经内核派发，调用方 '诊断'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '诊断')
 
 interface 导出结果 {
   ok: boolean

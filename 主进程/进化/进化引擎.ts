@@ -1,7 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { 数据目录 } from '../数据层/数据库'
-import { 读取设置, 读取元数据, 写入元数据 } from '../数据层/设置仓库'
+import { 读取元数据, 写入元数据 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 按时间取消息, 最近工具消息 } from '../数据层/消息仓库'
 import { 新增进化记录, 列出进化记录 } from './进化仓库'
 import { 记录失败归因 } from './失败归因仓库'
@@ -21,6 +22,9 @@ import { 广播, 频道 } from '../事件总线'
 import { 尝试解析JSON } from '../解析'
 import { 本地日期, 本地时间戳 } from '../本地日期'
 import type { 操作结果, 进化事件, 技能脚本 } from '../../共享/类型'
+
+// 设置能力经内核派发，调用方 '进化'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '进化')
 
 let 是否进行中 = false
 

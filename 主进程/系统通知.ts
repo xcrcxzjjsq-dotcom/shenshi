@@ -1,5 +1,8 @@
 import { BrowserWindow, Notification } from 'electron'
-import { 读取设置 } from './数据层/设置仓库'
+import { 取能力 } from './内核/能力'
+
+// 设置能力经内核派发，调用方 '内核'
+const 读取设置 = 取能力<typeof import('./数据层/设置仓库').读取设置>('数据层.读取设置', '内核')
 
 export type 通知分类 = keyof ReturnType<typeof 读取设置>['开放爪']['常规']['通知分类']
 

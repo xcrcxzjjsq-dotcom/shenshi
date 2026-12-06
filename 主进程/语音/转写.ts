@@ -5,8 +5,11 @@ import { spawn } from 'node:child_process'
 import { app } from 'electron'
 import JSZip from 'jszip'
 import { 数据目录 } from '../数据层/数据库'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import type { 语音转写状态 } from '../../共享/类型'
+
+// 设置能力经内核派发，调用方 '语音'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '语音')
 
 const 模型文件: Record<语音转写状态['模型档位'], string> = {
   tiny: 'ggml-tiny-q5_1.bin',

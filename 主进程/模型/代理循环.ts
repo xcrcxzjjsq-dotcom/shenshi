@@ -1,5 +1,5 @@
 ﻿import crypto from 'node:crypto'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 追加消息, 最近消息, 消息总数, 最后用户消息, 取消息, 删除消息, 取消息之后 } from '../数据层/消息仓库'
 import { 触碰会话, 取会话权限 } from '../数据层/会话仓库'
 import { 广播全部, 频道 } from '../事件总线'
@@ -34,6 +34,9 @@ import { 判定工具权限动作 } from '../../共享/智能体'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { 聊天事件, 发送请求, 工具调用请求, 消息, 附件内容, 用量快照, 应用设置, 任务执行模式 } from '../../共享/类型'
+
+// 设置能力经内核派发，调用方 '模型'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '模型')
 
 const 运行中 = new Map<string, AbortController>()
 

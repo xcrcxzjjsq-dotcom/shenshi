@@ -1,8 +1,12 @@
-import { 读取设置, 读取元数据 } from '../数据层/设置仓库'
+import { 读取元数据 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 执行每日复盘, 今日是否已复盘, 执行心跳 } from './进化引擎'
 import { 本地日期 } from '../本地日期'
 import { 尝试自动优化技能 } from './技能进化'
 import { 检查更新 } from './自更新'
+
+// 设置能力经内核派发，调用方 '进化'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '进化')
 
 let 定时器: NodeJS.Timeout | null = null
 let 本轮运行中 = false

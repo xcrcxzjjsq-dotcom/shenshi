@@ -52,7 +52,11 @@ for (const 文件 of 遍历(主进程)) {
   for (let i = 0; i < 行.length; i++) if (!跳过.has(i)) 保留.push(行[i])
 
   let 最大import = -1
-  for (let i = 0; i < 保留.length; i++) if (/^import /.test(保留[i])) 最大import = i
+  for (let i = 0; i < 保留.length; i++) {
+    if (/^import /.test(保留[i])) 最大import = i
+    // 多行 import 的结束行：} from '...'。不认这一行，绑定块会被插进 import 中间
+    if (/^\s*\}\s*from\s+['"]/.test(保留[i])) 最大import = i
+  }
   if (最大import < 0) {
     console.log(`跳过（没有 import 行）：${path.relative(主进程, 文件)}`)
     continue

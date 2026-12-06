@@ -1,5 +1,8 @@
 import { BrowserWindow, nativeTheme } from 'electron'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
+
+// 设置能力经内核派发，调用方 '界面'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '界面')
 
 /** 与聊天应用主题底色一致：浅色 #f5f5f5、深色 #1e1e1e，标题栏和窗口边缘不再出现第二条颜色 */
 export const 深色窗口底 = '#1e1e1e'

@@ -10,11 +10,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { 广播, 广播全部, 频道 } from '../事件总线'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 数据子目录 } from '../数据层/数据根'
 import type { 发送请求, 发送结果, 对话队列状态, 对话队列恢复结果, 操作结果, 附件内容 } from '../../共享/类型'
 import type { 恢复视图 } from '../智能体/恢复器'
 import type { 运行选项 } from '../模型/代理循环'
+
+// 设置能力经内核派发，调用方 '任务'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '任务')
 
 interface 排队项 {
   conversationId: string

@@ -13,10 +13,13 @@ import {
   进入维护模式,
   退出维护模式
 } from '../数据层/数据库'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 脱敏设置 } from '../../共享/脱敏'
 import { 停止所有生成 } from '../模型/代理循环'
 import { 停止常驻执行器 } from '../定时/常驻执行器'
+
+// 设置能力经内核派发，调用方 '诊断'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '诊断')
 
 function 补零(值: number): string {
   return String(值).padStart(2, '0')

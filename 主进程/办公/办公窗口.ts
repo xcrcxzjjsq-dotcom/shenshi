@@ -5,9 +5,12 @@ import JSZip from 'jszip'
 import mammoth from 'mammoth'
 import ExcelJS from 'exceljs'
 import { 一次性对话, type 消息负载 } from '../模型/客户端'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 数据目录 } from '../数据层/数据库'
 import { 是否在目录内 } from '../工具/安全'
+
+// 设置能力经内核派发，调用方 '办公'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '办公')
 
 const 窗口们 = new Map<string, BrowserWindow>()
 const 办公页面 = new Set<number>()

@@ -5,7 +5,8 @@
  */
 
 import { 注册通道 } from './基础'
-import { 保存设置, 归一化设置, 读取设置, 读取设置供界面, 默认设置 } from '../数据层/设置仓库'
+import { 归一化设置, 读取设置供界面, 默认设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import type { 应用设置 } from '../../共享/类型'
 import path from 'node:path'
 import { app, dialog } from 'electron'
@@ -22,6 +23,11 @@ import { 默认工作目录 } from '../数据层/数据库'
 import { 拉取模型列表, 测试模型连接 } from '../模型/客户端'
 import { 搜索网页 } from '../搜索/网页搜索'
 import type { 注册器 } from './基础'
+
+// 设置能力经内核派发，调用方 '注册'
+const 保存设置 = 取能力<typeof import('../数据层/设置仓库').保存设置>('数据层.保存设置', '注册')
+
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '注册')
 
 /** 界面读取的密钥字段永远是空串；空串/占位符表示“不修改”，不能覆盖真实密钥 */
 export function 去空密钥(部分: Partial<应用设置> | undefined): Partial<应用设置> {

@@ -3,9 +3,12 @@ import path from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { 广播全部, 频道 } from '../事件总线'
 import { 数据目录 } from '../数据层/数据库'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { 发送分类通知 } from '../系统通知'
 import { 生成任务通知计划, type 任务通知输入 } from '../../共享/任务通知'
+
+// 设置能力经内核派发，调用方 '通知'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '通知')
 
 interface 通知台账 {
   版本: 1

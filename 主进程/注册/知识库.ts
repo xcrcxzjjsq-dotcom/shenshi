@@ -7,9 +7,12 @@
 import { 注册通道 } from './基础'
 import { 列文档, 列集合, 删除文档, 删除集合, 新建集合, 检索知识库, 添加文档, 清空知识库, 设文档集合, 重建概念索引 } from '../数据层/知识库仓库'
 import { 索引文件夹 } from '../知识/扫描'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import { dialog } from 'electron'
 import type { 注册器 } from './基础'
+
+// 设置能力经内核派发，调用方 '注册'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '注册')
 
 export let 知识索引控制器: AbortController | null = null
 

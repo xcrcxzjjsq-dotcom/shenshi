@@ -1,6 +1,9 @@
 import { globalShortcut } from 'electron'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import type { 快捷键设置, 快捷键注册项 } from '../../共享/类型'
+
+// 设置能力经内核派发，调用方 '界面'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '界面')
 
 type 快捷键动作 = {
   切换主窗口: () => void

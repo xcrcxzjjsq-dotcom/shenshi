@@ -6,8 +6,11 @@
 
 import { 注册通道 } from './基础'
 import { 清空MCP连接日志, 读取MCP状态, 读取MCP连接日志, 重载MCP } from '../推理后端/MCP'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import type { 注册器 } from './基础'
+
+// 设置能力经内核派发，调用方 '注册'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '注册')
 
 export function 注册MCP通道(注册通道: 注册器): void {
 注册通道('MCP:状态', () => 读取MCP状态())

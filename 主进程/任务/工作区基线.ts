@@ -2,13 +2,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { 取快照, 对比快照, type 工作区快照 } from '../引擎/工作区快照'
 import { 取任务工作区 } from './任务工作区'
-import { 读取设置 } from '../数据层/设置仓库'
+import { 取能力 } from '../内核/能力'
 import type {
   任务工作区文件结果,
   任务工作区变更结果,
   任务变更文件,
   任务回滚结果
 } from '../../共享/类型'
+
+// 设置能力经内核派发，调用方 '任务'
+const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '任务')
 
 /**
  * 右侧结果区使用的任务工作区视图：
