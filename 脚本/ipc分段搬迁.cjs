@@ -19,8 +19,8 @@ const 执行 = process.argv.includes('--执行')
 
 const 行 = fs.readFileSync(源文件, 'utf8').split(/\r?\n/)
 
-// ---- import 表 ----
-const 具名导入 = new Map()
+// ---- import 表（区分类型导入与值导入） ----
+const 具名导入 = new Map() // 名 → { 模块, 是类型 }
 const 默认导入 = new Map()
 for (let i = 0; i < 行.length; i += 1) {
   if (!/^import\s/.test(行[i])) continue
@@ -33,11 +33,15 @@ for (let i = 0; i < 行.length; i += 1) {
   const 模块匹配 = 整段.match(/from\s+'([^']+)'/)
   if (!模块匹配) { i = j; continue }
   const 模块 = 模块匹配[1]
+  const 整体是类型 = /^import\s+type\s/.test(整段)
   const 具名 = 整段.match(/\{([\s\S]*?)\}/)
   if (具名) {
     for (const 片段 of 具名[1].split(',')) {
-      const 名 = 片段.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0].trim()
-      if (名) 具名导入.set(名, 模块)
+      const 原文 = 片段.trim()
+      if (!原文) continue
+      const 是类型 = 整体是类型 || /^type\s+/.test(原文)
+      const 名 = 原文.replace(/^type\s+/, '').split(/\s+as\s+/).pop().trim()
+      if (名) 具名导入.set(名, { 模块, 是类型 })
     }
   }
   const 默认匹配 = 整段.match(/^import\s+(?:type\s+)?([A-Za-z_$][\w$]*)\s+from/)
@@ -45,28 +49,84 @@ for (let i = 0; i < 行.length; i += 1) {
   i = j
 }
 
-// ---- 顶层符号 ----
+// ---- 顶层符号（含注册IPC 函数体内、缩进 2 空格的局部声明） ----
 const 顶层符号 = new Set()
 for (let i = 0; i < 行.length; i += 1) {
   if (!/^\S/.test(行[i])) continue
   const m = 行[i].match(/^(?:export\s+)?(?:async\s+)?(?:function|const|let|var)\s+([A-Za-z_\u4e00-\u9fa5][\w$\u4e00-\u9fa5]*)/)
   if (m && m[1] !== '注册IPC') 顶层符号.add(m[1])
 }
+// 注册IPC 函数体里缩进正好 2 空格的声明，是函数级共享，同样不能跟着段走。
+// 只扫注册IPC 内部——顶层辅助函数体内的局部变量不属于此列。
+const 入口行 = 行.findIndex((l) => /^export function 注册IPC\(\): void \{/.test(l))
+for (let i = Math.max(0, 入口行); i < 行.length; i += 1) {
+  const m = 行[i].match(/^  (?:async\s+)?(?:function|const|let|var)\s+([A-Za-z_\u4e00-\u9fa5][\w$\u4e00-\u9fa5]*)/)
+  if (m) 顶层符号.add(m[1])
+}
 
-// ---- 分段 ----
-const 段表 = []
-let 当前 = null
+/** 已抽到 注册/基础.ts 的共享导出；域文件直接从基础层引，不算阻断依赖 */
+const 共享导出 = new Set(['取浏览器窗口'])
+
+/** ipc.ts 的模块路径换算成 注册/ 目录下的相对路径 */
+function 换算路径(模块) {
+  if (模块 === './注册/基础') return './基础'
+  if (模块.startsWith('./注册/')) return '.' + 模块.slice('./注册'.length)
+  if (模块.startsWith('./')) return '.' + 模块
+  if (模块.startsWith('../')) return '../' + 模块
+  return 模块
+}
+
+// ---- 分段（每段止于最后一个调用的真实闭合行） ----
+function 找调用结束行(起行) {
+  let 深 = 0
+  let 在字符串 = null
+  let 在块注释 = false
+  for (let i = 起行; i < 行.length; i += 1) {
+    const 文本 = 行[i]
+    for (let k = 0; k < 文本.length; k += 1) {
+      const c = 文本[k]
+      const 下一个 = 文本[k + 1]
+      if (在块注释) {
+        if (c === '*' && 下一个 === '/') { 在块注释 = false; k += 1 }
+        continue
+      }
+      if (在字符串) {
+        if (c === '\\') { k += 1; continue }
+        if (c === 在字符串) 在字符串 = null
+        continue
+      }
+      if (c === '/' && 下一个 === '/') break
+      if (c === '/' && 下一个 === '*') { 在块注释 = true; k += 1; continue }
+      if (c === "'" || c === '"' || c === '`') { 在字符串 = c; continue }
+      if (c === '(') 深 += 1
+      else if (c === ')') {
+        深 -= 1
+        if (深 === 0) return i
+      }
+    }
+  }
+  return 行.length - 1
+}
+
+const 调用表 = []
 for (let i = 0; i < 行.length; i += 1) {
   const 匹配 = 行[i].match(/^\s*注册通道\(\s*'([^']+)'/)
-  if (匹配) {
-    const 前缀 = 匹配[1].includes(':') ? 匹配[1].split(':')[0] : '无前缀'
-    if (!当前 || 当前.前缀 !== 前缀) {
-      当前 = { 前缀, 起: i, 止: i, 数: 0 }
-      段表.push(当前)
-    }
-    当前.止 = i
-    当前.数 += 1
+  if (!匹配) continue
+  const 前缀 = 匹配[1].includes(':') ? 匹配[1].split(':')[0] : '无前缀'
+  const 止 = 找调用结束行(i)
+  调用表.push({ 前缀, 起: i, 止 })
+  i = 止
+}
+
+const 段表 = []
+let 当前 = null
+for (const 项 of 调用表) {
+  if (!当前 || 当前.前缀 !== 项.前缀) {
+    当前 = { 前缀: 项.前缀, 起: 项.起, 止: 项.止, 数: 0 }
+    段表.push(当前)
   }
+  当前.止 = 项.止
+  当前.数 += 1
 }
 
 // ---- 按前缀聚合，判断依赖 ----
@@ -82,6 +142,7 @@ for (const [前缀, 段们] of 前缀段) {
   const 文本 = 段们.map((s) => 行.slice(s.起, s.止 + 1).join('\n')).join('\n')
   const 依赖 = []
   for (const 名 of 顶层符号) {
+    if (共享导出.has(名)) continue
     const 正则 = new RegExp(`(?<![\\w$])${名.replace(/[$]/g, '\\$')}(?![\\w$])`)
     if (正则.test(文本)) 依赖.push(名)
   }
@@ -114,7 +175,10 @@ for (const r of 可搬) {
   for (const 段 of r.段们) {
     for (let i = 段.起; i <= 段.止; i += 1) 代码行.push(行[i])
   }
-  const 代码 = 代码行.join('\n')
+  // 内联类型导入 import('../X') 在 注册/ 目录下要多一层
+  const 代码 = 代码行
+    .join('\n')
+    .replace(/import\('\.\.\//g, "import('../../")
 
   const 需要 = new Set()
   const 标识符 = /[A-Za-z_\u4e00-\u9fa5][\w$\u4e00-\u9fa5]*/g
@@ -126,19 +190,31 @@ for (const r of 可搬) {
 
   const 按模块 = new Map()
   for (const 名 of 需要) {
-    const 模块 = 具名导入.get(名) || 默认导入.get(名)
+    const 元 = 具名导入.get(名)
     const 是默认 = 默认导入.has(名)
-    if (!按模块.has(模块)) 按模块.set(模块, { 具名: [], 默认: [] })
-    const 桶 = 按模块.get(模块)
+    const 模块 = 元 ? 元.模块 : 默认导入.get(名)
+    const 是类型 = 元 ? 元.是类型 : false
+    const 键 = `${模块}|${是类型 ? 'type' : 'value'}`
+    if (!按模块.has(键)) 按模块.set(键, { 模块, 是类型, 具名: [], 默认: [] })
+    const 桶 = 按模块.get(键)
     if (是默认) 桶.默认.push(名)
     else 桶.具名.push(名)
   }
   const 导入行 = []
-  for (const [模块, 桶] of 按模块) {
-    const 新路径 = 模块.startsWith('./') ? `.${模块}` : 模块
+  for (const 桶 of 按模块.values()) {
+    const 新路径 = 换算路径(桶.模块)
     for (const 默认名 of 桶.默认) 导入行.push(`import ${默认名} from '${新路径}'`)
-    if (桶.具名.length > 0) 导入行.push(`import { ${[...桶.具名].sort().join(', ')} } from '${新路径}'`)
+    if (桶.具名.length > 0) {
+      const 排好 = [...桶.具名].sort()
+      导入行.push(`import ${桶.是类型 ? 'type ' : ''}{ ${排好.join(', ')} } from '${新路径}'`)
+    }
   }
+  // 用到共享导出时，从基础层引
+  const 用到共享 = [...共享导出].filter((名) => {
+    const 正则 = new RegExp(`(?<![\\w$])${名}(?![\\w$])`)
+    return 正则.test(代码) && !导入行.some((l) => l.includes(`{ ${名}`) || l.includes(`, ${名}`))
+  })
+  if (用到共享.length > 0) 导入行.push(`import { ${用到共享.join(', ')} } from './基础'`)
 
   const 函数名 = `注册${r.前缀.replace(/[^\w\u4e00-\u9fa5]/g, '')}通道`
   const 内容 = [
@@ -152,7 +228,7 @@ for (const r of 可搬) {
     "import type { 注册器 } from './基础'",
     '',
     `export function ${函数名}(注册通道: 注册器): void {`,
-    ...代码.split('\n').map((l) => (l.trim() === '' ? l : '  ' + l.replace(/^\s{0,2}/, ''))),
+    ...代码.split('\n'),
     '}',
     ''
   ].join('\n')

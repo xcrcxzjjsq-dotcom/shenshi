@@ -2,91 +2,33 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, Notification, powerSaveBlocker, screen, session, shell, type IpcMainEvent, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron'
+import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, Notification, powerSaveBlocker, screen, session, shell, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import mammoth from 'mammoth'
 import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
-import { 读取设置, 读取设置供界面, 保存设置, 归一化设置, 默认设置, 重置推理服务令牌 } from './数据层/设置仓库'
+import { 读取设置, 读取设置供界面, 保存设置, 归一化设置, 默认设置 } from './数据层/设置仓库'
 import { 删除密钥, 密钥键 } from './数据层/密钥仓库'
-import { 校验通道参数 } from './ipc校验'
-import { 命令总线 } from './内核/命令总线'
 import { 内核宿主 } from './内核/实例'
-import { 审计统计, 读取审计, 校验审计链, 审计设置变更, 审计目录, 追加审计 } from './数据层/审计链'
-import { 最近版本, 回到改动前, 回到时间点, 版本目录 } from './数据层/版本库'
+import { 审计设置变更 } from './数据层/审计链'
 import { 列出定义, 保存定义, 删除定义, 列出运行, 列出悬赏, 建编排表, 列出定义版本, 回滚版本 } from './编排/仓库'
 import { 执行编排, 停止编排 } from './编排/执行'
-import { 获取可用工具定义, 取工具权限清单, 取专家工具清单, 权限诊断 } from './工具/注册'
+import { 获取可用工具定义, 取工具权限清单, 权限诊断 } from './工具/注册'
 import { 立即派单, 审批悬赏, 删悬赏, 自动派单开着, 切换自动派单, 启动心跳, 取修为档案 } from './编排/悬赏'
-import { 列出会话, 新建会话, 重命名会话, 删除会话, 删除多个会话, 归档会话, 设置会话标签, 搜索会话, 设置置顶, 设置会话权限, 列出项目, 新建项目, 重命名项目, 删除项目, 设置会话项目 } from './数据层/会话仓库'
-import { 列出消息, 消息总数, 最后用户消息, 取消息, 删除消息, 删除消息及之后, 分叉到新会话 } from './数据层/消息仓库'
-import { 触碰会话 } from './数据层/会话仓库'
-import { 读取用量概览 } from './模型中枢/用量仓库'
+import { 列出会话 } from './数据层/会话仓库'
 import { 注册模型中枢通道 } from './模型中枢/ipc'
 import { 读取模型根目录 } from './模型中枢/仓库'
-import { 列出记忆, 检索记忆, 删除记忆, 记忆条数, 解释记忆召回 } from './数据层/记忆仓库'
-import { 列表提醒, 新增提醒, 完成提醒, 删除提醒 } from './数据层/提醒仓库'
-import { 任务列表, 会话任务列表, 取任务, 任务统计, 删除任务, 任务产物总览 } from './数据层/任务仓库'
-import { 取任务工作区, 设任务工作区, 取任务执行模式, 设任务执行模式, 全部任务工作区目录 } from './任务/任务工作区'
-import { 记录工作区基线, 列出工作区文件, 读取工作区变更, 回滚工作区, 回滚单个文件 } from './任务/工作区基线'
-import { 保存任务产物到工作空间 } from './任务/保存到工作空间'
-import { 任务模板清单 } from './任务/模板'
-import { 炼神列表, 领取炼神, 完成炼神 } from './任务/炼神仓库'
-import { 情报概览, 忽略情报, 设置自动采集 } from './任务/情报表'
-import { 采集炼神情报 } from './任务/炼神情报引擎'
-import { 定时列表, 保存定时任务, 删除定时任务, 读取定时运行记录 } from './定时/定时仓库'
-import { 执行定时任务, 读取定时调度观测 } from './定时/定时执行器'
-import { 后台执行器支持, 同步全部后台任务, 同步单条后台任务, 删除后台任务 } from './定时/Windows计划任务'
-import { 停止常驻执行器 } from './定时/常驻执行器'
-import { 常驻执行器状态, 确保常驻执行器 } from './定时/常驻执行器'
-import { 沙箱环境快照 } from './沙箱/进程沙箱'
-import { 取语音转写状态, 安装语音转写, 识别语音 } from './语音/转写'
-import { 取语音合成状态, 合成语音 } from './语音/合成'
-import { 取快捷键状态, 重新注册快捷键 } from './界面/快捷键'
-import { 读取工具卡片 } from './工具/清单'
-import { 运行工具评测, 最近评测 } from './工具/评测'
+import { 记忆条数 } from './数据层/记忆仓库'
+import { 全部任务工作区目录 } from './任务/任务工作区'
+import { 重新注册快捷键 } from './界面/快捷键'
 import { 打开设置窗口, 关闭设置窗口, 广播设置变更 } from './设置窗口'
 import { 获取主窗口, 广播全部, 频道 } from './事件总线'
 import { 列文档, 添加文档, 删除文档, 清空知识库, 检索知识库, 重建概念索引, 列集合, 新建集合, 设文档集合, 删除集合 } from './数据层/知识库仓库'
 import { 索引文件夹 } from './知识/扫描'
-import { 记住 } from './记忆/记忆引擎'
-import { 列出规范, 新增规范, 更新规范, 删除规范, 规范提示块 } from './记忆/规范'
-import { 列出技能, 读取技能, 删除技能, 保存技能, 导入技能路径, 导入技能文件夹, 导入技能压缩包, 导入技能原文, 列出技能脚本, 运行技能脚本, 技能脚本风险, 回滚技能版本, 安装技能, 卸载技能, 设置技能启用 } from './技能/技能库'
 import { 搜索技能市场, 安装市场技能, 搜索专家市场, 安装市场专家, 安装市场专家团, 搜索插件市场, 安装市场插件, 列出外部市场, 保存外部市场, 删除外部市场, 测试外部市场, 接入外部市场, 开始安装进度, 结束安装进度, 设置安装进度监听 } from './市场/外部市场'
-import { 资源汇聚概览, 开始资源采集, 取消资源采集, 保存资源爬取规则, 安装汇聚资源, 删除资源站点, 删除汇聚资源 } from './市场/资源整合'
-import { 列出本地工具, 保存本地工具, 安装本地工具, 卸载本地工具, 设置本地工具启用, 删除本地工具 } from './工具/本地工具'
 import { 列出专家个性, 保存专家个性, 设置专家个性启用, 删除专家个性, 导入专家个性路径, 导入专家个性文本 } from './专家/专家个性库'
-import { 列出专家团, 保存专家团, 删除专家团 } from './专家/专家团库'
-import { 列出专家团运行记录, 清空专家团运行记录, 导出专家团运行记录 } from './专家/专家团运行库'
-import { 读取累计用量, 重置累计用量, 删除累计用量 } from './专家/专家团用量库'
-import { 解析交互内容 } from '../共享/交互协议'
-import { 增强提示词智能 } from './模型/提示词增强'
-import { 取跟进推荐, 记录跟进反馈, 读取推荐统计 } from './交互/跟进推荐'
-import { 列出连接器, 保存连接器, 删除连接器, 测试连接器, 同步连接器, 读取连接器条目, 发送连接器邮件, 上传连接器文件, 创建连接器日历事件 } from './连接器/服务'
-import { 导入外部插件路径, 导入外部插件文本 } from './插件/导入插件'
-import { 安装本机插件, 列出本机插件, 设置本机插件启用 } from './市场/插件安装'
-import { 生成功法, 生成客卿, 生成法宝 } from './市场/内库创造'
-import { 本地化市场条目 } from './市场/市场本地化'
-import { 读取市场图标 } from './市场/市场图标'
-import { 列出技能版本 } from './数据层/技能版本仓库'
-import { 取回归用例 } from './进化/回归用例'
-import { 取进化基线 } from './数据层/进化基线仓库'
-import { 归因统计 } from './进化/失败归因仓库'
-import { 列出进化记录 } from './进化/进化仓库'
-import { 执行每日复盘, 执行全量迭代, 进化日志目录, 执行心跳, 读取心跳状态 } from './进化/进化引擎'
-import { 优化失败技能 } from './进化/技能进化'
-import { 后台心跳状态, 安装后台心跳, 卸载后台心跳 } from './进化/后台心跳'
-import {
-  自改造状态,
-  列出改造版本,
-  创建改造版本,
-  回滚改造版本,
-  校验改造版本
-} from './自改造/版本库'
-import { 检查更新, 应用更新 } from './进化/自更新'
-import { 运行对话, 停止生成, 是否生成中, 重新生成回答, 编辑并重发 } from './模型/代理循环'
-import { 设置对话执行器, 提交对话, 停止对话, 取消排队, 队列状态, 是否排队或运行中, 重排对话队列, 恢复对话队列 } from './任务/对话队列'
-import { 建立恢复视图, 构建调用树 } from './智能体/恢复器'
+import { 导出专家团运行记录 } from './专家/专家团运行库'
+import { 运行对话, 停止生成 } from './模型/代理循环'
+import { 设置对话执行器, 重排对话队列 } from './任务/对话队列'
 import { 测试模型连接, 拉取模型列表 } from './模型/客户端'
 import { 搜索网页 } from './搜索/网页搜索'
 import { 回复确认 } from './确认管理'
@@ -96,59 +38,49 @@ import { 是否允许打开 } from './安全/路径白名单'
 import { 同步原生主题, 应用标题栏主题 } from './界面/原生主题'
 import { 解析附件文件, 解析附件缓冲 } from './附件/解析附件'
 import { 检索对话上下文, 读取上下文附件 } from './上下文检索'
-import {
-  打开内置浏览器,
-  设置内置浏览器边界,
-  设置内置浏览器可见,
-  读取内置浏览器状态,
-  内置浏览器后退,
-  内置浏览器前进,
-  刷新内置浏览器,
-  停止内置浏览器,
-  关闭内置浏览器,
-  提取内置网页正文,
-  在内置浏览器外打开,
-  新建标签,
-  切换标签,
-  关闭标签,
-  查找内置网页,
-  停止查找内置网页,
-  设置内置网页缩放,
-  打印内置网页,
-  导出内置网页PDF,
-  读取浏览历史,
-  清空浏览历史,
-  读取书签,
-  添加书签,
-  删除书签,
-  答复浏览器权限,
-  读取浏览器权限,
-  撤销浏览器权限,
-  读取浏览器下载目录,
-  选择浏览器下载目录,
-  取消浏览器下载,
-  打开下载位置,
-  打开下载文件,
-  清空浏览器下载
-} from './浏览器/内置浏览器'
-import { 打开办公窗口, 是办公文档页面, 问办公文档, 系统打开办公文件 } from './办公/办公窗口'
-import { 读取编码概览, 列出编码目录, 读取编码文件, 搜索编码文件, 保存编码文件, 新建编码文件, 移动编码文件, 删除编码文件 } from './编码/工作区'
-import { 读取最近编码批量变更, 撤回最近编码批量变更 } from './工具/编码工具'
-import { 取符号索引, 查符号引用, 查测试映射 } from './编码/符号服务'
-import { 读取编码Git状态, 读取编码Git差异, 读取编码Git历史, 读取编码Git提交详情, 读取编码Git分支列表, 暂存编码Git变更, 取消暂存编码Git变更, 提交编码Git变更, 切换编码Git分支 } from './编码/Git'
 import { 导出会话, 导出全部会话, 备份数据, 自动备份目录, 默认导出文件名 } from './数据层/导出'
 import { 生成诊断包, 恢复备份, 崩溃日志目录 } from './诊断/诊断'
 import { 导出诊断事件, 诊断导出状态 } from './诊断/遥测'
 import { 重载MCP, 读取MCP状态, 读取MCP连接日志, 清空MCP连接日志 } from './推理后端/MCP'
-import { 抓取原始文本 } from './搜索/网页抓取'
 import { 检查程序更新, 安装程序更新 } from './更新/程序更新'
 import { 读取启动状态 } from './启动状态'
 import { 启动自有网关, 停止自有网关, 刷新网关状态, 网关控制请求, 网关状态 } from './自有网关/管理'
 import { 同步模型到自有网关 } from './自有网关/同步'
-import { 注册通道, 总线 } from './注册/基础'
+import { 注册通道, 取浏览器窗口, 总线 } from './注册/基础'
 import { 注册审计通道 } from './注册/审计'
 import { 注册版本通道 } from './注册/版本'
-import type { 应用设置, 附件内容, 发送请求, 导出格式, AI权限, 技能写入, 技能脚本, 本地工具写入, 目录通道条目, 专家个性类型, 自有网关状态, 外部市场写入, 外部市场网址接入, 技能市场查询, 插件市场条目, 外部插件配置, 安装展示, 浏览器边界, 资源采集输入, 爬取规则配置 } from '../共享/类型'
+import type { 应用设置, 附件内容, 导出格式, 目录通道条目, 专家个性类型, 自有网关状态, 外部市场写入, 外部市场网址接入, 技能市场查询, 插件市场条目, 安装展示 } from '../共享/类型'
+import { 注册快捷键通道 } from './注册/快捷键'
+import { 注册会话通道 } from './注册/会话'
+import { 注册项目通道 } from './注册/项目'
+import { 注册消息通道 } from './注册/消息'
+import { 注册交互通道 } from './注册/交互'
+import { 注册跟进推荐通道 } from './注册/跟进推荐'
+import { 注册提示词通道 } from './注册/提示词'
+import { 注册聊天通道 } from './注册/聊天'
+import { 注册队列通道 } from './注册/队列'
+import { 注册用量通道 } from './注册/用量'
+import { 注册记忆通道 } from './注册/记忆'
+import { 注册规范通道 } from './注册/规范'
+import { 注册提醒通道 } from './注册/提醒'
+import { 注册任务通道 } from './注册/任务'
+import { 注册炼神通道 } from './注册/炼神'
+import { 注册定时通道 } from './注册/定时'
+import { 注册沙箱通道 } from './注册/沙箱'
+import { 注册语音通道 } from './注册/语音'
+import { 注册浏览器通道 } from './注册/浏览器'
+import { 注册办公通道 } from './注册/办公'
+import { 注册编码通道 } from './注册/编码'
+import { 注册工具通道 } from './注册/工具'
+import { 注册技能通道 } from './注册/技能'
+import { 注册资源汇聚通道 } from './注册/资源汇聚'
+import { 注册本地工具通道 } from './注册/本地工具'
+import { 注册插件通道 } from './注册/插件'
+import { 注册内库通道 } from './注册/内库'
+import { 注册专家团通道 } from './注册/专家团'
+import { 注册连接器通道 } from './注册/连接器'
+import { 注册自改造通道 } from './注册/自改造'
+import { 注册进化通道 } from './注册/进化'
 const 附件数量上限 = 5
 const 进程启动时间 = Date.now()
 let 桌宠窗口: BrowserWindow | null = null
@@ -398,7 +330,7 @@ export function 注册IPC(): void {
   // ---------- 设置 ----------
   注册通道('设置:读取', () => 读取设置供界面())
   注册通道('设置:默认', () => 默认设置())
-  注册通道('快捷键:状态', () => 取快捷键状态())
+  注册快捷键通道(注册通道)
 
   注册审计通道(注册通道)
   注册版本通道(注册通道)
@@ -561,350 +493,43 @@ export function 注册IPC(): void {
   })
 
   // ---------- 会话 ----------
-  注册通道('会话:列表', () => 列出会话())
-  注册通道('会话:请求打开', (_事件, id: string) => {
-    广播全部(频道.打开会话, { 会话id: String(id || '') })
-    return true
-  })
-  注册通道('会话:新建', (_事件, 标题?: string, 项目id?: string) => 新建会话(标题, 读取设置().defaultPermission, 项目id))
-  注册通道('会话:重命名', (_事件, id: string, 标题: string) => {
-    重命名会话(id, 标题)
-  })
-  注册通道('会话:设置权限', (_事件, id: string, 权限: AI权限) => {
-    设置会话权限(id, 权限)
-  })
-  注册通道('会话:删除', (_事件, id: string) => {
-    // 先停掉该会话正在跑的生成，避免删完之后循环继续往已删除会话写消息
-    停止生成(id)
-    删除会话(id)
-  })
-  注册通道('会话:删除多个', (_事件, ids: string[]) => {
-    if (!Array.isArray(ids)) return
-    const 有效id = ids.filter((id): id is string => typeof id === 'string')
-    for (const id of 有效id) {
-      停止生成(id)
-    }
-    删除多个会话(有效id)
-  })
-  注册通道('会话:归档', (_事件, id: string, 归档: boolean) => {
-    归档会话(id, Boolean(归档))
-  })
-  注册通道('会话:设置标签', (_事件, id: string, 标签: string) => {
-    设置会话标签(id, String(标签 || ''))
-  })
-  注册通道('会话:搜索', (_事件, 关键词: string) => 搜索会话(关键词))
-  注册通道('会话:置顶', (_事件, id: string, 置顶: boolean) => {
-    设置置顶(id, Boolean(置顶))
-  })
-  注册通道('会话:移到项目', (_事件, id: string, 项目id: string) => {
-    设置会话项目(id, String(项目id || ''))
-  })
+  注册会话通道(注册通道)
 
   // ---------- 项目 ----------
-  注册通道('项目:列表', () => 列出项目())
-  注册通道(
-    '项目:新建',
-    (_事件, 名称?: string, 文件夹?: string, 选项?: { color?: string; icon?: string; index?: boolean }) =>
-      新建项目(名称, 文件夹, 选项)
-  )
-  注册通道('项目:重命名', (_事件, id: string, 名称: string) => {
-    重命名项目(id, String(名称 || ''))
-  })
-  注册通道('项目:删除', (_事件, id: string) => {
-    删除项目(id)
-  })
+  注册项目通道(注册通道)
 
   // ---------- 消息 ----------
-  注册通道('消息:列表', (_事件, 会话id: string, 最近条数?: number) => 列出消息(会话id, 最近条数))
-  注册通道('消息:总数', (_事件, 会话id: string) => 消息总数(会话id))
-  注册通道('会话:分叉', (_事件, 会话id: string, 消息id: string) => {
-    if (!会话id || !消息id) return { ok: false, message: '缺少会话或消息 id' }
-    const 结果 = 分叉到新会话(会话id, 消息id)
-    if (!结果) return { ok: false, message: '这条消息已经不存在，无法分叉' }
-    return {
-      ok: true,
-      会话id: 结果.会话id,
-      复制条数: 结果.复制条数,
-      message: `已分叉到新会话，带入 ${结果.复制条数} 条历史消息`
-    }
-  })
-  注册通道('交互:解析', (_事件, 文本: string) => 解析交互内容(String(文本 ?? '')))
-  注册通道('交互:复制文本', (_事件, 文本: string) => {
-    clipboard.writeText(String(文本 ?? ''))
-  })
-  注册通道('跟进推荐:获取', (_事件, 会话id: string, 刷新轮次?: number) => 取跟进推荐(会话id, 刷新轮次))
-  注册通道('跟进推荐:反馈', (_事件, 输入: import('../共享/跟进推荐').推荐反馈输入) => 记录跟进反馈(输入))
-  注册通道('跟进推荐:统计', () => 读取推荐统计())
-  注册通道('提示词:增强', (_事件, 文本: string) => 增强提示词智能(文本))
+  注册消息通道(注册通道)
+  注册交互通道(注册通道)
+  注册跟进推荐通道(注册通道)
+  注册提示词通道(注册通道)
 
   // ---------- 聊天 ----------
-  注册通道('聊天:发送', (_事件, 请求: 发送请求) => {
-    if (!请求 || typeof 请求.conversationId !== 'string' || 请求.conversationId.length === 0) {
-      return { ok: false, message: '发送请求缺少会话 id' }
-    }
-    if (typeof 请求.text !== 'string') {
-      return { ok: false, message: '发送请求的文本格式不正确' }
-    }
-    if (是否生成中(请求.conversationId)) {
-      return { ok: false, message: '该会话正在生成中，请先等待完成或点停止' }
-    }
-    const 任务目录 = 取任务工作区(请求.conversationId)
-    const 执行模式 = 取任务执行模式(请求.conversationId)
-    if (任务目录) {
-      try {
-        记录工作区基线(请求.conversationId, 任务目录)
-      } catch {
-        // 基线只用于结果区对比，采集失败不能挡住本轮对话
-      }
-    }
-    return 提交对话(请求, {
-      ...(任务目录 ? { 工作目录: 任务目录, 编码根: 任务目录 } : {}),
-      执行模式
-    })
-  })
-  注册通道('聊天:是否生成中', (_事件, 会话id: string) => 是否生成中(会话id) || 是否排队或运行中(会话id))
-  注册通道('队列:状态', () => 队列状态())
-  注册通道('队列:恢复', () => 恢复对话队列())
-  注册通道('队列:取消', (_事件, 会话id: string) => 取消排队(String(会话id || '')))
-  注册通道('聊天:重新生成', (_事件, 会话id: string) => {
-    if (!会话id) return { ok: false, message: '缺少会话 id' }
-    return 重新生成回答(会话id)
-  })
-  注册通道('聊天:编辑重发', (_事件, 会话id: string, 消息id: string, 新内容: string) => {
-    if (!会话id || !消息id) return { ok: false, message: '缺少会话或消息 id' }
-    return 编辑并重发(会话id, 消息id, String(新内容 || ''))
-  })
-  注册通道('聊天:撤回本轮', (_事件, 会话id: string, 消息id: string) => {
-    if (!会话id || !消息id) return { ok: false, 已删除: 0, message: '缺少会话或消息 id' }
-    if (是否生成中(会话id)) {
-      return { ok: false, 已删除: 0, message: '当前会话还在生成，请先停止后再撤回' }
-    }
-    const 最后一条 = 最后用户消息(会话id)
-    if (!最后一条) return { ok: false, 已删除: 0, message: '这个对话里没有可撤回的提问' }
-    if (最后一条.id !== 消息id) {
-      return { ok: false, 已删除: 0, message: '只能撤回最后一轮提问，避免误删后面的对话' }
-    }
-    const 原消息 = 取消息(会话id, 消息id)
-    if (!原消息) return { ok: false, 已删除: 0, message: '这条提问已经不存在' }
-    const 已删除 = 删除消息及之后(会话id, 消息id)
-    触碰会话(会话id)
-    return {
-      ok: 已删除 > 0,
-      已删除,
-      恢复消息: 原消息,
-      message: 已删除 > 0 ? `已撤回这一轮提问，删除 ${已删除} 条消息` : '没有删除任何消息'
-    }
-  })
-  注册通道('聊天:删除消息', (_事件, 会话id: string, 消息id: string) => {
-    if (!会话id || !消息id) return { ok: false, message: '缺少会话或消息 id' }
-    if (是否生成中(会话id) || 是否排队或运行中(会话id)) {
-      return { ok: false, message: '当前会话还在生成，请先停止后再删除' }
-    }
-    const 原消息 = 取消息(会话id, 消息id)
-    if (!原消息) return { ok: false, message: '这条回复已经不存在' }
-    if (原消息.role !== 'assistant') return { ok: false, message: '这里只能删除助手回复' }
-    删除消息(消息id)
-    触碰会话(会话id)
-    return { ok: true, message: '已删除这条回复' }
-  })
-  注册通道('聊天:停止', (_事件, 会话id: string) => {
-    停止对话(会话id)
-  })
-  注册通道('用量:概览', () => {
-    const 设置 = 读取设置()
-    return 读取用量概览(设置, 设置.model)
-  })
+  注册聊天通道(注册通道)
+  注册队列通道(注册通道)
+  注册用量通道(注册通道)
 
   // ---------- 记忆 ----------
-  注册通道('记忆:列表', () => 列出记忆())
-  注册通道('记忆:检索', (_事件, 关键词: string) => 检索记忆(关键词, 20))
-  注册通道('记忆:解释召回', (_事件, 关键词: string) => 解释记忆召回(关键词, 12))
-  注册通道('记忆:删除', (_事件, id: number) => {
-    删除记忆(id)
-  })
-  注册通道('记忆:新增', (_事件, 内容: string, 分类?: string, 标签?: string) =>
-    记住({ content: 内容, category: 分类, tags: 标签, importance: 4 })
-  )
+  注册记忆通道(注册通道)
 
   // ---------- 用户规范 ----------
-  注册通道('规范:列表', () => 列出规范())
-  注册通道('规范:新增', (_事件, 内容: string) => 新增规范({ 内容: String(内容 || ''), 来源: '用户手填' }))
-  注册通道('规范:更新', (_事件, id: number, 输入: { 内容?: string; 启用?: boolean }) => {
-    更新规范(Number(id), 输入 || {})
-  })
-  注册通道('规范:删除', (_事件, id: number) => {
-    删除规范(Number(id))
-  })
-  注册通道('规范:提示块', () => 规范提示块())
+  注册规范通道(注册通道)
 
   // ---------- 待办提醒 ----------
-  注册通道('提醒:列表', () => 列表提醒())
-  注册通道('提醒:新增', (_事件, 标题: string, 备注: string, 到期: number) =>
-    新增提醒(String(标题 || ''), String(备注 || ''), Number(到期) || Date.now())
-  )
-  注册通道('提醒:完成', (_事件, id: number) => 完成提醒(Number(id)))
-  注册通道('提醒:删除', (_事件, id: number) => 删除提醒(Number(id)))
+  注册提醒通道(注册通道)
 
   // ---------- 任务记录 ----------
-  注册通道('任务:列表', (_事件, 上限?: number) => 任务列表(Number(上限) || 40))
-  注册通道('任务:产物总览', (_事件, 上限?: number) => 任务产物总览(Number(上限) || 200))
-  注册通道('任务:取工作区', (_事件, 会话id: string) => 取任务工作区(String(会话id || '')))
-  注册通道('任务:设工作区', (_事件, 会话id: string, 目录: string) => 设任务工作区(String(会话id || ''), String(目录 || '')))
-  注册通道('任务:取执行模式', (_事件, 会话id: string) => 取任务执行模式(String(会话id || '')))
-  注册通道('任务:设执行模式', (_事件, 会话id: string, 模式: string) => 设任务执行模式(String(会话id || ''), 模式 as '自动' | '规划' | '问答'))
-  注册通道('任务:选工作区', async (事件, 会话id: string) => {
-    const 窗口 = BrowserWindow.fromWebContents(事件.sender) ?? 获取主窗口()
-    const 选择 = 窗口
-      ? await dialog.showOpenDialog(窗口, {
-          title: '选择这个任务的工作目录',
-          defaultPath: 读取设置().workingDir || 默认工作目录(),
-          properties: ['openDirectory', 'createDirectory']
-        })
-      : await dialog.showOpenDialog({
-          title: '选择这个任务的工作目录',
-          defaultPath: 读取设置().workingDir || 默认工作目录(),
-          properties: ['openDirectory', 'createDirectory']
-        })
-    if (选择.canceled || !选择.filePaths[0]) return { ok: false, 目录: '', message: '已取消' }
-    return 设任务工作区(String(会话id || ''), 选择.filePaths[0])
-  })
-  注册通道('任务:按会话', (_事件, 会话id: string, 上限?: number) => 会话任务列表(String(会话id || ''), Number(上限) || 20))
-  注册通道('任务:工作区文件', (_事件, 会话id: string) => 列出工作区文件(String(会话id || '')))
-  注册通道('任务:工作区变更', (_事件, 会话id: string) => 读取工作区变更(String(会话id || '')))
-  注册通道('任务:保存到工作空间', (_事件, 会话id: string, 目录: string) =>
-    保存任务产物到工作空间(String(会话id || ''), String(目录 || ''))
-  )
-  注册通道('任务:回滚工作区', (_事件, 会话id: string) => 回滚工作区(String(会话id || '')))
-  注册通道('任务:回滚工作区文件', (_事件, 会话id: string, 相对路径: string) =>
-    回滚单个文件(String(会话id || ''), String(相对路径 || ''))
-  )
-  注册通道('任务:详情', (_事件, id: string) => 取任务(String(id || '')))
-  注册通道('任务:统计', () => 任务统计())
-  注册通道('任务:模板', () => 任务模板清单)
-  注册通道('任务:删除', (_事件, id: string) => 删除任务(String(id || '')))
-  注册通道('任务:调用树', (_事件, id: string) => 构建调用树(String(id || '')))
-  注册通道('任务:重试', (_事件, id: string) => {
-    const 任务 = 取任务(String(id || ''))
-    if (!任务) return { ok: false, message: '找不到这条任务记录' }
-    if (!任务.conversationId) return { ok: false, message: '这条任务没有关联对话，无法从历史重试' }
-    return 重新生成回答(任务.conversationId)
-  })
-  注册通道('任务:继续', (_事件, id: string) => {
-    const 任务 = 取任务(String(id || ''))
-    if (!任务) return { ok: false, message: '找不到这条任务记录' }
-    if (!任务.conversationId) return { ok: false, message: '这条任务没有关联对话，无法续跑' }
-    // 阶段 3：从持久账本读恢复视图（账本游标 / 检查点步 / 已完成幂等 / 待确认副作用）
-    const 视图 = 建立恢复视图(任务.id)
-    // 阶段 3 遗留 B1：一次性迁移已收口——断点信息全部由恢复视图注入系统段，
-    // 这里只给一句用户意图，不再把计划/步骤/产物重拼成超长提示（重拼会造成重复上下文和模型误判）
-    return 提交对话(
-      { conversationId: 任务.conversationId, text: '继续上次未完成的任务。', attachments: [] },
-      { 恢复: 视图, 起始步: 视图.检查点步 }
-    )
-  })
+  注册任务通道(注册通道)
 
   // ---------- 炼神训练悬赏 ----------
-  注册通道('炼神:列表', () => 炼神列表())
-  注册通道('炼神:领取', (_事件, id: string, 会话id: string) => 领取炼神(String(id || ''), String(会话id || '')))
-  注册通道('炼神:完成', (_事件, id: string) => 完成炼神(String(id || '')))
-  注册通道('炼神:情报', () => 情报概览())
-  注册通道('炼神:采集情报', () => 采集炼神情报())
-  注册通道('炼神:忽略情报', (_事件, id: string) => 忽略情报(String(id || '')))
-  注册通道('炼神:设置自动采集', (_事件, 开启: boolean) => 设置自动采集(Boolean(开启)))
+  注册炼神通道(注册通道)
 
   // ---------- 独立后台定时执行器 ----------
-  注册通道('定时:概览', () => {
-    const 支持 = 后台执行器支持()
-    const 列表 = 定时列表()
-    const 常驻 = 常驻执行器状态()
-    const 调度 = 读取定时调度观测()
-    const 已登记 = 列表.filter((项) => 项.启用 && 项.下次运行 > 0)
-    const 最近 = 已登记.slice().sort((甲, 乙) => 甲.下次运行 - 乙.下次运行)[0]
-    return {
-      列表,
-      后台执行器: {
-        ...支持,
-        已就绪: Boolean(支持.支持),
-        说明: 常驻.运行中
-          ? `轻量常驻执行器正在后台待命；关闭应用后仍会按时间执行。已启用 ${已登记.length} 条。`
-          : 支持.支持
-            ? `安装版优先使用 Windows 计划任务；账户策略拒绝时会自动启用轻量常驻执行器。已启用 ${已登记.length} 条。`
-            : 支持.说明,
-        运行中: 常驻.运行中,
-        进程号: 常驻.进程号,
-        日志路径: 常驻.日志路径,
-        最后活动: 常驻.最后活动,
-        日志尾部: 常驻.日志尾部
-      },
-      调度,
-      任务观测: {
-        总数: 列表.length,
-        启用: 已登记.length,
-        到期: 列表.filter((项) => 项.启用 && 项.下次运行 > 0 && 项.下次运行 <= Date.now()).length,
-        最近下次: 最近?.下次运行 ?? 0,
-        最近下次标题: 最近?.标题 ?? ''
-      }
-    }
-  })
-  注册通道('定时:启动常驻', async () => {
-    const 结果 = await 确保常驻执行器()
-    return { ok: 结果.ok, message: 结果.message }
-  })
-  注册通道('定时:停止常驻', async () => {
-    停止常驻执行器()
-    return { ok: true, message: '常驻执行器已停止，开机登录项已关闭；启用中的任务下次保存时会重新拉起' }
-  })
-  注册通道('沙箱:状态', () => {
-    const 沙盒 = 读取设置().开放爪.沙盒
-    return {
-      ...沙箱环境快照(),
-      操作系统沙箱: 沙盒.操作系统沙箱,
-      命令超时毫秒: 沙盒.命令超时毫秒,
-      最大输出字节: 沙盒.最大输出字节
-    }
-  })
-  注册通道('定时:保存', (_事件, 输入: Partial<import('../共享/类型').定时任务> & { id?: string }) => 保存定时任务(输入 || {}))
-  注册通道('定时:删除', async (_事件, id: string) => {
-    删除定时任务(String(id || ''))
-    let 结果: { ok: boolean; message: string }
-    try {
-      结果 = await 删除后台任务(String(id || ''))
-    } catch (错误) {
-      // 系统计划清理抛错时走失败分支：配置已删除，但明确告知用户计划清理失败
-      return {
-        ok: false,
-        message: `任务配置已删除，但系统计划清理失败：${错误 instanceof Error ? 错误.message : String(错误)}`
-      }
-    }
-    return 结果.ok
-      ? { ok: true, message: '已删除定时任务及其系统计划' }
-      : { ok: false, message: `任务配置已删除，但系统计划清理失败：${结果.message}` }
-  })
-  注册通道('定时:立即运行', (_事件, id: string) => 执行定时任务(String(id || ''), { 手动: true, 来源: '前台' }))
-  注册通道('定时:运行记录', (_事件, id: string, 上限?: number) => 读取定时运行记录(String(id || ''), Number(上限) || 20))
-  注册通道('定时:同步', async (_事件, id?: string) => {
-    if (id) return 同步单条后台任务(String(id))
-    const 结果 = await 同步全部后台任务()
-    return { ok: 结果.ok, message: 结果.message + (结果.失败.length ? `\n${结果.失败.join('\n')}` : '') }
-  })
+  注册定时通道(注册通道)
+  注册沙箱通道(注册通道)
 
   // ---------- 本地语音转写 ----------
-  注册通道('语音:转写状态', () => 取语音转写状态())
-  注册通道('语音:合成状态', (_事件, 强制?: boolean) => 取语音合成状态(Boolean(强制)))
-  注册通道('语音:合成', (_事件, 文本: string) => {
-    const 设置 = 读取设置().开放爪.语音
-    return 合成语音(文本, 设置.朗读音色, 设置.朗读语速, 设置.朗读音量)
-  })
-  注册通道('语音:安装转写', (_事件, 档位?: string) =>
-    安装语音转写(
-      ['tiny', 'base', 'small', 'medium', 'large'].includes(String(档位))
-        ? (String(档位) as 'tiny' | 'base' | 'small' | 'medium' | 'large')
-        : undefined
-    )
-  )
-  注册通道('语音:识别', (_事件, 音频: string, mimeType?: string, 语言?: string, 时长毫秒?: number) =>
-    识别语音(String(音频 || ''), mimeType ? String(mimeType) : undefined, 语言 ? String(语言) : undefined, Number(时长毫秒) || 0)
-  )
+  注册语音通道(注册通道)
 
   // ---------- 内置浏览器 ----------
   const 取浏览器窗口 = (事件: IpcMainInvokeEvent): BrowserWindow => {
@@ -912,105 +537,16 @@ export function 注册IPC(): void {
     if (!窗口 || 窗口.isDestroyed()) throw new Error('浏览器所在窗口已关闭')
     return 窗口
   }
-  注册通道('浏览器:打开', (事件, 地址?: string, 边界?: 浏览器边界) =>
-    打开内置浏览器(取浏览器窗口(事件), String(地址 ?? ''), 边界)
-  )
-  注册通道('浏览器:设置边界', (事件, 边界: 浏览器边界) => {
-    const 窗口 = 取浏览器窗口(事件)
-    if (!边界) throw new Error('缺少浏览器显示区域')
-    设置内置浏览器边界(窗口, 边界)
-  })
-  注册通道('浏览器:设可见', (事件, 可见: boolean) =>
-    设置内置浏览器可见(Boolean(可见), BrowserWindow.fromWebContents(事件.sender) ?? undefined)
-  )
-  注册通道('浏览器:状态', () => 读取内置浏览器状态())
-  注册通道('浏览器:后退', () => 内置浏览器后退())
-  注册通道('浏览器:前进', () => 内置浏览器前进())
-  注册通道('浏览器:刷新', () => 刷新内置浏览器())
-  注册通道('浏览器:停止', () => 停止内置浏览器())
-  注册通道('浏览器:关闭', () => 关闭内置浏览器())
-  注册通道('浏览器:提取正文', () => 提取内置网页正文())
-  注册通道('浏览器:打开外部', () => 在内置浏览器外打开())
-  注册通道('浏览器:新建标签', (事件, 地址?: string) => 新建标签(取浏览器窗口(事件), 地址))
-  注册通道('浏览器:切换标签', (_事件, id: string) => 切换标签(id))
-  注册通道('浏览器:关闭标签', (_事件, id?: string) => 关闭标签(id))
-  注册通道('浏览器:查找', (_事件, 关键词: string) => 查找内置网页(关键词))
-  注册通道('浏览器:停止查找', () => 停止查找内置网页())
-  注册通道('浏览器:设缩放', (_事件, 倍数: number) => 设置内置网页缩放(倍数))
-  注册通道('浏览器:打印', () => 打印内置网页())
-  注册通道('浏览器:导出PDF', () => 导出内置网页PDF())
-  注册通道('浏览器:历史', () => 读取浏览历史())
-  注册通道('浏览器:清空历史', () => 清空浏览历史())
-  注册通道('浏览器:书签', () => 读取书签())
-  注册通道('浏览器:加书签', () => 添加书签())
-  注册通道('浏览器:删书签', (_事件, id: string) => 删除书签(id))
-  注册通道('浏览器:答复权限', (_事件, 允许: boolean, 记住: boolean) => 答复浏览器权限(Boolean(允许), Boolean(记住)))
-  注册通道('浏览器:权限们', () => 读取浏览器权限())
-  注册通道('浏览器:撤销权限', (_事件, 来源: string, 键?: string) => 撤销浏览器权限(来源, 键))
-  注册通道('浏览器:下载目录', () => 读取浏览器下载目录())
-  注册通道('浏览器:选择下载目录', () => 选择浏览器下载目录())
-  注册通道('浏览器:取消下载', (_事件, id: string) => 取消浏览器下载(id))
-  注册通道('浏览器:打开下载位置', (_事件, id: string) => 打开下载位置(id))
-  注册通道('浏览器:打开下载文件', (_事件, id: string) => 打开下载文件(id))
-  注册通道('浏览器:清空下载', () => 清空浏览器下载())
+  注册浏览器通道(注册通道)
 
   // ---------- 办公文档 ----------
-  注册通道('办公:打开窗口', (_事件, 路径: string) => 打开办公窗口(路径))
-  注册通道('办公:提问', (_事件, 路径: string, 问题: string) => 问办公文档(路径, 问题), (事件) =>
-    是办公文档页面(事件.sender.id)
-  )
-  注册通道('办公:系统打开', (_事件, 路径: string) => 系统打开办公文件(路径), (事件) =>
-    是办公文档页面(事件.sender.id)
-  )
+  注册办公通道(注册通道)
 
   // ---------- 编码工作区 ----------
-  注册通道('编码:概览', () => 读取编码概览())
-  注册通道('编码:选择目录', async (事件) => {
-    const 窗口 = 取浏览器窗口(事件)
-    const 结果 = await dialog.showOpenDialog(窗口, {
-      title: '选择编码工作区',
-      properties: ['openDirectory', 'createDirectory']
-    })
-    if (结果.canceled || !结果.filePaths[0]) return { ...读取编码概览(), 取消选择: true }
-    保存设置({ 编码工作区目录: 结果.filePaths[0] })
-    return 读取编码概览()
-  })
-  注册通道('编码:列目录', (_事件, 相对路径: string) => 列出编码目录(String(相对路径 ?? '')))
-  注册通道('编码:读取', (_事件, 相对路径: string) => 读取编码文件(String(相对路径 ?? '')))
-  注册通道('编码:搜索', (_事件, 关键词: string, 相对路径?: string, 上限?: number) =>
-    搜索编码文件(String(关键词 ?? ''), String(相对路径 ?? ''), Number(上限) || 50)
-  )
-  注册通道('编码:保存', (_事件, 相对路径: string, 内容: string, 修订: number) =>
-    保存编码文件(String(相对路径 ?? ''), String(内容 ?? ''), Number(修订) || 0)
-  )
-  注册通道('编码:新建', (_事件, 相对路径: string, 内容: string) =>
-    新建编码文件(String(相对路径 ?? ''), String(内容 ?? ''))
-  )
-  注册通道('编码:移动', (_事件, 原路径: string, 新路径: string, 修订?: number) =>
-    移动编码文件(String(原路径 ?? ''), String(新路径 ?? ''), 修订)
-  )
-  注册通道('编码:删除', (_事件, 相对路径: string, 修订?: number) =>
-    删除编码文件(String(相对路径 ?? ''), 修订)
-  )
-  注册通道('编码:最近变更', () => 读取最近编码批量变更())
-  注册通道('编码:撤回变更', () => 撤回最近编码批量变更())
-  注册通道('编码:Git状态', () => 读取编码Git状态())
-  注册通道('编码:Git差异', (_事件, 相对路径: string) => 读取编码Git差异(String(相对路径 ?? '')))
-  注册通道('编码:Git历史', () => 读取编码Git历史())
-  注册通道('编码:Git提交', (_事件, 哈希: string) => 读取编码Git提交详情(String(哈希 ?? '')))
-  注册通道('编码:Git分支列表', () => 读取编码Git分支列表())
-  注册通道('编码:Git暂存', (_事件, 路径们: string[]) => 暂存编码Git变更(路径们))
-  注册通道('编码:Git取消暂存', (_事件, 路径们: string[]) => 取消暂存编码Git变更(路径们))
-  注册通道('编码:Git提交变更', (_事件, 消息: string) => 提交编码Git变更(String(消息 ?? '')))
-  注册通道('编码:Git切换分支', (_事件, 分支: string) => 切换编码Git分支(String(分支 ?? '')))
-  注册通道('编码:符号索引', (_事件, 上限?: number) => 取符号索引({ 上限: Number(上限) || undefined }))
-  注册通道('编码:符号引用', (_事件, 名称: string) => 查符号引用(String(名称 ?? '')))
-  注册通道('编码:测试映射', (_事件, 路径们: string[]) => 查测试映射(Array.isArray(路径们) ? 路径们 : []))
+  注册编码通道(注册通道)
 
   // ---------- 工具清单与评测 ----------
-  注册通道('工具:清单', () => 读取工具卡片())
-  注册通道('工具:评测', () => 运行工具评测())
-  注册通道('工具:最近评测', (_事件, 上限?: number) => 最近评测(Number(上限) || 20))
+  注册工具通道(注册通道)
 
   // ---------- 知识库 ----------
   注册通道('知识库:列表', () => 列文档())
@@ -1063,7 +599,7 @@ export function 注册IPC(): void {
   })
 
   // ---------- 技能 ----------
-  注册通道('技能:列表', () => 列出技能())
+  注册技能通道(注册通道)
   注册通道('市场:列表', () => 列出外部市场())
   注册通道('市场:保存', (_事件, 输入: 外部市场写入) => {
     if (!输入 || typeof 输入 !== 'object') throw new Error('市场参数不合法')
@@ -1121,184 +657,14 @@ export function 注册IPC(): void {
       安装市场插件(String(市场id || ''), String(条目id || ''), Boolean(启用), 条目, 展示)
     )
   )
-  注册通道('资源汇聚:概览', () => 资源汇聚概览())
-  注册通道('资源汇聚:开始采集', (_事件, 输入: 资源采集输入) => {
-    if (!输入 || typeof 输入 !== 'object' || !Array.isArray(输入.网址们) || 输入.网址们.some((项) => typeof 项 !== 'string')) {
-      throw new Error('采集网址列表不合法')
-    }
-    if (输入.令牌 !== undefined && (typeof 输入.令牌 !== 'string' || /[\r\n]/.test(输入.令牌) || 输入.令牌.length > 4096)) {
-      throw new Error('采集令牌不合法')
-    }
-    if (输入.请求头 !== undefined && (!输入.请求头 || typeof 输入.请求头 !== 'object' || Array.isArray(输入.请求头))) {
-      throw new Error('自定义请求头不合法')
-    }
-    const 头条目 = Object.entries(输入.请求头 || {})
-    if (头条目.length > 30 || 头条目.some(([键, 值]) => typeof 值 !== 'string' || 键.length > 100 || 值.length > 4096)) {
-      throw new Error('自定义请求头数量或内容超出限制')
-    }
-    if (输入.规则 !== undefined && (!输入.规则 || typeof 输入.规则 !== 'object' || Array.isArray(输入.规则))) {
-      throw new Error('爬取规则不合法')
-    }
-    const 允许类型 = new Set(['技能', '插件', '专家', '专家团', '连接器'])
-    if (输入.限定类型们 !== undefined && (!Array.isArray(输入.限定类型们) || !输入.限定类型们.length || 输入.限定类型们.some((项) => !允许类型.has(项)))) {
-      throw new Error('限定资源类型不合法')
-    }
-    return 开始资源采集({
-      网址们: 输入.网址们,
-      令牌: 输入.令牌,
-      请求头: Object.fromEntries(头条目) as Record<string, string>,
-      规则: 输入.规则,
-      限定类型们: 输入.限定类型们
-    })
-  })
-  注册通道('资源汇聚:取消采集', (_事件, 任务id: string) => 取消资源采集(String(任务id || '')))
-  注册通道('资源汇聚:保存规则', (_事件, 站点id: string, 规则: Partial<爬取规则配置>) => {
-    if (!规则 || typeof 规则 !== 'object' || Array.isArray(规则)) throw new Error('爬取规则不合法')
-    return 保存资源爬取规则(String(站点id || ''), 规则)
-  })
-  注册通道('资源汇聚:安装', (_事件, 资源id: string, 版本?: string) =>
-    安装汇聚资源(String(资源id || ''), 版本 === undefined ? undefined : String(版本))
-  )
-  注册通道('资源汇聚:删除站点', (_事件, 站点id: string) => 删除资源站点(String(站点id || '')))
-  注册通道('资源汇聚:删除资源', (_事件, 资源id: string) => 删除汇聚资源(String(资源id || '')))
-  注册通道('技能:读取', (_事件, 文件: string) => 读取技能(文件))
-  注册通道('技能:保存', (_事件, 输入: 技能写入) => {
-    if (!输入 || typeof 输入 !== 'object') throw new Error('技能参数不合法')
-    const 是编辑 = 输入.编辑 === true
-    return 保存技能({
-      name: String(输入.name || ''),
-      description: String(输入.description || ''),
-      tags: String(输入.tags || ''),
-      content: String(输入.content || ''),
-      file: 输入.file ? String(输入.file) : undefined,
-      编辑: 是编辑,
-      scripts: Array.isArray(输入.scripts)
-        ? 输入.scripts
-            .filter((项): 项 is 技能脚本 => Boolean(项 && typeof 项 === 'object'))
-            .map((项) => ({ name: String(项.name || ''), content: String(项.content || '') }))
-        : undefined
-    }, { 拒绝重名: !是编辑 })
-  })
-  注册通道('技能:导入文件', async () => {
-    const 结果 = await dialog.showOpenDialog({
-      title: '导入技能文件',
-      properties: ['openFile'],
-      filters: [
-        { name: '技能文件', extensions: ['md', 'zip'] },
-        { name: 'Markdown 技能', extensions: ['md'] },
-        { name: 'ZIP 技能包', extensions: ['zip'] }
-      ]
-    })
-    if (结果.canceled || 结果.filePaths.length === 0) return null
-    return 导入技能路径(结果.filePaths[0])
-  })
-  注册通道('技能:导入文件夹', async () => {
-    const 结果 = await dialog.showOpenDialog({
-      title: '导入技能文件夹',
-      properties: ['openDirectory']
-    })
-    if (结果.canceled || 结果.filePaths.length === 0) return null
-    return 导入技能文件夹(结果.filePaths[0])
-  })
-  注册通道('技能:导入压缩包', async (_事件, 名称: string, 数据: ArrayBuffer | Uint8Array) => {
-    const 文件名 = path.basename(String(名称 || '导入技能.zip')).replace(/[\\/:*?"<>|]/g, '_')
-    if (!/\.zip$/i.test(文件名)) throw new Error('只能导入 .zip 技能压缩包')
-    return 导入技能压缩包(文件名, 数据)
-  })
-  注册通道('技能:导入文本', (_事件, 名称: string, 原文: string) => {
-    const 文件名 = path.basename(String(名称 || '导入技能.md')).replace(/[\\/:*?"<>|]/g, '_')
-    if (!/\.md$/i.test(文件名)) throw new Error('只能导入 .md 技能文件')
-    return 导入技能原文(String(原文 || ''), 文件名)
-  })
-  注册通道('技能:导入网址', async (_事件, 网址: string) => {
-    const 地址 = String(网址 || '').trim()
-    if (!地址) throw new Error('请填写技能网址')
-    const 内容 = await 抓取原始文本(地址, 1000000, 30000)
-    let 建议文件名 = `网址技能-${Date.now()}.md`
-    try {
-      const 末段 = path.basename(new URL(内容.url).pathname)
-      if (/\.md$/i.test(末段)) 建议文件名 = 末段
-    } catch {
-      // 网址解析失败时继续用时间戳文件名
-    }
-    return 导入技能原文(内容.text, 建议文件名)
-  })
-  注册通道('技能:删除', (_事件, 文件: string) => {
-    删除技能(文件)
-  })
-  注册通道('技能:安装', (_事件, 文件: string) => 安装技能(文件))
-  注册通道('技能:卸载', (_事件, 文件: string) => {
-    卸载技能(文件)
-  })
-  注册通道('技能:启用', (_事件, 文件: string, 启用: boolean) => 设置技能启用(文件, Boolean(启用)))
-  注册通道('技能:脚本列表', (_事件, 文件: string) => 列出技能脚本(文件))
-  注册通道('技能:运行脚本', async (_事件, 文件: string, 脚本: string, 参数?: string) => {
-    const 风险 = 技能脚本风险(文件, 脚本)
-    const 风险行 = 风险.length > 0 ? `\n\n检测到风险特征：\n- ${风险.join('\n- ')}` : '\n\n未检出常见危险特征，但这不代表脚本安全。'
-    const 同意 = await dialog.showMessageBox({
-      type: 'warning',
-      buttons: ['仍然运行', '取消'],
-      defaultId: 1,
-      cancelId: 1,
-      title: 风险.length > 0 ? '脚本含高风险操作' : '运行技能配套脚本',
-      message: `确定运行 ${String(文件 || '')} / ${String(脚本 || '')} 吗？`,
-      detail: `脚本会以当前用户身份在本机执行，参数：${String(参数 || '无')}${风险行}\n只应运行你信任的技能脚本。`
-    })
-    if (同意.response !== 0) return { ok: false, message: '用户取消运行脚本' }
-    return 运行技能脚本(文件, 脚本, String(参数 || ''))
-  })
+  注册资源汇聚通道(注册通道)
 
   // ---------- 本地工具 ----------
-  注册通道('本地工具:列表', () => 列出本地工具())
-  注册通道('本地工具:保存', (_事件, 输入: 本地工具写入) => 保存本地工具(输入))
-  注册通道('本地工具:安装', (_事件, id: string) => 安装本地工具(String(id || '')))
-  注册通道('本地工具:卸载', (_事件, id: string) => {
-    卸载本地工具(String(id || ''))
-  })
-  注册通道('本地工具:启用', (_事件, id: string, 启用: boolean) =>
-    设置本地工具启用(String(id || ''), Boolean(启用))
-  )
-  注册通道('本地工具:删除', (_事件, id: string) => {
-    // 二次确认由渲染层的统一确认框负责，主进程不再弹原生对话框
-    删除本地工具(String(id || ''))
-  })
+  注册本地工具通道(注册通道)
 
   // ---------- 插件本地导入 ----------
-  注册通道('插件:导入文件', async () => {
-    const 结果 = await dialog.showOpenDialog({
-      title: '上传本地插件',
-      properties: ['openFile'],
-      filters: [{ name: 'MCP 插件配置', extensions: ['json'] }]
-    })
-    if (结果.canceled || !结果.filePaths[0]) return []
-    return 导入外部插件路径(结果.filePaths[0])
-  })
-  注册通道('插件:导入文件夹', async () => {
-    const 结果 = await dialog.showOpenDialog({
-      title: '上传本地插件文件夹',
-      properties: ['openDirectory']
-    })
-    if (结果.canceled || !结果.filePaths[0]) return []
-    return 导入外部插件路径(结果.filePaths[0])
-  })
-  注册通道('插件:导入文本', (_事件, 名称: string, 原文: string) =>
-    导入外部插件文本(String(名称 || ''), String(原文 || ''))
-  )
-  注册通道('插件:列表', () => 列出本机插件())
-  注册通道('插件:保存', (_事件, 名称: string, 配置: 外部插件配置, 启用?: boolean) => {
-    if (!配置 || typeof 配置 !== 'object' || Array.isArray(配置)) throw new Error('法宝配置不合法')
-    const 名 = String(名称 || 配置.名称 || '').trim()
-    if (!名) throw new Error('法宝名称不能为空')
-    return 安装本机插件(名, 配置, Boolean(启用))
-  })
-  注册通道('插件:启用', (_事件, 名称: string, 启用: boolean) =>
-    设置本机插件启用(String(名称 || ''), Boolean(启用))
-  )
-  注册通道('内库:生成功法', (_事件, 描述: string) => 生成功法(String(描述 || '')))
-  注册通道('内库:生成客卿', (_事件, 描述: string) => 生成客卿(String(描述 || '')))
-  注册通道('内库:生成法宝', (_事件, 描述: string) => 生成法宝(String(描述 || '')))
-  注册通道('内库:本地化', (_事件, 条目们: Parameters<typeof 本地化市场条目>[0]) => 本地化市场条目(条目们 || []))
-  注册通道('内库:图标', (_事件, 地址: string) => 读取市场图标(String(地址 || '')))
+  注册插件通道(注册通道)
+  注册内库通道(注册通道)
 
   // ---------- 专家与个性 ----------
   注册通道('专家个性:列表', () => 列出专家个性())
@@ -1337,23 +703,7 @@ export function 注册IPC(): void {
   )
 
   // ---------- 专家团 ----------
-  注册通道('专家团:列表', () => 列出专家团())
-  注册通道('专家团:工具清单', () => 取专家工具清单(true, true))
-  注册通道('专家团:保存', (_事件, 输入: Parameters<typeof 保存专家团>[0]) => 保存专家团(输入))
-  注册通道('专家团:删除', (_事件, id: string) => {
-    const 结果 = 删除专家团(String(id || ''))
-    try {
-      删除累计用量(String(id || ''))
-    } catch (错误) {
-      // 用量清理失败不阻断删除结果，但留下警告便于排查孤儿用量
-      console.warn('删除专家团累计用量失败', 错误)
-    }
-    return 结果
-  })
-  注册通道('专家团:运行记录', (_事件, 团队id?: string) => 列出专家团运行记录(String(团队id || '')))
-  注册通道('专家团:清空运行记录', (_事件, 团队id?: string) => 清空专家团运行记录(String(团队id || '')))
-  注册通道('专家团:累计用量', (_事件, 团队id?: string) => 读取累计用量(String(团队id || '')))
-  注册通道('专家团:重置累计用量', (_事件, 团队id: string) => 重置累计用量(String(团队id || '')))
+  注册专家团通道(注册通道)
   注册通道(
     '专家团:导出运行记录',
     (_事件, 团队id?: string, 选项?: import('../共享/类型').专家团导出选项) =>
@@ -1361,68 +711,13 @@ export function 注册IPC(): void {
   )
 
   // ---------- 连接器 ----------
-  注册通道('连接器:列表', () => 列出连接器())
-  注册通道('连接器:保存', (_事件, 输入: import('../共享/类型').连接器写入) => 保存连接器(输入))
-  注册通道('连接器:删除', (_事件, id: string) => 删除连接器(String(id || '')))
-  注册通道('连接器:测试', (_事件, 输入: import('../共享/类型').连接器写入) => 测试连接器(输入))
-  注册通道('连接器:同步', (_事件, id: string) => 同步连接器(String(id || '')))
-  注册通道('连接器:条目', (_事件, id?: string) => 读取连接器条目(String(id || '')))
-  注册通道('连接器:发信', (_事件, id: string, 输入: import('../共享/类型').连接器发信输入) => 发送连接器邮件(String(id || ''), 输入))
-  注册通道('连接器:上传', (_事件, id: string, 输入: import('../共享/类型').连接器上传输入) => 上传连接器文件(String(id || ''), 输入))
-  注册通道('连接器:建日历', (_事件, id: string, 输入: import('../共享/类型').连接器日历事件输入) => 创建连接器日历事件(String(id || ''), 输入))
-  注册通道('连接器:选择上传文件', async (事件) => {
-    const 窗口 = 取浏览器窗口(事件)
-    const 结果 = await dialog.showOpenDialog(窗口, {
-      title: '选择要上传到 WebDAV 的文件',
-      properties: ['openFile']
-    })
-    return 结果.canceled ? null : 结果.filePaths[0] || null
-  })
+  注册连接器通道(注册通道)
 
   // ---------- 自改造 ----------
-  注册通道('自改造:状态', (_事件, 会话id?: string) => 自改造状态(String(会话id || '')))
-  注册通道('自改造:列表', () => 列出改造版本())
-  注册通道('自改造:创建', async (_事件, 原因: string) => 创建改造版本(原因))
-  注册通道('自改造:回滚', async (_事件, id: string) => 回滚改造版本(String(id || '')))
-  注册通道('自改造:校验', async (_事件, id?: string) => {
-    const 版本 = String(id || 列出改造版本()[0]?.id || '')
-    if (!版本) throw new Error('没有可校验的改造版本')
-    return 校验改造版本(版本)
-  })
+  注册自改造通道(注册通道)
 
   // ---------- 进化 ----------
-  注册通道('进化:列表', () => 列出进化记录(100))
-  注册通道('进化:立即复盘', () => 执行每日复盘('手动'))
-  注册通道('进化:心跳状态', () => 读取心跳状态())
-  注册通道('进化:立即心跳', () => 执行心跳('手动'))
-  注册通道('进化:后台心跳状态', () => 后台心跳状态())
-  注册通道('进化:安装后台心跳', () => 安装后台心跳())
-  注册通道('进化:卸载后台心跳', () => 卸载后台心跳())
-  注册通道('进化:检查更新', () => 检查更新())
-  注册通道('进化:应用更新', () => 应用更新())
-  注册通道('进化:全量迭代', () => 执行全量迭代())
-  注册通道('进化:优化技能', () => 优化失败技能())
-  注册通道('进化:技能版本列表', (_事件, 文件: string) => 列出技能版本(String(文件 || '')))
-  注册通道('进化:技能用例列表', (_事件, 文件: string) => 取回归用例(String(文件 || '')))
-  注册通道('进化:进化基线', (_事件, 文件: string) => 取进化基线(String(文件 || '')))
-  注册通道('进化:归因统计', () => 归因统计())
-  注册通道('进化:回滚技能版本', async (_事件, id: number) => {
-    const 版本Id = Number(id)
-    const 同意 = await dialog.showMessageBox({
-      type: 'warning',
-      buttons: ['确认回滚', '取消'],
-      defaultId: 1,
-      cancelId: 1,
-      title: '回滚技能版本',
-      message: '确定要把该技能内容恢复到选中的历史版本吗？',
-      detail: '当前内容会先另存留档，可再次回滚；描述与标签保持不变。'
-    })
-    if (同意.response !== 0) return { ok: false, message: '用户取消回滚' }
-    return 回滚技能版本(版本Id)
-  })
-  注册通道('进化:打开日志目录', async () => {
-    await shell.openPath(进化日志目录())
-  })
+  注册进化通道(注册通道)
 
   // ---------- 系统 ----------
   // 内核总线的自检入口：哪个通道最热、最慢、最近失败。只读，不含参数内容。
@@ -2025,8 +1320,6 @@ export function 注册IPC(): void {
     return { 路径: 规范, 数据: await 网关控制请求(规范, { method: 动词, body: 内容, timeoutMs: 45000 }) }
   })
 
-
-
   注册通道('系统:读取剪贴板文本', () => (读取设置().开放爪.沙盒.剪贴板 === '禁止' ? '' : clipboard.readText()))
 
   注册通道('系统:设置标题栏主题', (事件, 深色: boolean) => {
@@ -2409,7 +1702,3 @@ export function 注册IPC(): void {
   注册通道('编排:自动派单切换', (_事件, 开启: boolean) => 切换自动派单(Boolean(开启)))
   if (自动派单开着()) 启动心跳()
 }
-
-
-
-

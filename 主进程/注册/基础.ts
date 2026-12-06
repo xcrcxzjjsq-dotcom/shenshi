@@ -12,7 +12,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { 校验通道参数 } from '../ipc校验'
 import { 命令总线 } from '../内核/命令总线'
 
@@ -74,4 +74,14 @@ export function 注册通道(
 ): void {
   总线.注册(通道, 处理, 额外可信)
   ipcMain.handle(通道, (事件, ...参数) => 总线.调用(通道, 事件, ...参数))
+}
+/**
+ * 从 IPC 事件里取发起窗口。
+ * 浏览器、编码、连接器三个域都要用，所以放基础层而不是各自复制一份。
+ * 窗口已销毁时抛错——通道不该在一个死窗口上继续操作。
+ */
+export function 取浏览器窗口(事件: IpcMainInvokeEvent): BrowserWindow {
+  const 窗口 = BrowserWindow.fromWebContents(事件.sender)
+  if (!窗口 || 窗口.isDestroyed()) throw new Error('浏览器所在窗口已关闭')
+  return 窗口
 }
