@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { 获取数据库 } from '../数据层/数据库'
+import { 取能力 } from '../内核/能力'
 import { 审计权限决定 } from '../数据层/审计链'
 import type {
   智能体事件,
@@ -11,6 +11,9 @@ import type {
   智能体权限沙箱,
   智能体检查点
 } from '../../共享/智能体'
+
+// 数据库能力经内核派发，调用方 '智能体'
+const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '智能体')
 
 /**
  * Agent Kernel 的持久账本。

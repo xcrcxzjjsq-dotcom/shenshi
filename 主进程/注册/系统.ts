@@ -11,7 +11,8 @@ import type { 目录通道条目, 附件内容 } from '../../共享/类型'
 import { 解析附件文件, 解析附件缓冲 } from '../附件/解析附件'
 import { 检索对话上下文, 读取上下文附件 } from '../上下文检索'
 import { 保存设置, 读取设置 } from '../数据层/设置仓库'
-import { 关闭数据库, 数据目录, 获取数据库, 落盘全部数据库, 默认工作目录 } from '../数据层/数据库'
+import { 数据目录, 默认工作目录 } from '../数据层/数据库'
+import { 取能力 } from '../内核/能力'
 import { 自动备份目录 } from '../数据层/导出'
 import { 全部任务工作区目录 } from '../任务/任务工作区'
 import fs from 'node:fs'
@@ -37,6 +38,13 @@ import { 注册开放爪通道 } from './开放爪'
 import { 安装程序更新, 检查程序更新 } from '../更新/程序更新'
 import { 注册数据通道 } from './数据'
 import type { 注册器 } from './基础'
+
+// 数据库能力经内核派发，调用方 '注册'
+const 关闭数据库 = 取能力<typeof import('../数据层/数据库').关闭数据库>('数据层.关闭', '注册')
+
+const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '注册')
+
+const 落盘全部数据库 = 取能力<typeof import('../数据层/数据库').落盘全部数据库>('数据层.落盘', '注册')
 
 export function 注册系统通道(注册通道: 注册器): void {
 const 附件数量上限 = 5

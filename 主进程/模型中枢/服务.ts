@@ -15,7 +15,7 @@ import type {
   中枢凭据输入,
   中枢探测结果
 } from '../../共享/模型中枢'
-import { 获取数据库 } from '../数据层/数据库'
+import { 取能力 } from '../内核/能力'
 import { 本地日期 } from '../本地日期'
 import {
   确保中枢表,
@@ -64,6 +64,9 @@ import {
   读取运行时日志
 } from './运行时'
 import { 流式请求, 一次性请求, type 请求目标, type 消息负载, type 补全事件 } from './传输'
+
+// 数据库能力经内核派发，调用方 '模型中枢'
+const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '模型中枢')
 
 export interface 解析结果 {
   目标: 请求目标

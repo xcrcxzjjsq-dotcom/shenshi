@@ -1,5 +1,8 @@
-import { 获取数据库 } from '../数据层/数据库'
+import { 取能力 } from '../内核/能力'
 import type { 进化记录 } from '../../共享/类型'
+
+// 数据库能力经内核派发，调用方 '进化'
+const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '进化')
 
 interface 进化行 {
   id: number

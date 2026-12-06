@@ -1,6 +1,9 @@
-import { 获取数据库 } from '../数据层/数据库'
+import { 取能力 } from '../内核/能力'
 import { 本地日期 } from '../本地日期'
 import type { 用量汇总, 模型用量, 日用量, 用量记录, 用量概览, 额度状态 } from '../../共享/类型'
+
+// 数据库能力经内核派发，调用方 '模型中枢'
+const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '模型中枢')
 
 export interface 用量写入 {
   createdAt?: number

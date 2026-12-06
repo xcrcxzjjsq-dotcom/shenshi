@@ -1,9 +1,12 @@
 import crypto from 'node:crypto'
 import type { 工具评测结果 } from '../../共享/类型'
-import { 获取数据库 } from '../数据层/数据库'
+import { 取能力 } from '../内核/能力'
 import { 读取设置 } from '../数据层/设置仓库'
 import { 流式对话 } from '../模型/客户端'
 import { 工具定义 } from './注册'
+
+// 数据库能力经内核派发，调用方 '工具'
+const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '工具')
 
 interface 评测用例 {
   名称: string

@@ -1,7 +1,10 @@
 import crypto from 'node:crypto'
-import { 获取数据库 } from '../数据层/数据库'
+import { 取能力 } from '../内核/能力'
 import { 读取设置 } from '../数据层/设置仓库'
 import type { 炼神情报, 炼神情报概览, 炼神情报状态 } from '../../共享/类型'
+
+// 数据库能力经内核派发，调用方 '任务'
+const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '任务')
 
 function 连接() {
   return 获取数据库()

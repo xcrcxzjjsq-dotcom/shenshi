@@ -1,6 +1,9 @@
 import crypto from 'node:crypto'
-import { 获取数据库 } from '../数据层/数据库'
+import { 取能力 } from '../内核/能力'
 import type { 定时任务, 定时能力, 定时重复, 定时运行状态, 定时运行记录 } from '../../共享/类型'
+
+// 数据库能力经内核派发，调用方 '定时'
+const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '定时')
 
 function 连接() {
   return 获取数据库()

@@ -1,7 +1,6 @@
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, Menu, nativeTheme, shell, Tray, globalShortcut, Notification } from 'electron'
-import { 关闭数据库 } from './数据层/数据库'
 import { 组装内核, 内核就绪 } from './启动装配'
 import { 内核宿主 } from './内核/实例'
 import { 取能力 } from './内核/能力'
@@ -9,10 +8,6 @@ import { 收尾遗留任务 } from './数据层/任务仓库'
 import { 自动备份数据 } from './数据层/导出'
 import { 注册IPC, 应用开放爪设置 } from './ipc'
 import { 读取设置 } from './数据层/设置仓库'
-// 网关启停走能力派发，调用方固定为 '内核'（main.ts 是内核宿主）。
-// typeof import 只为拿签名，编译后不留运行时依赖。
-const 启动自有网关 = 取能力<typeof import('./自有网关/管理').启动自有网关>('自有网关.启动', '内核')
-const 停止自有网关 = 取能力<typeof import('./自有网关/管理').停止自有网关>('自有网关.停止', '内核')
 import { 绑定主窗口 } from './事件总线'
 import { 打开设置窗口 } from './设置窗口'
 import { 显示快速窗, 注册快速窗Ipc } from './快速窗'
@@ -31,6 +26,15 @@ import { 收尾遗留定时任务, 取定时任务 } from './定时/定时仓库
 import { 执行定时任务 } from './定时/定时执行器'
 import { 同步全部后台任务, 同步单条后台任务 } from './定时/Windows计划任务'
 import { 确保常驻执行器 } from './定时/常驻执行器'
+
+// 数据库能力经内核派发，调用方 '内核'
+const 关闭数据库 = 取能力<typeof import('./数据层/数据库').关闭数据库>('数据层.关闭', '内核')
+
+// 网关启停走能力派发，调用方固定为 '内核'（main.ts 是内核宿主）。
+// typeof import 只为拿签名，编译后不留运行时依赖。
+const 启动自有网关 = 取能力<typeof import('./自有网关/管理').启动自有网关>('自有网关.启动', '内核')
+
+const 停止自有网关 = 取能力<typeof import('./自有网关/管理').停止自有网关>('自有网关.停止', '内核')
 
 // 开发模式以 VITE_DEV_SERVER_URL 是否存在为准：electron 在本工程结构下 isPackaged 会误报 true，
 // 不能据此判断；打包产物不会注入该变量，自然走 dist-renderer。

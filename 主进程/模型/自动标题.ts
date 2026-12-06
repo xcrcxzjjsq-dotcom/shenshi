@@ -1,9 +1,12 @@
-import { 获取数据库 } from '../数据层/数据库'
+import { 取能力 } from '../内核/能力'
 import { 读取设置 } from '../数据层/设置仓库'
 import { 一次性对话 } from './客户端'
 import { 触碰会话 } from '../数据层/会话仓库'
 import { 最后用户消息 } from '../数据层/消息仓库'
 import { 广播, 频道 } from '../事件总线'
+
+// 数据库能力经内核派发，调用方 '模型'
+const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '模型')
 
 /** 会话是否仍是「新对话 N」默认名；已被用户手动改名就不再自动覆盖 */
 function 仍是默认名(会话id: string): boolean {

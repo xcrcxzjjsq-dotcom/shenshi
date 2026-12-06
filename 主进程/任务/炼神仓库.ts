@@ -1,7 +1,10 @@
 import crypto from 'node:crypto'
-import { 获取数据库 } from '../数据层/数据库'
+import { 取能力 } from '../内核/能力'
 import type { 炼神任务, 炼神任务状态 } from '../../共享/类型'
 import { 炼神模板清单, type 炼神模板 } from '../任务/炼神模板'
+
+// 数据库能力经内核派发，调用方 '任务'
+const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '任务')
 
 /** 每天固定两个发布时点，本地时间 */
 const 发布小时 = [9, 21]

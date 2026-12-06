@@ -1,8 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { 获取数据库 } from '../数据层/数据库'
+import { 取能力 } from '../内核/能力'
 import { 数据子目录 } from '../数据层/数据根'
 import type { 本地工具信息, 本地工具写入 } from '../../共享/类型'
+
+// 数据库能力经内核派发，调用方 '工具'
+const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '工具')
 
 /**
  * 本地工具是随主程序内置的能力包，生命周期和技能一致：
