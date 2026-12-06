@@ -1,11 +1,15 @@
 import { 广播全部, 频道 } from '../基础/事件总线'
-import { 最近消息 } from '../数据层/消息仓库'
+
 import { 创建影子会话, 销毁影子会话 } from '../智能体/子智能体'
 import { 列出专家个性 } from './专家个性库'
 import { 追加专家团运行记录 } from './专家团运行库'
 import { 读取团队累计, 追加累计用量 } from './专家团用量库'
 import { 取专家工具名 } from '../工具/注册'
 import type { 专家个性信息, 专家团信息, 专家团成员记录, 专家团运行记录 } from '../../共享/类型'
+
+import { 取能力模块 } from '../内核/能力'
+const 消息仓库 = 取能力模块<typeof import('../数据层/消息仓库')>('数据层.消息仓库', '专家')
+const { 最近消息 } = 消息仓库
 
 export interface 专家团预审结果 {
   段: string

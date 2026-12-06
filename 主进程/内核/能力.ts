@@ -24,3 +24,30 @@ export function 取能力<签名 extends (...参数: any[]) => any>(能力名: s
     return 引擎.容器.调用(能力名, 调用方, ...参数)
   } as unknown as 签名
 }
+
+/**
+ * 能力取模块：数据层按仓库粒度暴露能力时，调用方拿到的是模块对象而不是单个函数。
+ *
+ * 返回的 Proxy 在属性访问时给出包装函数，调用时才解析容器并转发到模块对应方法。
+ * 这样顶层解构不会触发容器解析，又能保留原模块的类型签名。
+ *
+ * 注意：非函数属性（常量）不要从这里解构——解构会拿到包装函数而不是值。
+ * 常量仍应直接 import，它们是配置值，不是实现。
+ */
+export function 取能力模块<模块 extends object>(能力名: string, 调用方: string): 模块 {
+  return new Proxy(
+    {},
+    {
+      get(_目标, 键) {
+        return function (...参数: unknown[]) {
+          const 引擎 = 内核宿主.当前
+          if (!引擎) throw new Error(`内核尚未装配，无法调用能力：${能力名}`)
+          const 实现 = 引擎.容器.调用(能力名, 调用方) as Record<PropertyKey, unknown>
+          const 值 = 实现[键]
+          if (typeof 值 !== 'function') return 值
+          return (值 as (...项: unknown[]) => unknown)(...参数)
+        }
+      }
+    }
+  ) as unknown as 模块
+}

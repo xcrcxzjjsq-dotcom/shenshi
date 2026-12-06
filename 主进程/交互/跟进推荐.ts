@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { 数据目录 } from '../基础/路径'
-import { 最近消息 } from '../数据层/消息仓库'
-import { 会话任务列表 } from '../数据层/任务仓库'
+
+
 import {
   生成跟进建议,
   计算推荐统计,
@@ -11,6 +11,12 @@ import {
   type 推荐反馈输入,
   type 推荐统计
 } from '../../共享/跟进推荐'
+
+import { 取能力模块 } from '../内核/能力'
+const 消息仓库 = 取能力模块<typeof import('../数据层/消息仓库')>('数据层.消息仓库', '交互')
+const { 最近消息 } = 消息仓库
+const 任务仓库 = 取能力模块<typeof import('../数据层/任务仓库')>('数据层.任务仓库', '交互')
+const { 会话任务列表 } = 任务仓库
 
 const 最大记录 = 5000
 let 缓存: 推荐反馈记录[] | null = null

@@ -6,8 +6,12 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { 添加文档 } from '../数据层/知识库仓库'
+
 import type { 索引进度, 索引结果 } from '../../共享/类型'
+
+import { 取能力模块 } from '../内核/能力'
+const 知识库仓库 = 取能力模块<typeof import('../数据层/知识库仓库')>('数据层.知识库仓库', '知识')
+const { 添加文档 } = 知识库仓库
 
 // 这几个包没有可靠类型声明，统一按 require 取
 const pdfParse = require('pdf-parse') as (缓冲: Buffer) => Promise<{ text: string }>

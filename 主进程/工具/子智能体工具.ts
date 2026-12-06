@@ -8,12 +8,16 @@
 import path from 'node:path'
 import type { 智能体子任务 } from '../../共享/多智能体'
 import { 数据根目录 } from '../基础/数据根'
-import { 最近消息 } from '../数据层/消息仓库'
+
 import { 派生子智能体, 创建影子会话, 销毁影子会话 } from '../智能体/子智能体'
 import { 合并子工作区 } from '../智能体/合并器'
 import { 清理子工作区 } from '../智能体/子工作区'
 import { 取布尔, 取数字 } from './类型'
 import type { 工具上下文, 工具结果 } from './类型'
+
+import { 取能力模块 } from '../内核/能力'
+const 消息仓库 = 取能力模块<typeof import('../数据层/消息仓库')>('数据层.消息仓库', '工具')
+const { 最近消息 } = 消息仓库
 
 function 解析任务图(参数: Record<string, unknown>): 智能体子任务[] {
   const 原始 = 参数.tasks
