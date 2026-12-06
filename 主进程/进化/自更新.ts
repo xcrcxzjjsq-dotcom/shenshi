@@ -2,8 +2,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { app } from 'electron'
 import { 数据目录 } from '../基础/路径'
-import { 取能力 } from '../内核/能力'
-import { 保存技能 } from '../技能/技能库'
+import { 取能力, 取能力模块 } from '../内核/能力'
+const 技能库 = 取能力模块<typeof import('../技能/技能库')>('技能.库', '进化')
+const { 保存技能 } = 技能库
 import { 追加提示词补丁 } from '../模型/提示词'
 import { 备份当前状态 } from './进化引擎'
 import { 新增进化记录 } from './进化仓库'

@@ -2,8 +2,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { 数据目录 } from '../基础/路径'
 
-import { 技能索引 } from '../技能/技能库'
-
 import { 工具定义 } from '../工具/注册'
 import { 本地日期 } from '../基础/本地日期'
 import type { 应用设置, AI权限 } from '../../共享/类型'
@@ -20,6 +18,8 @@ const { 构建记忆上下文 } = 记忆引擎
 const 记忆规范 = 取能力模块<typeof import('../记忆/规范')>('记忆.规范', '模型')
 const { 规范提示块 } = 记忆规范
 const 知识库仓库 = 取能力模块<typeof import('../数据层/知识库仓库')>('数据层.知识库仓库', '模型')
+const 技能库 = 取能力模块<typeof import('../技能/技能库')>('技能.库', '模型')
+const { 技能索引 } = 技能库
 const { 检索知识库 } = 知识库仓库
 
 const 默认核心提示词 = `你是「神识」，运行在用户本机的桌面 AI 助手。你不是聊天玩具，而是能真正动手办事的智能体：读文件、改代码、跑命令、查资料、记住用户、沉淀技能。
