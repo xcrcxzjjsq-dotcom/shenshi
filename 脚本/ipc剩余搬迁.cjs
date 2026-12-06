@@ -203,9 +203,63 @@ const 删行 = new Set()
 const 插入表 = new Map()
 const 新增导入 = []
 
+/**
+ * --带符号=系统:截图前全屏,运行时版本;数据:挂起的重启定时器
+ * 把注册IPC() 内部的局部状态一并搬进对应域文件，变成模块级。
+ */
+const 带符号参数 = (process.argv.find((a) => a.startsWith('--带符号=')) || '').slice(6)
+const 带符号表 = new Map()
+if (带符号参数) {
+  for (const 组 of 带符号参数.split(';')) {
+    const [前缀, 名单] = 组.split(':')
+    if (前缀 && 名单) 带符号表.set(前缀, 名单.split(',').map((s) => s.trim()).filter(Boolean))
+  }
+}
+
+/** 在 AST 里找这些名字的声明，递归进函数体 */
+function 找声明(名字集) {
+  const 命中 = []
+  function 遍历(节点) {
+    if (ts.isFunctionDeclaration(节点) && 节点.name && 名字集.has(节点.name.text)) {
+      命中.push({ 名: 节点.name.text, 起: 节点.getStart(), 止: 节点.end })
+    } else if (ts.isVariableStatement(节点)) {
+      for (const 声明 of 节点.declarationList.declarations) {
+        if (ts.isIdentifier(声明.name) && 名字集.has(声明.name.text)) {
+          命中.push({ 名: 声明.name.text, 起: 节点.getStart(), 止: 节点.end })
+        }
+      }
+    }
+    ts.forEachChild(节点, 遍历)
+  }
+  遍历(源)
+  return 命中
+}
+
+function 行区间(起, 止) {
+  const 起行 = 原文.slice(0, 起).split(/\r?\n/).length - 1
+  const 止行 = 原文.slice(0, 止).split(/\r?\n/).length - 1
+  return [起行, 止行]
+}
+
 for (const r of 可搬) {
   const 段们 = r.段们
-  const 代码片段 = 换算代码内路径(段们.map((s) => 原文.slice(s.起, s.止)).join('\n\n'))
+  let 代码片段 = 换算代码内路径(段们.map((s) => 原文.slice(s.起, s.止)).join('\n\n'))
+
+  const 额外 = 带符号表.get(r.前缀)
+  if (额外 && 额外.length > 0) {
+    const 声明 = 找声明(new Set(额外))
+    if (声明.length !== 额外.length) {
+      console.error(`✗ ${r.前缀}：只找到 ${声明.length}/${额外.length} 个状态（${额外.join('、')}）`)
+      process.exit(1)
+    }
+    声明.sort((a, b) => a.起 - b.起)
+    代码片段 = 声明.map((d) => 原文.slice(d.起, d.止)).join('\n\n') + '\n\n' + 代码片段
+    for (const d of 声明) {
+      const [a, b] = 行区间(d.起, d.止)
+      for (let i = a; i <= b; i += 1) 删行.add(i)
+    }
+    console.log(`  ${r.前缀} 附带状态：${额外.join('、')}`)
+  }
 
   const 需要 = new Set()
   for (const m of 代码片段.matchAll(/[A-Za-z_\u4e00-\u9fa5][\w$\u4e00-\u9fa5]*/g)) {
