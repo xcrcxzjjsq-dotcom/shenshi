@@ -56,6 +56,56 @@ function 收集() {
   return { 计数: 结果, 明细 }
 }
 
+/* ── 内核防膨胀门禁 ────────────────────────────────────────────
+ * 内核只保留六件事：注册、依赖、生命周期、能力调用、权限、审计。
+ * 业务逻辑一旦进内核，下一个「巨石」就是它自己。所以这里硬卡两条：
+ *   1. 内核不得 import 内核以外的实现（node: 内置模块除外）
+ *   2. 内核规模设上限，超了直接失败
+ * 上限不是拍脑袋：当前 9 个文件合计约 1041 行，单文件最大 241 行，
+ * 留出约 50% 余量，够正常演进，又挡得住「顺手往内核塞业务」。
+ */
+const 内核上限 = { 单文件: 320, 合计: 1600 }
+
+function 检查内核() {
+  const 目录 = path.join(主进程, 内核目录)
+  const 违规 = []
+  let 合计 = 0
+  for (const 项 of fs.readdirSync(目录, { withFileTypes: true })) {
+    if (!项.isFile() || !项.name.endsWith('.ts')) continue
+    const 全 = path.join(目录, 项.name)
+    const 正文 = fs.readFileSync(全, 'utf8')
+    const 行数 = 正文.split('\n').length - (正文.endsWith('\n') ? 1 : 0)
+    合计 += 行数
+    if (行数 > 内核上限.单文件) {
+      违规.push(`${项.name}：${行数} 行，超过单文件上限 ${内核上限.单文件}`)
+    }
+    for (const 匹配 of 正文.matchAll(/from\s+'([^']+)'/g)) {
+      const 目标 = 匹配[1]
+      if (!目标.startsWith('.')) {
+        if (!目标.startsWith('node:')) {
+          违规.push(`${项.name}：import 了外部依赖「${目标}」，内核必须是纯逻辑`)
+        }
+        continue
+      }
+      const 绝对 = path.resolve(目录, 目标)
+      if (绝对 !== 目录 && !绝对.startsWith(目录 + path.sep)) {
+        违规.push(`${项.name}：import 了内核以外的实现「${目标}」`)
+      }
+    }
+  }
+  if (合计 > 内核上限.合计) {
+    违规.push(`内核合计 ${合计} 行，超过总上限 ${内核上限.合计}`)
+  }
+  return { 违规, 合计 }
+}
+
+const 内核检查 = 检查内核()
+if (内核检查.违规.length > 0) {
+  console.error('内核边界违规（内核只保留六件事，业务逻辑不得进入）：')
+  for (const 项 of 内核检查.违规) console.error(`  ${项}`)
+  process.exit(1)
+}
+
 const { 计数, 明细 } = 收集()
 const 总数 = [...计数.values()].reduce((甲, 乙) => 甲 + 乙, 0)
 
