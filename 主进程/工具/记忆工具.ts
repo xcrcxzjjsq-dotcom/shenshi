@@ -1,11 +1,11 @@
-import { 记住 } from '../记忆/记忆引擎'
-
 import type { 工具上下文, 工具结果 } from './类型'
 import { 取数字, 取文本 } from './类型'
 
 import { 取能力模块 } from '../内核/能力'
 const 记忆仓库 = 取能力模块<typeof import('../数据层/记忆仓库')>('数据层.记忆仓库', '工具')
 const { 检索记忆 } = 记忆仓库
+const 记忆引擎 = 取能力模块<typeof import('../记忆/记忆引擎')>('记忆.引擎', '工具')
+const { 记住 } = 记忆引擎
 
 /** 写入长期记忆 */
 export async function 保存记忆工具(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {

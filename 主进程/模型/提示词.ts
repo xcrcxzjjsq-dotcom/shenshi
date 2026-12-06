@@ -3,8 +3,6 @@ import path from 'node:path'
 import { 数据目录 } from '../基础/路径'
 
 import { 技能索引 } from '../技能/技能库'
-import { 构建记忆上下文 } from '../记忆/记忆引擎'
-import { 规范提示块 } from '../记忆/规范'
 
 import { 工具定义 } from '../工具/注册'
 import { 本地日期 } from '../基础/本地日期'
@@ -17,6 +15,10 @@ const 消息仓库 = 取能力模块<typeof import('../数据层/消息仓库')>
 const { 最近消息 } = 消息仓库
 const 专家个性库 = 取能力模块<typeof import('../专家/专家个性库')>('专家.个性库', '模型')
 const { 构建专家个性提示 } = 专家个性库
+const 记忆引擎 = 取能力模块<typeof import('../记忆/记忆引擎')>('记忆.引擎', '模型')
+const { 构建记忆上下文 } = 记忆引擎
+const 记忆规范 = 取能力模块<typeof import('../记忆/规范')>('记忆.规范', '模型')
+const { 规范提示块 } = 记忆规范
 const 知识库仓库 = 取能力模块<typeof import('../数据层/知识库仓库')>('数据层.知识库仓库', '模型')
 const { 检索知识库 } = 知识库仓库
 
