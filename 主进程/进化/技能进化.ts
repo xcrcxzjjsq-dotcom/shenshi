@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { 取能力, 取能力模块 } from '../内核/能力'
-import { 一次性对话 } from '../模型/客户端'
 import { 尝试解析JSON } from '../基础/解析'
 import { 新增进化记录 } from './进化仓库'
 
@@ -17,6 +16,8 @@ const 进化基线仓库 = 取能力模块<typeof import('../数据层/进化基
 const { 记录进化基线 } = 进化基线仓库
 const 技能库 = 取能力模块<typeof import('../技能/技能库')>('技能.库', '进化')
 const { 技能目录, 列出技能, 读取技能, 保存技能 } = 技能库
+const 模型客户端 = 取能力模块<typeof import('../模型/客户端')>('模型中枢.客户端', '进化')
+const { 一次性对话 } = 模型客户端
 
 // 元数据经内核派发，调用方 '进化'；惰性包装，避免模块循环加载时提前取能力
 const 读取元数据 = (...参数: Parameters<typeof import('../数据层/设置仓库').读取元数据>) =>
