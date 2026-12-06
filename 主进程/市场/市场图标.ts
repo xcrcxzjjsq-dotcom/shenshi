@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { 校验外联地址 } from '../../共享/资源安全'
-import { 数据子目录 } from '../数据层/数据根'
+import { 数据子目录 } from '../基础/数据根'
 
 const 最大图标字节 = 1024 * 1024
 const 超时毫秒 = 8000

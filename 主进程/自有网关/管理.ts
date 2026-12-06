@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { app } from 'electron'
-import { 安装目录, 数据子目录 } from '../数据层/数据根'
+import { 安装目录, 数据子目录 } from '../基础/数据根'
 import { 取能力 } from '../内核/能力'
 
 // 设置能力经内核派发，调用方 '自有网关'

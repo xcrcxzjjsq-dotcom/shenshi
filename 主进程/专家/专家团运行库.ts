@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { 数据子目录 } from '../数据层/数据根'
+import { 数据子目录 } from '../基础/数据根'
 import { 取专家团 } from './专家团库'
 import type { 专家团运行记录, 专家团成员记录, 专家团导出格式 } from '../../共享/类型'
 

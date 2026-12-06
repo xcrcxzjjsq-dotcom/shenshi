@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { 数据目录 } from '../数据层/数据库'
+import { 数据目录 } from '../基础/路径'
 import { 读取元数据, 写入元数据 } from '../数据层/设置仓库'
 import { 取能力 } from '../内核/能力'
 import { 按时间取消息, 最近工具消息 } from '../数据层/消息仓库'

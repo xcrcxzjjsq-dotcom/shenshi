@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { 取能力 } from '../内核/能力'
-import { 数据子目录 } from '../数据层/数据根'
+import { 数据子目录 } from '../基础/数据根'
 import type { 本地工具信息, 本地工具写入 } from '../../共享/类型'
 
 // 数据库能力经内核派发，调用方 '工具'

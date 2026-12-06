@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { app } from 'electron'
-import { 数据目录 } from '../数据层/数据库'
+import { 数据目录 } from '../基础/路径'
 import { 取能力 } from '../内核/能力'
 import { 保存技能 } from '../技能/技能库'
 import { 追加提示词补丁 } from '../模型/提示词'

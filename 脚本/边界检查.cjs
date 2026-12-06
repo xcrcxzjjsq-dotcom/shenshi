@@ -17,6 +17,7 @@ const path = require('node:path')
 const 主进程 = path.join(__dirname, '..', '主进程')
 const 基线文件 = path.join(__dirname, '域依赖基线.json')
 const 内核目录 = '内核'
+const 基础目录 = '基础'
 
 /** 域 = 主进程下一级目录；根目录文件归 (根) */
 function 域(相对) {
@@ -37,14 +38,14 @@ function 收集() {
       if (!项.name.endsWith('.ts')) continue
       const 相对 = path.relative(主进程, 全)
       const 源域 = 域(相对)
-      if (源域 === 内核目录) continue
+      if (源域 === 内核目录 || 源域 === 基础目录) continue
       const 正文 = fs.readFileSync(全, 'utf8')
       for (const 匹配 of 正文.matchAll(/from\s+'(\.[^']+)'/g)) {
         const 目标绝对 = path.resolve(path.dirname(全), 匹配[1])
         const 目标相对 = path.relative(主进程, 目标绝对)
         if (目标相对.startsWith('..')) continue
         const 目标域 = 域(目标相对)
-        if (目标域 === 内核目录 || 目标域 === 源域) continue
+        if (目标域 === 内核目录 || 目标域 === 基础目录 || 目标域 === 源域) continue
         const 键 = `${源域} → ${目标域}`
         结果.set(键, (结果.get(键) ?? 0) + 1)
         if (!明细.has(键)) 明细.set(键, new Set())
@@ -97,6 +98,55 @@ function 检查内核() {
     违规.push(`内核合计 ${合计} 行，超过总上限 ${内核上限.合计}`)
   }
   return { 违规, 合计 }
+}
+
+/* ── 基础层门禁 ────────────────────────────────────────────────
+ * 基础层放「无状态的全项目约定」：路径、目录结构。
+ * 它被所有域 import，所以必须比内核更窄：只能依赖 node: 与 electron，
+ * 相对 import 必须仍在基础层内。业务实现一律不许进来。
+ */
+const 基础上限 = { 单文件: 600, 合计: 900 }
+
+function 检查基础() {
+  const 目录 = path.join(主进程, 基础目录)
+  if (!fs.existsSync(目录)) return { 违规: [], 合计: 0 }
+  const 违规 = []
+  let 合计 = 0
+  for (const 项 of fs.readdirSync(目录, { withFileTypes: true })) {
+    if (!项.isFile() || !项.name.endsWith('.ts')) continue
+    const 全 = path.join(目录, 项.name)
+    const 正文 = fs.readFileSync(全, 'utf8')
+    const 行数 = 正文.split('\n').length
+    合计 += 行数
+    if (行数 > 基础上限.单文件) {
+      违规.push(`${项.name}：${行数} 行，超过单文件上限 ${基础上限.单文件}`)
+    }
+    for (const 匹配 of 正文.matchAll(/from\s+'([^']+)'/g)) {
+      const 目标 = 匹配[1]
+      if (!目标.startsWith('.')) {
+        if (!目标.startsWith('node:') && 目标 !== 'electron') {
+          违规.push(`${项.name}：import 了外部依赖「${目标}」，基础层只能是纯约定`)
+        }
+        continue
+      }
+      const 绝对 = path.resolve(path.dirname(全), 目标)
+      const 相对 = path.relative(目录, 绝对)
+      if (相对.startsWith('..')) {
+        违规.push(`${项.name}：引用了基础层外的「${目标}」，业务实现不许进基础层`)
+      }
+    }
+  }
+  if (合计 > 基础上限.合计) {
+    违规.push(`基础层合计 ${合计} 行，超过总上限 ${基础上限.合计}`)
+  }
+  return { 违规, 合计 }
+}
+
+const 基础检查 = 检查基础()
+if (基础检查.违规.length > 0) {
+  console.error('基础层边界违规（基础层只放无状态约定）：')
+  for (const 项 of 基础检查.违规) console.error(`  ${项}`)
+  process.exit(1)
 }
 
 const 内核检查 = 检查内核()

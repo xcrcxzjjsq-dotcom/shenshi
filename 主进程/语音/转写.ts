@@ -4,7 +4,7 @@ import os from 'node:os'
 import { spawn } from 'node:child_process'
 import { app } from 'electron'
 import JSZip from 'jszip'
-import { 数据目录 } from '../数据层/数据库'
+import { 数据目录 } from '../基础/路径'
 import { 取能力 } from '../内核/能力'
 import type { 语音转写状态 } from '../../共享/类型'
 

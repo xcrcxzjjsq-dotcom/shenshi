@@ -7,12 +7,12 @@ import JSZip from 'jszip'
 import {
   数据库文件列表,
   关闭数据库,
-  数据目录,
   获取数据库,
   落盘全部数据库,
   进入维护模式,
   退出维护模式
 } from '../数据层/数据库'
+import { 数据目录 } from '../基础/路径'
 import { 取能力 } from '../内核/能力'
 import { 脱敏设置 } from '../../共享/脱敏'
 import { 停止所有生成 } from '../模型/代理循环'

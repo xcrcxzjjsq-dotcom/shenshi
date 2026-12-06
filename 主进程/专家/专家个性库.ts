@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { 数据子目录 } from '../数据层/数据根'
+import { 数据子目录 } from '../基础/数据根'
 import type { 专家个性导入结果, 专家个性信息, 专家个性写入, 专家个性类型, 技能来源 } from '../../共享/类型'
 
 const 库文件名 = '专家个性库.json'

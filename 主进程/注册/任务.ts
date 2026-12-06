@@ -10,7 +10,7 @@ import { 取任务工作区, 取任务执行模式, 设任务工作区, 设任�
 import { BrowserWindow, dialog } from 'electron'
 import { 获取主窗口 } from '../事件总线'
 import { 取能力 } from '../内核/能力'
-import { 默认工作目录 } from '../数据层/数据库'
+import { 默认工作目录 } from '../基础/路径'
 import { 列出工作区文件, 回滚单个文件, 回滚工作区, 读取工作区变更 } from '../任务/工作区基线'
 import { 保存任务产物到工作空间 } from '../任务/保存到工作空间'
 import { 任务模板清单 } from '../任务/模板'

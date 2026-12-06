@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { 数据子目录 } from './数据根'
+import { 数据子目录 } from '../基础/数据根'
 import { 追加审计 } from './审计链'
 
 /**

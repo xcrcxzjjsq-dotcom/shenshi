@@ -3,7 +3,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { execFile } from 'node:child_process'
 import type { 中枢硬件 } from '../../共享/模型中枢'
-import { 数据子目录 } from '../数据层/数据根'
+import { 数据子目录 } from '../基础/数据根'
 
 const GB = 1024 ** 3
 const 缓存毫秒 = 10 * 60 * 1000

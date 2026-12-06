@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { 数据子目录 } from '../数据层/数据根'
+import { 数据子目录 } from '../基础/数据根'
 import type { 专家团累计用量 } from '../../共享/类型'
 
 interface 文件结构 {

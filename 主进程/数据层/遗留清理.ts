@@ -14,7 +14,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { 获取数据库 } from './数据库'
-import { 数据根目录, 旧版数据根目录 } from './数据根'
+import { 数据根目录, 旧版数据根目录 } from '../基础/数据根'
 
 export interface 清理结果 {
   已删表: string[]

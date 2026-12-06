@@ -10,7 +10,7 @@
  */
 
 import type { 模块清单 } from '../内核/协议'
-import { 准备数据根, 数据子目录 } from './数据根'
+import { 准备数据根, 数据子目录 } from '../基础/数据根'
 import { 获取数据库, 初始化数据库, 关闭数据库, 落盘全部数据库 } from './数据库'
 import { 迁移明文密钥 } from './密钥仓库'
 import { 追加审计 } from './审计链'

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFile, spawn } from 'node:child_process'
 import { app } from 'electron'
-import { 数据目录, 数据库路径 } from '../数据层/数据库'
+import { 数据目录, 数据库路径 } from '../基础/路径'
 
 const 标记名 = '定时常驻执行器.pid'
 

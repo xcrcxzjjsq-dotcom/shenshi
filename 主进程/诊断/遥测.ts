@@ -3,7 +3,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { app } from 'electron'
 import { 取能力 } from '../内核/能力'
-import { 数据子目录 } from '../数据层/数据根'
+import { 数据子目录 } from '../基础/数据根'
 import { 导出Grpc追踪 } from './otlp'
 
 // 设置能力经内核派发，调用方 '诊断'

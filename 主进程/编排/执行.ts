@@ -10,7 +10,7 @@
  */
 import { 广播 } from '../事件总线'
 import { 取能力 } from '../内核/能力'
-import { 默认工作目录 } from '../数据层/数据库'
+import { 默认工作目录 } from '../基础/路径'
 import { 流式对话 } from '../模型/客户端'
 import { 执行工具 } from '../工具/注册'
 import type { 编排节点, 编排运行, 编排节点结果 } from '../../共享/编排'

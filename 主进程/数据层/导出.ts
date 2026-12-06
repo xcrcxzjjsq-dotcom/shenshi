@@ -3,7 +3,8 @@ import path from 'node:path'
 import { app, BrowserWindow } from 'electron'
 import { 列出会话 } from './会话仓库'
 import { 列出消息 } from './消息仓库'
-import { 数据目录, 导出数据库快照 } from './数据库'
+import { 导出数据库快照 } from './数据库'
+import { 数据目录 } from '../基础/路径'
 import type { 导出格式, 消息 } from '../../共享/类型'
 
 function 补零(值: number): string {

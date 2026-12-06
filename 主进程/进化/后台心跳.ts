@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { app, shell } from 'electron'
-import { 数据子目录 } from '../数据层/数据根'
+import { 数据子目录 } from '../基础/数据根'
 
 const 执行文件 = promisify(execFile)
 const 任务名 = '小M后台心跳'

@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { 数据目录 } from '../数据层/数据库'
+import { 数据目录 } from '../基础/路径'
 
 /** 固定失败用例：技能进化时作为回归基准，校验变体是否覆盖已知失败场景 */
 export interface 回归用例 {

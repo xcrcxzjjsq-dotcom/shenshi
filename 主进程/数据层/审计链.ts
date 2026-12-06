@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { 数据子目录 } from './数据根'
+import { 数据子目录 } from '../基础/数据根'
 import { 脱敏文本 } from '../../共享/脱敏'
 import type { 审计条目, 审计统计, 审计校验结果, 审计事件类型 } from '../../共享/类型'
 

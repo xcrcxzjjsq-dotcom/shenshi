@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, safeStorage } from 'electron'
-import { 数据根目录, 数据子目录 } from './数据根'
+import { 数据库路径 } from '../基础/路径'
 import { 分类库列表, 分类库文件 } from './分类库'
 
 /** better-sqlite3 的连接类型 */
@@ -19,22 +19,8 @@ export function 退出维护模式(): void {
   维护中 = ''
 }
 
-/** 统一数据根目录：安装目录\设置（可在设置页更换） */
-export function 数据目录(): string {
-  return 数据根目录()
-}
-
-/** 默认工作目录：我的文档/小M工作区 */
-export function 默认工作目录(): string {
-  const dir = path.join(app.getPath('documents'), '小M工作区')
-  fs.mkdirSync(dir, { recursive: true })
-  return dir
-}
-
-/** 主数据库文件路径：数据根目录/数据/小M.db */
-export function 数据库路径(): string {
-  return path.join(数据子目录('数据'), '小M.db')
-}
+// 数据目录 / 默认工作目录 / 数据库路径 已迁到 基础/路径：
+// 它们是全项目路径约定，不是数据层私有的读写能力。
 
 export interface 数据库文件项 {
   名称: string

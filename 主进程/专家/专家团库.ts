@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
-import { 数据子目录 } from '../数据层/数据根'
+import { 数据子目录 } from '../基础/数据根'
 import type { 专家团信息, 专家团写入, 专家团编排 } from '../../共享/类型'
 
 const 库文件名 = '专家团库.json'

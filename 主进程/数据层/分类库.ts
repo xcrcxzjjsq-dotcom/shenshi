@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { 数据子目录 } from './数据根'
+import { 数据子目录 } from '../基础/数据根'
 
 /** 四类需要独立物理库的数据；表名保持不变，靠 SQLite 附加库解析到对应文件 */
 export type 分类库键 = '对话' | '记忆' | '设置' | '密钥'

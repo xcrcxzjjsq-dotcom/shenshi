@@ -3,7 +3,7 @@ import net from 'node:net'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { 数据目录 } from '../数据层/数据库'
+import { 数据目录 } from '../基础/路径'
 import { 读取运行时可执行路径, 保存运行时可执行路径 } from './仓库'
 import type { 中枢本地运行时, 中枢模型, 中枢运行时档案 } from '../../共享/模型中枢'
 

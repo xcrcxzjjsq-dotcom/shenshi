@@ -7,7 +7,7 @@
  */
 import path from 'node:path'
 import type { 智能体子任务 } from '../../共享/多智能体'
-import { 数据根目录 } from '../数据层/数据根'
+import { 数据根目录 } from '../基础/数据根'
 import { 最近消息 } from '../数据层/消息仓库'
 import { 派生子智能体, 创建影子会话, 销毁影子会话 } from '../智能体/子智能体'
 import { 合并子工作区 } from '../智能体/合并器'
