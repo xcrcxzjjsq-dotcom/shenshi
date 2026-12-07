@@ -157,8 +157,13 @@ export async function 提出改造工具(参数: Record<string, unknown>, ctx: �
       规划.push({ 路径: 相对, 相对, 操作, 说明, 内容, 旧内容哈希, 落点, 已存在, 前内容 })
     }
   } catch (错误) {
-    if (新建版本) 结束改造(ctx.conversationId)
-    return { ok: false, content: `❌ 方案预检失败，没有写入任何文件：${错误 instanceof Error ? 错误.message : String(错误)}` }
+    const 收尾 = 新建版本 ? 结束改造(ctx.conversationId) : { ok: true, message: '' }
+    return {
+      ok: false,
+      content:
+        `❌ 方案预检失败，没有写入任何文件：${错误 instanceof Error ? 错误.message : String(错误)}` +
+        (收尾.ok ? '' : `\n⚠️ ${收尾.message}`)
+    }
   }
 
   const 方案文件 = path.join(数据子目录('自改造', '方案'), `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.json`)
@@ -206,8 +211,12 @@ export async function 提出改造工具(参数: Record<string, unknown>, ctx: �
     kind: 'file'
   })
   if (!同意) {
-    if (新建版本) 结束改造(ctx.conversationId)
-    return { ok: false, content: '⛔ 用户拒绝本次批量改造，没有写入任何文件' }
+    const 收尾 = 新建版本 ? 结束改造(ctx.conversationId) : { ok: true, message: '' }
+    return {
+      ok: false,
+      content:
+        '⛔ 用户拒绝本次批量改造，没有写入任何文件。' + (收尾.ok ? '' : `\n⚠️ ${收尾.message}`)
+    }
   }
 
   const 失败: string[] = []
@@ -232,9 +241,16 @@ export async function 提出改造工具(参数: Record<string, unknown>, ctx: �
   if (失败.length > 0) {
     // 无论本次是否新建版本，只要批量写入中途失败，都放弃整批隔离副本：
     // 已写入的前几个文件也不能留下，否则用户会拿到半套方案。
-    回滚改造版本(版本id, '批量改造写入失败自动回滚')
-    结束改造(ctx.conversationId)
-    return { ok: false, content: `❌ 批量改造中断，已放弃本批隔离副本：\n${失败.join('\n')}` }
+    const 回滚 = 回滚改造版本(版本id, '批量改造写入失败自动回滚')
+    const 收尾 = 回滚.ok ? 结束改造(ctx.conversationId) : { ok: false, message: 回滚.message }
+    return {
+      ok: false,
+      content:
+        `❌ 批量改造中断：\n${失败.join('\n')}\n\n` +
+        (回滚.ok && 收尾.ok
+          ? '已放弃本批隔离副本，源码根没有被改动。'
+          : `回滚/清理失败：${收尾.message}。隔离副本可能仍在，活动版本已保留，请重试回滚或手动清理。`)
+    }
   }
 
   return {
@@ -253,10 +269,12 @@ export async function 校验改造工具(参数: Record<string, unknown>, ctx: �
   if (!id) return { ok: false, content: '❌ 当前会话没有进行中的改造版本，请先调用 begin_self_modification' }
 
   const 结果 = await 校验改造版本(id)
-  结束改造(ctx.conversationId)
+  const 收尾 = 结束改造(ctx.conversationId)
   return {
-    ok: 结果.ok,
-    content: `${结果.ok ? '✅ 校验通过' : '❌ 校验失败'}（版本 ${id}）\n\n${结果.message}`
+    ok: 结果.ok && 收尾.ok,
+    content:
+      `${结果.ok ? (收尾.ok ? '✅ 校验通过' : '⚠️ 校验通过但收尾失败') : '❌ 校验失败'}（版本 ${id}）\n\n${结果.message}` +
+      (收尾.ok ? '' : `\n⚠️ ${收尾.message}`)
   }
 }
 
@@ -287,8 +305,12 @@ export async function 回滚改造工具(参数: Record<string, unknown>, ctx: �
   const id = 指定 || 取活动版本(ctx.conversationId)
   if (!id) return { ok: false, content: '❌ 没有可回滚的版本；请传 version，或先开始一次改造' }
   const 结果 = 回滚改造版本(id)
-  结束改造(ctx.conversationId)
-  return { ok: 结果.ok, content: `${结果.ok ? '✅' : '❌'} ${结果.message}` }
+  if (!结果.ok) return { ok: false, content: `❌ ${结果.message}` }
+  const 收尾 = 结束改造(ctx.conversationId)
+  return {
+    ok: 收尾.ok,
+    content: `${收尾.ok ? '✅' : '⚠️'} ${结果.message}` + (收尾.ok ? '' : `\n⚠️ ${收尾.message}`)
+  }
 }
 
 export function 列出版本工具(): 工具结果 {

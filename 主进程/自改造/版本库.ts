@@ -506,13 +506,17 @@ export function 改造写入根(
   return { 根: 源码根目录(设置), 隔离: false }
 }
 
-export function 结束改造(会话id: string): void {
+export function 结束改造(会话id: string): { ok: boolean; message: string } {
   const 隔离 = 取隔离改造(会话id)
   if (隔离) {
-    放弃隔离改造(隔离.副本)
+    const 清理 = 放弃隔离改造(隔离.副本)
+    if (!清理.ok) {
+      return { ok: false, message: `隔离副本清理失败，活动版本已保留：${清理.message}` }
+    }
     结束隔离改造(会话id)
   }
   活动版本.delete(会话id)
+  return { ok: true, message: '改造会话已结束' }
 }
 
 /** 记录 AI 在本次改造中新创建的文件，回滚时删除它们 */
