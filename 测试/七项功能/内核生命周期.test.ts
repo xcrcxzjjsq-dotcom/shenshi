@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { 内核, type 模块清单 } from '../../主进程/内核/索引'
+import { 按路径取值, 生成声明审计 } from '../../主进程/内核/健康'
 import {
   依赖失败样本,
   失败样本,
@@ -111,4 +112,48 @@ test('内核：无人提供的能力被记为缺口，严格装配抛错', () =>
 
   const 严格 = new 内核()
   assert.throws(() => 严格.装配([缺口模块], true), /能力需要无人提供/)
+})
+
+const 声明模块: 模块清单 = {
+  名称: '声明样本',
+  版本: '0.0.0',
+  依赖: [],
+  提供: [],
+  需要: [],
+  监督: { 重启: '永不', 最大重启: 0, 时间窗毫秒: 0, 退避: '线性' },
+  环境依赖: ['不存在的环境变量_测试'],
+  设置项: ['进化.启用', '进化.不存在的键'],
+  资源: { 定时器: true, 文件句柄: true },
+  状态: [{ 名: '计数器', 可丢弃: true }],
+  数据目录: [{ 名: '进化/候选', 可清理: true }],
+  数据表: ['测试表']
+}
+
+test('内核：六类声明进健康快照，环境与设置缺失被标出', () => {
+  const 内 = new 内核()
+  内.装配([声明模块])
+  内.设设置读取器((路径) => (路径 === '进化.启用' ? { 开: true } : undefined))
+
+  const 审计 = 内.健康().声明
+  assert.deepEqual(审计.环境缺失, [{ 模块: '声明样本', 变量: '不存在的环境变量_测试' }])
+  assert.deepEqual(审计.设置缺失, [{ 模块: '声明样本', 路径: '进化.不存在的键' }])
+  assert.equal(审计.资源.定时器, 1)
+  assert.equal(审计.资源.文件句柄, 1)
+  assert.equal(审计.资源.窗口, 0)
+  assert.deepEqual(审计.数据目录, [{ 模块: '声明样本', 名: '进化/候选', 可清理: true }])
+  assert.deepEqual(审计.数据表, [{ 模块: '声明样本', 表: '测试表' }])
+  assert.equal(审计.状态数, 1)
+})
+
+test('按路径取值：嵌套取到值，断链与空路径返回 undefined', () => {
+  const 源 = { 进化: { 启用: { 开: true }, 列表: [1, 2] }, 空: null }
+  assert.deepEqual(按路径取值(源, '进化.启用'), { 开: true })
+  assert.equal(按路径取值(源, '进化.启用.开'), true)
+  assert.equal(按路径取值(源, '进化.不存在.更深'), undefined)
+  assert.equal(按路径取值(源, '空.值'), undefined)
+  assert.equal(按路径取值(源, ''), 源)
+
+  const 审计 = 生成声明审计([声明模块], { 设置读取器: () => undefined, 环境: {} })
+  assert.equal(审计.环境缺失.length, 1)
+  assert.equal(审计.设置缺失.length, 2)
 })

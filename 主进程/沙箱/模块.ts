@@ -181,7 +181,8 @@ export const 沙箱模块: 模块清单 = {
     文件句柄: true
   },
 
-  环境依赖: ['XIAOM_SANDBOX_INSTALL_DIR', 'XIAOM_SANDBOX_HELPER'],
+  // 环境变量 XIAOM_SANDBOX_INSTALL_DIR / XIAOM_SANDBOX_HELPER 只是可选覆盖，
+  // 未设置时按随包路径回退，不算「环境依赖」，否则健康快照会长期误报缺失。
 
   状态: [
     { 名: '最近运行', 可丢弃: true, 说明: '仅用于界面展示' },

@@ -216,9 +216,8 @@ export async function 同步模型到自有网关(): Promise<同步结果> {
           tools: Boolean(模型.工具调用),
           vision: Boolean(模型.图片输入),
           reasoning: Boolean(模型.推理模式),
-          // 云端对话接口普遍支持 JSON 输出与流式；模型库暂未单列这两项。
-          json: 模型.用途 === '通用' || 模型.用途 === '视觉',
-          stream: true,
+          json: Boolean(模型.支持JSON),
+          stream: Boolean(模型.支持流式),
           context_input: Number(模型.上下文输入) || 0,
           context_output: Number(模型.上下文输出) || 0,
           cost_tier: 0

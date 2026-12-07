@@ -98,6 +98,10 @@ export interface 中枢模型 {
   工具调用: boolean
   图片输入: boolean
   推理模式: boolean
+  /** 接口是否支持 JSON 输出；网关能力表直接使用，不再按用途推断 */
+  支持JSON: boolean
+  /** 接口是否支持流式输出；网关能力表直接使用 */
+  支持流式: boolean
   上下文输入: number
   上下文输出: number
   /** 参数规模（B），本地按文件估算，云端未知为 0 */
@@ -240,6 +244,8 @@ export interface 中枢模型保存输入 {
   工具调用?: boolean
   图片输入?: boolean
   推理模式?: boolean
+  支持JSON?: boolean
+  支持流式?: boolean
   上下文输入?: number
   上下文输出?: number
   本地文件?: string

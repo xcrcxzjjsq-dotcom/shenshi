@@ -8,7 +8,7 @@
 import { 能力容器 } from './容器'
 import { 生命周期管理器, type 模块结果 } from './生命周期'
 import { 构建依赖图, type 依赖图 } from './注册表'
-import { 生成健康快照, type 健康快照 } from './健康'
+import { 生成健康快照, 生成声明审计, type 健康快照 } from './健康'
 import type { 模块清单 } from './协议'
 
 export class 内核 {
@@ -17,6 +17,12 @@ export class 内核 {
 
   private 清单们: 模块清单[] = []
   private 图: 依赖图 | null = null
+  private 设置读取器: ((路径: string) => unknown) | null = null
+
+  /** 设置读取器：按点分路径返回设置值；装配后由宿主注入，缺失路径返回 undefined */
+  设设置读取器(读取器: (路径: string) => unknown): void {
+    this.设置读取器 = 读取器
+  }
 
   /**
    * 装配：注册清单、建依赖图。
@@ -72,7 +78,9 @@ export class 内核 {
 
   健康(): 健康快照 {
     if (!this.图) throw new Error('内核尚未装配，没有健康数据')
-    return 生成健康快照(this.容器, this.生命, this.图)
+    // 每次取健康快照时重新核对声明：设置可能在运行期被改，环境变量也可能变化
+    const 声明 = 生成声明审计(this.清单们, { 设置读取器: this.设置读取器 })
+    return 生成健康快照(this.容器, this.生命, this.图, 声明)
   }
 
   /** 声明了「需要」但没有任何模块「提供」的能力；空数组表示契约闭合 */

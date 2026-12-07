@@ -66,6 +66,8 @@ export function 确保中枢表(): void {
       tools INTEGER NOT NULL DEFAULT 1,
       vision INTEGER NOT NULL DEFAULT 0,
       reasoning INTEGER NOT NULL DEFAULT 0,
+      json_mode INTEGER NOT NULL DEFAULT 1,
+      stream_mode INTEGER NOT NULL DEFAULT 1,
       ctx_in INTEGER NOT NULL DEFAULT 0,
       ctx_out INTEGER NOT NULL DEFAULT 0,
       params_b REAL NOT NULL DEFAULT 0,
@@ -110,8 +112,18 @@ export function 确保中枢表(): void {
   `)
   // 迁移过程会回读元数据，元数据读取又会调用本函数；先置位切断递归
   已确保表 = true
+  补模型能力列()
   迁移旧数据()
   清理旧模型表()
+}
+
+/** 老库补列：JSON / 流式能力是后加的，CREATE TABLE IF NOT EXISTS 不会补 */
+function 补模型能力列(): void {
+  const 库 = 获取数据库()
+  const 列 = 库.prepare('PRAGMA table_info(模型中枢模型表)').all() as Array<{ name: string }>
+  const 已有 = new Set(列.map((项) => 项.name))
+  if (!已有.has('json_mode')) 库.exec('ALTER TABLE 模型中枢模型表 ADD COLUMN json_mode INTEGER NOT NULL DEFAULT 1')
+  if (!已有.has('stream_mode')) 库.exec('ALTER TABLE 模型中枢模型表 ADD COLUMN stream_mode INTEGER NOT NULL DEFAULT 1')
 }
 
 /* ---------------------------- 元数据 ---------------------------- */
@@ -448,6 +460,8 @@ interface 模型行 {
   tools: number
   vision: number
   reasoning: number
+  json_mode: number
+  stream_mode: number
   ctx_in: number
   ctx_out: number
   params_b: number
@@ -500,6 +514,8 @@ function 行转模型(行: 模型行, 供应商: 中枢供应商 | null): 中枢
     工具调用: Boolean(行.tools),
     图片输入: Boolean(行.vision),
     推理模式: Boolean(行.reasoning),
+    支持JSON: Boolean(行.json_mode),
+    支持流式: Boolean(行.stream_mode),
     上下文输入: Number(行.ctx_in) || 0,
     上下文输出: Number(行.ctx_out) || 0,
     参数量: Number(行.params_b) || 0,
@@ -573,6 +589,8 @@ export function 保存模型(输入: {
   工具调用?: boolean
   图片输入?: boolean
   推理模式?: boolean
+  支持JSON?: boolean
+  支持流式?: boolean
   上下文输入?: number
   上下文输出?: number
   参数量?: number
@@ -596,7 +614,7 @@ export function 保存模型(输入: {
   if (已有) {
     库.prepare(
       `UPDATE 模型中枢模型表 SET provider_id = ?, name = ?, model_key = ?, source = ?, purpose = ?, enabled = ?,
-         tools = ?, vision = ?, reasoning = ?, ctx_in = ?, ctx_out = ?, params_b = ?, quant = ?, arch = ?,
+         tools = ?, vision = ?, reasoning = ?, json_mode = ?, stream_mode = ?, ctx_in = ?, ctx_out = ?, params_b = ?, quant = ?, arch = ?,
          local_file = ?, projector = ?, local_dir = ?, runtime_id = ?, updated_at = ? WHERE id = ?`
     ).run(
       输入.供应商id ?? 已有.provider_id,
@@ -608,6 +626,8 @@ export function 保存模型(输入: {
       输入.工具调用 === undefined ? 已有.tools : 输入.工具调用 ? 1 : 0,
       输入.图片输入 === undefined ? 已有.vision : 输入.图片输入 ? 1 : 0,
       输入.推理模式 === undefined ? 已有.reasoning : 输入.推理模式 ? 1 : 0,
+      输入.支持JSON === undefined ? 已有.json_mode : 输入.支持JSON ? 1 : 0,
+      输入.支持流式 === undefined ? 已有.stream_mode : 输入.支持流式 ? 1 : 0,
       输入.上下文输入 === undefined ? 已有.ctx_in : 输入.上下文输入,
       输入.上下文输出 === undefined ? 已有.ctx_out : 输入.上下文输出,
       输入.参数量 === undefined ? 已有.params_b : 输入.参数量,
@@ -625,8 +645,8 @@ export function 保存模型(输入: {
   const id = 输入.id || 新id('模型')
   库.prepare(
     `INSERT INTO 模型中枢模型表 (id, provider_id, name, model_key, source, purpose, enabled, tools, vision, reasoning,
-       ctx_in, ctx_out, params_b, quant, arch, local_file, projector, local_dir, runtime_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       json_mode, stream_mode, ctx_in, ctx_out, params_b, quant, arch, local_file, projector, local_dir, runtime_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     输入.供应商id || '',
@@ -638,6 +658,8 @@ export function 保存模型(输入: {
     输入.工具调用 === false ? 0 : 1,
     输入.图片输入 ? 1 : 0,
     输入.推理模式 ? 1 : 0,
+    输入.支持JSON === false ? 0 : 1,
+    输入.支持流式 === false ? 0 : 1,
     Number(输入.上下文输入) || 0,
     Number(输入.上下文输出) || 0,
     Number(输入.参数量) || 0,

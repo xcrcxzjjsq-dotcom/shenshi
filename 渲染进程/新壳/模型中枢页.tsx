@@ -1424,6 +1424,8 @@ function 模型弹窗组件(属性: {
   const [工具, 设工具] = useState(属性.模型.工具调用)
   const [视觉, 设视觉] = useState(属性.模型.图片输入)
   const [推理, 设推理] = useState(属性.模型.推理模式)
+  const [支持JSON, 设支持JSON] = useState(属性.模型.支持JSON)
+  const [支持流式, 设支持流式] = useState(属性.模型.支持流式)
   const [保存中, 设保存中] = useState(false)
   const [错误, 设错误] = useState('')
 
@@ -1443,6 +1445,8 @@ function 模型弹窗组件(属性: {
         工具调用: 工具,
         图片输入: 视觉,
         推理模式: 推理,
+        支持JSON,
+        支持流式,
         上下文输入: 上下文,
         本地文件: 属性.模型.本地文件,
         投影文件: 属性.模型.投影文件,
@@ -1509,6 +1513,8 @@ function 模型弹窗组件(属性: {
           <label><input type="checkbox" checked={工具} onChange={(事件) => 设工具(事件.target.checked)} /> 支持工具调用</label>
           <label><input type="checkbox" checked={视觉} onChange={(事件) => 设视觉(事件.target.checked)} /> 支持图片输入</label>
           <label><input type="checkbox" checked={推理} onChange={(事件) => 设推理(事件.target.checked)} /> 支持推理模式</label>
+          <label><input type="checkbox" checked={支持JSON} onChange={(事件) => 设支持JSON(事件.target.checked)} /> 支持 JSON 输出</label>
+          <label><input type="checkbox" checked={支持流式} onChange={(事件) => 设支持流式(事件.target.checked)} /> 支持流式输出</label>
         </div>
         {错误 ? <div className="x-中枢警告">{错误}</div> : null}
         <div className="x-中枢弹窗脚">

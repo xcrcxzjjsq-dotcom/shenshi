@@ -3312,6 +3312,22 @@ export interface 内核健康快照 {
     /** 声明了「需要」但无人「提供」的能力条数 */
     需要缺口数: number
   }
+  /** 模块六类声明（资源/环境依赖/状态/数据目录/数据表/设置项）的核对结果 */
+  声明: {
+    环境缺失: Array<{ 模块: string; 变量: string }>
+    设置缺失: Array<{ 模块: string; 路径: string }>
+    资源: {
+      定时器: number
+      短命子进程: number
+      常驻子进程: number
+      窗口: number
+      数据库连接: number
+      文件句柄: number
+    }
+    数据目录: Array<{ 模块: string; 名: string; 可清理: boolean }>
+    数据表: Array<{ 模块: string; 表: string }>
+    状态数: number
+  }
 }
 
 export interface 神识接口 {
