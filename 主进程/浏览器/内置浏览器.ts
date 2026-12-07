@@ -1,4 +1,4 @@
-import { app, BrowserWindow, WebContentsView, dialog, session, shell, type DownloadItem, type Session } from 'electron'
+import { app, BrowserWindow, WebContentsView, dialog, session, shell, type DownloadItem, type NavigationEntry, type Session } from 'electron'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, isAbsolute, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -13,6 +13,16 @@ import type {
   内置网页状态,
   浏览器标签
 } from '../../共享/类型'
+
+/** 后台标签释放渲染进程后保留的恢复凭据 */
+interface 挂起快照 {
+  地址: string
+  标题: string
+  导航条目: NavigationEntry[] | null
+  导航索引: number
+  滚动: { x: number; y: number }
+  缩放: number
+}
 
 interface 标签项 {
   id: string
@@ -30,6 +40,10 @@ interface 标签项 {
   阅读模式: boolean
   /** 最近一次截图，data URL；不放进轮询状态，避免每 800ms 传大图 */
   缩略图: string
+  /** 非空表示该标签已释放渲染进程，点回时按快照重建 */
+  挂起: 挂起快照 | null
+  /** 唤醒后等页面加载完成再恢复的滚动位置 */
+  待恢复滚动: { x: number; y: number } | null
 }
 
 interface 存储结构 {
@@ -53,6 +67,65 @@ const 下载中地址 = new Set<string>()
 let 最近下载时刻 = 0
 let 查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
 let 存储: 存储结构 | null = null
+
+/** 后台标签 15 分钟没有回到前台就释放渲染进程；点击标签时再重建 */
+const 自动挂起毫秒 = 15 * 60 * 1000
+const 挂起定时器 = new Map<string, NodeJS.Timeout>()
+const 状态监听者 = new Set<(状态: 内置网页状态) => void>()
+let 状态广播计时: NodeJS.Timeout | null = null
+
+/** 订阅浏览器状态变化；主进程推送完整状态，界面不再轮询 */
+export function 订阅内置浏览器状态(回调: (状态: 内置网页状态) => void): () => void {
+  状态监听者.add(回调)
+  return () => {
+    状态监听者.delete(回调)
+  }
+}
+
+/** 合并短时间内的多次变化，避免加载过程中每个事件都传一遍完整状态 */
+function 安排状态广播(): void {
+  if (状态监听者.size === 0 || 状态广播计时) return
+  状态广播计时 = setTimeout(() => {
+    状态广播计时 = null
+    if (状态监听者.size === 0) return
+    let 状态: 内置网页状态
+    try {
+      状态 = 读取内置浏览器状态()
+    } catch {
+      return
+    }
+    for (const 回调 of [...状态监听者]) {
+      try {
+        回调(状态)
+      } catch {
+        // 单个订阅者出错不影响其余界面
+      }
+    }
+  }, 40)
+}
+
+function 取消挂起定时器(id: string): void {
+  const 计时 = 挂起定时器.get(id)
+  if (计时) clearTimeout(计时)
+  挂起定时器.delete(id)
+}
+
+function 安排挂起(项: 标签项): void {
+  取消挂起定时器(项.id)
+  if (项.id === 活动id || 项.挂起) return
+  挂起定时器.set(
+    项.id,
+    setTimeout(() => {
+      挂起定时器.delete(项.id)
+      void 挂起标签(项.id).catch(() => undefined)
+    }, 自动挂起毫秒)
+  )
+}
+
+function 取消全部挂起定时器(): void {
+  for (const 计时 of 挂起定时器.values()) clearTimeout(计时)
+  挂起定时器.clear()
+}
 
 const 权限中文: Record<string, string> = {
   media: '摄像头/麦克风',
@@ -194,6 +267,7 @@ export function 网页会话(): Session {
     }
     // 单槽会静默拒绝并发请求：改为队列，前一个答复后依次发起确认
     待授权队列.push(请求)
+    安排状态广播()
   })
   独立会话.setPermissionCheckHandler((_内容, 权限, 来源地址) => 已允许(String(来源地址 || ''), 权限))
 
@@ -240,6 +314,7 @@ export function 网页会话(): Session {
       项.cancel()
       if (来源id) 下载导航.delete(来源id)
       下载中地址.delete(下载地址)
+      安排状态广播()
       return
     }
     项.setSavePath(目标)
@@ -256,6 +331,7 @@ export function 网页会话(): Session {
     }
     下载们.unshift(记录)
     下载对象.set(id, 项)
+    安排状态广播()
     const 更新 = () => {
       const 位置 = 下载们.findIndex((项2) => 项2.id === id)
       if (位置 < 0) return
@@ -264,6 +340,7 @@ export function 网页会话(): Session {
         已收字节: Math.max(0, Number(项.getReceivedBytes()) || 0),
         总字节: Math.max(0, Number(项.getTotalBytes()) || 0)
       }
+      安排状态广播()
     }
     项.on('updated', 更新)
     项.once('done', (_事件2, 状态) => {
@@ -279,6 +356,7 @@ export function 网页会话(): Session {
       下载对象.delete(id)
       if (来源id) 下载导航.delete(来源id)
       下载中地址.delete(下载地址)
+      安排状态广播()
     })
   })
   return 独立会话
@@ -395,30 +473,37 @@ function 绑定事件(项: 标签项): void {
     // 新页面不继承上一页的阅读模式样式
     项.阅读模式 = false
     查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
+    安排状态广播()
   })
   内容.on('did-stop-loading', () => {
     项.加载中 = false
+    安排状态广播()
   })
   内容.on('did-fail-load', (_事件, 错误码, _描述, _地址, 主框架) => {
     if (!主框架 || 错误码 === -3) return
     if (下载导航.has(内容.id) || 是下载导航(String(_地址 || '')) || 刚触发下载()) {
       项.错误 = ''
       项.加载中 = false
+      安排状态广播()
       return
     }
     项.错误 = 中文加载错误(错误码)
     项.视图.setVisible(false)
+    安排状态广播()
   })
   内容.on('did-navigate', (_事件, 地址) => {
     项.错误 = ''
     if (项.id === 活动id) 记入历史(地址, 内容.getTitle())
+    安排状态广播()
   })
   内容.on('did-navigate-in-page', (_事件, 地址, 主框架) => {
     项.错误 = ''
     if (主框架 && 项.id === 活动id) 记入历史(地址, 内容.getTitle())
+    安排状态广播()
   })
   内容.on('page-title-updated', (_事件, 标题) => {
     if (项.id === 活动id) 记入历史(内容.getURL(), 标题)
+    安排状态广播()
   })
   内容.on('found-in-page', (_事件, 结果) => {
     查找状态 = {
@@ -426,6 +511,19 @@ function 绑定事件(项: 标签项): void {
       当前: Math.max(0, Number(结果?.activeMatchOrdinal) || 0),
       总数: Math.max(0, Number(结果?.matches) || 0)
     }
+    安排状态广播()
+  })
+  内容.on('did-finish-load', () => {
+    // 唤醒后的滚动位置只能等页面真正加载完再恢复；阅读模式样式也要重放
+    if (项.阅读模式) void 重放阅读模式(内容).catch(() => undefined)
+    const 滚动 = 项.待恢复滚动
+    if (滚动) {
+      项.待恢复滚动 = null
+      void 内容
+        .executeJavaScript(`window.scrollTo(${Math.max(0, Math.round(滚动.x))}, ${Math.max(0, Math.round(滚动.y))})`, true)
+        .catch(() => undefined)
+    }
+    安排状态广播()
   })
   内容.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) {
@@ -440,9 +538,7 @@ function 绑定事件(项: 标签项): void {
   })
 }
 
-function 创建标签(窗口: BrowserWindow, 地址: string, 边界?: 浏览器边界): 标签项 {
-  宿主窗口 = 窗口
-  if (边界) 当前边界 = 边界
+function 创建网页视图(): WebContentsView {
   const 视图 = new WebContentsView({
     webPreferences: {
       session: 网页会话(),
@@ -456,7 +552,28 @@ function 创建标签(窗口: BrowserWindow, 地址: string, 边界?: 浏览器�
   })
   视图.setBackgroundColor('#ffffff')
   视图.setBorderRadius(10)
-  const 项: 标签项 = { id: randomUUID(), 视图, 错误: '', 加载中: true, 固定: false, 静音: false, 分组: '', 分组名: '', 阅读模式: false, 缩略图: '' }
+  return 视图
+}
+
+function 创建标签(窗口: BrowserWindow, 地址: string, 边界?: 浏览器边界): 标签项 {
+  宿主窗口 = 窗口
+  if (边界) 当前边界 = 边界
+  const 视图 = 创建网页视图()
+  const 旧活动 = 活动标签()
+  const 项: 标签项 = {
+    id: randomUUID(),
+    视图,
+    错误: '',
+    加载中: true,
+    固定: false,
+    静音: false,
+    分组: '',
+    分组名: '',
+    阅读模式: false,
+    缩略图: '',
+    挂起: null,
+    待恢复滚动: null
+  }
   标签们.push(项)
   活动id = 项.id
   绑定事件(项)
@@ -464,14 +581,19 @@ function 创建标签(窗口: BrowserWindow, 地址: string, 边界?: 浏览器�
   隐藏全部()
   视图.setVisible(true)
   if (当前边界) 应用边界(视图, 窗口, 当前边界)
+  if (旧活动 && 旧活动.id !== 项.id) 安排挂起(旧活动)
+  取消挂起定时器(项.id)
   void 视图.webContents.loadURL(地址).catch((错误) => {
     if (导航被取消(错误) || 下载导航.has(项.视图.webContents.id) || 是下载导航(地址) || 刚触发下载()) return
     if (!项.错误) 项.错误 = '网页加载失败，请检查网址或网络'
+    安排状态广播()
   })
+  安排状态广播()
   return 项
 }
 
 function 清理标签(项: 标签项): void {
+  取消挂起定时器(项.id)
   const 位置 = 标签们.findIndex((标签) => 标签.id === 项.id)
   if (位置 >= 0) 标签们.splice(位置, 1)
   // 该标签触发的下载导航标记随标签一起清理，避免 webContents.id 复用误判
@@ -486,7 +608,7 @@ function 清理标签(项: 标签项): void {
     // 窗口销毁过程中移除失败无需处理
   }
   try {
-    项.视图.webContents.close()
+    项.视图.webContents.close({ waitForBeforeUnload: false })
   } catch {
     // 已销毁
   }
@@ -521,6 +643,7 @@ export function 打开内置浏览器(窗口: BrowserWindow, 地址?: string, �
         })
       }
       现有.视图.setVisible(!现有.错误)
+      安排状态广播()
       return 读取内置浏览器状态()
     }
     if (旧宿主 && !旧宿主.isDestroyed()) {
@@ -545,12 +668,14 @@ export function 打开内置浏览器(窗口: BrowserWindow, 地址?: string, �
     if (目标 && 目标 !== 现址) void 现有.视图.webContents.loadURL(目标).catch((错误) => {
       if (导航被取消(错误) || 下载导航.has(现有.视图.webContents.id) || 是下载导航(目标) || 刚触发下载()) return
       if (!现有.错误) 现有.错误 = '网页加载失败，请检查网址或网络'
+      安排状态广播()
     })
   }
+  安排状态广播()
   return 读取内置浏览器状态()
 }
 
-export function 新建标签(窗口: BrowserWindow | null, 地址?: string, 边界?: 浏览器边界): 内置网页状态 {
+export async function 新建标签(窗口: BrowserWindow | null, 地址?: string, 边界?: 浏览器边界): Promise<内置网页状态> {
   if (!窗口) throw new Error('浏览器宿主窗口不可用')
   const 目标 = 规范地址(地址 ?? '')
   const 项 = 创建标签(窗口, 目标, 边界)
@@ -558,17 +683,25 @@ export function 新建标签(窗口: BrowserWindow | null, 地址?: string, 边�
   return 读取内置浏览器状态()
 }
 
-export function 切换标签(id: string): 内置网页状态 {
+export async function 切换标签(id: string): Promise<内置网页状态> {
   const 目标 = 标签们.find((项) => 项.id === id)
   if (!目标) throw new Error('标签页不存在')
+  const 旧活动 = 活动标签()
   活动id = 目标.id
-  隐藏全部()
-  目标.视图.setVisible(!目标.错误)
-  if (宿主窗口 && 当前边界) 应用边界(目标.视图, 宿主窗口, 当前边界)
+  if (旧活动 && 旧活动.id !== 目标.id) 安排挂起(旧活动)
+  取消挂起定时器(目标.id)
+  if (目标.挂起) {
+    await 唤醒标签(目标.id)
+  } else {
+    隐藏全部()
+    目标.视图.setVisible(!目标.错误)
+    if (宿主窗口 && 当前边界) 应用边界(目标.视图, 宿主窗口, 当前边界)
+  }
+  安排状态广播()
   return 读取内置浏览器状态()
 }
 
-export function 关闭标签(id?: string): 内置网页状态 {
+export async function 关闭标签(id?: string): Promise<内置网页状态> {
   const 项 = 标签们.find((标签) => 标签.id === (id || 活动id))
   if (!项) return 读取内置浏览器状态()
   if (待授权队列.some((询问) => 询问.标签id === 项.id)) {
@@ -586,18 +719,25 @@ export function 关闭标签(id?: string): 内置网页状态 {
   清理标签(项)
   if (标签们.length === 0) {
     活动id = ''
+    安排状态广播()
     return 读取内置浏览器状态()
   }
   const 下一个 = 标签们[Math.min(位置, 标签们.length - 1)]
   活动id = 下一个.id
-  隐藏全部()
-  下一个.视图.setVisible(!下一个.错误)
-  if (宿主窗口 && 当前边界) 应用边界(下一个.视图, 宿主窗口, 当前边界)
+  取消挂起定时器(下一个.id)
+  if (下一个.挂起) {
+    await 唤醒标签(下一个.id)
+  } else {
+    隐藏全部()
+    下一个.视图.setVisible(!下一个.错误)
+    if (宿主窗口 && 当前边界) 应用边界(下一个.视图, 宿主窗口, 当前边界)
+  }
+  安排状态广播()
   return 读取内置浏览器状态()
 }
 
 /** 关闭除指定标签以外的其他标签；固定标签默认保留，避免误关长期挂着的页面 */
-export function 关闭其他标签(id: string): 内置网页状态 {
+export async function 关闭其他标签(id: string): Promise<内置网页状态> {
   const 保留 = 标签们.find((项) => 项.id === id)
   if (!保留) return 读取内置浏览器状态()
   for (const 项 of [...标签们]) {
@@ -616,10 +756,158 @@ export function 关闭其他标签(id: string): 内置网页状态 {
     清理标签(项)
   }
   活动id = 保留.id
-  隐藏全部()
-  保留.视图.setVisible(!保留.错误)
-  if (宿主窗口 && 当前边界) 应用边界(保留.视图, 宿主窗口, 当前边界)
+  取消挂起定时器(保留.id)
+  if (保留.挂起) {
+    await 唤醒标签(保留.id)
+  } else {
+    隐藏全部()
+    保留.视图.setVisible(!保留.错误)
+    if (宿主窗口 && 当前边界) 应用边界(保留.视图, 宿主窗口, 当前边界)
+  }
+  安排状态广播()
   return 读取内置浏览器状态()
+}
+
+/**
+ * 释放后台标签的渲染进程。先把地址、标题、前进后退记录、缩放和滚动位置存进快照，
+ * 再销毁 WebContentsView；点回该标签时由 唤醒标签() 重建。
+ */
+export async function 挂起标签(id: string): Promise<内置网页状态> {
+  const 项 = 标签们.find((标签) => 标签.id === String(id))
+  if (!项) throw new Error('标签页不存在')
+  if (项.id === 活动id) throw new Error('当前标签正在显示，切换到其他标签后才能挂起')
+  if (项.挂起) return 读取内置浏览器状态()
+  if (待授权队列.some((询问) => 询问.标签id === 项.id)) throw new Error('标签正在等待站点权限，暂不能挂起')
+
+  const 内容 = 项.视图.webContents
+  let 快照: 挂起快照 = {
+    地址: '',
+    标题: '新标签页',
+    导航条目: null,
+    导航索引: -1,
+    滚动: { x: 0, y: 0 },
+    缩放: 1
+  }
+  if (!内容.isDestroyed()) {
+    let 滚动 = { x: 0, y: 0 }
+    try {
+      const 值 = (await 内容.executeJavaScript('({x: window.scrollX || 0, y: window.scrollY || 0})', true)) as {
+        x?: number
+        y?: number
+      }
+      滚动 = { x: Math.max(0, Number(值?.x) || 0), y: Math.max(0, Number(值?.y) || 0) }
+    } catch {
+      // 页面禁止脚本或正在卸载时保留默认位置
+    }
+    let 导航条目: NavigationEntry[] | null = null
+    let 导航索引 = -1
+    try {
+      导航条目 = 内容.navigationHistory.getAllEntries()
+      导航索引 = 内容.navigationHistory.getActiveIndex()
+    } catch {
+      // 某些瞬时页面没有可恢复的导航栈
+    }
+    快照 = {
+      地址: 内容.getURL(),
+      标题: 内容.getTitle() || '新标签页',
+      导航条目,
+      导航索引,
+      滚动,
+      缩放: Number(内容.getZoomFactor()) || 1
+    }
+  }
+
+  取消挂起定时器(项.id)
+  try {
+    项.视图.setVisible(false)
+    宿主窗口?.contentView.removeChildView(项.视图)
+  } catch {
+    // 宿主窗口已销毁
+  }
+  项.挂起 = 快照
+  项.加载中 = false
+  try {
+    内容.close({ waitForBeforeUnload: false })
+  } catch {
+    // 已销毁
+  }
+  安排状态广播()
+  return 读取内置浏览器状态()
+}
+
+/** 重建被挂起标签的 WebContentsView，并恢复地址、导航栈、缩放与滚动位置 */
+export async function 唤醒标签(id: string): Promise<内置网页状态> {
+  const 项 = 标签们.find((标签) => 标签.id === String(id))
+  if (!项) throw new Error('标签页不存在')
+  const 快照 = 项.挂起
+  if (!快照) return 读取内置浏览器状态()
+  const 窗口 = 宿主窗口
+  if (!窗口 || 窗口.isDestroyed()) throw new Error('浏览器宿主窗口不可用，暂时无法唤醒标签')
+
+  const 视图 = 创建网页视图()
+  项.视图 = 视图
+  项.挂起 = null
+  项.错误 = ''
+  项.加载中 = true
+  项.待恢复滚动 = 快照.滚动
+  绑定事件(项)
+  窗口.contentView.addChildView(视图)
+  隐藏全部()
+  视图.setVisible(true)
+  if (当前边界) 应用边界(视图, 窗口, 当前边界)
+  try {
+    视图.webContents.setZoomFactor(快照.缩放 || 1)
+    if (项.静音) 视图.webContents.setAudioMuted(true)
+  } catch {
+    // 页面尚未就绪
+  }
+
+  const 内容 = 视图.webContents
+  const 回退加载 = () => {
+    if (!快照.地址) return
+    void 内容.loadURL(快照.地址).catch((错误) => {
+      if (导航被取消(错误)) return
+      项.加载中 = false
+      if (!项.错误) 项.错误 = '网页恢复失败，请检查网址或网络'
+      安排状态广播()
+    })
+  }
+  if (快照.导航条目 && 快照.导航条目.length > 0) {
+    void 内容.navigationHistory
+      .restore({ entries: 快照.导航条目, index: Math.max(0, 快照.导航索引) })
+      .catch(() => 回退加载())
+  } else {
+    回退加载()
+  }
+  安排状态广播()
+  return 读取内置浏览器状态()
+}
+
+/** 浏览器原生视图诊断：确认视图是否真的挂在宿主窗口上、是否可见、边界是否正确 */
+export function 浏览器视图诊断(): {
+  宿主: boolean
+  活动标签: string
+  可见: boolean
+  已挂载: boolean
+  边界: { x: number; y: number; width: number; height: number } | null
+  挂起: boolean
+} {
+  const 项 = 活动标签()
+  const 视图 = 项?.视图
+  let 已挂载 = false
+  try {
+    已挂载 = Boolean(项 && 宿主窗口 && 宿主窗口.contentView.children.includes(项.视图))
+  } catch {
+    已挂载 = false
+  }
+  return {
+    宿主: Boolean(宿主窗口 && !宿主窗口.isDestroyed()),
+    活动标签: 项?.id || '',
+    可见: Boolean(视图 && !项?.挂起 && 视图.getVisible()),
+    已挂载,
+    边界: 视图 ? 视图.getBounds() : null,
+    挂起: Boolean(项?.挂起)
+  }
 }
 
 export function 移动标签(id: string, 目标序: number): 内置网页状态 {
@@ -629,6 +917,7 @@ export function 移动标签(id: string, 目标序: number): 内置网页状态 
   if (从 === 到) return 读取内置浏览器状态()
   const [项] = 标签们.splice(从, 1)
   标签们.splice(到, 0, 项)
+  安排状态广播()
   return 读取内置浏览器状态()
 }
 
@@ -638,10 +927,12 @@ export function 设置标签(id: string, 选项: { 固定?: boolean; 静音?: bo
   if (typeof 选项.固定 === 'boolean') 项.固定 = 选项.固定
   if (typeof 选项.静音 === 'boolean') {
     项.静音 = 选项.静音
-    try {
-      项.视图.webContents.setAudioMuted(选项.静音)
-    } catch {
-      // 页面已销毁
+    if (!项.挂起) {
+      try {
+        项.视图.webContents.setAudioMuted(选项.静音)
+      } catch {
+        // 页面已销毁
+      }
     }
   }
   if (typeof 选项.分组 === 'string') {
@@ -657,12 +948,13 @@ export function 设置标签(id: string, 选项: { 固定?: boolean; 静音?: bo
       }
     }
   }
+  安排状态广播()
   return 读取内置浏览器状态()
 }
 
 /** 抓一张 160×90 的缩略图；隐藏标签不主动抓，保留上一次的画面 */
 async function 抓标签缩略图(项: 标签项): Promise<void> {
-  if (项.视图.webContents.isDestroyed() || 项.id !== 活动id || 项.错误) return
+  if (项.挂起 || 项.视图.webContents.isDestroyed() || 项.id !== 活动id || 项.错误) return
   try {
     const 图 = await 项.视图.webContents.capturePage()
     if (图.isEmpty()) return
@@ -675,7 +967,7 @@ async function 抓标签缩略图(项: 标签项): Promise<void> {
 
 /** 兼容不同 Electron 版本的可见性读取：WebContentsView 没有公开 getVisible 时按活动标签判断 */
 function 标签可见(项: 标签项): boolean {
-  return 项.id === 活动id && !项.错误
+  return 项.id === 活动id && !项.错误 && !项.挂起
 }
 
 export async function 捕获活动标签缩略图(): Promise<Record<string, string>> {
@@ -706,7 +998,14 @@ html.__shenshi_reader article img, html.__shenshi_reader main img { max-width: 1
 
 export async function 切换阅读模式(开启: boolean): Promise<内置网页状态> {
   const 项 = 活动标签()
-  if (!项) throw new Error('内置浏览器尚未打开')
+  if (!项 || 项.挂起) throw new Error('内置浏览器尚未打开')
+  await 重放阅读模式(项.视图.webContents, Boolean(开启))
+  项.阅读模式 = Boolean(开启)
+  安排状态广播()
+  return 读取内置浏览器状态()
+}
+
+async function 重放阅读模式(内容: import('electron').WebContents, 开启 = true): Promise<void> {
   const 脚本 = `(() => {
     const 旧 = document.getElementById('__shenshi_reader_style')
     if (${开启 ? 'true' : 'false'}) {
@@ -723,9 +1022,7 @@ export async function 切换阅读模式(开启: boolean): Promise<内置网页�
     }
     return true
   })()`
-  await 项.视图.webContents.executeJavaScript(脚本)
-  项.阅读模式 = Boolean(开启)
-  return 读取内置浏览器状态()
+  await 内容.executeJavaScript(脚本)
 }
 
 export function 设置内置浏览器可见(可见: boolean, 窗口?: BrowserWindow): void {
@@ -733,11 +1030,13 @@ export function 设置内置浏览器可见(可见: boolean, 窗口?: BrowserWin
   if (窗口 && 宿主窗口 && 窗口 !== 宿主窗口) return
   if (!可见) {
     隐藏全部()
+    安排状态广播()
     return
   }
   const 项 = 活动标签()
-  if (!项 || 项.视图.webContents.isDestroyed()) return
+  if (!项 || 项.挂起 || 项.视图.webContents.isDestroyed()) return
   if (!项.错误) 项.视图.setVisible(true)
+  安排状态广播()
 }
 
 /** 宿主窗口被关掉时调用：把视图藏起来并解除宿主，避免后续按死窗口算边界 */
@@ -753,18 +1052,36 @@ export function 处置浏览器宿主(窗口: BrowserWindow): void {
     }
   }
   宿主窗口 = null
+  安排状态广播()
 }
 
 export function 设置内置浏览器边界(窗口: BrowserWindow, 边界: 浏览器边界): void {
   if (宿主窗口 !== 窗口) return
   当前边界 = 边界
   const 项 = 活动标签()
-  if (!项) return
+  if (!项 || 项.挂起) return
   应用边界(项.视图, 窗口, 边界)
   if (!项.错误) 项.视图.setVisible(true)
+  安排状态广播()
 }
 
 function 公开标签(标签: 标签项): 浏览器标签 {
+  if (标签.挂起) {
+    const 快照 = 标签.挂起
+    return {
+      id: 标签.id,
+      地址: 快照.地址,
+      标题: 快照.标题 || '新标签页',
+      加载中: false,
+      错误: 标签.错误,
+      固定: 标签.固定,
+      静音: 标签.静音,
+      分组: 标签.分组,
+      分组名: 标签.分组名,
+      阅读模式: 标签.阅读模式,
+      挂起: true
+    }
+  }
   const 内容 = 标签.视图.webContents
   if (内容.isDestroyed()) {
     return {
@@ -777,7 +1094,8 @@ function 公开标签(标签: 标签项): 浏览器标签 {
       静音: 标签.静音,
       分组: 标签.分组,
       分组名: 标签.分组名,
-      阅读模式: 标签.阅读模式
+      阅读模式: 标签.阅读模式,
+      挂起: true
     }
   }
   return {
@@ -796,9 +1114,11 @@ function 公开标签(标签: 标签项): 浏览器标签 {
 
 export function 读取内置浏览器状态(): 内置网页状态 {
   const 项 = 活动标签()
-  if (!项 || 项.视图.webContents.isDestroyed()) {
+  if (!项 || 项.挂起 || 项.视图.webContents.isDestroyed()) {
     return {
       ...空白状态(),
+      地址: 项?.挂起?.地址 || '',
+      标题: 项?.挂起?.标题 || '',
       标签们: 标签们.map(公开标签)
     }
   }
@@ -840,6 +1160,7 @@ export function 停止内置浏览器(): void {
 }
 
 export function 关闭内置浏览器(): void {
+  取消全部挂起定时器()
   for (const 项 of [...标签们]) 清理标签(项)
   标签们 = []
   活动id = ''
@@ -855,6 +1176,7 @@ export function 关闭内置浏览器(): void {
   待授权队列 = []
   下载们 = []
   下载对象.clear()
+  安排状态广播()
 }
 
 export async function 查找内置网页(关键词: string): Promise<内置网页状态> {
@@ -870,6 +1192,7 @@ export async function 查找内置网页(关键词: string): Promise<内置网�
       // 页面已销毁或禁止脚本时只清空本地状态
     }
     查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
+    安排状态广播()
     return 读取内置浏览器状态()
   }
   const 翻下一个 = 查找状态.关键词 === 词 && 查找状态.总数 > 0
@@ -942,19 +1265,22 @@ export async function 查找内置网页(关键词: string): Promise<内置网�
     查找状态 = { 关键词: 词, 当前: 0, 总数: 0 }
     throw new Error(`查找失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
   }
+  安排状态广播()
   return 读取内置浏览器状态()
 }
 
 export function 停止查找内置网页(): void {
   活动标签()?.视图.webContents.stopFindInPage('clearSelection')
   查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
+  安排状态广播()
 }
 
 export function 设置内置网页缩放(倍数: number): 内置网页状态 {
   const 项 = 活动标签()
-  if (!项) throw new Error('内置浏览器尚未打开')
+  if (!项 || 项.挂起) throw new Error('内置浏览器尚未打开')
   const 值 = Math.min(3, Math.max(0.25, Number(倍数) || 1))
   项.视图.webContents.setZoomFactor(值)
+  安排状态广播()
   return 读取内置浏览器状态()
 }
 
@@ -1101,6 +1427,7 @@ export function 答复浏览器权限(允许: boolean, 记住: boolean): void {
   } catch {
     // 页面在询问期间已销毁
   }
+  安排状态广播()
 }
 
 export function 取消浏览器下载(id: string): void {
@@ -1153,6 +1480,7 @@ export function 清空浏览器下载(): void {
   }
   下载对象.clear()
   下载们 = []
+  安排状态广播()
 }
 
 export async function 提取内置网页正文(): Promise<内置网页正文> {

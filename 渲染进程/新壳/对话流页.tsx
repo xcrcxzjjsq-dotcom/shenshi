@@ -21,6 +21,11 @@ export interface 对话流属性 {
 export function 对话流设置(属性: 对话流属性) {
   const [朗读中, 设朗读中] = useState(false)
   const [显示开, 设显示开] = useState(false)
+  const [提示词开, 设提示词开] = useState(false)
+  const [提示词览开, 设提示词览开] = useState(false)
+  const [核心提示词, 设核心提示词] = useState('')
+  const [完整提示词, 设完整提示词] = useState('')
+  const [提示词忙, 设提示词忙] = useState(false)
   const 朗读音频 = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
@@ -82,6 +87,60 @@ export function 对话流设置(属性: 对话流属性) {
       朗读音频.current = null
       设朗读中(false)
       属性.提示('错误', `试听失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 打开提示词编辑 = async () => {
+    设提示词忙(true)
+    try {
+      设核心提示词(await 桥.提示词.读取核心())
+      设提示词开(true)
+    } catch (错误) {
+      属性.提示('错误', `读取核心提示词失败：${错误文本(错误)}`)
+    } finally {
+      设提示词忙(false)
+    }
+  }
+
+  const 打开提示词预览 = async () => {
+    设提示词忙(true)
+    try {
+      const 结果 = await 桥.提示词.预览()
+      设完整提示词(结果.完整)
+      设提示词览开(true)
+    } catch (错误) {
+      属性.提示('错误', `生成提示词预览失败：${错误文本(错误)}`)
+    } finally {
+      设提示词忙(false)
+    }
+  }
+
+  const 保存核心提示词 = async () => {
+    设提示词忙(true)
+    try {
+      const 结果 = await 桥.提示词.保存核心(核心提示词)
+      if (!结果.ok) throw new Error(结果.message || '保存失败')
+      属性.提示('成功', 结果.message)
+      设提示词开(false)
+    } catch (错误) {
+      属性.提示('错误', `保存核心提示词失败：${错误文本(错误)}`)
+    } finally {
+      设提示词忙(false)
+    }
+  }
+
+  const 重置核心提示词 = async () => {
+    if (!window.confirm('恢复内置核心提示词？当前自定义内容会删除。')) return
+    设提示词忙(true)
+    try {
+      const 结果 = await 桥.提示词.重置核心()
+      if (!结果.ok) throw new Error(结果.message || '重置失败')
+      属性.提示('成功', 结果.message)
+      设核心提示词(await 桥.提示词.读取核心())
+    } catch (错误) {
+      属性.提示('错误', `重置核心提示词失败：${错误文本(错误)}`)
+    } finally {
+      设提示词忙(false)
     }
   }
 
@@ -161,6 +220,44 @@ export function 对话流设置(属性: 对话流属性) {
           <行 标题="跟进推荐" 说明="在最后一条回复下方给出几条下一步建议；输入框有内容时自动收起。" 控件={<开关钮 开={Boolean(常.聊天显示跟进推荐)} 改={(值) => 改常规({ 聊天显示跟进推荐: 值 })} />} />
           <行 标题="区块圆点" 说明="在聊天区右侧显示竖向圆点；滚动时高亮当前区块，点击可定位。" 控件={<开关钮 开={Boolean(常.聊天显示区块导航)} 改={(值) => 改常规({ 聊天显示区块导航: 值 })} />} />
         </卡>
+      </设置弹窗>
+      <卡 标题="系统提示词" 说明="查看每轮真正发给模型的完整提示词，或编辑核心模板。保存后下一轮对话生效；知识片段、项目规则和工具说明仍由系统按当前会话自动拼装。">
+        <行
+          标题="完整提示词预览"
+          说明="按当前模型、工作目录、权限、技能与设置组装一次，方便核对实际生效内容。"
+          控件={<button type="button" className="x-按钮 x-小钮" disabled={提示词忙} onClick={() => void 打开提示词预览()}>查看完整提示词</button>}
+        />
+        <行
+          标题="核心提示词模板"
+          说明="最上层的身份与行为准则；可自定义，也可恢复内置版本。"
+          控件={<button type="button" className="x-按钮 x-小钮" disabled={提示词忙} onClick={() => void 打开提示词编辑()}>编辑核心模板</button>}
+        />
+      </卡>
+      <设置弹窗
+        开={提示词开}
+        题="编辑核心提示词"
+        说="这段文字位于系统提示词最前部，保存后下一轮对话生效；不要删掉真实优先、先证据后结论等基本约束。"
+        关={() => 设提示词开(false)}
+        底左={<button type="button" className="x-设弹钮" disabled={提示词忙} onClick={() => void 重置核心提示词()}>恢复内置</button>}
+        底右={<button type="button" className="x-设弹钮" data-主="真" disabled={提示词忙} onClick={() => void 保存核心提示词()}>保存</button>}
+      >
+        <textarea
+          className="x-设置文本域"
+          value={核心提示词}
+          rows={18}
+          spellCheck={false}
+          onChange={(事件) => 设核心提示词(事件.target.value)}
+        />
+        <p className="x-设置行说明">当前 {核心提示词.length.toLocaleString('zh-CN')} 字，建议 1,000–8,000 字。</p>
+      </设置弹窗>
+      <设置弹窗
+        开={提示词览开}
+        题="当前生效的系统提示词"
+        说="只读预览；这是本轮实际发送给模型的内容，包含运行时状态和工具说明。"
+        关={() => 设提示词览开(false)}
+        底右={<button type="button" className="x-设弹钮" data-主="真" onClick={() => 设提示词览开(false)}>关闭</button>}
+      >
+        <pre className="x-提示词预览">{完整提示词}</pre>
       </设置弹窗>
 
       <卡 标题="调度与上下文" 说明="只限制手动发起的会话任务；子 Agent 与定时任务不占这个队列，排队项重启后自动恢复。">

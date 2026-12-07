@@ -221,6 +221,8 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
   const [载入错误, 设载入错误] = useState('')
   const [刷新中, 设刷新中] = useState(false)
   const [树, 设树] = useState<Record<string, 智能体调用树节点 | '载入' | '错误'>>({})
+  const [事件全量, 设事件全量] = useState(false)
+  const [事件词, 设事件词] = useState('')
   const 刷新锁 = useRef(false)
 
   const 刷新 = async (通知 = true, 显示载入 = false) => {
@@ -450,18 +452,49 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
                     )}
                   </div>
                   <div className="x-成长分区">
-                    <div className="x-成长分区题">Agent 事件 · {任务.agentEvents?.length || 0}</div>
+                    <div className="x-成长分区题">
+                      Agent 事件 · {任务.agentEvents?.length || 0}
+                      <input
+                        className="x-输入小 x-成长事件筛"
+                        placeholder="筛选类型或内容"
+                        value={事件词}
+                        onChange={(事件) => 设事件词(事件.target.value)}
+                      />
+                      <button type="button" className="x-按钮 x-小钮" onClick={() => 设事件全量((值) => !值)}>
+                        {事件全量 ? '只看最近' : '查看全部'}
+                      </button>
+                    </div>
                     {任务.agentEvents?.length ? (
-                      <>
-                        {任务.agentEvents.slice(-12).map((事件) => (
-                          <div key={事件.id} className="x-成长事件行">
-                            <span className="x-成长事件序">#{事件.seq}</span>
-                            <span className="x-成长事件型">{事件.type}</span>
-                            <span className="x-小字 x-成长事件文">{JSON.stringify(事件.payload).slice(0, 140)}</span>
-                            <span className="x-小字">{取时间(事件.at)}</span>
-                          </div>
-                        ))}
-                      </>
+                      (() => {
+                        const 关键词 = 事件词.trim().toLowerCase()
+                        const 源 = 事件全量 ? 任务.agentEvents : 任务.agentEvents.slice(-40)
+                        const 显示 = 关键词
+                          ? 源.filter((事件) => `${事件.type} ${JSON.stringify(事件.payload)}`.toLowerCase().includes(关键词))
+                          : 源
+                        const 步骤数 = 任务.agentEvents.filter((事件) => 事件.type === 'step_started').length
+                        const 错误数 = 任务.agentEvents.filter((事件) => 事件.type === 'error').length
+                        return (
+                          <>
+                            <div className="x-成长事件统">
+                              步 {步骤数} · 错误 {错误数} · {事件全量 ? `全部 ${任务.agentEvents.length} 条` : '最近 40 条'}
+                            </div>
+                            <div className="x-成长事件表">
+                              {显示.length ? (
+                                显示.map((事件) => (
+                                  <div key={事件.id} className="x-成长事件行" title={JSON.stringify(事件.payload, null, 2).slice(0, 1200)}>
+                                    <span className="x-成长事件序">#{事件.seq}</span>
+                                    <span className="x-成长事件型">{事件.type}</span>
+                                    <span className="x-小字 x-成长事件文">{JSON.stringify(事件.payload).slice(0, 200)}</span>
+                                    <span className="x-小字">{取时间(事件.at)}</span>
+                                  </div>
+                                ))
+                              ) : (
+                                <div className="x-成长空行">没有匹配「{事件词}」的事件。</div>
+                              )}
+                            </div>
+                          </>
+                        )
+                      })()
                     ) : (
                       <div className="x-成长空行">该任务没有 Agent 事件记录。</div>
                     )}

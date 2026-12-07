@@ -346,14 +346,9 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
     void window.小M.浏览器.历史().then((值) => { if (活) 设历史们(值) }).catch(() => undefined)
     void window.小M.浏览器.权限们().then((值) => { if (活) 设权限们(值) }).catch(() => undefined)
     void window.小M.浏览器.下载目录().then((值) => { if (活) 设下载目录(值) }).catch(() => undefined)
-    const 轮询 = window.setInterval(() => {
-      void window.小M.浏览器
-        .状态()
-        .then((值) => {
-          if (活) 设状态(值)
-        })
-        .catch(() => undefined)
-    }, 800)
+    const 取消订阅 = window.小M.浏览器.订阅状态((值) => {
+      if (活) 设状态(值)
+    })
     const 缩放 = () => void 同步边界(false)
     const 观察 = new ResizeObserver(缩放)
     if (视口.current) 观察.observe(视口.current)
@@ -361,7 +356,7 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
     return () => {
       活 = false
       window.clearTimeout(启动)
-      window.clearInterval(轮询)
+      取消订阅()
       观察.disconnect()
       window.removeEventListener('resize', 缩放)
       // 卸载（切标签 / 关浮窗）时只交给主进程按宿主窗口收视图，不在这里全局关闭，
@@ -753,13 +748,14 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
         className="x-浏览标签"
         data-活={活 ? '是' : '否'}
         data-固定={标签.固定 ? '是' : '否'}
+        data-挂起={标签.挂起 ? '是' : '否'}
         data-拖动={拖标签 === 标签.id ? '是' : '否'}
         data-拖过={拖过标签 === 标签.id ? '是' : '否'}
         draggable
         role="tab"
         aria-selected={活}
         tabIndex={0}
-        title={`${标签.标题 || '新标签页'}\n${标签.地址 || ''}`}
+        title={`${标签.标题 || '新标签页'}${标签.挂起 ? '（已挂起，点击恢复）' : ''}\n${标签.地址 || ''}`}
         onClick={() => void 执行状态(() => window.小M.浏览器.切换标签(标签.id), '').then(刷新缩略图)}
         onKeyDown={(事件) => {
           if (事件.key === 'Enter' || 事件.key === ' ') {
@@ -799,6 +795,7 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
           )}
           {标签.固定 ? <span className="x-标签钉" title="已固定">⌖</span> : null}
           {标签.静音 ? <span className="x-标签静" title="已静音">♪̸</span> : null}
+          {标签.挂起 ? <span className="x-标签挂起" title="已挂起，点击恢复">💤</span> : null}
         </div>
         <div className="x-浏览标签名">{标签.标题 || '新标签页'}</div>
         <button
@@ -1344,6 +1341,15 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
                   <button type="button" role="menuitem" onClick={() => { 设分组编辑({ 标签id: 标签.id, 值: 标签.分组名 || '' }); 设标签菜单(null) }}>
                     移入分组…
                   </button>
+                  {标签.挂起 ? (
+                    <button type="button" role="menuitem" onClick={() => void 执行状态(() => window.小M.浏览器.唤醒标签(标签.id), '标签已恢复').then(() => 设标签菜单(null))}>
+                      恢复挂起标签
+                    </button>
+                  ) : 标签.id !== 状态?.活动标签 ? (
+                    <button type="button" role="menuitem" onClick={() => void 执行状态(() => window.小M.浏览器.挂起标签(标签.id), '标签已挂起，内存已释放').then(() => 设标签菜单(null))}>
+                      挂起标签（释放内存）
+                    </button>
+                  ) : null}
                   <button type="button" role="menuitem" onClick={() => void 执行状态(() => window.小M.浏览器.关闭其他标签(标签.id), '已关闭其他标签').then(() => 设标签菜单(null))}>
                     关闭其他
                   </button>

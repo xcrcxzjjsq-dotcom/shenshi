@@ -132,6 +132,7 @@ export function 知识库面(属性: {
   const [载入错误, 设载入错误] = useState('')
   const [刷新中, 设刷新中] = useState(false)
   const [导入中, 设导入中] = useState(false)
+  const [导出中, 设导出中] = useState(false)
   const [重建中, 设重建中] = useState(false)
   const [进度, 设进度] = useState<索引进度 | null>(null)
   const [集合筛选, 设集合筛选] = useState('全部')
@@ -254,6 +255,19 @@ export function 知识库面(属性: {
       提示(`重建失败：${错误文本(错误)}`)
     } finally {
       设重建中(false)
+    }
+  }
+
+  const 导出知识 = async () => {
+    if (导出中) return
+    设导出中(true)
+    try {
+      const 结果 = await 桥.数据.导出知识库('md')
+      提示(结果.message || (结果.ok ? '知识库已导出' : '导出未完成'))
+    } catch (错误) {
+      提示(`导出失败：${错误文本(错误)}`)
+    } finally {
+      设导出中(false)
     }
   }
 
@@ -469,6 +483,9 @@ export function 知识库面(属性: {
         <div className="x-知识库头钮">
           <button type="button" className="x-资源次钮" disabled={刷新中} onClick={() => void 读取()}>
             {刷新中 ? '刷新中…' : '刷新'}
+          </button>
+          <button type="button" className="x-资源次钮" disabled={导出中 || !统计?.文档数} onClick={() => void 导出知识()}>
+            {导出中 ? '导出中…' : '导出'}
           </button>
           <button type="button" className="x-资源次钮" disabled={导入中} onClick={() => void 索引()}>
             {导入中 ? '索引中…' : '索引默认目录'}

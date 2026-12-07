@@ -1,6 +1,9 @@
 import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import { 获取数据库 } from './数据库'
 import { 审计权限决定 } from './审计链'
+import { 数据目录 } from '../基础/路径'
 
 import type {
   智能体事件,
@@ -51,6 +54,19 @@ function 要求文本(值: string, 名称: string): string {
   return 文本
 }
 
+/** 每步事件同时落一份 JSONL，出问题时不用打开数据库也能复盘；写日志失败不影响主流程 */
+function 追加事件日志(事件: 智能体事件): void {
+  try {
+    const 目录 = path.join(数据目录(), '日志')
+    fs.mkdirSync(目录, { recursive: true })
+    const 日期 = new Date(事件.at)
+    const 天 = `${日期.getFullYear()}${String(日期.getMonth() + 1).padStart(2, '0')}${String(日期.getDate()).padStart(2, '0')}`
+    fs.appendFileSync(path.join(目录, `智能体-${天}.jsonl`), `${JSON.stringify(事件)}\n`, 'utf-8')
+  } catch {
+    // 磁盘满、目录被占用等只影响日志，不影响事件入库
+  }
+}
+
 export function 追加智能体事件(
   runId: string,
   type: 智能体事件类型,
@@ -59,7 +75,7 @@ export function 追加智能体事件(
   const 运行 = 要求文本(runId, 'runId')
   const 连接 = 获取数据库()
   const 现在 = Date.now()
-  return 连接.transaction(() => {
+  const 事件 = 连接.transaction(() => {
     const 编号 = 连接
       .prepare('SELECT COALESCE(MAX(seq), 0) AS seq FROM 智能体事件表 WHERE run_id = ?')
       .get(运行) as { seq?: number } | undefined
@@ -72,6 +88,8 @@ export function 追加智能体事件(
       .run(id, 运行, seq, type, 序列化(payload), 现在)
     return { id, runId: 运行, seq, type, at: 现在, payload }
   }).immediate()
+  追加事件日志(事件)
+  return 事件
 }
 
 export function 读取智能体事件(runId: string, limit = 400): 智能体事件[] {

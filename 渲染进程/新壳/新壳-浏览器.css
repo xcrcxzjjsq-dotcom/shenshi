@@ -98,7 +98,8 @@
     linear-gradient(135deg, var(--x-bg-tertiary), var(--x-bg-secondary));
 }
 .x-标签钉,
-.x-标签静 {
+.x-标签静,
+.x-标签挂起 {
   position: absolute;
   top: 3px;
   display: inline-flex;
@@ -116,6 +117,18 @@
 }
 .x-标签钉 {
   left: 4px;
+}
+.x-标签挂起 {
+  right: 4px;
+  background: color-mix(in srgb, var(--x-弱) 88%, var(--x-墨-09));
+}
+.x-浏览标签[data-挂起='是'] .x-标签缩略图,
+.x-浏览标签[data-挂起='是'] .x-标签占位图 {
+  filter: grayscale(0.85);
+  opacity: 0.55;
+}
+.x-浏览标签[data-挂起='是'] .x-浏览标签名 {
+  color: var(--x-弱);
 }
 .x-标签静 {
   right: 4px;

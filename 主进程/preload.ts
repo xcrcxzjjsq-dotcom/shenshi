@@ -36,7 +36,8 @@ import type {
   开放爪网关状态,
   语音转写状态,
   任务状态事件,
-  市场本地化输入
+  市场本地化输入,
+  内置网页状态
 } from '../共享/类型'
 import type { 推荐反馈输入 } from '../共享/跟进推荐'
 
@@ -127,7 +128,11 @@ const 接口: 小M接口 = {
     统计: () => ipcRenderer.invoke('跟进推荐:统计')
   },
   提示词: {
-    增强: (文本: string) => ipcRenderer.invoke('提示词:增强', 文本)
+    增强: (文本: string) => ipcRenderer.invoke('提示词:增强', 文本),
+    读取核心: () => ipcRenderer.invoke('提示词:读取核心') as Promise<string>,
+    保存核心: (文本: string) => ipcRenderer.invoke('提示词:保存核心', 文本) as Promise<操作结果>,
+    重置核心: () => ipcRenderer.invoke('提示词:重置核心') as Promise<操作结果>,
+    预览: () => ipcRenderer.invoke('提示词:预览') as Promise<{ 核心: string; 完整: string }>
   },
   浮窗: {
     打开: (会话id: string) => ipcRenderer.invoke('浮窗:打开', 会话id),
@@ -267,6 +272,22 @@ const 接口: 小M接口 = {
       ipcRenderer.invoke('浏览器:设置边界', 边界) as Promise<void>,
     设可见: (可见: boolean) => ipcRenderer.invoke('浏览器:设可见', 可见) as Promise<void>,
     状态: () => ipcRenderer.invoke('浏览器:状态'),
+    视图诊断: () => ipcRenderer.invoke('浏览器:视图诊断') as Promise<{
+      宿主: boolean
+      活动标签: string
+      可见: boolean
+      已挂载: boolean
+      边界: { x: number; y: number; width: number; height: number } | null
+      挂起: boolean
+    }>,
+    订阅状态: (回调: (状态: 内置网页状态) => void) => {
+      const 取消 = 订阅<内置网页状态>('浏览器:状态变化', 回调)
+      void ipcRenderer.invoke('浏览器:订阅状态').catch(() => undefined)
+      return () => {
+        取消()
+        void ipcRenderer.invoke('浏览器:取消订阅').catch(() => undefined)
+      }
+    },
     后退: () => ipcRenderer.invoke('浏览器:后退') as Promise<void>,
     前进: () => ipcRenderer.invoke('浏览器:前进') as Promise<void>,
     刷新: () => ipcRenderer.invoke('浏览器:刷新') as Promise<void>,
@@ -277,6 +298,8 @@ const 接口: 小M接口 = {
     新建标签: (地址?: string) => ipcRenderer.invoke('浏览器:新建标签', 地址),
     切换标签: (id: string) => ipcRenderer.invoke('浏览器:切换标签', id),
     关闭标签: (id?: string) => ipcRenderer.invoke('浏览器:关闭标签', id),
+    挂起标签: (id: string) => ipcRenderer.invoke('浏览器:挂起标签', id),
+    唤醒标签: (id: string) => ipcRenderer.invoke('浏览器:唤醒标签', id),
     关闭其他标签: (id: string) => ipcRenderer.invoke('浏览器:关闭其他标签', id),
     移动标签: (id: string, 目标序: number) => ipcRenderer.invoke('浏览器:移动标签', id, 目标序),
     设置标签: (id: string, 选项: { 固定?: boolean; 静音?: boolean; 分组?: string; 分组名?: string }) =>
@@ -670,6 +693,8 @@ const 接口: 小M接口 = {
   数据: {
     导出会话: (会话id: string, 格式?: 导出格式) => ipcRenderer.invoke('数据:导出会话', 会话id, 格式),
     导出全部会话: (格式?: 导出格式) => ipcRenderer.invoke('数据:导出全部会话', 格式),
+    导出知识库: (格式?: 'md' | 'json', 目标?: string) => ipcRenderer.invoke('数据:导出知识库', 格式, 目标) as Promise<操作结果>,
+    架构版本: () => ipcRenderer.invoke('数据:架构版本') as Promise<Array<{ 库: string; 版本: number; 更新时间: number }>>,
     备份数据: () => ipcRenderer.invoke('数据:备份数据'),
     生成诊断包: () => ipcRenderer.invoke('数据:生成诊断包'),
     恢复备份: () => ipcRenderer.invoke('数据:恢复备份')

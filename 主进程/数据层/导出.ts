@@ -4,6 +4,7 @@ import { app, BrowserWindow } from 'electron'
 import { 列出会话 } from './会话仓库'
 import { 列出消息 } from './消息仓库'
 import { 导出数据库快照 } from './数据库'
+import { 列文档, 读取文档正文 } from './知识库仓库'
 import { 数据目录 } from '../基础/路径'
 import type { 导出格式, 消息 } from '../../共享/类型'
 
@@ -190,6 +191,47 @@ export async function 导出全部会话(目标文件: string, 格式: 导出格
     段.push('---', '', 会话转Markdown(会话.title, 列出消息(会话.id)), '')
   }
   return 写出格式(目标文件, 段.join('\n'), 格式)
+}
+
+/** 导出知识库全部文档；Markdown 便于阅读，JSON 保留集合、标签、摘要与完整正文 */
+export function 导出知识库(目标文件: string, 格式: 'md' | 'json' = 'md'): string {
+  const 文档们 = 列文档().map((项) => {
+    const 正文 = 读取文档正文(项.title)
+    return {
+      标题: 项.title,
+      集合: 项.collection,
+      来源: 项.source,
+      文档类型: 项.文档类型,
+      标签: 项.标签 || [],
+      摘要: 项.摘要,
+      摘要来源: 项.摘要来源,
+      字数: 项.字数,
+      块数: 项.块数,
+      导入时间: 项.导入时间,
+      正文: 正文?.全文 || ''
+    }
+  })
+  if (格式 === 'json') {
+    写入文件(目标文件, JSON.stringify({ 导出时间: Date.now(), 文档数: 文档们.length, 文档们 }, null, 2))
+    return 目标文件
+  }
+  const 段: string[] = [
+    '# 神识知识库导出',
+    '',
+    `> 导出时间：${时间文本(Date.now())}，共 ${文档们.length} 个文档`,
+    ''
+  ]
+  for (const 文档 of 文档们) {
+    段.push('---', '', `# ${文档.标题}`, '')
+    段.push(`- 集合：${文档.集合 || '默认'}`)
+    段.push(`- 来源：${文档.来源 || '未记录'}`)
+    段.push(`- 类型：${文档.文档类型 || '未知'}`)
+    if (文档.标签.length) 段.push(`- 标签：${文档.标签.join('、')}`)
+    if (文档.摘要) 段.push(`- 摘要：${文档.摘要}`)
+    段.push('', 文档.正文 || '（正文为空）', '')
+  }
+  写入文件(目标文件, 段.join('\n'))
+  return 目标文件
 }
 
 /** 自动备份的固定落点：放在系统用户数据目录，避免覆盖安装或清理安装目录时被一起删掉 */

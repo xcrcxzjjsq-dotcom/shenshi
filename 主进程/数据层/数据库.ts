@@ -130,6 +130,12 @@ function 删表(连接: 数据库连接, schema: string, 表: string): void {
 /** 主库只保留不属于对话/设置/密钥的业务表 */
 function 建主表(连接: 数据库连接): void {
   连接.exec(`
+    CREATE TABLE IF NOT EXISTS schema_version (
+      scope TEXT PRIMARY KEY,
+      version INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS 技能安装表 (
       file TEXT PRIMARY KEY,
       installed INTEGER NOT NULL DEFAULT 0,
@@ -836,6 +842,44 @@ function 附加分类库(连接: 数据库连接): void {
   }
 }
 
+/** 当前代码期望的数据库架构版本；升级时先读旧版本，再执行幂等迁移并写回新版本 */
+export const 当前架构版本 = 2
+
+function 写架构版本(连接: 数据库连接, 库: string, 版本: number): void {
+  连接
+    .prepare('INSERT INTO schema_version (scope, version, updated_at) VALUES (?, ?, ?) ON CONFLICT(scope) DO UPDATE SET version = excluded.version, updated_at = excluded.updated_at')
+    .run(库, Math.max(0, Math.floor(版本)), Date.now())
+}
+
+/** 读取各库架构版本，供设置 → 数据页显示和升级排查 */
+export function 读取架构版本(): Array<{ 库: string; 版本: number; 更新时间: number }> {
+  try {
+    const 行 = 获取数据库()
+      .prepare('SELECT scope, version, updated_at FROM schema_version ORDER BY scope')
+      .all() as Array<{ scope: string; version: number; updated_at: number }>
+    return 行.map((项) => ({ 库: 项.scope, 版本: Number(项.version) || 0, 更新时间: Number(项.updated_at) || 0 }))
+  } catch {
+    return []
+  }
+}
+
+function 记录架构版本(连接: 数据库连接): void {
+  const 旧版本 = new Map<string, number>()
+  try {
+    const 行 = 连接.prepare('SELECT scope, version FROM schema_version').all() as Array<{ scope: string; version: number }>
+    for (const 项 of 行) 旧版本.set(String(项.scope), Number(项.version) || 0)
+  } catch {
+    // 第一次启动没有版本表，按全新库处理
+  }
+  写架构版本(连接, 'main', 当前架构版本)
+  for (const 定义 of 分类库列表) 写架构版本(连接, 定义.别名, 当前架构版本)
+  for (const [库, 版本] of 旧版本) {
+    if (版本 > 0 && 版本 < 当前架构版本) {
+      console.warn(`[数据库] ${库} 架构从 v${版本} 升级到 v${当前架构版本}`)
+    }
+  }
+}
+
 /** 初始化数据库（幂等）：附加四个分类库，先把旧主库里的对应表无损搬过去 */
 export function 初始化数据库(): 数据库连接 {
   if (单例) return 单例
@@ -856,6 +900,7 @@ export function 初始化数据库(): 数据库连接 {
     迁移设置(连接)
     迁移密钥(连接)
     建消息索引(连接, 'duihua')
+    记录架构版本(连接)
   } catch (错误) {
     try {
       连接.close()

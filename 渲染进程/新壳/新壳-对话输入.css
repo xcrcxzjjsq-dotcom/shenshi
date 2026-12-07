@@ -3976,3 +3976,30 @@
 }
 .x-标签菜单项:hover:not(:disabled) { background: var(--x-块); }
 .x-标签菜单项:disabled { color: var(--x-弱); cursor: default; }
+/* 上下文用量与「总结对话」并排，靠近输入区状态行右侧 */
+.x-上下文条 {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+.x-上下文总结 {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  color: var(--x-次文);
+  background: var(--x-面2);
+  font-size: 11px;
+  cursor: pointer;
+}
+.x-上下文总结:hover:not(:disabled) {
+  color: var(--x-字);
+  border-color: var(--x-主);
+}
+.x-上下文总结:disabled {
+  opacity: .45;
+  cursor: default;
+}

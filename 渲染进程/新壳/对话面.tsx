@@ -49,7 +49,8 @@ import {
   复制到剪贴板,
   工作区图标们,
   工作区颜色们,
-  取工作区图标
+  取工作区图标,
+  估算上下文用量
 } from './壳工具'
 import {
   注册快速发送器,
@@ -143,6 +144,7 @@ export function 对话面(属性: {
   const [显示思考过程, 设显示思考过程] = useState(true)
   const [显示跟进推荐, 设显示跟进推荐] = useState(true)
   const [显示区块导航, 设显示区块导航] = useState(true)
+  const [上下文预算, 设上下文预算] = useState(128000)
   useEffect(() => {
     const 读显示设置 = () => {
       void 桥.设置
@@ -152,6 +154,7 @@ export function 对话面(属性: {
           设显示思考过程(项.开放爪.常规.聊天显示思考 !== false)
           设显示跟进推荐(项.开放爪.常规.聊天显示跟进推荐 !== false)
           设显示区块导航(项.开放爪.常规.聊天显示区块导航 !== false)
+          设上下文预算(Math.max(8000, Number(项.contextTokenBudget) || 128000))
         })
         .catch(() => {})
     }
@@ -2109,6 +2112,9 @@ export function 对话面(属性: {
   )
   const 输入字数 = [...草稿].length
   const 输入可发 = Boolean(草稿.trim() || 附件们.length) && 输入字数 <= 最大输入字数
+  // 粗估当前会话消息占用的上下文；不含系统提示词与工具定义，只用于提醒何时该总结
+  const 上下文用量 = 估算上下文用量(消息们)
+  const 上下文占比 = 上下文预算 > 0 ? Math.max(0, Math.min(100, Math.round((上下文用量 / 上下文预算) * 100))) : 0
 
   return (
     <div className="x-对话">
@@ -2441,6 +2447,25 @@ export function 对话面(属性: {
                   : `${输入字数.toLocaleString()} / ${最大输入字数.toLocaleString()}`}
               </div>
             ) : null}
+            <div className="x-上下文条">
+              <div
+                className="x-上下文用量"
+                data-紧张={上下文占比 >= 90 ? '是' : '否'}
+                title="按当前对话消息粗估，不含系统提示词与工具定义；接近上限时建议总结或新建对话"
+              >
+                <span className="x-上下文轨" aria-hidden="true"><i style={{ width: `${上下文占比}%` }} /></span>
+                <span className="x-上下文文">上下文约 {上下文用量.toLocaleString('zh-CN')} / {上下文预算.toLocaleString('zh-CN')} tokens</span>
+              </div>
+              <button
+                type="button"
+                className="x-上下文总结"
+                disabled={忙 || !当前 || !消息们.length}
+                title="让当前模型把这段对话整理成摘要，并作为新一轮消息发送"
+                onClick={() => void 发送({ 文本: '请把当前对话总结成一份可继续工作的摘要：目标、已完成、关键结论、未决问题和下一步。只写摘要，不要重复原文。', 附件: [] })}
+              >
+                总结对话
+              </button>
+            </div>
             {队列数 > 0 ? (
               <div className="x-语音行">
                 <span className="x-小字">已加入发送队列：{队列数} 条；本轮结束后会依次发送。</span>

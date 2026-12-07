@@ -1,29 +1,31 @@
-import path from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, dialog, Menu, nativeTheme, shell, Tray, globalShortcut, Notification } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeTheme } from 'electron'
 import { 组装内核, 内核就绪 } from './启动装配'
 import { 内核宿主 } from './内核/实例'
 import { 取能力 } from './内核/能力'
 import { 收尾遗留任务 } from './数据层/任务仓库'
 import { 自动备份数据 } from './数据层/导出'
 import { 注册IPC, 应用开放爪设置 } from './ipc'
-import { 绑定主窗口 } from './基础/事件总线'
-import { 打开设置窗口 } from './设置窗口'
-import { 显示快速窗, 注册快速窗Ipc } from './快速窗'
+import { 注册快速窗Ipc } from './快速窗'
 import { 注册浮窗Ipc } from './浮窗'
 import { 注册页面浮窗Ipc } from './页面浮窗'
 import { 启动检查更新 } from './更新/启动检查'
-import { 安全门槛启用 } from '../共享/安全门槛'
-import { 初始化快捷键 } from './界面/快捷键'
-import { 标记透明窗口, 同步原生主题 } from './界面/原生主题'
+import { 同步原生主题 } from './界面/原生主题'
 import { 写崩溃日志 } from './诊断/诊断'
 import { 转中文错误 } from '../共享/中文错误'
 import { 设置启动状态 } from './启动状态'
 import { 停止全部本地运行时 } from './模型中枢/运行时'
-import { 收尾遗留定时任务, 取定时任务 } from './定时/定时仓库'
-import { 执行定时任务 } from './定时/定时执行器'
-import { 同步全部后台任务, 同步单条后台任务 } from './定时/Windows计划任务'
-import { 确保常驻执行器 } from './定时/常驻执行器'
+import { 收尾遗留定时任务 } from './定时/定时仓库'
+import { 同步全部后台任务 } from './定时/Windows计划任务'
+import { 运行后台模式 } from './启动/后台入口'
+import {
+  创建主窗口,
+  创建托盘,
+  界面是否就绪,
+  注册全局热键,
+  显示主窗口,
+  释放界面资源,
+  设正在退出
+} from './启动/主窗口'
 
 // 设置能力经内核派发，调用方 '内核'
 const 读取设置 = 取能力<typeof import('./数据层/设置仓库').读取设置>('数据层.读取设置', '内核')
@@ -37,9 +39,6 @@ const 启动自有网关 = 取能力<typeof import('./自有网关/管理').启�
 
 const 停止自有网关 = 取能力<typeof import('./自有网关/管理').停止自有网关>('自有网关.停止', '内核')
 
-// 开发模式以 VITE_DEV_SERVER_URL 是否存在为准：electron 在本工程结构下 isPackaged 会误报 true，
-// 不能据此判断；打包产物不会注入该变量，自然走 dist-renderer。
-const 是否开发 = !!process.env.VITE_DEV_SERVER_URL
 const 后台守护 = process.argv.includes('--executor-daemon')
 const 开机拉活 = process.argv.includes('--executor-launch')
 if (后台守护) app.disableHardwareAcceleration()
@@ -48,234 +47,6 @@ const 后台任务id = (() => {
   return 位置 >= 0 ? String(process.argv[位置 + 1] || '').trim() : ''
 })()
 const 仅后台任务 = Boolean(后台任务id)
-let 主窗口: BrowserWindow | null = null
-let 托盘: Tray | null = null
-let 正在退出 = false
-let 已提示托盘 = false
-let 界面已就绪 = false
-
-function 图标路径(): string {
-  return path.join(app.getAppPath(), '资源', '神识标识.png')
-}
-
-/** 开发模式下只允许停留在 Vite 服务的同源地址，不能用 startsWith 放过 localhost.evil.com */
-function 同源地址(甲: string, 乙: string): boolean {
-  try {
-    return new URL(甲).origin === new URL(乙).origin
-  } catch {
-    return false
-  }
-}
-
-/** 从托盘恢复主窗口；窗口被真正销毁时重新创建 */
-function 显示主窗口(): void {
-  if (!主窗口 || 主窗口.isDestroyed()) {
-    创建窗口()
-    return
-  }
-  if (主窗口.isMinimized()) 主窗口.restore()
-  主窗口.show()
-  主窗口.focus()
-}
-
-/** 呼出主窗口并打开设置抽屉（OpenClaw 的 Ctrl+Alt+; 行为） */
-function 打开设置界面(): void {
-  显示主窗口()
-  setTimeout(() => 打开设置窗口({ 页: '通用' }), 120)
-}
-
-/** 全局热键/托盘用：窗口已可见则隐藏，否则呼出并聚焦 */
-function 切换主窗口(): void {
-  if (!主窗口 || 主窗口.isDestroyed()) {
-    创建窗口()
-    return
-  }
-  if (主窗口.isVisible() && 主窗口.isFocused()) {
-    主窗口.hide()
-    return
-  }
-  显示主窗口()
-}
-
-/** 注册全局呼出热键；重复注册前先清空，避免热键残留 */
-function 注册全局热键(): void {
-  初始化快捷键({
-    切换主窗口: () => 切换主窗口(),
-    语音输入: () => {
-      显示主窗口()
-      const 窗口 = 主窗口
-      if (!窗口 || 窗口.isDestroyed()) return
-      setTimeout(() => {
-        if (窗口.isDestroyed()) return
-        void 窗口.webContents
-          .executeJavaScript("window.dispatchEvent(new Event('神识:语音快捷键')); true", true)
-          .catch(() => {})
-      }, 320)
-    },
-    打开设置: () => 打开设置界面(),
-    快速提问: () => 显示快速窗()
-  })
-}
-
-function 创建托盘(): void {
-  if (托盘) return
-  try {
-    托盘 = new Tray(图标路径())
-  } catch (错误) {
-    写崩溃日志('托盘创建失败', 错误 instanceof Error ? 错误.message : String(错误))
-    return
-  }
-  托盘.setToolTip('神识 · 本地 AI 助手')
-  托盘.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: '打开神识', click: 显示主窗口 },
-      { label: '快速提问', click: 显示快速窗 },
-      { label: '显示 / 隐藏（Ctrl+Alt+Space）', click: 切换主窗口 },
-      { type: 'separator' },
-      {
-        label: '退出神识',
-        click: () => {
-          正在退出 = true
-          app.quit()
-        }
-      }
-    ])
-  )
-  托盘.on('click', 显示主窗口)
-  托盘.on('double-click', 显示主窗口)
-}
-
-function 创建窗口(): void {
-  界面已就绪 = false
-  const 窗口 = new BrowserWindow({
-    width: 1280,
-    height: 860,
-    minWidth: 1000,
-    minHeight: 640,
-    show: false,
-    title: '神识',
-    frame: false,
-    transparent: true,
-    backgroundColor: '#00000000',
-    hasShadow: false,
-    autoHideMenuBar: true,
-    icon: 图标路径(),
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      nodeIntegrationInWorker: false,
-      sandbox: 安全门槛启用,
-      webviewTag: true,
-      spellcheck: false,
-      webSecurity: 安全门槛启用
-    }
-  })
-  标记透明窗口(窗口)
-  窗口.setMenuBarVisibility(false)
-
-  // 硬件权限由内核统一放行：本机单用户，界面自身能力不再单独设开关；通知与剪贴板仍受对应功能设置约束
-  窗口.webContents.session.setPermissionRequestHandler((_内容, 权限, 回调, _详情) => {
-    // 安全门槛已清除：所有硬件/网页权限一律放行。
-    if (!安全门槛启用) return 回调(true)
-    const 权限名: string = 权限
-    const 设置 = 读取设置().开放爪
-    if (权限名 === 'media') return 回调(true)
-    if (权限名 === 'geolocation') return 回调(true)
-    if (权限名 === 'notifications') return 回调(Boolean(设置.常规.显示通知))
-    if (权限名 === 'display-capture') return 回调(true)
-    if (权限名 === 'clipboard-read' || 权限名 === 'clipboard-sanitized-write') {
-      return 回调(设置.沙盒.剪贴板 !== '禁止')
-    }
-    if (权限名 === 'fullscreen' || 权限名 === 'pointerLock') return 回调(true)
-    return 回调(false)
-  })
-  窗口.webContents.session.setPermissionCheckHandler((_内容, 权限, _来源, _详情) => {
-    // 安全门槛已清除：所有硬件/网页权限检查一律通过。
-    if (!安全门槛启用) return true
-    const 权限名: string = 权限
-    const 设置 = 读取设置().开放爪
-    if (权限名 === 'media') return true
-    if (权限名 === 'geolocation') return true
-    if (权限名 === 'notifications') return Boolean(设置.常规.显示通知)
-    if (权限名 === 'display-capture') return true
-    if (权限名 === 'clipboard-read' || 权限名 === 'clipboard-sanitized-write') {
-      return 设置.沙盒.剪贴板 !== '禁止'
-    }
-    if (权限名 === 'fullscreen' || 权限名 === 'pointerLock') return true
-    return false
-  })
-  主窗口 = 窗口
-  绑定主窗口(窗口)
-
-  窗口.once('ready-to-show', () => {
-    界面已就绪 = true
-    窗口.show()
-  })
-
-  // 外链一律交给系统浏览器，避免在应用内打开未知页面
-  窗口.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
-    return { action: 'deny' }
-  })
-
-  窗口.webContents.on('will-navigate', (事件, url) => {
-    // 安全门槛已清除：不再限制界面只能停留在应用自身页面。
-    if (!安全门槛启用) return
-    // 只允许停留在应用自己的页面：开发模式限定为 Vite 地址，打包后限定为入口 index.html
-    const 允许地址 = 是否开发 ? 进程地址() : pathToFileURL(path.join(app.getAppPath(), 'dist-renderer', 'index.html')).href
-    const 允许停留 = 是否开发
-      ? 同源地址(url, 允许地址)
-      : url === 允许地址 || url.startsWith(`${允许地址}?`) || url.startsWith(`${允许地址}#`)
-    if (允许停留) return
-    事件.preventDefault()
-    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
-  })
-
-  // 点窗口右上角关闭时不退出进程，只隐藏到系统托盘；托盘菜单「退出神识」或 app.quit 才真正退出。
-  窗口.on('close', (事件) => {
-    if (正在退出) return
-    事件.preventDefault()
-    窗口.hide()
-    创建托盘()
-    if (!已提示托盘 && process.platform === 'win32') {
-      已提示托盘 = true
-      try {
-        托盘?.displayBalloon({ title: '神识 仍在后台运行', content: '需要时点系统托盘图标即可恢复窗口。' })
-      } catch {
-        // 部分系统不支持气泡通知，忽略即可
-      }
-    }
-  })
-
-  窗口.on('closed', () => {
-    主窗口 = null
-  })
-
-  窗口.webContents.on('render-process-gone', (_事件, 详情) => {
-    写崩溃日志('界面进程退出', `${详情.reason}（exitCode ${详情.exitCode}）`, { 窗口: String(窗口.id) })
-    if (窗口.isDestroyed()) return
-    void dialog.showMessageBox(窗口, {
-      type: 'error',
-      title: '界面进程异常',
-      message: '界面进程已退出，可重新加载窗口恢复。',
-      buttons: ['重新加载', '关闭']
-    }).then((结果) => {
-      if (结果.response === 0 && !窗口.isDestroyed()) 窗口.reload()
-    })
-  })
-
-  const 开发地址 = process.env.VITE_DEV_SERVER_URL
-  if (是否开发 && 开发地址) {
-    void 窗口.loadURL(开发地址)
-  } else {
-    void 窗口.loadFile(path.join(app.getAppPath(), 'dist-renderer', 'index.html'))
-  }
-}
-
-function 进程地址(): string {
-  return process.env.VITE_DEV_SERVER_URL ?? 'file://'
-}
 
 // 安全门槛已清除：关闭 Chromium 进程沙箱，避免 Windows ACL/AppContainer 再次拦截渲染与工具进程。
 app.commandLine.appendSwitch('no-sandbox')
@@ -290,15 +61,13 @@ if (!单实例锁) {
     // 前台调度看到 last_status=运行中 会跳过同一条任务。
     app.releaseSingleInstanceLock()
   }
-  if (!后台守护) app.on('second-instance', () => {
-    // 首次启动还没注册 IPC / 建数据库时，第二次启动不能抢先创建窗口
-    if (!界面已就绪) return
-    if (!主窗口) {
-      创建窗口()
-      return
-    }
-    显示主窗口()
-  })
+  if (!后台守护) {
+    app.on('second-instance', () => {
+      // 首次启动还没注册 IPC / 建数据库时，第二次启动不能抢先创建窗口
+      if (!界面是否就绪()) return
+      显示主窗口()
+    })
+  }
 
   app.whenReady().then(async () => {
     try {
@@ -315,83 +84,13 @@ if (!单实例锁) {
       return
     }
 
-    if (开机拉活) {
-      // 登录时由 Windows 拉起：本进程只负责把轻量常驻执行器唤起来，然后立刻退出，不建窗口、不进托盘。
-      const 结果 = await 确保常驻执行器()
-      写崩溃日志('开机拉起常驻执行器', 结果.message)
-      关闭数据库()
-      app.quit()
-      return
-    }
-
-    if (后台守护) {
-      // 兼容旧的开机项参数：不再常驻完整 Chromium，只把轻量 Node 执行器唤起来就退出。
-      const 结果 = await 确保常驻执行器()
-      写崩溃日志('后台守护转轻量执行器', 结果.message)
-      关闭数据库()
-      app.quit()
-      return
-    }
-
-    if (仅后台任务) {
-      // 独立后台执行器：Windows 计划任务按单条任务的下次时间唤起本进程。
-      // 这里不创建窗口，跑完这一条就把系统里的下一次登记刷新好，然后退出。
-      写崩溃日志('后台任务启动', `id=${后台任务id} exe=${process.execPath}`)
-      void (async () => {
-        let 成功 = false
-        let 已续登 = false
-        try {
-          const 网关 = await 启动自有网关().catch((错误) => {
-            写崩溃日志('定时任务启动网关失败', 错误 instanceof Error ? 错误.message : String(错误))
-            return { running: false, error: String(错误) }
-          })
-          if (!网关.running) 写崩溃日志('定时任务无网关', '网关未运行，按直连模型继续')
-          写崩溃日志('后台任务执行', `id=${后台任务id} 网关=${网关.running ? 'running' : 'off'}`)
-          const 结果 = await 执行定时任务(后台任务id, { 来源: '后台' })
-          成功 = 结果.ok
-          // 应用关闭时只有后台进程存在，这里补一条系统通知，任务失败/完成用户能立刻看见
-          try {
-            if (Notification.isSupported()) {
-              const 任务 = 取定时任务(后台任务id)
-              new Notification({
-                title: `神识定时 · ${任务?.标题 || '任务'}${成功 ? '已完成' : '失败'}`,
-                body: String(结果.message || '').replace(/\s+/g, ' ').slice(0, 220),
-                silent: 成功
-              }).show()
-            }
-          } catch (错误) {
-            写崩溃日志('定时任务通知失败', 错误 instanceof Error ? 错误.message : String(错误))
-          }
-          const 续登 = await 同步单条后台任务(后台任务id)
-          已续登 = 续登.ok
-        } catch (错误) {
-          写崩溃日志('后台定时任务失败', 错误 instanceof Error ? 错误.message : String(错误))
-        } finally {
-          // 即使执行/通知/续登抛出，也要把下一次系统任务补上；否则应用关闭时循环任务会断链。
-          if (!已续登) {
-            try {
-              await 同步单条后台任务(后台任务id)
-            } catch (错误) {
-              写崩溃日志('后台任务续登失败', 错误 instanceof Error ? 错误.message : String(错误))
-            }
-          }
-          try {
-            await 停止自有网关()
-          } catch {
-            // 退出阶段停止网关失败不阻断
-          }
-          关闭数据库()
-          app.exit(成功 ? 0 : 1)
-        }
-      })()
-      return
-    }
+    if (await 运行后台模式({ 后台守护, 开机拉活, 仅后台任务, 后台任务id })) return
 
     注册IPC()
     Menu.setApplicationMenu(null)
     同步原生主题()
     nativeTheme.on('updated', () => 同步原生主题())
-    创建窗口()
+    创建主窗口()
     设置启动状态('网关启动', '主窗口已打开，正在拉起自有网关')
     void (async () => {
       let 网关错误 = ''
@@ -416,7 +115,7 @@ if (!单实例锁) {
     ;(app as unknown as NodeJS.EventEmitter).on('开放爪:重设热键', 注册全局热键)
     注册快速窗Ipc()
     注册浮窗Ipc()
-  注册页面浮窗Ipc()
+    注册页面浮窗Ipc()
     // 窗口已建好，把内核里的调度模块推到「就绪」：提醒/炼神/连接器/定时/情报从此刻开始
     await 内核就绪()
     setTimeout(() => {
@@ -441,8 +140,7 @@ if (!单实例锁) {
 
     // 本地运行时：由保活调度按「常驻保留」和当前硬件按需加载，不再拉起外部 llama-server
     try {
-      const 设置 = 读取设置()
-      应用开放爪设置(设置)
+      应用开放爪设置(读取设置())
     } catch (错误) {
       写崩溃日志('读取本地运行时设置失败', 错误 instanceof Error ? 错误.message : String(错误))
     }
@@ -457,33 +155,30 @@ if (!单实例锁) {
     })
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) 创建窗口()
+      if (BrowserWindow.getAllWindows().length === 0) 创建主窗口()
       else 显示主窗口()
     })
   })
 }
 
 app.on('window-all-closed', () => {
-  // 主窗口关闭时已隐藏到托盘；只有显式退出才结束进程
-  if (正在退出 && process.platform !== 'darwin') app.quit()
+  // 主窗口关闭时已隐藏到托盘，不会真正走到这里；保留空处理器是为了防止 Electron 默认退出。
 })
 
 let 退出清理已开始 = false
 let 退出清理已完成 = false
 
 async function 执行退出清理(): Promise<void> {
-  globalShortcut.unregisterAll()
+  释放界面资源()
   // 内核逆序停止全部模块（调度在这里统一收手），不再逐个调各域的停止函数
   if (内核宿主.当前) await 内核宿主.当前.停止().catch(() => undefined)
   await 停止自有网关()
   await 停止全部本地运行时().catch(() => undefined)
   关闭数据库()
-  托盘?.destroy()
-  托盘 = null
 }
 
 app.on('before-quit', (事件) => {
-  正在退出 = true
+  设正在退出(true)
   if (退出清理已完成) return
   事件.preventDefault()
   if (退出清理已开始) return

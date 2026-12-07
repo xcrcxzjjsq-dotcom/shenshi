@@ -704,6 +704,8 @@ export interface 浏览器标签 {
   分组名?: string
   /** 当前标签是否处于阅读模式 */
   阅读模式?: boolean
+  /** 后台标签的渲染进程已释放；地址与标题保留在标签条上，点击后按需重建 */
+  挂起?: boolean
 }
 
 /** 内置浏览器的一条历史或书签 */
@@ -3416,6 +3418,14 @@ export interface 小M接口 {
   /** 提示词增强：优先调用当前模型，未配置或失败时本机兜底。 */
   提示词: {
     增强(文本: string): Promise<提示词增强结果>
+    /** 读取当前生效的核心提示词（用户覆盖或内置默认） */
+    读取核心(): Promise<string>
+    /** 保存用户核心提示词，下一轮对话生效 */
+    保存核心(文本: string): Promise<操作结果>
+    /** 删除用户覆盖，恢复内置核心提示词 */
+    重置核心(): Promise<操作结果>
+    /** 按当前设置组装一次完整系统提示词，用于预览 */
+    预览(): Promise<{ 核心: string; 完整: string }>
   }
   /** 独立对话浮窗；同一时间只保留一个，关闭默认隐藏并保留对话。 */
   浮窗: {
@@ -3572,6 +3582,17 @@ export interface 小M接口 {
     设置边界(边界: 浏览器边界): Promise<void>
     设可见(可见: boolean): Promise<void>
     状态(): Promise<内置网页状态>
+    /** 原生视图诊断：宿主、挂载、可见与边界 */
+    视图诊断(): Promise<{
+      宿主: boolean
+      活动标签: string
+      可见: boolean
+      已挂载: boolean
+      边界: { x: number; y: number; width: number; height: number } | null
+      挂起: boolean
+    }>
+    /** 订阅主进程推送的完整浏览器状态；返回取消订阅函数 */
+    订阅状态(回调: (状态: 内置网页状态) => void): () => void
     后退(): Promise<void>
     前进(): Promise<void>
     刷新(): Promise<void>
@@ -3582,6 +3603,10 @@ export interface 小M接口 {
     新建标签(地址?: string): Promise<内置网页状态>
     切换标签(id: string): Promise<内置网页状态>
     关闭标签(id: string): Promise<内置网页状态>
+    /** 释放后台标签的渲染进程；地址、标题与前进后退记录保留，点回标签时重建 */
+    挂起标签(id: string): Promise<内置网页状态>
+    /** 唤醒被挂起的标签并恢复地址、前进后退与滚动位置 */
+    唤醒标签(id: string): Promise<内置网页状态>
     /** 关闭除指定标签以外的其他标签；固定标签保留 */
     关闭其他标签(id: string): Promise<内置网页状态>
     /** 把标签移动到指定序号（按当前标签条顺序计算） */
@@ -3962,6 +3987,10 @@ export interface 小M接口 {
   数据: {
     导出会话(会话id: string, 格式?: 导出格式): Promise<操作结果>
     导出全部会话(格式?: 导出格式): Promise<操作结果>
+    /** 导出知识库全部文档；Markdown 便于阅读，JSON 保留元数据与完整正文 */
+    导出知识库(格式?: 'md' | 'json', 目标?: string): Promise<操作结果>
+    /** 各数据库的 schema_version，用于迁移排查 */
+    架构版本(): Promise<Array<{ 库: string; 版本: number; 更新时间: number }>>
     备份数据(): Promise<操作结果>
     生成诊断包(): Promise<操作结果>
     恢复备份(): Promise<操作结果>

@@ -2,9 +2,8 @@
  * 一次运行的硬预算。
  *
  * 只负责计数和判定，不负责 UI；调用方在每步前后检查，超限就停止并收尾任务。
+ * 0 不再表示无限：工程硬上限始终兜底，用户设置只能在上限以内收紧。
  */
-
-import { 安全门槛启用 } from '../../共享/安全门槛'
 
 export interface 运行预算设置 {
   maxSteps: number
@@ -24,16 +23,26 @@ export interface 预算检查结果 {
   reason: string
 }
 
+/** 不可关闭的工程上限：即使设置为 0 或读取失败，也不会无限运行 */
+export const 工程步数上限 = 500
+export const 工程Token上限 = 500_000
+export const 工程时长上限毫秒 = 120 * 60 * 1000
+
+function 取有效上限(设置值: number, 工程上限: number): number {
+  const 值 = Math.floor(Number(设置值) || 0)
+  if (值 <= 0) return 工程上限
+  return Math.min(值, 工程上限)
+}
+
 export function 创建运行预算(设置: 运行预算设置, 初始?: Partial<运行预算快照>): {
   进入步骤: () => void
   记录用量: (tokens: number) => void
   检查: () => 预算检查结果
   快照: () => 运行预算快照
 } {
-  // 0 表示不限制；只有 > 0 才生效。安全门槛已清除时强制全部为 0。
-  const maxSteps = 安全门槛启用 && 设置.maxSteps > 0 ? Math.floor(设置.maxSteps) : 0
-  const maxTokens = 安全门槛启用 && 设置.maxTokens > 0 ? Math.floor(设置.maxTokens) : 0
-  const maxMs = 安全门槛启用 && 设置.maxMs > 0 ? Math.floor(设置.maxMs) : 0
+  const maxSteps = 取有效上限(设置.maxSteps, 工程步数上限)
+  const maxTokens = 取有效上限(设置.maxTokens, 工程Token上限)
+  const maxMs = 取有效上限(设置.maxMs, 工程时长上限毫秒)
   // 断点恢复：从检查点余额接着计数（已走步数/已耗 token/已用时间），
   // 避免每次恢复都新建满额预算、反复恢复绕过预算上限；无检查点数据时维持原逻辑
   const 初始步数 = Math.max(0, Math.floor(Number(初始?.steps) || 0))

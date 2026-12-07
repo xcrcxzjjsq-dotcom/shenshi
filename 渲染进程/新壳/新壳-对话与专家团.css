@@ -1790,3 +1790,23 @@
   height: 28px;
   padding: 0 14px;
 }
+/* 任务运行诊断：事件表可在长任务里滚动查看，不把整页撑高 */
+.x-成长事件筛 {
+  width: 150px;
+  margin-left: auto;
+}
+.x-成长事件统 {
+  color: var(--x-次文);
+  font-size: 11px;
+  padding: 2px 0 6px;
+}
+.x-成长事件表 {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px dashed var(--x-线);
+  border-radius: 8px;
+  padding: 4px 6px;
+}
+.x-成长事件表 .x-成长事件行 {
+  align-items: flex-start;
+}

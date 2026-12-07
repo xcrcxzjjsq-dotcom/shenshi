@@ -2259,3 +2259,20 @@ body {
 
 
 
+
+/* 系统提示词完整预览：只读、可滚动，保持等宽便于核对模板结构 */
+.x-提示词预览 {
+  max-height: 56vh;
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--x-等宽, 'Cascadia Code', Consolas, monospace);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--x-字);
+  background: var(--x-面2);
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+}

@@ -5,13 +5,14 @@
  */
 
 import { 注册通道 } from './基础'
-import { 备份数据, 导出会话, 导出全部会话, 默认导出文件名 } from '../数据层/导出'
+import { 备份数据, 导出会话, 导出全部会话, 导出知识库, 默认导出文件名 } from '../数据层/导出'
 import type { 导出格式 } from '../../共享/类型'
 import { 列出会话 } from '../数据层/会话仓库'
 import { app, dialog } from 'electron'
 import path from 'node:path'
 import { 取能力 } from '../内核/能力'
 import { 恢复备份, 生成诊断包 } from '../诊断/诊断'
+import { 读取架构版本 } from '../数据层/数据库'
 import { 安排重启 } from '../重启'
 import type { 注册器 } from './基础'
 
@@ -50,6 +51,29 @@ export function 注册数据通道(注册通道: 注册器): void {
     const 文件 = await 导出全部会话(结果.filePath, 格式)
     return { ok: true, message: `已导出：${文件}` }
   })
+
+  注册通道('数据:导出知识库', async (_事件, 格式: 'md' | 'json' = 'md', 目标?: string) => {
+    const 设 = 读取设置()
+    let 文件 = String(目标 || '').trim()
+    if (!文件) {
+      const 结果 = await dialog.showSaveDialog({
+        title: '导出知识库',
+        defaultPath: path.join(
+          设.导出目录 || app.getPath('documents'),
+          默认导出文件名('神识知识库', 格式 === 'json' ? 'md' : 'md').replace(/\.md$/i, 格式 === 'json' ? '.json' : '.md')
+        ),
+        filters: 格式 === 'json'
+          ? [{ name: 'JSON', extensions: ['json'] }]
+          : [{ name: 'Markdown', extensions: ['md'] }]
+      })
+      if (结果.canceled || !结果.filePath) return { ok: false, message: '已取消导出' }
+      文件 = 结果.filePath
+    }
+    const 写出 = 导出知识库(文件, 格式 === 'json' ? 'json' : 'md')
+    return { ok: true, message: `知识库已导出：${写出}` }
+  })
+
+  注册通道('数据:架构版本', () => 读取架构版本())
 
   注册通道('数据:备份数据', async () => {
     const 设 = 读取设置()

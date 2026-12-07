@@ -852,15 +852,13 @@ export async function 运行对话(
       }
     }
 
-    // 安全门槛已清除：不再按轻量路由/自动模式限制步数，也不再设 500 步工程上限。
-    const 最大步数 = !安全门槛启用
-      ? 0
-      : 执行模式 !== '自动'
-        ? 2
-        : (Number.isFinite(设置.maxAgentSteps) && 设置.maxAgentSteps >= 0 ? 设置.maxAgentSteps : 8)
+    // 0 不再表示无限：创建运行预算会用工程硬上限兜底，自动模式仍可在此之上收紧
+    const 最大步数 = 执行模式 !== '自动'
+      ? 2
+      : (Number.isFinite(设置.maxAgentSteps) && 设置.maxAgentSteps > 0 ? 设置.maxAgentSteps : 0)
     // 阶段 3：恢复时从检查点步继续，保持步骤序号与原运行一致（幂等键依赖步骤序号）
     const 起始步 = Math.max(0, Math.floor(Number(选项.起始步) || 0))
-    // 硬预算：步数/时长 0 表示不限制，>0 才生效；token 同样 0 = 不限制
+    // 硬预算：步数/token/时长都会在预算层套工程上限；设置值只用于收紧，0 不再表示无限
     const 自定义Token = Number(设置.智能体最大Token) || 0
     const 自定义分钟 = Number(设置.智能体最大分钟) || 0
     const 运行预算 = 创建运行预算(
@@ -907,13 +905,9 @@ export async function 运行对话(
       收任务('已中断', 说明)
     }
 
-    // 最大步数为 0 表示用户不限制；安全门槛已清除时连 500 步工程保险丝也不生效。
+    // 步数保险丝始终存在；用户设置的步数只能更小，不能把工程上限调没
     const 步数硬上限 = 500
-    const 实际步数上限 = !安全门槛启用
-      ? Number.MAX_SAFE_INTEGER
-      : 最大步数 > 0
-        ? 最大步数
-        : 步数硬上限
+    const 实际步数上限 = 最大步数 > 0 ? Math.min(最大步数, 步数硬上限) : 步数硬上限
     for (let 步 = 起始步; 步 < 起始步 + 实际步数上限; 步 += 1) {
       if (控制器.signal.aborted) break
       // 先检查预算，再进入步骤 —— 避免"超限时 steps 已经自增一次"的 off-by-one
