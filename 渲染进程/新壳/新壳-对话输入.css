@@ -1030,6 +1030,60 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+/* 结构化推理卡：标签 + 说明 + 可选详情 */
+.x-推理卡 {
+  margin: 8px 0 5px;
+  padding: 9px 12px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面);
+}
+.x-推理行 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+.x-推理标签 {
+  flex: 0 0 34px;
+  font-weight: 700;
+  color: var(--x-文弱);
+}
+.x-推理说明 {
+  flex: 1;
+  min-width: 0;
+  color: var(--x-文弱);
+  overflow-wrap: anywhere;
+}
+.x-推理详情 {
+  flex: 0 0 auto;
+  color: var(--x-灰);
+  font-size: 10px;
+}
+.x-推理行[data-类型="路由"] .x-推理标签 {
+  color: var(--x-蓝);
+}
+.x-推理行[data-类型="级联"] .x-推理标签 {
+  color: var(--x-暖);
+}
+.x-推理行[data-类型="缓存"] .x-推理标签 {
+  color: var(--x-绿);
+}
+.x-推理行[data-类型="工具"] .x-推理标签 {
+  color: var(--x-紫);
+}
+.x-推理行[data-类型="思考"] .x-推理标签 {
+  color: color-mix(in srgb, var(--x-主) 72%, var(--x-文));
+}
+.x-推理行[data-类型="理解"] .x-推理标签,
+.x-推理行[data-类型="折叠"] .x-推理标签 {
+  color: var(--x-文弱);
+}
+.x-推理卡 + .x-消息[data-流='是'] {
+  margin-top: 2px;
+}
 .x-推理条 + .x-消息[data-流='是'] {
   margin-top: 2px;
 }
@@ -1873,6 +1927,66 @@
 }
 .x-作曲卡[data-拖拽='是'] {
   border-color: var(--x-主);
+}
+/* 输入框上方的当前路由：模型名 + 来源，点一下切换 */
+.x-作曲路由 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 3px 10px 0 12px;
+  color: var(--x-弱);
+  font-size: 11px;
+}
+.x-路由标 {
+  flex: 0 0 auto;
+  letter-spacing: 0.04em;
+}
+.x-路由模型 {
+  min-width: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--x-文);
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+}
+.x-路由模型:hover {
+  border-color: var(--x-线);
+  background: var(--x-面2);
+}
+.x-路由模型 strong {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.x-路由模型 small {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+.x-路由模型[data-空='是'] strong {
+  color: var(--x-橙-11);
+}
+.x-路由徽 {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--x-绿弱);
+  color: var(--x-绿);
+  font-size: 9.5px;
+  font-weight: 700;
 }
 .x-作曲文本 {
   display: block;

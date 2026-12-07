@@ -13,7 +13,7 @@ import {
 } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import type { 消息, 任务模板, 工具调用请求 } from '../../共享/类型'
+import type { 消息, 任务模板, 工具调用请求, 推理行 } from '../../共享/类型'
 import { 复制到剪贴板, 本地键, 写本地 } from './壳工具'
 import { 加载失败 } from './状态块'
 import { 交互内容 } from './交互内容'
@@ -147,7 +147,7 @@ export interface ChatPanelProps extends 消息操作属性 {
   on取更早?: () => void
   任务模板们: 任务模板[]
   显示工具调用: boolean
-  流: { 文本: string; 思考?: string; 推理: string[] }
+  流: { 文本: string; 思考?: string; 推理: 推理行[] }
   工具记录: 工具项[]
   工具复制: string
   显示跟进推荐: boolean
@@ -851,10 +851,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             />
           ))}
           {属性.流.推理.length > 0 ? (
-            <div className="x-推理条">
+            <div className="x-推理卡" aria-label="推理过程">
               {属性.流.推理.map((行, 序) => (
-                <div key={`${序}_${行.slice(0, 20)}`} className="x-推理条项">
-                  {行}
+                <div key={`${序}_${行.标签}_${行.说明.slice(0, 18)}`} className="x-推理行" data-类型={行.标签}>
+                  <span className="x-推理标签">{行.标签}</span>
+                  <span className="x-推理说明">{行.说明}</span>
+                  {行.详情 ? <span className="x-推理详情">{行.详情}</span> : null}
                 </div>
               ))}
             </div>

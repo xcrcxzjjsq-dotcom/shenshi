@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { 是对话模型标识, type 中枢模型, type 中枢供应商 } from '../../共享/模型中枢'
 
@@ -53,7 +53,10 @@ function 模型详情卡({ 模型, 供应商, 样式, 卡片引用 }: {
   )
 }
 
-/** 输入框上方的模型快速切换：按供应商分组，当前模型单独置顶 */
+type 排序模式 = '供应商' | '最近使用'
+type 用途筛选 = '全部' | '通用' | '视觉' | '嵌入'
+
+/** 输入框上方的模型快速切换：供应商分组可折叠，也可按最近使用或用途筛选 */
 export function 模型快速选择(属性: {
   模型列表: 中枢模型[]
   供应商列表: 中枢供应商[]
@@ -64,27 +67,46 @@ export function 模型快速选择(属性: {
   const [开, 设开] = useState(false)
   const [详情目标, 设详情目标] = useState<{ id: string; 元素: HTMLButtonElement } | null>(null)
   const [详情样式, 设详情样式] = useState<CSSProperties>({ left: 0, top: 0, visibility: 'hidden' })
+  const [排序, 设排序] = useState<排序模式>('供应商')
+  const [用途, 设用途] = useState<用途筛选>('全部')
+  const [折叠, 设折叠] = useState<Set<string>>(() => new Set())
   const 容器 = useRef<HTMLDivElement | null>(null)
   const 菜单 = useRef<HTMLDivElement | null>(null)
   const 详情卡 = useRef<HTMLDivElement | null>(null)
+
   const 当前 = 属性.模型列表.find((项) => 项.id === 属性.当前模型id)
   const 详情 = 属性.模型列表.find((项) => 项.id === 详情目标?.id)
   const 启用 = 属性.模型列表.filter((项) => 项.启用 && (项.来源 === '本地' || 是对话模型标识(项.模型标识)))
+  const 过滤 = useMemo(
+    () => 启用.filter((项) => 用途 === '全部' || 项.用途 === 用途),
+    [启用, 用途]
+  )
 
   /** 供应商键：本地统一归到 local，云端优先用 id，缺 id 时退回名称 */
   const 供应商标识 = (模型: 中枢模型) =>
     模型.来源 === '本地' ? 'local' : `云:${模型.供应商id || 模型.供应商名称 || ''}`
-  const 供应商键们 = Array.from(new Set(启用.map(供应商标识)))
-  const 当前供应商键 = 当前 ? 供应商标识(当前) : ''
-  const [选供应商, 设选供应商] = useState(当前供应商键 || 供应商键们[0] || '')
-  const 有效供应商 = 供应商键们.includes(选供应商) ? 选供应商 : 供应商键们[0] || ''
-  const 本供应商模型 = 启用.filter((模型) => 供应商标识(模型) === 有效供应商)
-  const 本供应商名 = (键: string) => {
+  const 供应商名 = (键: string) => {
     if (键 === 'local') return '本地模型'
     const 首个 = 启用.find((模型) => 供应商标识(模型) === 键)
     return 首个?.供应商名称 || 属性.供应商列表.find((项) => `云:${项.id}` === 键)?.名称 || '云端模型'
   }
-  const 本供应商配置 = 属性.供应商列表.find((项) => `云:${项.id}` === 有效供应商)
+  const 分组 = useMemo(() => {
+    const 表 = new Map<string, 中枢模型[]>()
+    for (const 模型 of 过滤) {
+      const 键 = 供应商标识(模型)
+      if (!表.has(键)) 表.set(键, [])
+      表.get(键)!.push(模型)
+    }
+    return Array.from(表.entries()).map(([键, 模型们]) => ({ 键, 名: 供应商名(键), 模型们 }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [过滤, 属性.供应商列表])
+  const 最近 = useMemo(
+    () => [...过滤].sort((甲, 乙) => (乙.最后使用 || 0) - (甲.最后使用 || 0) || 甲.名称.localeCompare(乙.名称)),
+    [过滤]
+  )
+  const 当前供应商配置 = 当前 ? 属性.供应商列表.find(
+    (项) => (当前.供应商id && 项.id === 当前.供应商id) || (当前.供应商名称 && 项.名称 === 当前.供应商名称)
+  ) : undefined
 
   useEffect(() => {
     if (!开) return
@@ -143,6 +165,46 @@ export function 模型快速选择(属性: {
     })
   }, [开, 详情目标])
 
+  const 选择 = (模型: 中枢模型) => {
+    属性.on选择(模型.id)
+    设开(false)
+    设详情目标(null)
+  }
+
+  const 换折叠 = (键: string) => {
+    设折叠((旧) => {
+      const 新 = new Set(旧)
+      if (新.has(键)) 新.delete(键)
+      else 新.add(键)
+      return 新
+    })
+  }
+
+  const 模型按钮 = (模型: 中枢模型) => (
+    <button
+      key={模型.id}
+      type="button"
+      role="option"
+      aria-selected={模型.id === 属性.当前模型id}
+      className="x-模型快选项"
+      data-选={模型.id === 属性.当前模型id ? '是' : '否'}
+      onMouseEnter={(事件) => 设详情目标({ id: 模型.id, 元素: 事件.currentTarget })}
+      onFocus={(事件) => 设详情目标({ id: 模型.id, 元素: 事件.currentTarget })}
+      onClick={() => 选择(模型)}
+    >
+      <span className="x-模型快选名">
+        {模型.名称}
+        {模型.id === 属性.当前模型id ? <small className="x-模型快选当前">当前</small> : null}
+      </span>
+      <span className="x-模型快选元">
+        {模型.用途 && 模型.用途 !== '通用' ? `${模型.用途} · ` : ''}
+        {模型.参数量 > 0 ? `${模型.参数量}B` : ''}
+        {模型.量化 ? ` ${模型.量化}` : ''}
+        {模型.适配 && 模型.适配 !== '未知' ? ` · ${模型.适配}` : ''}
+      </span>
+    </button>
+  )
+
   return (
     <div className="x-模型快选" ref={容器} onMouseLeave={() => 设详情目标(null)}>
       <button
@@ -156,7 +218,6 @@ export function 模型快速选择(属性: {
           const 下个 = !开
           设开(下个)
           设详情目标(null)
-          if (下个) 设选供应商(当前供应商键 || 供应商键们[0] || '')
         }}
         title={当前 ? `当前模型：${当前.名称}` : '选择模型'}
       >
@@ -168,72 +229,68 @@ export function 模型快速选择(属性: {
       </button>
       {开 ? (
         <div className="x-模型快选板" role="listbox" ref={菜单}>
-          {启用.length === 0 ? (
+          <div className="x-模型快选工具">
+            <div className="x-模型快选排序" role="tablist" aria-label="排序方式">
+              <button type="button" role="tab" aria-selected={排序 === '供应商'} data-选={排序 === '供应商' ? '是' : '否'} onClick={() => 设排序('供应商')}>
+                供应商
+              </button>
+              <button type="button" role="tab" aria-selected={排序 === '最近使用'} data-选={排序 === '最近使用' ? '是' : '否'} onClick={() => 设排序('最近使用')}>
+                最近使用
+              </button>
+            </div>
+            <select
+              className="x-模型快选用途"
+              aria-label="按用途筛选"
+              value={用途}
+              onChange={(事件) => 设用途(事件.target.value as 用途筛选)}
+            >
+              <option value="全部">全部用途</option>
+              <option value="通用">通用</option>
+              <option value="视觉">视觉</option>
+              <option value="嵌入">嵌入</option>
+            </select>
+          </div>
+          {过滤.length === 0 ? (
             <div className="x-模型快选空">
-              还没有可用模型
-              <button type="button" className="x-按钮 x-小钮" onClick={() => { 设开(false); 设详情目标(null); 属性.on去配置() }}>
+              没有可用模型
+              <button type="button" className="x-按钮 x-小钮" onClick={() => { 设开(false); 设详情目标(null); 属性.on去配置(属性.当前模型id) }}>
                 去添加
               </button>
             </div>
+          ) : 排序 === '最近使用' ? (
+            <div className="x-模型快选组" role="group" aria-label="最近使用的模型">
+              <div className="x-模型快选组名">按最近切换排序</div>
+              {最近.map(模型按钮)}
+            </div>
           ) : (
-            <>
-              <div className="x-模型快选供" role="tablist" aria-label="选择供应商">
-                {供应商键们.map((键) => (
-                  <button
-                    key={键}
-                    type="button"
-                    role="tab"
-                    aria-selected={键 === 有效供应商}
-                    data-选={键 === 有效供应商 ? '是' : '否'}
-                    className="x-模型快选供钮"
-                    onClick={() => {
-                      设选供应商(键)
-                      设详情目标(null)
-                    }}
-                  >
-                    {本供应商名(键)}
-                    <i>{启用.filter((模型) => 供应商标识(模型) === 键).length}</i>
-                  </button>
-                ))}
-              </div>
-              <div className="x-模型快选头" aria-live="polite">
-                <span>{本供应商名(有效供应商)}</span>
-                <em>{本供应商模型.length} 个可用模型</em>
-              </div>
-              <div className="x-模型快选组" role="group" aria-label={`${本供应商名(有效供应商)} 的模型`}>
-                {本供应商模型.map((模型) => (
-                  <button
-                    key={模型.id}
-                    type="button"
-                    role="option"
-                    aria-selected={模型.id === 属性.当前模型id}
-                    className="x-模型快选项"
-                    data-选={模型.id === 属性.当前模型id ? '是' : '否'}
-                    onMouseEnter={(事件) => 设详情目标({ id: 模型.id, 元素: 事件.currentTarget })}
-                    onFocus={(事件) => 设详情目标({ id: 模型.id, 元素: 事件.currentTarget })}
-                    onClick={() => {
-                      属性.on选择(模型.id)
-                      设开(false)
-                      设详情目标(null)
-                    }}
-                  >
-                    <span className="x-模型快选名">{模型.名称}</span>
-                    <span className="x-模型快选元">
-                      {模型.参数量 > 0 ? `${模型.参数量}B` : ''}
-                      {模型.量化 ? ` ${模型.量化}` : ''}
-                      {模型.适配 && 模型.适配 !== '未知' ? ` · ${模型.适配}` : ''}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              {本供应商配置 ? (
-                <div className="x-模型快选供信">
-                  <span>{本供应商配置.协议 || '对话接口'}</span>
-                  {本供应商配置.baseUrl ? <em title={本供应商配置.baseUrl}>{本供应商配置.baseUrl}</em> : null}
-                </div>
-              ) : null}
-            </>
+            <div className="x-模型快选组列">
+              {分组.map((组) => {
+                const 收起 = 折叠.has(组.键)
+                const 有当前 = 组.模型们.some((模型) => 模型.id === 属性.当前模型id)
+                return (
+                  <section key={组.键} className="x-模型快选供组" data-当前={有当前 ? '是' : '否'}>
+                    <button
+                      type="button"
+                      className="x-模型快选供头"
+                      aria-expanded={!收起}
+                      onClick={() => 换折叠(组.键)}
+                    >
+                      <span>{组.名}</span>
+                      <i>{组.模型们.length}</i>
+                      <b aria-hidden="true">{收起 ? '▸' : '▾'}</b>
+                    </button>
+                    {收起 ? null : <div className="x-模型快选组">{组.模型们.map(模型按钮)}</div>}
+                  </section>
+                )
+              })}
+            </div>
           )}
+          {当前供应商配置 ? (
+            <div className="x-模型快选供信">
+              <span>{当前供应商配置.协议 || '对话接口'}</span>
+              {当前供应商配置.baseUrl ? <em title={当前供应商配置.baseUrl}>{当前供应商配置.baseUrl}</em> : null}
+            </div>
+          ) : null}
           <div className="x-模型快选脚">
             <button type="button" className="x-按钮 x-小钮" onClick={() => { 设开(false); 设详情目标(null); 属性.on去配置(属性.当前模型id) }}>
               管理模型

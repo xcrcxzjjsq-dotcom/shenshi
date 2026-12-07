@@ -174,6 +174,20 @@ interface 检索动作 {
 }
 
 /** #/@// 共用的检索浮层；文件类型可多选，技能与命令选择后关闭 */
+type 提及命令 = { 键: '@browser' | '@model'; 名称: string; 说明: string }
+
+function 匹配提及命令(查询: string): 提及命令[] {
+  const 词 = 查询.trim().toLowerCase()
+  const 结果: 提及命令[] = []
+  if (!词 || 'browser'.startsWith(词) || '浏览器'.includes(词) || '网页'.includes(词) || '当前页'.includes(词)) {
+    结果.push({ 键: '@browser', 名称: '@browser', 说明: '引用当前浏览器页面正文' })
+  }
+  if (!词 || 'model'.startsWith(词) || '模型'.includes(词) || '切换'.includes(词)) {
+    结果.push({ 键: '@model', 名称: '@model', 说明: '打开模型快选，切换本轮模型' })
+  }
+  return 结果
+}
+
 export function MentionPopover(属性: {
   触发符: 触发符
   查询: string
@@ -192,8 +206,11 @@ export function MentionPopover(属性: {
   on选择技能: (名称: string) => void
   on选择连接器: (名称: string) => void
   on选择目录: () => void
+  on引用浏览器: () => void
+  on切换模型: () => void
 }) {
   const 词 = 属性.查询.trim().toLowerCase()
+  const 命令 = 匹配提及命令(属性.查询)
   const 技能 = 属性.技能.filter((项) => !词 || `${项.name} ${项.description || ''}`.toLowerCase().includes(词)).slice(0, 8)
   const 连接器 = 属性.连接器.filter((项) => !词 || `${项.名称} ${项.类型}`.toLowerCase().includes(词)).slice(0, 6)
   return (
@@ -217,19 +234,49 @@ export function MentionPopover(属性: {
         )) : null}
         {属性.触发符 === '@' ? (
           <>
+            {命令.length ? <div className="x-提及组名">快捷引用</div> : null}
+            {命令.map((项, 序) => (
+              <button
+                key={项.键}
+                type="button"
+                role="option"
+                aria-selected={属性.高亮 === 序}
+                onMouseEnter={() => 属性.on高亮(序)}
+                onClick={() => {
+                  if (项.键 === '@browser') 属性.on引用浏览器()
+                  else 属性.on切换模型()
+                }}
+              >
+                <span>{项.名称}</span><small>{项.说明}</small>
+              </button>
+            ))}
             {技能.length ? <div className="x-提及组名">技能</div> : null}
             {技能.map((项, 序) => (
-              <button key={项.file} type="button" role="option" aria-selected={属性.高亮 === 序} onMouseEnter={() => 属性.on高亮(序)} onClick={() => 属性.on选择技能(项.name)}>
+              <button
+                key={项.file}
+                type="button"
+                role="option"
+                aria-selected={属性.高亮 === 命令.length + 序}
+                onMouseEnter={() => 属性.on高亮(命令.length + 序)}
+                onClick={() => 属性.on选择技能(项.name)}
+              >
                 <span>@{项.name}</span><small>{项.description || '已启用技能'}</small>
               </button>
             ))}
             {连接器.length ? <div className="x-提及组名">灵脉</div> : null}
             {连接器.map((项, 序) => (
-              <button key={项.id} type="button" role="option" aria-selected={属性.高亮 === 技能.length + 序} onMouseEnter={() => 属性.on高亮(技能.length + 序)} onClick={() => 属性.on选择连接器(项.名称)}>
+              <button
+                key={项.id}
+                type="button"
+                role="option"
+                aria-selected={属性.高亮 === 命令.length + 技能.length + 序}
+                onMouseEnter={() => 属性.on高亮(命令.length + 技能.length + 序)}
+                onClick={() => 属性.on选择连接器(项.名称)}
+              >
                 <span>@{项.名称}</span><small>{项.类型} · {项.条目数} 条</small>
               </button>
             ))}
-            {!技能.length && !连接器.length ? <div className="x-提及空">没有匹配的技能或灵脉</div> : null}
+            {!命令.length && !技能.length && !连接器.length ? <div className="x-提及空">没有匹配的技能或灵脉</div> : null}
           </>
         ) : null}
         {属性.触发符 === '#' ? (
@@ -437,8 +484,43 @@ export function Composer(属性: {
   })).filter((动作) => !状态.查询 || `${动作.名称} ${动作.说明}`.toLowerCase().includes(状态.查询.toLowerCase()))
 
   const 能力查询 = 状态.查询.trim().toLowerCase()
+  const 提及命令 = 匹配提及命令(状态.查询)
   const 技能结果 = 属性.技能.filter((项) => !能力查询 || `${项.name} ${项.description || ''}`.toLowerCase().includes(能力查询)).slice(0, 8)
   const 连接器结果 = 属性.连接器.filter((项) => !能力查询 || `${项.名称} ${项.类型}`.toLowerCase().includes(能力查询)).slice(0, 6)
+
+  const 引用浏览器 = async () => {
+    try {
+      const 内容 = await 桥.浏览器.提取正文()
+      if (!内容.正文.trim()) throw new Error('当前网页没有可提取的正文')
+      const 名 = `网页-${(内容.标题 || '当前页面').replace(/[\\/:*?"<>|]/g, '_').slice(0, 40)}.txt`
+      const 正文 = `${内容.标题 || '未命名页面'}\n${内容.地址}\n\n${内容.正文}`
+      属性.on添加附件([{ name: 名, content: 正文, size: 正文.length }])
+      派发({
+        type: '添加',
+        值: {
+          id: `网页:${内容.地址 || 内容.标题}`,
+          类型: 'file',
+          名称: `网页 · ${内容.标题 || '当前页面'}`,
+          路径: 内容.地址,
+          说明: `已提取 ${内容.正文.length} 字`,
+          附件名: 名
+        }
+      })
+      const 基 = 移除触发文本()
+      写草稿(`${基}${基.trim() ? ' ' : ''}请阅读我引用的网页。 `)
+      关闭并聚焦()
+    } catch (错误) {
+      派发({ type: '提示', 值: `引用网页失败：${错误 instanceof Error ? 错误.message : String(错误)}` })
+    }
+  }
+
+  const 切换模型 = () => {
+    写草稿(移除触发文本())
+    关闭并聚焦()
+    window.setTimeout(() => {
+      document.querySelector<HTMLButtonElement>('.x-模型快选钮')?.click()
+    }, 60)
+  }
 
   const 键盘 = (事件: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     const 原生 = 事件.nativeEvent as globalThis.KeyboardEvent & { isComposing?: boolean; keyCode?: number }
@@ -456,7 +538,7 @@ export function Composer(属性: {
       return
     }
     if (状态.浮层 === '触发') {
-      const 数量 = 状态.触发符 === '#' ? 状态.结果.length : 状态.触发符 === '/' ? 斜杠动作.length : 技能结果.length + 连接器结果.length
+      const 数量 = 状态.触发符 === '#' ? 状态.结果.length : 状态.触发符 === '/' ? 斜杠动作.length : 提及命令.length + 技能结果.length + 连接器结果.length
       if (事件.key === 'Escape') {
         事件.preventDefault()
         关闭并聚焦()
@@ -475,8 +557,11 @@ export function Composer(属性: {
         } else if (状态.触发符 === '/' && 斜杠动作[状态.高亮]) {
           斜杠动作[状态.高亮].on选择()
         } else if (状态.触发符 === '@') {
-          if (技能结果[状态.高亮]) 插入文本(`@${技能结果[状态.高亮].name}`)
-          else if (连接器结果[状态.高亮 - 技能结果.length]) 插入文本(`请优先用 search_connectors 检索连接器「${连接器结果[状态.高亮 - 技能结果.length].名称}」的条目。`)
+          if (提及命令[状态.高亮]) {
+            if (提及命令[状态.高亮].键 === '@browser') void 引用浏览器()
+            else 切换模型()
+          } else if (技能结果[状态.高亮 - 提及命令.length]) 插入文本(`@${技能结果[状态.高亮 - 提及命令.length].name}`)
+          else if (连接器结果[状态.高亮 - 提及命令.length - 技能结果.length]) 插入文本(`请优先用 search_connectors 检索连接器「${连接器结果[状态.高亮 - 提及命令.length - 技能结果.length].名称}」的条目。`)
         }
         return
       }
@@ -493,8 +578,11 @@ export function Composer(属性: {
         }
         if (状态.触发符 === '@') {
           事件.preventDefault()
-          if (技能结果[状态.高亮]) 插入文本(`@${技能结果[状态.高亮].name}`)
-          else if (连接器结果[状态.高亮 - 技能结果.length]) 插入文本(`请优先用 search_connectors 检索连接器「${连接器结果[状态.高亮 - 技能结果.length].名称}」的条目。`)
+          if (提及命令[状态.高亮]) {
+            if (提及命令[状态.高亮].键 === '@browser') void 引用浏览器()
+            else 切换模型()
+          } else if (技能结果[状态.高亮 - 提及命令.length]) 插入文本(`@${技能结果[状态.高亮 - 提及命令.length].name}`)
+          else if (连接器结果[状态.高亮 - 提及命令.length - 技能结果.length]) 插入文本(`请优先用 search_connectors 检索连接器「${连接器结果[状态.高亮 - 提及命令.length - 技能结果.length].名称}」的条目。`)
           return
         }
         // 浮层仍开着但没有可选项时，放行默认换行（不 preventDefault）
@@ -508,6 +596,15 @@ export function Composer(属性: {
     }
     属性.on按键(事件)
     if (事件.key === 'Tab' && 事件.defaultPrevented) 派发({ type: '清空上下文' })
+  }
+
+  const 当前模型 = 属性.模型库?.模型列表.find((项) => 项.id === 属性.模型库?.当前模型id)
+  const 当前来源 = 当前模型 ? (当前模型.来源 === '本地' ? '本地运行时' : 当前模型.供应商名称 || '云端供应商') : ''
+  const 打开模型选择 = () => {
+    属性.输入引用.current?.blur()
+    window.setTimeout(() => {
+      document.querySelector<HTMLButtonElement>('.x-模型快选钮')?.click()
+    }, 0)
   }
 
   return (
@@ -543,6 +640,14 @@ export function Composer(属性: {
           on删除附件={属性.on删除附件}
           on排序={(从, 到) => 派发({ type: '排序', 从, 到 })}
         />
+        <div className="x-作曲路由">
+          <span className="x-路由标">路由</span>
+          <button type="button" className="x-路由模型" data-空={当前模型 ? '否' : '是'} title="切换本轮模型" onClick={打开模型选择}>
+            <strong>{当前模型?.名称 || '未选择模型'}</strong>
+            {当前来源 ? <small>{当前来源}</small> : <small>点此选择</small>}
+          </button>
+          {当前模型?.来源 === '本地' ? <span className="x-路由徽">本机</span> : null}
+        </div>
         <div className="x-作曲输入包">
           <textarea
             ref={(节点) => {
@@ -686,6 +791,8 @@ export function Composer(属性: {
             on选择技能={(名) => 插入文本(`@${名}`)}
             on选择连接器={(名) => 插入文本(`请优先用 search_connectors 检索连接器「${名}」的条目。`)}
             on选择目录={属性.on选择目录}
+            on引用浏览器={() => void 引用浏览器()}
+            on切换模型={切换模型}
           />
         ) : null}
       </div>

@@ -10,7 +10,8 @@ import type {
   浏览器边界,
   浏览器权限项,
   内置网页正文,
-  内置网页状态
+  内置网页状态,
+  浏览器标签
 } from '../../共享/类型'
 
 interface 标签项 {
@@ -18,6 +19,17 @@ interface 标签项 {
   视图: WebContentsView
   错误: string
   加载中: boolean
+  /** 固定标签：关闭其他时保留 */
+  固定: boolean
+  /** 网页音频静音 */
+  静音: boolean
+  /** 标签分组 id 与显示名 */
+  分组: string
+  分组名: string
+  /** 当前标签的阅读模式开关 */
+  阅读模式: boolean
+  /** 最近一次截图，data URL；不放进轮询状态，避免每 800ms 传大图 */
+  缩略图: string
 }
 
 interface 存储结构 {
@@ -380,6 +392,8 @@ function 绑定事件(项: 标签项): void {
   内容.on('did-start-loading', () => {
     项.加载中 = true
     项.错误 = ''
+    // 新页面不继承上一页的阅读模式样式
+    项.阅读模式 = false
     查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
   })
   内容.on('did-stop-loading', () => {
@@ -442,7 +456,7 @@ function 创建标签(窗口: BrowserWindow, 地址: string, 边界?: 浏览器�
   })
   视图.setBackgroundColor('#ffffff')
   视图.setBorderRadius(10)
-  const 项: 标签项 = { id: randomUUID(), 视图, 错误: '', 加载中: true }
+  const 项: 标签项 = { id: randomUUID(), 视图, 错误: '', 加载中: true, 固定: false, 静音: false, 分组: '', 分组名: '', 阅读模式: false, 缩略图: '' }
   标签们.push(项)
   活动id = 项.id
   绑定事件(项)
@@ -491,6 +505,21 @@ export function 打开内置浏览器(窗口: BrowserWindow, 地址?: string, �
     // 反复迁移会让两个窗口互相抢焦点、主进程内存一路涨到几个 G。
     if (旧宿主 === 窗口) {
       if (当前边界) 应用边界(现有.视图, 窗口, 当前边界)
+      let 现址 = ''
+      try {
+        现址 = 现有.视图.webContents.getURL()
+      } catch {
+        现址 = ''
+      }
+      // 地址栏再次前往时要真正导航；同址（忽略末尾斜杠）只校正边界，保留滚动位置。
+      if (目标 && 目标.replace(/\/+$/, '') !== 现址.replace(/\/+$/, '')) {
+        现有.错误 = ''
+        查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
+        void 现有.视图.webContents.loadURL(目标).catch((错误) => {
+          if (导航被取消(错误) || 下载导航.has(现有.视图.webContents.id) || 是下载导航(目标) || 刚触发下载()) return
+          if (!现有.错误) 现有.错误 = '网页加载失败，请检查网址或网络'
+        })
+      }
       现有.视图.setVisible(!现有.错误)
       return 读取内置浏览器状态()
     }
@@ -567,6 +596,138 @@ export function 关闭标签(id?: string): 内置网页状态 {
   return 读取内置浏览器状态()
 }
 
+/** 关闭除指定标签以外的其他标签；固定标签默认保留，避免误关长期挂着的页面 */
+export function 关闭其他标签(id: string): 内置网页状态 {
+  const 保留 = 标签们.find((项) => 项.id === id)
+  if (!保留) return 读取内置浏览器状态()
+  for (const 项 of [...标签们]) {
+    if (项.id === id || 项.固定) continue
+    if (待授权队列.some((询问) => 询问.标签id === 项.id)) {
+      for (const 询问 of 待授权队列) {
+        if (询问.标签id !== 项.id) continue
+        try {
+          询问.回调(false)
+        } catch {
+          // 页面已销毁
+        }
+      }
+      待授权队列 = 待授权队列.filter((询问) => 询问.标签id !== 项.id)
+    }
+    清理标签(项)
+  }
+  活动id = 保留.id
+  隐藏全部()
+  保留.视图.setVisible(!保留.错误)
+  if (宿主窗口 && 当前边界) 应用边界(保留.视图, 宿主窗口, 当前边界)
+  return 读取内置浏览器状态()
+}
+
+export function 移动标签(id: string, 目标序: number): 内置网页状态 {
+  const 从 = 标签们.findIndex((项) => 项.id === id)
+  if (从 < 0) throw new Error('标签页不存在')
+  const 到 = Math.max(0, Math.min(标签们.length - 1, Math.round(Number(目标序) || 0)))
+  if (从 === 到) return 读取内置浏览器状态()
+  const [项] = 标签们.splice(从, 1)
+  标签们.splice(到, 0, 项)
+  return 读取内置浏览器状态()
+}
+
+export function 设置标签(id: string, 选项: { 固定?: boolean; 静音?: boolean; 分组?: string; 分组名?: string }): 内置网页状态 {
+  const 项 = 标签们.find((标签) => 标签.id === id)
+  if (!项) throw new Error('标签页不存在')
+  if (typeof 选项.固定 === 'boolean') 项.固定 = 选项.固定
+  if (typeof 选项.静音 === 'boolean') {
+    项.静音 = 选项.静音
+    try {
+      项.视图.webContents.setAudioMuted(选项.静音)
+    } catch {
+      // 页面已销毁
+    }
+  }
+  if (typeof 选项.分组 === 'string') {
+    项.分组 = 选项.分组.trim()
+    if (!项.分组) 项.分组名 = ''
+  }
+  if (typeof 选项.分组名 === 'string') {
+    项.分组名 = 选项.分组名.trim()
+    // 同一分组的标签共用名称，后改的覆盖先前的
+    if (项.分组) {
+      for (const 标签 of 标签们) {
+        if (标签.分组 === 项.分组) 标签.分组名 = 项.分组名
+      }
+    }
+  }
+  return 读取内置浏览器状态()
+}
+
+/** 抓一张 160×90 的缩略图；隐藏标签不主动抓，保留上一次的画面 */
+async function 抓标签缩略图(项: 标签项): Promise<void> {
+  if (项.视图.webContents.isDestroyed() || 项.id !== 活动id || 项.错误) return
+  try {
+    const 图 = await 项.视图.webContents.capturePage()
+    if (图.isEmpty()) return
+    const 小图 = 图.resize({ width: 160, height: 90, quality: 'good' })
+    项.缩略图 = `data:image/jpeg;base64,${小图.toJPEG(68).toString('base64')}`
+  } catch {
+    // 页面切换或窗口销毁时截图失败不影响浏览
+  }
+}
+
+/** 兼容不同 Electron 版本的可见性读取：WebContentsView 没有公开 getVisible 时按活动标签判断 */
+function 标签可见(项: 标签项): boolean {
+  return 项.id === 活动id && !项.错误
+}
+
+export async function 捕获活动标签缩略图(): Promise<Record<string, string>> {
+  const 项 = 活动标签()
+  if (项 && 标签可见(项)) await 抓标签缩略图(项)
+  const 结果: Record<string, string> = {}
+  for (const 标签 of 标签们) {
+    if (标签.缩略图) 结果[标签.id] = 标签.缩略图
+  }
+  return 结果
+}
+
+const 阅读模式样式 = `
+html.__shenshi_reader body { background: #fbfbfa !important; }
+html.__shenshi_reader nav, html.__shenshi_reader footer, html.__shenshi_reader header,
+html.__shenshi_reader aside, html.__shenshi_reader .ad, html.__shenshi_reader .ads,
+html.__shenshi_reader .advertisement, html.__shenshi_reader .sidebar, html.__shenshi_reader .comment,
+html.__shenshi_reader .comments, html.__shenshi_reader .related, html.__shenshi_reader .recommend,
+html.__shenshi_reader .popup, html.__shenshi_reader .modal, html.__shenshi_reader .cookie-banner,
+html.__shenshi_reader .newsletter, html.__shenshi_reader iframe[src*="ads"],
+html.__shenshi_reader script[src*="ads"] { display: none !important; }
+html.__shenshi_reader article, html.__shenshi_reader main, html.__shenshi_reader [role="main"] {
+  max-width: 720px !important; margin: 0 auto !important; padding: 40px 20px !important;
+  font-size: 18px !important; line-height: 1.8 !important; color: #252525 !important;
+}
+html.__shenshi_reader article img, html.__shenshi_reader main img { max-width: 100% !important; height: auto !important; }
+`
+
+export async function 切换阅读模式(开启: boolean): Promise<内置网页状态> {
+  const 项 = 活动标签()
+  if (!项) throw new Error('内置浏览器尚未打开')
+  const 脚本 = `(() => {
+    const 旧 = document.getElementById('__shenshi_reader_style')
+    if (${开启 ? 'true' : 'false'}) {
+      if (!旧) {
+        const 样式 = document.createElement('style')
+        样式.id = '__shenshi_reader_style'
+        样式.textContent = ${JSON.stringify(阅读模式样式)}
+        document.head.appendChild(样式)
+      }
+      document.documentElement.classList.add('__shenshi_reader')
+    } else {
+      if (旧) 旧.remove()
+      document.documentElement.classList.remove('__shenshi_reader')
+    }
+    return true
+  })()`
+  await 项.视图.webContents.executeJavaScript(脚本)
+  项.阅读模式 = Boolean(开启)
+  return 读取内置浏览器状态()
+}
+
 export function 设置内置浏览器可见(可见: boolean, 窗口?: BrowserWindow): void {
   // 主窗和浮窗都可能喊「切走了」，只有当前宿主窗口有资格改可见性
   if (窗口 && 宿主窗口 && 窗口 !== 宿主窗口) return
@@ -603,22 +764,42 @@ export function 设置内置浏览器边界(窗口: BrowserWindow, 边界: 浏�
   if (!项.错误) 项.视图.setVisible(true)
 }
 
+function 公开标签(标签: 标签项): 浏览器标签 {
+  const 内容 = 标签.视图.webContents
+  if (内容.isDestroyed()) {
+    return {
+      id: 标签.id,
+      地址: '',
+      标题: '新标签页',
+      加载中: false,
+      错误: 标签.错误,
+      固定: 标签.固定,
+      静音: 标签.静音,
+      分组: 标签.分组,
+      分组名: 标签.分组名,
+      阅读模式: 标签.阅读模式
+    }
+  }
+  return {
+    id: 标签.id,
+    地址: 内容.getURL(),
+    标题: 内容.getTitle() || '新标签页',
+    加载中: 标签.加载中,
+    错误: 标签.错误,
+    固定: 标签.固定,
+    静音: 标签.静音,
+    分组: 标签.分组,
+    分组名: 标签.分组名,
+    阅读模式: 标签.阅读模式
+  }
+}
+
 export function 读取内置浏览器状态(): 内置网页状态 {
   const 项 = 活动标签()
   if (!项 || 项.视图.webContents.isDestroyed()) {
     return {
       ...空白状态(),
-      标签们: 标签们.map((标签) =>
-        标签.视图.webContents.isDestroyed()
-          ? { id: 标签.id, 地址: '', 标题: '新标签页', 加载中: false, 错误: 标签.错误 }
-          : {
-              id: 标签.id,
-              地址: '',
-              标题: 标签.视图.webContents.getTitle() || '新标签页',
-              加载中: false,
-              错误: 标签.错误
-            }
-      )
+      标签们: 标签们.map(公开标签)
     }
   }
   const 内容 = 项.视图.webContents
@@ -629,17 +810,7 @@ export function 读取内置浏览器状态(): 内置网页状态 {
     可后退: 内容.navigationHistory.canGoBack(),
     可前进: 内容.navigationHistory.canGoForward(),
     错误: 项.错误,
-    标签们: 标签们.map((标签) =>
-      标签.视图.webContents.isDestroyed()
-        ? { id: 标签.id, 地址: '', 标题: '新标签页', 加载中: false, 错误: 标签.错误 }
-        : {
-            id: 标签.id,
-            地址: 标签.视图.webContents.getURL(),
-            标题: 标签.视图.webContents.getTitle() || '新标签页',
-            加载中: 标签.加载中,
-            错误: 标签.错误
-          }
-    ),
+    标签们: 标签们.map(公开标签),
     活动标签: 项.id,
     缩放: Number(内容.getZoomFactor()) || 1,
     查找: { ...查找状态 },

@@ -164,17 +164,23 @@ function 排名(项: 搜索结果): number {
   return 项.分
 }
 
-export function 全局搜索(属性: { on打开: (目标: 全局搜索目标) => void; 紧凑?: boolean; on展开?: () => void }) {
+export function 全局搜索(属性: { on打开: (目标: 全局搜索目标) => void; 紧凑?: boolean; on展开?: () => void; on开变化?: (开: boolean) => void }) {
   const [查询, 设查询] = useState('')
   const [结果, 设结果] = useState<搜索结果[]>([])
   const [打开, 设打开] = useState(false)
   const [搜索中, 设搜索中] = useState(false)
   const [选中, 设选中] = useState(0)
+  const [展开组, 设展开组] = useState<Set<string>>(() => new Set())
+  const [全量组, 设全量组] = useState<Set<string>>(() => new Set())
   const [最近, 设最近] = useState<string[]>(() => 取最近())
   const [错误, 设错误] = useState('')
   const 输入 = useRef<HTMLInputElement | null>(null)
   const 容器 = useRef<HTMLDivElement | null>(null)
   const 请求号 = useRef(0)
+
+  useEffect(() => {
+    属性.on开变化?.(打开)
+  }, [打开, 属性.on开变化])
 
   const 平铺 = useMemo(() => [...结果].sort((甲, 乙) => 排名(乙) - 排名(甲)), [结果])
   const 分组 = useMemo(() => {
@@ -538,7 +544,15 @@ export function 全局搜索(属性: { on打开: (目标: 全局搜索目标) =>
   const 总条数 = 平铺.length
 
   return (
-    <div className="x-全局搜索壳" ref={容器}>
+    <div
+      className="x-全局搜索壳"
+      ref={容器}
+      onMouseDown={(事件) => {
+        // 点结果/分组按钮时保持输入焦点，否则输入框 onBlur 会抢在 click 前把面板关掉。
+        const 目标 = 事件.target as HTMLElement | null
+        if (目标?.closest('button')) 事件.preventDefault()
+      }}
+    >
       <div
         className="x-全局搜索"
         data-开={打开 ? '是' : '否'}
@@ -581,11 +595,6 @@ export function 全局搜索(属性: { on打开: (目标: 全局搜索目标) =>
             设打开(true)
             设最近(取最近())
           }}
-          onBlur={(事件) => {
-            const 下个 = 事件.relatedTarget as Node | null
-            if (下个 && 容器.current?.contains(下个)) return
-            设打开(false)
-          }}
           onChange={(事件) => {
             设查询(事件.target.value)
             设打开(true)
@@ -600,10 +609,18 @@ export function 全局搜索(属性: { on打开: (目标: 全局搜索目标) =>
             if (!打开) 设打开(true)
             if (事件.key === 'ArrowDown') {
               事件.preventDefault()
-              if (平铺.length) 设选中((旧) => Math.min(平铺.length - 1, 旧 + 1))
+              if (平铺.length) {
+                const 下 = Math.min(平铺.length - 1, 选中 + 1)
+                设选中(下)
+                const 项 = 平铺[下]
+                if (项) 设展开组((旧) => (旧.has(项.组) ? 旧 : new Set(旧).add(项.组)))
+              }
             } else if (事件.key === 'ArrowUp') {
               事件.preventDefault()
-              设选中((旧) => Math.max(0, 旧 - 1))
+              const 上 = Math.max(0, 选中 - 1)
+              设选中(上)
+              const 项 = 平铺[上]
+              if (项) 设展开组((旧) => (旧.has(项.组) ? 旧 : new Set(旧).add(项.组)))
             } else if (事件.key === 'Enter') {
               事件.preventDefault()
               选当前()
@@ -690,37 +707,73 @@ export function 全局搜索(属性: { on打开: (目标: 全局搜索目标) =>
             </div>
           ) : (
             <div className="x-全局搜索组列">
-              {分组.map(({ 组, 项们 }) => (
-                <section key={组} className="x-全局搜索组">
-                  <div className="x-全局搜索组头">
-                    <span>{组}</span>
-                    <span>{项们.length}</span>
-                  </div>
-                  {项们.map((项) => {
-                    const 序 = 平铺.indexOf(项)
-                    return (
-                      <button
-                        key={项.id}
-                        type="button"
-                        data-搜索序={序}
-                        data-选={序 === 选中 ? '是' : '否'}
-                        className="x-全局搜索行"
-                        role="option"
-                        aria-selected={序 === 选中}
-                        onMouseEnter={() => 设选中(序)}
-                        onClick={() => 执行目标(项.目标, 查询)}
-                      >
-                        <span className="x-全局搜索标" data-组={项.组}>{项.标记}</span>
-                        <span className="x-全局搜索文">
-                          <b>{高亮(项.标题, 查询)}</b>
-                          <small>{高亮(项.副题, 查询)}</small>
-                        </span>
-                        <span className="x-全局搜索去">↵</span>
-                      </button>
-                    )
-                  })}
-                </section>
-              ))}
+              {分组.map(({ 组, 项们 }) => {
+                const 已展开 = 展开组.has(组)
+                const 全量 = 全量组.has(组)
+                const 显示项们 = 全量 ? 项们 : 项们.slice(0, 5)
+                return (
+                  <section key={组} className="x-全局搜索组" data-展开={已展开 ? '是' : '否'}>
+                    <button
+                      type="button"
+                      className="x-全局搜索组头"
+                      aria-expanded={已展开}
+                      onClick={() => {
+                        设展开组((旧) => {
+                          const 新 = new Set(旧)
+                          if (新.has(组)) 新.delete(组)
+                          else 新.add(组)
+                          return 新
+                        })
+                      }}
+                    >
+                      <span className="x-搜索组折叠" aria-hidden="true">{已展开 ? '▾' : '▸'}</span>
+                      <span className="x-搜索组标记" data-组={组}>{组标记[组] || '·'}</span>
+                      <span className="x-搜索组名">{组}</span>
+                      <span className="x-搜索组数">{项们.length}</span>
+                    </button>
+                    {已展开 ? (
+                      <div className="x-全局搜索组项">
+                        {显示项们.map((项) => {
+                          const 序 = 平铺.indexOf(项)
+                          return (
+                            <button
+                              key={项.id}
+                              type="button"
+                              data-搜索序={序}
+                              data-选={序 === 选中 ? '是' : '否'}
+                              className="x-全局搜索行"
+                              role="option"
+                              aria-selected={序 === 选中}
+                              onMouseEnter={() => 设选中(序)}
+                              onClick={() => 执行目标(项.目标, 查询)}
+                            >
+                              <span className="x-全局搜索标" data-组={项.组}>{项.标记}</span>
+                              <span className="x-全局搜索文">
+                                <b>{高亮(项.标题, 查询)}</b>
+                                <small>{高亮(项.副题, 查询)}</small>
+                              </span>
+                              <span className="x-全局搜索去" aria-hidden="true">
+                                <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M4 2.5 7.5 6 4 9.5" />
+                                </svg>
+                              </span>
+                            </button>
+                          )
+                        })}
+                        {!全量 && 项们.length > 5 ? (
+                          <button
+                            type="button"
+                            className="x-搜索更多"
+                            onClick={() => 设全量组((旧) => new Set(旧).add(组))}
+                          >
+                            查看全部 {项们.length} 条
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </section>
+                )
+              })}
             </div>
           )}
         </div>

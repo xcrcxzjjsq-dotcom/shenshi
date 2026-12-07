@@ -561,6 +561,16 @@ export interface 浏览器标签 {
   标题: string
   加载中: boolean
   错误: string
+  /** 固定标签：关闭其他时保留，标签条上显示固定标识 */
+  固定?: boolean
+  /** 网页音频是否静音 */
+  静音?: boolean
+  /** 标签分组 id；空表示未分组 */
+  分组?: string
+  /** 分组显示名；同一分组的标签共用第一个非空名称 */
+  分组名?: string
+  /** 当前标签是否处于阅读模式 */
+  阅读模式?: boolean
 }
 
 /** 内置浏览器的一条历史或书签 */
@@ -2576,6 +2586,13 @@ export interface 发送请求 {
   团队id?: string
 }
 
+/** 一条可视化推理说明；标签决定颜色，详情用于展示模型、置信度等附加信息 */
+export interface 推理行 {
+  标签: string
+  说明: string
+  详情?: string
+}
+
 /** 主进程 → 渲染进程 的流式聊天事件 *//** 一次流式请求的实时用量快照；估算=true 表示尚未拿到服务商 usage */
 export interface 用量快照 {
   模型: string
@@ -2592,8 +2609,15 @@ export type 聊天事件 =
   | { type: '增量'; conversationId: string; messageId: string; text: string }
   | { type: '思考'; conversationId: string; messageId: string; text: string }
   | { type: '状态'; conversationId: string; text: string }
-  /** 本轮推理编排的可见说明：路由、上下文折叠、缓存命中、追问理解 */
-  | { type: '推理'; conversationId: string; 标签: '路由' | '折叠' | '缓存' | '理解'; 说明: string }
+  /** 本轮推理编排的可见说明：路由、上下文折叠、缓存命中、追问理解、级联与工具 */
+  | {
+      type: '推理'
+      conversationId: string
+      标签: '路由' | '折叠' | '缓存' | '理解' | '级联' | '工具' | '思考'
+      说明: string
+      /** 可选结构化详情，例如“选中模型 · 置信度” */
+      详情?: string
+    }
   | { type: '用量'; conversationId: string; messageId: string; 本轮: 用量快照 }
   | {
       type: '工具开始'
@@ -3411,6 +3435,16 @@ export interface 小M接口 {
     新建标签(地址?: string): Promise<内置网页状态>
     切换标签(id: string): Promise<内置网页状态>
     关闭标签(id: string): Promise<内置网页状态>
+    /** 关闭除指定标签以外的其他标签；固定标签保留 */
+    关闭其他标签(id: string): Promise<内置网页状态>
+    /** 把标签移动到指定序号（按当前标签条顺序计算） */
+    移动标签(id: string, 目标序: number): Promise<内置网页状态>
+    /** 设置固定、静音或分组元数据 */
+    设置标签(id: string, 选项: { 固定?: boolean; 静音?: boolean; 分组?: string; 分组名?: string }): Promise<内置网页状态>
+    /** 捕获活动标签缩略图，并返回全部标签的最近缩略图（data URL） */
+    捕获缩略图(): Promise<Record<string, string>>
+    /** 当前活动页进入/退出阅读模式 */
+    切换阅读模式(开启: boolean): Promise<内置网页状态>
     查找(关键词: string): Promise<内置网页状态>
     停止查找(): Promise<void>
     设缩放(倍数: number): Promise<内置网页状态>

@@ -28,6 +28,7 @@ import { 本地键 } from './壳工具'
 import { 忽略全局键 } from './按键范围'
 import { 请求新建会话, 取快速发送器, 设快速待发文本 } from './快速通道'
 import { 应用动效偏好, 当前动效偏好, type 动效偏好 } from './设置窗口-共享'
+import { 取导航显示名 } from './导航显示名'
 import type { 界面主题 } from '../../共享/类型'
 
 /** 顶栏外观面板的主题色点：底=页面底色，主=强调色，线=描边 */
@@ -49,16 +50,6 @@ type 标签键 = 面 | '会话'
 
 const 导航全部 = ['对话', '工作台', '能力', '炼神', '知识', '编码', '浏览器', '超进化']
 const 导航可隐藏 = ['知识', '编码', '浏览器', '超进化']
-const 导航显示名: Record<string, string> = {
-  对话: '神识',
-  工作台: '运行记录',
-  能力: '能力市场',
-  炼神: '任务',
-  知识: '知识',
-  编码: '编码',
-  浏览器: '浏览器',
-  超进化: '超进化'
-}
 
 function 读本地(键: string): string {
   try {
@@ -120,6 +111,7 @@ export function 新壳应用() {
   const [标签菜单, 设标签菜单] = useState<{ 键: 面; x: number; y: number } | null>(null)
   const [初会话, 设初会话] = useState(() => 读本地(本地键.会话))
   const [设置开, 设设置开] = useState(false)
+  const [搜索开, 设搜索开] = useState(false)
   const [设置页, 设设置页] = useState('通用')
   const [设置模型id, 设设置模型id] = useState('')
   const [设置键, 设设置键] = useState(0)
@@ -210,9 +202,11 @@ export function 新壳应用() {
     写本地(本地键.标签列, 标签列.join('|'))
   }, [标签列])
   useEffect(() => {
-    // 浏览器标签页切走时把原生网页层藏起来，切回再显示，避免它盖在其它页面上
-    void window.小M.浏览器.设可见(面 === '浏览器').catch(() => undefined)
-  }, [面])
+    // 浏览器标签页切走、设置/队列等浮层打开时把原生网页层藏起来，
+    // 否则 WebContentsView 会盖在设置窗口和弹层上面。
+    const 可见 = 面 === '浏览器' && !设置开 && !队列开 && !导航设置开 && !搜索开
+    void window.小M.浏览器.设可见(可见).catch(() => undefined)
+  }, [面, 设置开, 队列开, 导航设置开, 搜索开])
   useEffect(() => {
     if (!标签菜单) return
     const 点外 = (事件: PointerEvent) => {
@@ -871,10 +865,10 @@ export function 新壳应用() {
                     role="tab"
                     className="x-标签名"
                     aria-selected={面 === 面值}
-                    title={导航显示名[面值] || 面值}
+                    title={取导航显示名(面值)}
                     onClick={() => 切面(面值)}
                   >
-                    {导航显示名[面值] || 面值}
+                    {取导航显示名(面值)}
                   </button>
                 ) : (
                   <div className="x-顶对话" ref={设顶栏对话宿主} />
@@ -1044,7 +1038,7 @@ export function 新壳应用() {
           />
         ) : null}
         <div className="x-轨头行">
-          <全局搜索 on打开={打开全局目标} 紧凑={导航窄} on展开={() => 设导航收起(false)} />
+          <全局搜索 on打开={打开全局目标} 紧凑={导航窄} on展开={() => 设导航收起(false)} on开变化={设搜索开} />
         </div>
         <nav className="x-导航" aria-label="主导航" title="右键可自定义导航">
           {导航顺序
@@ -1055,7 +1049,7 @@ export function 新壳应用() {
                   type="button"
                   className="x-导航按钮"
                   data-面={项}
-                  title={导航显示名[项] || 项}
+                  title={取导航显示名(项)}
                   data-选={面 === 项 ? '是' : '否'}
                   aria-expanded={项 === '对话' ? 神识展开 : undefined}
                   onClick={() => {
@@ -1076,7 +1070,7 @@ export function 新壳应用() {
                   }}
                 >
                   <导航图形 名={项} />
-                  <span className="x-导航名">{导航显示名[项] || 项}</span>
+                  <span className="x-导航名">{取导航显示名(项)}</span>
                 </button>
               </div>
             ))}
@@ -1167,7 +1161,7 @@ export function 新壳应用() {
                       type="checkbox"
                       checked={可隐藏 ? !隐藏导航.includes(项) : true}
                       disabled={!可隐藏}
-                      aria-label={`${导航显示名[项] || 项}${可隐藏 ? '显示' : '固定显示'}`}
+                      aria-label={`${取导航显示名(项)}${可隐藏 ? '显示' : '固定显示'}`}
                       onChange={(事件) => {
                         const 勾选 = 事件.target.checked
                         设隐藏导航((旧) => (勾选 ? 旧.filter((值) => 值 !== 项) : Array.from(new Set([...旧, 项]))))
@@ -1176,7 +1170,7 @@ export function 新壳应用() {
                       }}
                     />
                     <span>
-                      <strong>{导航显示名[项] || 项}</strong>
+                      <strong>{取导航显示名(项)}</strong>
                       <span className="x-导航设置副">{可隐藏 ? '可隐藏' : '固定显示'}</span>
                     </span>
                   </label>
@@ -1184,7 +1178,7 @@ export function 新壳应用() {
                     type="button"
                     className="x-导航拖动柄"
                     title="拖动排序；聚焦后也可用上下方向键移动"
-                    aria-label={`拖动${导航显示名[项] || 项}排序`}
+                    aria-label={`拖动${取导航显示名(项)}排序`}
                     onKeyDown={(事件) => {
                       if (事件.key !== 'ArrowUp' && 事件.key !== 'ArrowDown') return
                       事件.preventDefault()
@@ -1336,7 +1330,7 @@ export function 新壳应用() {
           ) : 项 === '知识' ? (
             <知识面 定位={知识定位} on打开会话={打开会话} />
           ) : 项 === '浏览器' ? (
-            <浏览面 on关闭={() => 关标签('浏览器')} 激活={项 === 面} />
+            <浏览面 on关闭={() => 关标签('浏览器')} 激活={项 === 面 && !设置开 && !队列开 && !导航设置开 && !搜索开} 遮罩开={设置开 || 队列开 || 导航设置开 || 搜索开} on浮窗={() => 浮窗标签('浏览器')} />
           ) : 项 === '超进化' ? (
             <超进化页 />
           ) : (
@@ -1381,7 +1375,7 @@ export function 新壳应用() {
         <div
           className="x-标签菜单"
           role="menu"
-          aria-label={`${导航显示名[标签菜单.键] || 标签菜单.键} 标签操作`}
+          aria-label={`${取导航显示名(标签菜单.键)} 标签操作`}
           style={{
             left: Math.max(8, Math.min(标签菜单.x, window.innerWidth - 168)),
             top: Math.max(8, Math.min(标签菜单.y, window.innerHeight - 136))

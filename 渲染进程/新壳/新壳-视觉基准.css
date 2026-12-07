@@ -603,6 +603,14 @@ body {
   stroke: currentColor;
   stroke-width: 1.7;
   opacity: 0.92;
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+.x-导航按钮:hover .x-导航图形 {
+  transform: translateY(-1px) scale(1.06);
+  opacity: 1;
+}
+.x-导航按钮:active .x-导航图形 {
+  transform: scale(0.96);
 }
 .x-导航点 {
   width: 5px;

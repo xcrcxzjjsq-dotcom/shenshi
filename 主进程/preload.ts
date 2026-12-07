@@ -277,6 +277,12 @@ const 接口: 小M接口 = {
     新建标签: (地址?: string) => ipcRenderer.invoke('浏览器:新建标签', 地址),
     切换标签: (id: string) => ipcRenderer.invoke('浏览器:切换标签', id),
     关闭标签: (id?: string) => ipcRenderer.invoke('浏览器:关闭标签', id),
+    关闭其他标签: (id: string) => ipcRenderer.invoke('浏览器:关闭其他标签', id),
+    移动标签: (id: string, 目标序: number) => ipcRenderer.invoke('浏览器:移动标签', id, 目标序),
+    设置标签: (id: string, 选项: { 固定?: boolean; 静音?: boolean; 分组?: string; 分组名?: string }) =>
+      ipcRenderer.invoke('浏览器:设置标签', id, 选项),
+    捕获缩略图: () => ipcRenderer.invoke('浏览器:捕获缩略图'),
+    切换阅读模式: (开启: boolean) => ipcRenderer.invoke('浏览器:切换阅读模式', 开启),
     查找: (关键词: string) => ipcRenderer.invoke('浏览器:查找', 关键词),
     停止查找: () => ipcRenderer.invoke('浏览器:停止查找') as Promise<void>,
     设缩放: (倍数: number) => ipcRenderer.invoke('浏览器:设缩放', 倍数),
