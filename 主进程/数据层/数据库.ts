@@ -342,6 +342,31 @@ function 建主表(连接: 数据库连接): void {
     );
     CREATE INDEX IF NOT EXISTS 知识概念倒排索引 ON 知识概念表(concept);
 
+    -- 语义向量：每个 chunk 一条，BLOB 为 Float32Array 的原始字节；模型标识用于区分不同嵌入模型
+    CREATE TABLE IF NOT EXISTS 知识向量表 (
+      chunk_id INTEGER PRIMARY KEY,
+      vector BLOB NOT NULL,
+      dim INTEGER NOT NULL DEFAULT 0,
+      model TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS 知识向量模型索引 ON 知识向量表(model);
+
+    -- 文档级元数据：摘要、标签、类型、来源大小与内容哈希，供列表和增量索引使用
+    CREATE TABLE IF NOT EXISTS 知识元数据表 (
+      title TEXT PRIMARY KEY,
+      source TEXT NOT NULL DEFAULT '',
+      摘要 TEXT NOT NULL DEFAULT '',
+      标签 TEXT NOT NULL DEFAULT '[]',
+      文档类型 TEXT NOT NULL DEFAULT 'other',
+      页数 INTEGER NOT NULL DEFAULT 0,
+      文件大小 INTEGER NOT NULL DEFAULT 0,
+      内容哈希 TEXT NOT NULL DEFAULT '',
+      嵌入模型 TEXT NOT NULL DEFAULT '',
+      导入时间 INTEGER NOT NULL DEFAULT 0,
+      更新时间 INTEGER NOT NULL DEFAULT 0
+    );
+
     CREATE TABLE IF NOT EXISTS 定时任务表 (
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL,
@@ -591,6 +616,12 @@ function 确保知识库触发器(连接: 数据库连接): void {
     CREATE TRIGGER IF NOT EXISTS 知识库_更新 AFTER UPDATE ON 知识库表 BEGIN
       DELETE FROM 知识库检索 WHERE rowid = old.rowid;
       INSERT INTO 知识库检索(rowid, content, title) VALUES (new.rowid, new.content, new.title);
+    END;
+    CREATE TRIGGER IF NOT EXISTS 知识库_删除向量 AFTER DELETE ON 知识库表 BEGIN
+      DELETE FROM 知识向量表 WHERE chunk_id = old.rowid;
+      DELETE FROM 知识元数据表
+      WHERE title = old.title
+        AND NOT EXISTS (SELECT 1 FROM 知识库表 WHERE title = old.title);
     END;
   `)
 }

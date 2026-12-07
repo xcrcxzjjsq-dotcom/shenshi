@@ -39,7 +39,7 @@ export async function 网页搜索工具(参数: Record<string, unknown>, ctx: �
   try {
     const 结果 = await 搜索网页(ctx.设置, 查询, 数量)
     if (结果.length === 0) return { ok: false, content: `❌ 搜索「${查询}」没有返回结果` }
-    return { ok: true, content: 包装外部内容(`搜索结果：${查询}`, 格式化搜索结果(查询, 结果)) }
+    return { ok: true, content: `〔来源：联网搜索〕\n${包装外部内容(`搜索结果：${查询}`, 格式化搜索结果(查询, 结果))}` }
   } catch (错误) {
     const 信息 = 错误 instanceof Error ? 错误.message : String(错误)
     return { ok: false, content: `❌ 联网搜索失败：${信息}\n提示：可在设置里切换搜索提供方（必应网页版 / 方舟联网搜索 / SearXNG / Bing API / DuckDuckGo）。` }
@@ -59,7 +59,7 @@ export async function 抓取网页工具(参数: Record<string, unknown>, ctx: �
       ctx.设置.fetchTimeoutMs
     )
     const 头部 = `✅ 已抓取：${内容.title}\n链接：${内容.url}`
-    return { ok: true, content: 包装外部内容(头部, 内容.text) }
+    return { ok: true, content: `〔来源：联网抓取〕\n${包装外部内容(头部, 内容.text)}` }
   } catch (错误) {
     const 信息 = 错误 instanceof Error ? 错误.message : String(错误)
     return { ok: false, content: `❌ 网页抓取失败：${信息}` }

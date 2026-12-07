@@ -456,8 +456,18 @@ export async function 停止本地运行时(): Promise<void> {
   }
 }
 
-/** 生成进程日志尾部，诊断时用 */
-export function 读取运行时日志(行数 = 80): string {
+/** 退出时同时停掉对话运行时与知识库嵌入运行时；嵌入服务按需加载，未启动时为空操作 */
+export async function 停止全部本地运行时(): Promise<void> {
+  await 停止本地运行时()
+  try {
+    const 嵌入 = await import('./嵌入')
+    await 嵌入.停止嵌入运行时()
+  } catch {
+    // 嵌入模块未加载或没有运行进程
+  }
+}
+
+/** 生成进程日志尾部，诊断时用 */export function 读取运行时日志(行数 = 80): string {
   if (!日志路径) return ''
   try {
     const 文本 = fs.readFileSync(日志路径, 'utf8')

@@ -1512,7 +1512,7 @@ async function 执行工具内核(
               .map((项) => (typeof 项.text === 'string' ? 项.text : JSON.stringify(项)))
               .join('\n')
               .trim()
-            return { ok: !结果?.isError, content: (结果?.isError ? '❌ ' : '✅ ') + (文本 || '（MCP 工具返回空结果）') }
+            return { ok: !结果?.isError, content: (结果?.isError ? '❌ ' : '✅ ') + (文本 ? `〔来源：MCP 工具 ${名称}〕\n${文本}` : '（MCP 工具返回空结果）') }
           } catch (错误) {
             return { ok: false, content: `❌ MCP 调用失败：${错误 instanceof Error ? 错误.message : String(错误)}` }
           }

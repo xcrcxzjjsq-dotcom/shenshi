@@ -11,7 +11,7 @@ import type { 索引进度, 索引结果 } from '../../共享/类型'
 
 import { 取能力模块 } from '../内核/能力'
 const 知识库仓库 = 取能力模块<typeof import('../数据层/知识库仓库')>('数据层.知识库仓库', '知识')
-const { 添加文档 } = 知识库仓库
+const { 添加文档增强 } = 知识库仓库
 
 // 这几个包没有可靠类型声明，统一按 require 取
 const pdfParse = require('pdf-parse') as (缓冲: Buffer) => Promise<{ text: string }>
@@ -123,7 +123,12 @@ function 收集(根: string, 上限: number): { 文件们: string[]; 被截断: 
  * 索引一个文件夹。传 进度 回调即可在扫描/解析过程中汇报进度。
  * 同名文档按 title（相对路径）覆盖，重复索引同一文件夹是幂等的。
  */
-export async function 索引文件夹(根: string, 进度?: (状态: 索引进度) => void, 信号?: AbortSignal): Promise<索引结果> {
+export async function 索引文件夹(
+  根: string,
+  进度?: (状态: 索引进度) => void,
+  信号?: AbortSignal,
+  嵌入?: import('../数据层/知识库仓库').知识嵌入器 | null
+): Promise<索引结果> {
   const 规范根 = path.resolve(根)
   if (!fs.existsSync(规范根) || !fs.statSync(规范根).isDirectory()) {
     throw new Error('这个路径不是可读的文件夹')
@@ -134,6 +139,7 @@ export async function 索引文件夹(根: string, 进度?: (状态: 索引进�
   const 集合 = path.basename(规范根).trim() || '默认'
   let 入库 = 0
   let 块数 = 0
+  let 未变 = 0
 
   进度?.({ 阶段: '扫描完成', 已处理: 0, 总数: 文件们.length, 当前: 规范根 })
 
@@ -160,7 +166,10 @@ export async function 索引文件夹(根: string, 进度?: (状态: 索引进�
         跳过.push({ 路径: 相对, 原因: '没有抽取到文本（可能是扫描件或空文件）' })
         continue
       }
-      块数 += 添加文档(相对, `文件夹：${规范根}`, 正文, 集合)
+      进度?.({ 阶段: '生成向量', 已处理: i, 总数: 文件们.length, 当前: 相对 })
+      const 结果 = await 添加文档增强(相对, `文件夹：${规范根}`, 正文, 集合, 嵌入)
+      块数 += 结果.块数
+      if (结果.未变) 未变 += 1
       入库 += 1
     } catch (错误) {
       跳过.push({ 路径: 相对, 原因: `解析失败：${错误 instanceof Error ? 错误.message : String(错误)}` })
@@ -174,6 +183,7 @@ export async function 索引文件夹(根: string, 进度?: (状态: 索引进�
     根: 规范根,
     扫描: 文件们.length,
     入库,
+    未变,
     跳过,
     块数,
     截断: 被截断

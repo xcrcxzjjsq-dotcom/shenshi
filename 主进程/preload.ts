@@ -350,6 +350,7 @@ const 接口: 小M接口 = {
   知识库: {
     列表: () => ipcRenderer.invoke('知识库:列表'),
     集合列表: () => ipcRenderer.invoke('知识库:集合列表'),
+    统计: () => ipcRenderer.invoke('知识库:统计'),
     新建集合: (名称: string) => ipcRenderer.invoke('知识库:新建集合', 名称),
     设文档集合: (标题: string, 集合: string) => ipcRenderer.invoke('知识库:设文档集合', 标题, 集合),
     删除集合: (名称: string) => ipcRenderer.invoke('知识库:删除集合', 名称),
@@ -358,6 +359,9 @@ const 接口: 小M接口 = {
     删除: (标题: string) => ipcRenderer.invoke('知识库:删除', 标题),
     清空: () => ipcRenderer.invoke('知识库:清空'),
     检索: (查询: string, 上限?: number, 集合?: string | string[]) => ipcRenderer.invoke('知识库:检索', 查询, 上限, 集合),
+    文档片段: (标题: string, 上限?: number) => ipcRenderer.invoke('知识库:文档片段', 标题, 上限),
+    嵌入状态: () => ipcRenderer.invoke('知识库:嵌入状态'),
+    重建向量索引: () => ipcRenderer.invoke('知识库:重建向量索引'),
     重建概念索引: () => ipcRenderer.invoke('知识库:重建概念索引'),
     索引文件夹: (路径?: string) => ipcRenderer.invoke('知识库:索引文件夹', 路径),
     取消索引: () => ipcRenderer.invoke('知识库:取消索引'),

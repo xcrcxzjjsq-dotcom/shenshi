@@ -491,7 +491,7 @@ export interface 工具评测结果 {
 
 /** 文件夹索引进度：只在主进程回调里用，界面按阶段显示 */
 export interface 索引进度 {
-  阶段: '扫描完成' | '解析中' | '完成'
+  阶段: '扫描完成' | '解析中' | '生成向量' | '完成'
   已处理: number
   总数: number
   当前: string
@@ -510,6 +510,8 @@ export interface 索引结果 {
   根: string
   扫描: number
   入库: number
+  /** 内容哈希未变化、直接跳过的文档数 */
+  未变?: number
   跳过: Array<{ 路径: string; 原因: string }>
   块数: number
   截断: boolean
@@ -521,6 +523,15 @@ export interface 知识文档摘要 {  title: string
   collection: string
   块数: number
   字数: number
+  /** 文档级摘要；旧库未生成时为空 */
+  摘要?: string
+  /** 标签 JSON 解析后的数组 */
+  标签?: string[]
+  /** markdown / pdf / docx / xlsx / code / text / other */
+  文档类型?: string
+  页数?: number
+  导入时间?: number
+  文件大小?: number
 }
 
 /** 知识库集合摘要 */
@@ -530,6 +541,22 @@ export interface 知识集合摘要 {
   块数: number
 }
 
+/** 知识片段命中的检索通道 */
+export interface 知识命中通道 {
+  语义: boolean
+  FTS: boolean
+  概念: boolean
+  字面: boolean
+}
+
+/** 各检索通道的原始分 */
+export interface 知识通道分 {
+  语义: number
+  FTS: number
+  概念: number
+  字面: number
+}
+
 /** 知识库检索片段 */
 export interface 知识片段 {
   id: number
@@ -537,6 +564,45 @@ export interface 知识片段 {
   source: string
   content: string
   score: number
+  /** 本地知识库 / 联网搜索 / MCP；当前本地检索固定为「本地知识库」 */
+  来源类型?: '本地知识库' | '联网搜索' | 'MCP'
+  /** 召回测试用：本片段由哪些通道命中 */
+  命中通道?: 知识命中通道
+  /** 召回测试用：各通道原始分 */
+  通道分?: 知识通道分
+}
+
+/** 本地嵌入运行时状态（知识库语义检索） */
+export interface 知识库嵌入状态 {
+  可用: boolean
+  启用: boolean
+  运行中: boolean
+  模型id: string
+  模型名: string
+  维度: number
+  缓存数: number
+  说明: string
+  端口?: number
+}
+
+/** 知识库首页统计 */
+export interface 知识库统计 {
+  文档数: number
+  块数: number
+  集合数: number
+  标签数: number
+  已向量化: number
+  向量模型: string
+  外部连接器数: number
+}
+
+/** 全量重建向量索引的结果 */
+export interface 向量重建结果 {
+  总数: number
+  成功: number
+  失败: number
+  模型: string
+  耗时毫秒: number
 }
 
 /** 助手回答引用的知识库来源（供气泡回溯跳转） */
@@ -1393,6 +1459,10 @@ export interface 应用设置 {
   额度提醒阈值: number
   /** 每次回答自动召回的资料库片段数（1-12，0 或未设置按 4） */
   知识召回条数?: number
+  /** 是否启用本地语义向量检索；关闭或模型不可用时退回 FTS/概念检索 */
+  知识库嵌入启用?: boolean
+  /** 指定用于知识库的本地嵌入模型 id；空表示自动选择第一个启用的本地嵌入模型 */
+  知识库嵌入模型id?: string
   /** 对话自动召回限定的知识库集合；空或“全部”表示跨集合召回 */
   知识库集合?: string
   /** 多集合召回范围；空数组表示全部集合；与旧字段同时保存以兼容旧数据 */
@@ -3517,6 +3587,7 @@ export interface 小M接口 {
   知识库: {
     列表(): Promise<知识文档摘要[]>
     集合列表(): Promise<知识集合摘要[]>
+    统计(): Promise<知识库统计>
     新建集合(名称: string): Promise<知识集合摘要>
     设文档集合(标题: string, 集合: string): Promise<number>
     删除集合(名称: string): Promise<number>
@@ -3524,6 +3595,12 @@ export interface 小M接口 {
     删除(标题: string): Promise<void>
     清空(): Promise<void>
     检索(查询: string, 上限?: number, 集合?: string | string[]): Promise<知识片段[]>
+    /** 读取一篇文档的片段，供列表内预览 */
+    文档片段(标题: string, 上限?: number): Promise<知识片段[]>
+    /** 本地嵌入模型与语义检索状态 */
+    嵌入状态(): Promise<知识库嵌入状态>
+    /** 按当前全部文档重建向量索引 */
+    重建向量索引(): Promise<向量重建结果>
     /** 按现有文档全文重建概念索引，返回写入的片段数 */
     重建概念索引(): Promise<number>
     /** 选文件夹并自动扫描入库；传路径时直接索引该目录（自检用），不弹系统选择框 */

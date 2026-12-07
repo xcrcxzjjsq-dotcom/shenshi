@@ -19,7 +19,7 @@ import { 标记透明窗口, 同步原生主题 } from './界面/原生主题'
 import { 写崩溃日志 } from './诊断/诊断'
 import { 转中文错误 } from '../共享/中文错误'
 import { 设置启动状态 } from './启动状态'
-import { 停止本地运行时 } from './模型中枢/运行时'
+import { 停止全部本地运行时 } from './模型中枢/运行时'
 import { 收尾遗留定时任务, 取定时任务 } from './定时/定时仓库'
 import { 执行定时任务 } from './定时/定时执行器'
 import { 同步全部后台任务, 同步单条后台任务 } from './定时/Windows计划任务'
@@ -476,7 +476,7 @@ async function 执行退出清理(): Promise<void> {
   // 内核逆序停止全部模块（调度在这里统一收手），不再逐个调各域的停止函数
   if (内核宿主.当前) await 内核宿主.当前.停止().catch(() => undefined)
   await 停止自有网关()
-  await 停止本地运行时().catch(() => undefined)
+  await 停止全部本地运行时().catch(() => undefined)
   关闭数据库()
   托盘?.destroy()
   托盘 = null

@@ -1,0 +1,650 @@
+/* 知识库独立首页：统计、语义状态、文档卡片、召回通道与维护侧栏。 */
+
+.x-知识库页 {
+  min-height: 100%;
+  padding: 26px 30px 44px;
+  color: var(--x-文);
+  background: var(--x-底);
+}
+
+.x-知识库头 {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 20px;
+}
+
+.x-知识库头文 {
+  min-width: 0;
+}
+
+.x-知识库眉 {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--x-主);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.x-知识库头 h1 {
+  margin: 0 0 8px;
+  color: var(--x-文);
+  font-size: 26px;
+  font-weight: 720;
+  letter-spacing: -.02em;
+}
+
+.x-知识库头 p {
+  max-width: 640px;
+  margin: 0;
+  color: var(--x-弱);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.x-知识库头钮 {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.x-知识库统计 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  margin-bottom: 14px;
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  background: var(--x-线);
+}
+
+.x-知识库统计项 {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 13px 16px;
+  background: var(--x-面);
+}
+
+.x-知识库统计项 strong {
+  color: var(--x-主);
+  font-size: 22px;
+  font-weight: 720;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.x-知识库统计项 span {
+  color: var(--x-弱);
+  font-size: 10px;
+  letter-spacing: .04em;
+}
+
+.x-知识库嵌入 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--x-线);
+  border-radius: 11px;
+  background: var(--x-面);
+}
+
+.x-知识库嵌入[data-可用="是"] {
+  border-color: var(--x-绿弱);
+  background: var(--x-绿弱);
+}
+
+.x-知识库嵌入[data-可用="否"] {
+  border-color: var(--x-橙弱);
+  background: var(--x-橙弱);
+}
+
+.x-知识库嵌入标 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  color: var(--x-白-01);
+  background: var(--x-橙);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.x-知识库嵌入[data-可用="是"] .x-知识库嵌入标 {
+  background: var(--x-绿);
+}
+
+.x-知识库嵌入文 {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.x-知识库嵌入文 strong {
+  color: var(--x-文);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.x-知识库嵌入文 span {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-知识库嵌入钮 {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.x-知识库小字 {
+  color: var(--x-弱);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.x-知识库进度 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 13px;
+  margin-bottom: 12px;
+  border: 1px dashed var(--x-主弱);
+  border-radius: 9px;
+  background: var(--x-主弱);
+  color: var(--x-主);
+  font-size: 11px;
+}
+
+.x-知识库进度 div {
+  display: flex;
+  min-width: 0;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.x-知识库进度 strong {
+  flex: none;
+}
+
+.x-知识库进度 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-知识库布局 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 18px;
+  align-items: start;
+}
+
+.x-知识库主列,
+.x-知识库侧列 {
+  min-width: 0;
+}
+
+.x-知识库侧列 {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.x-知识库工具条 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.x-知识库筛选 {
+  display: flex;
+  min-width: 0;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.x-知识库筛选 button {
+  flex: none;
+  padding: 5px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  color: var(--x-次);
+  background: var(--x-面);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.x-知识库筛选 button span {
+  margin-left: 3px;
+  opacity: .6;
+  font-variant-numeric: tabular-nums;
+}
+
+.x-知识库筛选 button[data-选="是"] {
+  border-color: var(--x-主);
+  color: var(--x-主);
+  background: var(--x-主弱);
+}
+
+.x-知识库搜索 {
+  width: 210px;
+  flex: none;
+  padding: 7px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  outline: none;
+  color: var(--x-文);
+  background: var(--x-面);
+  font-size: 11px;
+}
+
+.x-知识库搜索:focus {
+  border-color: var(--x-主弱);
+}
+
+.x-知识库文档列 {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.x-知识库文档 {
+  padding: 13px 15px;
+  border: 1px solid var(--x-线);
+  border-radius: 11px;
+  background: var(--x-面);
+  transition: border-color .16s ease;
+}
+
+.x-知识库文档:hover,
+.x-知识库文档[data-展开="是"] {
+  border-color: var(--x-主弱);
+}
+
+.x-知识库文档头 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.x-知识库类型 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 20px;
+  flex: none;
+  border-radius: 5px;
+  color: var(--x-次);
+  background: var(--x-区-控件, var(--x-面2));
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .03em;
+}
+
+.x-知识库类型[data-类型="markdown"] { color: var(--x-绿); background: var(--x-绿弱); }
+.x-知识库类型[data-类型="pdf"] { color: var(--x-红); background: var(--x-红弱); }
+.x-知识库类型[data-类型="docx"] { color: var(--x-蓝); background: var(--x-蓝弱); }
+.x-知识库类型[data-类型="xlsx"] { color: var(--x-绿); background: var(--x-绿弱); }
+.x-知识库类型[data-类型="code"] { color: var(--x-主); background: var(--x-主弱); }
+
+.x-知识库文档题 {
+  overflow: hidden;
+  flex: 1;
+  color: var(--x-文);
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-知识库日期 {
+  flex: none;
+  color: var(--x-弱);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.x-知识库文档摘要 {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 7px 0 6px;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.65;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.x-知识库标签行 {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.x-知识库标签 {
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--x-主);
+  background: var(--x-主弱);
+  font-size: 9px;
+}
+
+.x-知识库文档元 {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--x-弱);
+  font-size: 9px;
+}
+
+.x-知识库文档元 span {
+  overflow: hidden;
+  max-width: 260px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-知识库文档钮 {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--x-线);
+}
+
+.x-知识库文档钮 button,
+.x-知识库文档钮 select {
+  padding: 3px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  color: var(--x-次);
+  background: var(--x-面);
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.x-知识库文档钮 select {
+  max-width: 110px;
+}
+
+.x-知识库文档钮 button:hover,
+.x-知识库文档钮 select:hover {
+  border-color: var(--x-主弱);
+  color: var(--x-主);
+}
+
+.x-知识库文档钮 .x-知识库危险:hover {
+  border-color: var(--x-红弱);
+  color: var(--x-红);
+  background: var(--x-红弱);
+}
+
+.x-知识库片段 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--x-线);
+}
+
+.x-知识库片段项 {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.x-知识库片段序 {
+  flex: none;
+  padding-top: 1px;
+  color: var(--x-主);
+  font-size: 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.x-知识库片段文 {
+  color: var(--x-弱);
+  font-size: 10px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.x-知识库卡 {
+  padding: 14px;
+  border: 1px solid var(--x-线);
+  border-radius: 11px;
+  background: var(--x-面);
+}
+
+.x-知识库卡头 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.x-知识库卡头 strong {
+  color: var(--x-文);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.x-知识库卡头 span {
+  color: var(--x-弱);
+  font-size: 9px;
+}
+
+.x-知识库目录 {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border: 1px dashed var(--x-线);
+  border-radius: 7px;
+}
+
+.x-知识库目录 span {
+  color: var(--x-弱);
+  font-size: 9px;
+}
+
+.x-知识库目录 strong {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 10px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-知识库卡钮 {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.x-知识库召回卡 {
+  min-height: 260px;
+}
+
+.x-知识库召回条 {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.x-知识库召回条 .x-知识库搜索 {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+}
+
+.x-知识库召回果 {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 420px;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.x-知识库召回项 {
+  padding: 8px 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  background: var(--x-面2, var(--x-面));
+}
+
+.x-知识库召回通道 {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.x-知识库通道 {
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--x-次);
+  background: var(--x-面);
+  font-size: 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.x-知识库通道[data-通道="语义"] { color: var(--x-主); background: var(--x-主弱); }
+.x-知识库通道[data-通道="FTS"] { color: var(--x-绿); background: var(--x-绿弱); }
+.x-知识库通道[data-通道="概念"] { color: var(--x-橙); background: var(--x-橙弱); }
+.x-知识库通道[data-通道="字面"] { color: var(--x-次); background: var(--x-区-控件, var(--x-面2)); }
+
+.x-知识库召回头 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.x-知识库召回头 strong {
+  overflow: hidden;
+  color: var(--x-文);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-知识库召回头 span {
+  flex: none;
+  color: var(--x-主);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.x-知识库召回项 p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 4px 0 0;
+  color: var(--x-弱);
+  font-size: 9px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.x-知识库空 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 36px 22px;
+  border: 1px dashed var(--x-线);
+  border-radius: 12px;
+  background: var(--x-面);
+}
+
+.x-知识库空 strong {
+  color: var(--x-文);
+  font-size: 13px;
+}
+
+.x-知识库空 span,
+.x-知识库空小 {
+  color: var(--x-弱);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.x-知识库空小 {
+  padding: 10px 0 2px;
+}
+
+@media (max-width: 1080px) {
+  .x-知识库布局 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .x-知识库侧列 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .x-知识库页 {
+    padding: 20px 16px 36px;
+  }
+
+  .x-知识库头 {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .x-知识库头钮 {
+    justify-content: flex-start;
+  }
+
+  .x-知识库统计 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .x-知识库工具条 {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .x-知识库搜索 {
+    width: 100%;
+  }
+
+  .x-知识库侧列 {
+    display: flex;
+  }
+}
