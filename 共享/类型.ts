@@ -29,7 +29,7 @@ import type {
   并发统计,
   多智能体步骤
 } from './推理'
-import type { 符号索引, 符号引用结果, 测试映射结果 } from './符号图'
+import type { 符号索引, 符号引用结果, 测试映射结果, 编码语义跳转结果 } from './符号图'
 import type { 智能体事件, 智能体权限决策记录, 智能体检查点, 智能体调用树节点 } from './智能体'
 import type { 交互解析结果 } from './交互协议'
 import type { 跟进推荐结果, 推荐反馈输入, 推荐统计 } from './跟进推荐'
@@ -689,6 +689,42 @@ export interface 编码删除结果 {
   大小: number
 }
 
+/** 批量文件操作里单个文件的失败原因 */
+export interface 编码批量文件失败 {
+  相对路径: string
+  原因: string
+}
+
+/** 批量移动/复制/删除文件的结果；部分成功时保留已处理列表 */
+export interface 编码批量文件结果 {
+  ok: boolean
+  message: string
+  动作: '移动' | '复制' | '删除'
+  目标目录: string
+  已处理: string[]
+  失败: 编码批量文件失败[]
+}
+
+/** 持久终端会话摘要 */
+export interface 编码Shell会话 {
+  id: string
+  根目录: string
+  程序: string
+  启动时间: number
+}
+
+/** 持久终端一次命令的执行结果 */
+export interface 编码Shell执行结果 {
+  ok: boolean
+  id: string
+  命令: string
+  输出: string
+  退出码: number | null
+  是否超时: boolean
+  耗时毫秒: number
+  说明: string
+}
+
 /** 批量补丁中的单个文件改动；差异最多保留 2500 字符 */
 export interface 编码批量变更文件 {
   相对路径: string
@@ -943,6 +979,8 @@ export interface 开放爪设置 {
     /** 桌面伙伴形象：'默认' 为内置「识」字球，其余对应 资源/桌宠/<形象>.png */
     桌面伙伴形象: '默认' | '脑波团子' | '鹿角持灯' | '御剑萌娘' | '画符萌娘'
     使用网关聊天: boolean
+  /** 开启后由网关按信号自动选模型；关闭后固定使用当前模型 */
+  网关自动路由: boolean
     聊天显示工具调用: boolean
     聊天显示思考: boolean
     /** 在最后一条回复下方显示纯文字跟进建议（规则生成，不调用模型） */
@@ -1023,6 +1061,7 @@ export const 默认开放爪设置: 开放爪设置 = {
     桌面伙伴缩放: 100,
     桌面伙伴形象: '脑波团子',
     使用网关聊天: true,
+    网关自动路由: true,
     聊天显示工具调用: true,
     聊天显示思考: true,
     聊天显示跟进推荐: true,
@@ -1334,10 +1373,6 @@ export interface 应用设置 {
   上下文折叠保留轮数: number
   /** 复用折叠摘要与路由判定，减少重复本机计算 */
   推理缓存: boolean
-  /** 短问句、无工具意图时优先交给轻量模型回答 */
-  小模型先答: boolean
-  /** 模型库里的轻量模型 id；留空表示未选择 */
-  轻量模型id: string
   /** 每日 token 额度，0 表示不设上限；只做本机统计与提醒，不代表服务商账户余额 */
   每日token额度: number
   /** 每月 token 额度，0 表示不设上限 */
@@ -1367,6 +1402,8 @@ export interface 应用设置 {
   界面字号?: '小' | '标准' | '大'
   /** OpenClaw Companion 同构设置集合（常规 / 网关 / 权限 / 沙盒 / 语音 / 诊断） */
   开放爪: 开放爪设置
+  /** 超进化内嵌域：开关、自动快照、验证严格度与沙箱网络授权 */
+  超进化: 超进化设置
 }
 
 /** 技能元信息 */
@@ -2141,6 +2178,384 @@ export interface 自改造状态 {
   versions: 改造版本[]
   /** 不可用原因 */
   unavailableReason: string
+}
+
+/** 超进化域设置：本机单用户需要的开关与进化场预算 */
+export interface 超进化设置 {
+  /** 域总开关；关闭后所有超进化通道直接拒绝 */
+  启用: boolean
+  /** 每次闭环前强制创建源码快照 */
+  自动快照: boolean
+  /** 标准 = 六段确定性门；严格 = 额外调用自改造版本库做类型/构建/测试 */
+  验证严格度: '标准' | '严格'
+  /** 沙箱网络授权；默认 false，超进化域不直接发网络请求 */
+  沙箱网络: boolean
+  /** 一次进化场最多生成多少个候选；预算越小越省算力 */
+  候选预算: number
+  /** 闭环在源码副本跑通后，是否把副本差异回写到原始源码根；默认关闭 */
+  回写源码根: boolean
+}
+
+export const 默认超进化设置: 超进化设置 = {
+  启用: true,
+  自动快照: true,
+  验证严格度: '标准',
+  沙箱网络: false,
+  候选预算: 3,
+  回写源码根: false
+}
+
+/** 超进化候选允许落地的层级；L0/L1 永远不在候选范围 */
+export type 超进化层级 = 'L2' | 'L3' | 'L4' | 'L5' | 'L6'
+
+/** 候选自带的最小单测：实际值与期望值相等才算通过 */
+export interface 超进化单测 {
+  名称: string
+  实际: unknown
+  期望: unknown
+}
+
+/** L2 候选：只描述要改什么，不直接写源码根 */
+export interface 超进化候选 {
+  id: string
+  标题: string
+  描述: string
+  层级: 超进化层级
+  来源: string
+  目标路径: string
+  源码: string
+  最小单测: 超进化单测[]
+  创建时间: number
+  /** 同一轮进化场里的候选组 id；单条闭环为空 */
+  候选组?: string
+  /** 候选在种群里的变异序号，从 1 开始 */
+  变异序号?: number
+  /** 候选声明的行为变化；差分门会与同路径上一版比较 */
+  行为差分?: 超进化行为差分声明
+  /** 候选归档状态；只有进化场落选者会写 archived */
+  状态?: '活跃' | '归档'
+}
+
+/** 候选对“改前/改后行为”的显式声明，防止只改测试不改行为 */
+export interface 超进化行为差分声明 {
+  改前: string
+  改后: string
+  变化: string[]
+}
+
+/** 世界模型多步前瞻中的一个节点 */
+export interface 超进化世界模型节点 {
+  深度: number
+  节点: string
+  风险: number
+  价值: number
+  说明: string
+}
+
+/** 世界模型反事实三问 */
+export interface 超进化反事实 {
+  改前: string
+  改后: string
+  不改: string
+}
+
+/** L4 世界模型的风险评分与副作用清单 */
+export interface 超进化风险 {
+  分数: number
+  等级: '低' | '中' | '高' | '禁止'
+  原因: string[]
+  副作用: string[]
+  允许: boolean
+  /** 世界模型推演出的改造价值分，0-1；越高越值得进入真改 */
+  价值分?: number
+  /** 世界模型建议：改 / 不改 */
+  建议?: '改' | '不改'
+  /** 经验库给出的依据，例如与已发布基因重复 */
+  经验依据?: string[]
+  /** 多步前瞻收敛后的最深一层风险；旧调用方仍读 分数 */
+  最深风险?: number
+  /** 改动 → 一阶后果 → 二阶后果 的因果链 */
+  因果链?: string[]
+}
+
+/** 世界模型读取的只读经验库：已发布基因 + 最近候选 + 蒸馏策略片段 */
+export interface 超进化世界模型经验 {
+  已发布: Array<{ 标题: string; 摘要: string; 创建时间: number }>
+  最近候选: Array<{ 标题: string; 目标路径: string; 层级: string }>
+  策略片段?: 超进化策略片段[]
+}
+
+/** 世界模型一次确定性推演的输出 */
+export interface 超进化世界模型推演 {
+  风险: 超进化风险
+  价值分: number
+  建议: '改' | '不改'
+  理由: string[]
+  经验依据: string[]
+  /** beam 前瞻路径，深度 0 是改动本身，深度 2/3 是最深后果 */
+  前瞻: 超进化世界模型节点[]
+  /** 反事实三问 */
+  反事实: 超进化反事实
+}
+
+/** L1 六段验证门中的单门 */
+export interface 超进化验证门 {
+  名称: string
+  通过: boolean
+  说明: string
+}
+
+export interface 超进化验证结果 {
+  通过: boolean
+  通过数: number
+  总数: number
+  门: 超进化验证门[]
+  严格: boolean
+  报告路径?: string
+  /** 改前/改后行为差分摘要；首次改动时说明没有基线 */
+  行为差分?: {
+    有基线: boolean
+    基线候选id?: string
+    代码指纹: string
+    测试指纹: string
+    变化: string[]
+  }
+}
+
+/** L6 基因：带 Ed25519 签名，可跨实例导出/导入 */
+export interface 超进化基因 {
+  id: string
+  标题: string
+  摘要: string
+  候选id: string
+  /** 来源类型；旧候选基因没有该字段，保持原哈希可验证 */
+  来源类型?: '候选' | '工具'
+  /** 工具基因对应的工具 id；候选基因为空 */
+  工具id?: string
+  /** 工具基因对应的技能说明文件 */
+  技能文件?: string
+  /** 生成该基因时所用的强制快照 id */
+  快照id?: string
+  验证通过: boolean
+  创建时间: number
+  数据哈希: string
+  签名: string
+  公钥: string
+}
+
+/** L6 哈希记忆链中的一块 */
+export interface 超进化记忆块 {
+  序号: number
+  前哈希: string
+  本哈希: string
+  时间: number
+  类型: string
+  摘要: string
+  基因id?: string
+  签名: string
+}
+
+export interface 超进化基因校验 {
+  通过: boolean
+  基因数: number
+  记忆链长度: number
+  说明: string
+  失败: string[]
+}
+
+/** 基因适应度：单独记账，不写进已签名基因，避免破坏 Ed25519 数据哈希 */
+export interface 超进化基因适应度 {
+  基因id: string
+  采纳次数: number
+  回滚次数: number
+  存活毫秒: number
+  适应度: number
+  淘汰: boolean
+  最近评估时间: number
+  说明: string
+}
+
+/** 从成功轨迹蒸馏出的可复用策略片段 */
+export interface 超进化策略片段 {
+  id: string
+  /** 与候选标题/目标路径做相似检索的键 */
+  标题: string
+  目标路径: string
+  来源基因id?: string
+  来源候选id?: string
+  步骤: string[]
+  适用条件: string[]
+  成功验证: string
+  创建时间: number
+  引用次数: number
+}
+
+/** 自博弈内部排行榜的一项 */
+export interface 超进化Elo项 {
+  角色: '甲' | '乙'
+  分数: number
+  对局数: number
+  胜: number
+  负: number
+  平: number
+  最近变化: number
+  更新时间: number
+}
+
+/** 自博弈内部排行榜 */
+export interface 超进化排行榜 {
+  甲: 超进化Elo项
+  乙: 超进化Elo项
+  更新时间: number
+}
+
+/** 自博弈记录中的 Elo 与课程难度 */
+export interface 超进化自博弈Elo {
+  难度: '基础' | '进阶' | '对抗'
+  甲Elo前: number
+  甲Elo后: number
+  乙Elo前: number
+  乙Elo后: number
+  甲变化: number
+  乙变化: number
+}
+
+/** 进化场里的一个候选排名 */
+export interface 超进化候选排名 {
+  候选id: string
+  标题: string
+  风险分: number
+  价值分: number
+  建议: '改' | '不改'
+  综合得分: number
+  预检通过: boolean
+  说明: string
+}
+
+/** 一次并行进化场的结果 */
+export interface 超进化进化场结果 {
+  id: string
+  候选数: number
+  预算: number
+  排名: 超进化候选排名[]
+  胜者id: string
+  结果?: 超进化闭环结果
+  耗时毫秒: number
+  说明: string
+}
+
+/** 目标驱动的一轮进化记录 */
+export interface 超进化目标记录 {
+  id: string
+  目标: string
+  状态: '已接受' | '已拒绝' | '失败'
+  课程: string
+  预算: number
+  进化场id?: string
+  胜者id?: string
+  说明: string
+  创建时间: number
+  耗时毫秒: number
+}
+
+/** 源码副本状态：安装态闭环的可写工作区 */
+export interface 超进化源码副本状态 {
+  路径: string
+  源根: string
+  存在: boolean
+  可用: boolean
+  文件数: number
+  字节: number
+  创建时间: number
+  更新时间: number
+  说明: string
+}
+
+/** 基因库看板摘要 */
+export interface 超进化基因看板 {
+  总数: number
+  活跃: number
+  淘汰: number
+  平均适应度: number
+  最佳?: 超进化基因适应度
+  策略片段数: number
+}
+
+/** L3 工具锻造产物 */
+export interface 超进化工具 {
+  id: string
+  名称: string
+  描述: string
+  创建时间: number
+  目录: string
+  已入库: boolean
+  技能文件?: string
+   /** 工具交付后沉淀出的工具基因 id */
+  基因id?: string
+}
+
+/** L5 自博弈记录 */
+export interface 超进化自博弈记录 {
+  id: string
+  课程: string
+  甲方案: string
+  乙方案: string
+  甲评分: number
+  乙评分: number
+  胜者: '甲' | '乙' | '平'
+  时间: number
+  说明: string
+  /** 本地策略、模型对抗或单侧模型参与的混合模式 */
+  模式?: '模型对抗' | '混合' | '本地策略'
+  /** 本局课程难度与 Elo 变化 */
+  Elo?: 超进化自博弈Elo
+  /** 记录生成时的内部排行榜快照 */
+  排行榜?: 超进化排行榜
+}
+
+/** 一次完整闭环的返回；失败也必须带阶段和说明 */
+export interface 超进化闭环结果 {
+  ok: boolean
+  阶段: '已提交' | '已回滚' | '已拒绝' | '失败'
+  说明: string
+  快照id: string
+  风险?: 超进化风险
+  候选?: 超进化候选
+  验证?: 超进化验证结果
+  基因id?: string
+  记忆哈希?: string
+  审计哈希?: string
+  /** 本次闭环后工作区与快照的差异统计；仅开发态 git 可用时返回 */
+  差异?: { 文件: number; 新增行: number; 删除行: number }
+  /** 世界模型多步前瞻与反事实链；单条闭环也会带 */
+  前瞻?: 超进化世界模型节点[]
+  反事实?: 超进化反事实
+  /** 本次来自哪个进化场 */
+  进化场id?: string
+  /** 是否已把源码副本回写到原始源码根 */
+  已回写?: boolean
+  回写说明?: string
+  耗时毫秒: number
+}
+
+export interface 超进化状态 {
+  启用: boolean
+  数据目录: string
+  /** 界面与主程序共用的版本号，避免超进化页出现第二套版本 */
+  版本: string
+  快照数: number
+  候选数: number
+  工具数: number
+  基因数: number
+  记忆链长度: number
+  自博弈数: number
+  策略片段数: number
+  最近闭环?: 超进化闭环结果
+  源码副本?: 超进化源码副本状态
+  基因看板?: 超进化基因看板
+  排行榜?: 超进化排行榜
+  最近进化场?: 超进化进化场结果
+  最近目标?: 超进化目标记录
 }
 
 /** 用户附加的文件内容 */
@@ -3042,6 +3457,12 @@ export interface 小M接口 {
     新建(相对路径: string, 内容: string): Promise<编码保存结果>
     移动(原路径: string, 新路径: string, 修订?: number): Promise<编码移动结果>
     删除(相对路径: string, 修订?: number): Promise<编码删除结果>
+    批量移动(路径们: string[], 目标目录: string): Promise<编码批量文件结果>
+    批量复制(路径们: string[], 目标目录: string): Promise<编码批量文件结果>
+    批量删除(路径们: string[]): Promise<编码批量文件结果>
+    启动Shell(): Promise<编码Shell会话>
+    执行Shell(id: string, 命令: string): Promise<编码Shell执行结果>
+    关闭Shell(id: string): Promise<操作结果>
     最近变更(): Promise<编码批量变更集 | null>
     撤回变更(): Promise<编码批量撤回结果>
     Git状态(): Promise<编码Git状态>
@@ -3053,6 +3474,8 @@ export interface 小M接口 {
     Git取消暂存(路径们: string[]): Promise<操作结果>
     Git提交变更(消息: string): Promise<编码Git提交结果>
     Git切换分支(分支: string): Promise<操作结果>
+    /** 按当前光标位置查询定义与引用；行、列从 1 开始 */
+    语义跳转(相对路径: string, 行: number, 列: number): Promise<编码语义跳转结果>
     符号索引(上限?: number): Promise<符号索引>
     符号引用(名称: string): Promise<符号引用结果>
     测试映射(路径们: string[]): Promise<测试映射结果>
@@ -3204,6 +3627,20 @@ export interface 小M接口 {
     创建(原因: string): Promise<改造版本>
     回滚(id: string): Promise<操作结果>
     校验(id?: string): Promise<操作结果>
+  }
+  超进化: {
+    状态(): Promise<超进化状态>
+    跑闭环(选项?: { 严格?: boolean; 失败轨迹?: string; 回写?: boolean }): Promise<超进化闭环结果>
+    跑进化场(选项?: { 失败轨迹?: string; 候选数?: number; 严格?: boolean; 回写?: boolean }): Promise<超进化进化场结果>
+    按目标进化(目标: string, 选项?: { 候选数?: number; 严格?: boolean; 回写?: boolean }): Promise<超进化目标记录>
+    快照(): Promise<改造版本[]>
+    回滚(id: string): Promise<操作结果>
+    工具库(): Promise<超进化工具[]>
+    生成工具(名称: string, 描述: string, 类型?: '文本统计' | '哈希' | 'JSON校验'): Promise<超进化工具>
+    基因校验(): Promise<超进化基因校验>
+    基因看板(): Promise<超进化基因看板>
+    清零(): Promise<操作结果>
+    自博弈(课程?: string): Promise<超进化自博弈记录>
   }
   系统: {
     总线统计(): Promise<总线通道统计[]>

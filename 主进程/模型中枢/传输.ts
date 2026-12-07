@@ -55,6 +55,8 @@ export interface 请求目标 {
   温度: number
   思考强度: '低' | '中' | '高'
   空闲超时毫秒?: number
+  /** 该目标是否为本机自有网关；是则附加会话头并读取路由响应头 */
+  网关?: boolean
 }
 
 export function 补全地址(baseUrl: string, 自定义路径 = ''): string {
@@ -273,12 +275,15 @@ export async function* 流式请求(
       空闲.触摸()
       let 响应: Response
       try {
+        const 请求头: Record<string, string> = { ...目标.头 }
+        if (目标.网关 && 会话id) {
+          请求头['x-xiaom-conversation-id'] = 会话id
+          请求头['x-xiaom-turn'] = String(消息.filter((项) => 项.role === 'user').length || 1)
+        }
+        if (!目标.本地 && 选项.技能?.trim()) 请求头['x-xiaom-skill'] = 选项.技能.trim()
         响应 = await fetch(地址, {
           method: 'POST',
-          headers: {
-            ...目标.头,
-            ...(目标.本地 ? {} : 选项.技能?.trim() ? { 'x-xiaom-skill': 选项.技能.trim() } : {})
-          },
+          headers: 请求头,
           body: JSON.stringify(请求体),
           signal: 合并信号
         })
@@ -328,6 +333,21 @@ export async function* 流式请求(
       }
 
       if (!目标.本地) 记录响应额度(目标.baseUrl, 目标.模型, 响应.headers)
+      const 路由意图 = 响应.headers.get('x-xiaom-route-intent')
+      if (目标.网关 && 路由意图) {
+        const 路由模式 = 响应.headers.get('x-xiaom-route-mode') || 'auto'
+        const 置信度 = Number(响应.headers.get('x-xiaom-route-confidence') || 0)
+        const 选中 = 响应.headers.get('x-xiaom-route-selected') || ''
+        const 影子 = 响应.headers.get('x-xiaom-route-shadow') || ''
+        yield {
+          type: '推理',
+          标签: '路由',
+          说明:
+            `网关 ${路由模式} → ${选中 || '未选定'}｜意图 ${路由意图}` +
+            ` ${Number.isFinite(置信度) ? `${Math.round(置信度 * 100)}%` : ''}` +
+            (影子 ? `｜影子 ${影子}` : '')
+        }
+      }
       if (!响应.body) throw new 模型请求错误('模型接口没有返回流式内容', 响应.status, true)
 
       const 读取器 = 响应.body.getReader()
@@ -528,7 +548,10 @@ export async function 一次性请求(
         signal: AbortSignal.timeout(Math.max(5000, 选项.超时毫秒 ?? 120_000))
       })
     } catch (错误) {
-      // 网络瞬时错误（连接失败/重置/超时）退避重试；重试用尽后按原逻辑抛出
+      // 主动超时/取消不再重试：重试会把短任务的超时预算放大到调用方无法接受
+      const 名 = 错误 && typeof 错误 === 'object' ? String((错误 as { name?: unknown }).name || '') : ''
+      if (名 === 'TimeoutError' || 名 === 'AbortError') throw 错误
+      // 网络瞬时错误（连接失败/重置）退避重试；重试用尽后按原逻辑抛出
       if (尝试 >= 瞬时重试上限) throw 错误
       await new Promise((解决) => setTimeout(解决, (尝试 + 1) * 1000))
       continue

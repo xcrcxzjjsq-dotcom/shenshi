@@ -996,3 +996,84 @@
   border-color: var(--x-主线);
   color: var(--x-主);
 }
+/* ---------------------------- 路由页 ---------------------------- */
+.x-路由徽标 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  color: var(--x-次);
+  font-size: 11.5px;
+}
+
+.x-路由徽标[data-态='通'] {
+  border-color: var(--x-主线);
+  color: var(--x-主);
+}
+
+.x-路由徽标[data-态='断'] {
+  border-color: var(--x-线强);
+  color: var(--x-次);
+}
+
+.x-路由工具条 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0 2px;
+}
+
+.x-路由注 {
+  color: var(--x-次);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.x-路由表 {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.x-路由表头,
+.x-路由表行 {
+  display: grid;
+  grid-template-columns: 74px 62px 1.2fr 1.2fr 1.4fr 78px;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 10px;
+  font-size: 11.5px;
+}
+
+.x-路由表头 {
+  background: var(--x-面2);
+  color: var(--x-次);
+  border-bottom: 1px solid var(--x-线);
+}
+
+.x-路由表行 + .x-路由表行 {
+  border-top: 1px dashed var(--x-线);
+}
+
+.x-路由表行 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-路由表行 span[data-态='通'] {
+  color: var(--x-主);
+}
+
+.x-路由表行 span[data-态='缓'] {
+  color: var(--x-弱);
+}
+
+.x-路由表行 span[data-态='断'] {
+  color: var(--x-危);
+}

@@ -2,12 +2,45 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import path from 'node:path'
+import { 安装测试内核 } from './测试内核'
 
 test('客卿市场：标准 JSON 搜索、安装即启用，且不被当成功法或法宝市场', async () => {
   const 设置: Record<string, string> = {}
   const 密钥 = new Map<string, string>()
   let 已保存: any[] = []
   let 请求路径 = ''
+  const 恢复内核 = 安装测试内核({
+    '数据层.读取设置': () => ({ ...设置 }),
+    '数据层.保存设置': (部分: Record<string, string>) => {
+      Object.assign(设置, 部分)
+      return { ...设置 }
+    },
+    '数据层.密钥仓库': {
+      保存密钥: (键: string, 值: string) => { 密钥.set(键, 值) },
+      读取密钥: (键: string) => 密钥.get(键) || '',
+      删除密钥: (键: string) => { 密钥.delete(键) }
+    },
+    '专家.个性库': {
+      保存专家个性: (输入: any) => {
+        const 项 = { id: `专家_${已保存.length + 1}`, ...输入, 启用: Boolean(输入.启用) }
+        已保存.push(项)
+        return 项
+      },
+      列出专家个性: () => 已保存
+    },
+    '专家.团库': {
+      保存专家团: () => {
+        throw new Error('本测试不应安装客卿团')
+      },
+      列出专家团: () => []
+    },
+    '技能.库': {
+      导入技能原文: () => { throw new Error('本测试不应导入功法') },
+      导入技能压缩包: () => { throw new Error('本测试不应导入功法') },
+      列出技能: () => [],
+      设置技能启用: () => { throw new Error('本测试不应启用功法') }
+    }
+  })
   const 服务 = http.createServer((请求, 响应) => {
     请求路径 = String(请求.url || '')
     响应.writeHead(200, { 'Content-Type': 'application/json' })
@@ -134,6 +167,7 @@ test('客卿市场：标准 JSON 搜索、安装即启用，且不被当成功�
     )
   } finally {
     模块加载器._load = 原始加载
+    恢复内核()
     await new Promise<void>((完成) => 服务.close(() => 完成()))
   }
 })

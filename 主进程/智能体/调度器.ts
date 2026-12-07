@@ -68,6 +68,7 @@ export function 创建子任务调度器(选项: 调度器选项): {
 
   const 控制器 = new AbortController()
   const 日志: string[] = []
+  const 错误: string[] = []
   let 已停止 = false
 
   const 快照 = (): 调度快照 => {
@@ -129,6 +130,7 @@ export function 创建子任务调度器(选项: 调度器选项): {
         if (依赖失败) {
           状态表[id] = '已中断'
           日志.push(`第 ${轮次} 轮：${id} 因上游失败不再启动`)
+          错误.push(`${id}：因上游失败未启动`)
         }
       }
 
@@ -156,10 +158,12 @@ export function 创建子任务调度器(选项: 调度器选项): {
           if (计时器) clearTimeout(计时器)
           状态表[id] = 结果.ok ? '已完成' : '失败'
           日志.push(`${id}：${结果.ok ? '完成' : '失败'}（${结果.摘要}）`)
-        } catch (错误) {
+          if (!结果.ok) 错误.push(`${id}：${结果.摘要}`)
+        } catch (异常) {
           if (计时器) clearTimeout(计时器)
           状态表[id] = 已停止 ? '已取消' : '失败'
-          日志.push(`${id}：异常 ${错误 instanceof Error ? 错误.message : String(错误)}`)
+          日志.push(`${id}：异常 ${异常 instanceof Error ? 异常.message : String(异常)}`)
+          if (!已停止) 错误.push(`${id}：${异常 instanceof Error ? 异常.message : String(异常)}`)
         }
       })
 
@@ -169,7 +173,7 @@ export function 创建子任务调度器(选项: 调度器选项): {
     const 终态 = 快照()
     const 全部完成 = Object.values(终态.状态).every((状态) => 状态 === '已完成')
     if (已停止) 日志.push('调度已停止：未启动的子任务标记为已取消')
-    return { ok: 全部完成, 错误: [], 快照: 终态, 日志 }
+    return { ok: 全部完成, 错误, 快照: 终态, 日志 }
   }
 
   return { 启动, 停止, 快照 }

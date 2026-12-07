@@ -60,6 +60,9 @@ pub struct GatewayConfig {
     pub sandbox: SandboxConfig,
     #[serde(default)]
     pub backup: BackupConfig,
+    /// 配置版本，控制面用它做乐观并发；同步写入不能把它重置回 0。
+    #[serde(default)]
+    pub revision: u64,
 }
 
 impl Default for GatewayConfig {
@@ -74,6 +77,7 @@ impl Default for GatewayConfig {
             cache: CacheConfig::default(),
             sandbox: SandboxConfig::default(),
             backup: BackupConfig::default(),
+            revision: 0,
         }
     }
 }
@@ -148,6 +152,33 @@ fn default_tenant() -> String {
     "local".to_string()
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct ModelCapability {
+    /// 由模型库同步而来；false 表示未知，过滤器不做硬性排除。
+    #[serde(default)]
+    pub known: bool,
+    /// 通用 / 标题 / 视觉 / 嵌入；网关聊天只应路由到通用或视觉。
+    #[serde(default)]
+    pub purpose: String,
+    #[serde(default)]
+    pub tools: bool,
+    #[serde(default)]
+    pub vision: bool,
+    #[serde(default)]
+    pub reasoning: bool,
+    #[serde(default)]
+    pub json: bool,
+    #[serde(default)]
+    pub stream: bool,
+    #[serde(default)]
+    pub context_input: usize,
+    #[serde(default)]
+    pub context_output: usize,
+    /// 0 表示未知；数字越大越贵，用于预算观察和排序提示。
+    #[serde(default)]
+    pub cost_tier: u8,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ProviderConfig {
     pub id: String,
@@ -159,6 +190,9 @@ pub struct ProviderConfig {
     pub api_key: String,
     #[serde(default)]
     pub models: Vec<String>,
+    /// 模型能力表，key 是上游模型标识；由模型库同步填充。
+    #[serde(default)]
+    pub model_caps: HashMap<String, ModelCapability>,
     #[serde(default = "default_priority")]
     pub priority: i32,
     #[serde(default = "default_true")]
@@ -248,10 +282,13 @@ pub struct RouterConfig {
     pub enabled: bool,
     #[serde(default = "default_max_attempts")]
     pub max_attempts: usize,
-    /// 由本机关键词规则决定 simple/code/reasoning/default；不调用额外模型。
+    /// 由本机规则决定 simple/code/reasoning/default；不调用额外模型。
     /// 兼容旧配置里的 `semantic` 字段。
     #[serde(default = "default_true", alias = "semantic")]
     pub smart_classify: bool,
+    /// 影子分类只落日志，不参与路由；后续可替换为 embedding 分类器。
+    #[serde(default = "default_true")]
+    pub shadow_classify: bool,
     #[serde(default)]
     pub auto_models: Vec<String>,
     #[serde(default)]
@@ -261,13 +298,92 @@ pub struct RouterConfig {
     #[serde(default)]
     pub reasoning_targets: Vec<String>,
     #[serde(default)]
+    pub creative_targets: Vec<String>,
+    #[serde(default)]
     pub default_targets: Vec<String>,
-    /// 最近一次由「同步模型库」自动生成的三类分流目标，用于区分用户手选值。
+    /// 最近一次由「同步模型库」自动生成的分流目标，用于区分用户手选值。
     #[serde(default)]
     pub auto_targets: Vec<String>,
     /// Skill 名称到模型目标的独立路由；请求头 `x-xiaom-skill` 命中时优先。
     #[serde(default)]
     pub skill_routes: HashMap<String, Vec<String>>,
+    #[serde(default)]
+    pub cascade: CascadeConfig,
+    #[serde(default)]
+    pub observation: ObservationConfig,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CascadeConfig {
+    /// 默认关闭；先规则 + 影子分类阶段不改变线上请求。
+    #[serde(default)]
+    pub enabled: bool,
+    /// off | preflight。preflight：非流式先试轻量目标；流式把轻量目标提到首位，失败由候选循环回退。
+    #[serde(default = "default_cascade_mode")]
+    pub mode: String,
+    #[serde(default)]
+    pub light_targets: Vec<String>,
+    #[serde(default = "default_quality_threshold")]
+    pub quality_threshold: f32,
+    #[serde(default = "default_max_escalation")]
+    pub max_escalation: u8,
+    #[serde(default = "default_extra_latency")]
+    pub max_extra_latency_ms: u64,
+}
+
+fn default_cascade_mode() -> String {
+    "off".into()
+}
+fn default_quality_threshold() -> f32 {
+    0.6
+}
+fn default_max_escalation() -> u8 {
+    1
+}
+fn default_extra_latency() -> u64 {
+    3000
+}
+
+impl Default for CascadeConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            mode: default_cascade_mode(),
+            light_targets: Vec::new(),
+            quality_threshold: default_quality_threshold(),
+            max_escalation: default_max_escalation(),
+            max_extra_latency_ms: default_extra_latency(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ObservationConfig {
+    /// 观测总开关；关闭时停止写路由决策/尝试，也停止定时清理。
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// 网关观测数据保留天数：请求、流式会话、Provider 事件与路由决策统一使用。
+    #[serde(default = "default_observation_days")]
+    pub retention_days: u32,
+    #[serde(default = "default_true")]
+    pub log_shadow: bool,
+    #[serde(default = "default_true")]
+    pub log_candidates: bool,
+}
+
+fn default_observation_days() -> u32 {
+    90
+}
+
+impl Default for ObservationConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            retention_days: default_observation_days(),
+            log_shadow: true,
+            log_candidates: true,
+        }
+    }
 }
 
 impl Default for RouterConfig {
@@ -276,13 +392,17 @@ impl Default for RouterConfig {
             enabled: true,
             max_attempts: default_max_attempts(),
             smart_classify: true,
+            shadow_classify: true,
             auto_models: vec!["auto".into(), "xiaom/auto".into()],
             simple_targets: Vec::new(),
             code_targets: Vec::new(),
             reasoning_targets: Vec::new(),
+            creative_targets: Vec::new(),
             default_targets: Vec::new(),
             auto_targets: Vec::new(),
             skill_routes: HashMap::new(),
+            cascade: CascadeConfig::default(),
+            observation: ObservationConfig::default(),
         }
     }
 }
@@ -440,7 +560,10 @@ pub fn resolve_config_path(explicit: Option<&str>) -> PathBuf {
         }
     }
     if let Ok(root) = std::env::var("XM_DATA_ROOT") {
-        return PathBuf::from(root).join("设置").join("网关").join("网关.json");
+        return PathBuf::from(root)
+            .join("设置")
+            .join("网关")
+            .join("网关.json");
     }
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("."));
     exe.parent()
@@ -482,6 +605,18 @@ pub fn normalize_config(cfg: &mut GatewayConfig) {
         if provider.kind.is_empty() {
             provider.kind = "openai_compatible".to_string();
         }
+        for model in &provider.models {
+            let capability = provider.model_caps.entry(model.clone()).or_default();
+            if capability.purpose.trim().is_empty() {
+                capability.purpose = "通用".to_string();
+            }
+            if !capability.known {
+                // 旧配置没有能力表时保持“未知但可用”，不要让升级瞬间清空所有候选。
+                capability.tools = true;
+                capability.vision = true;
+                capability.stream = true;
+            }
+        }
         if provider.timeout_secs == 0 {
             provider.timeout_secs = default_timeout();
         }
@@ -494,6 +629,24 @@ pub fn normalize_config(cfg: &mut GatewayConfig) {
     }
     if cfg.router.max_attempts == 0 {
         cfg.router.max_attempts = default_max_attempts();
+    }
+    if cfg.router.cascade.mode.trim().is_empty() {
+        cfg.router.cascade.mode = default_cascade_mode();
+    }
+    if cfg.router.cascade.mode != "off" && cfg.router.cascade.mode != "preflight" {
+        cfg.router.cascade.mode = "off".to_string();
+    }
+    if cfg.router.cascade.quality_threshold <= 0.0 || cfg.router.cascade.quality_threshold > 1.0 {
+        cfg.router.cascade.quality_threshold = default_quality_threshold();
+    }
+    if cfg.router.cascade.max_escalation == 0 {
+        cfg.router.cascade.max_escalation = default_max_escalation();
+    }
+    if cfg.router.cascade.max_extra_latency_ms == 0 {
+        cfg.router.cascade.max_extra_latency_ms = default_extra_latency();
+    }
+    if cfg.router.observation.retention_days == 0 {
+        cfg.router.observation.retention_days = default_observation_days();
     }
     if cfg.cache.ttl_secs == 0 {
         cfg.cache.ttl_secs = default_cache_ttl();
@@ -569,6 +722,7 @@ pub fn provider_presets() -> Vec<ProviderConfig> {
         base_url: base.to_string(),
         api_key: String::new(),
         models: models.iter().map(|m| m.to_string()).collect(),
+        model_caps: HashMap::new(),
         priority: default_priority(),
         enabled: false,
         accounts: Vec::new(),
@@ -580,19 +734,89 @@ pub fn provider_presets() -> Vec<ProviderConfig> {
         notes: "内置预设，填入密钥并启用后生效".to_string(),
     };
     vec![
-        preset("openai", "openai_compatible", "https://api.openai.com/v1", &["gpt-4o", "gpt-4.1", "gpt-5"]),
-        preset("anthropic", "anthropic", "https://api.anthropic.com", &["claude-sonnet-4-5", "claude-opus-4-1"]),
-        preset("google", "gemini", "https://generativelanguage.googleapis.com", &["gemini-2.5-pro", "gemini-2.5-flash"]),
-        preset("deepseek", "openai_compatible", "https://api.deepseek.com/v1", &["deepseek-chat", "deepseek-reasoner"]),
-        preset("ollama", "ollama", "http://127.0.0.1:11434/v1", &["qwen2.5:7b", "llama3.2:3b"]),
-        preset("vllm", "openai_compatible", "http://127.0.0.1:8000/v1", &["local-model"]),
-        preset("qwen", "openai_compatible", "https://dashscope.aliyuncs.com/compatible-mode/v1", &["qwen-plus", "qwen-max"]),
-        preset("zhipu", "openai_compatible", "https://open.bigmodel.cn/api/paas/v4", &["glm-4.5", "glm-4-flash"]),
-        preset("siliconflow", "openai_compatible", "https://api.siliconflow.cn/v1", &["Qwen/Qwen3-8B", "deepseek-ai/DeepSeek-V3"]),
-        preset("volcengine", "openai_compatible", "https://ark.cn-beijing.volces.com/api/v3", &["doubao-seed-1.6"]),
-        preset("qianfan", "openai_compatible", "https://qianfan.baidubce.com/v2", &["ernie-4.0-turbo-8k"]),
-        preset("qiniu", "openai_compatible", "https://api.qnaigc.com/v1", &["qiniu/conatus-free"]),
-        preset("openrouter", "openai_compatible", "https://openrouter.ai/api/v1", &["openrouter/auto"]),
-        preset("lmstudio", "openai_compatible", "http://127.0.0.1:1234/v1", &["local-model"]),
+        preset(
+            "openai",
+            "openai_compatible",
+            "https://api.openai.com/v1",
+            &["gpt-4o", "gpt-4.1", "gpt-5"],
+        ),
+        preset(
+            "anthropic",
+            "anthropic",
+            "https://api.anthropic.com",
+            &["claude-sonnet-4-5", "claude-opus-4-1"],
+        ),
+        preset(
+            "google",
+            "gemini",
+            "https://generativelanguage.googleapis.com",
+            &["gemini-2.5-pro", "gemini-2.5-flash"],
+        ),
+        preset(
+            "deepseek",
+            "openai_compatible",
+            "https://api.deepseek.com/v1",
+            &["deepseek-chat", "deepseek-reasoner"],
+        ),
+        preset(
+            "ollama",
+            "ollama",
+            "http://127.0.0.1:11434/v1",
+            &["qwen2.5:7b", "llama3.2:3b"],
+        ),
+        preset(
+            "vllm",
+            "openai_compatible",
+            "http://127.0.0.1:8000/v1",
+            &["local-model"],
+        ),
+        preset(
+            "qwen",
+            "openai_compatible",
+            "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            &["qwen-plus", "qwen-max"],
+        ),
+        preset(
+            "zhipu",
+            "openai_compatible",
+            "https://open.bigmodel.cn/api/paas/v4",
+            &["glm-4.5", "glm-4-flash"],
+        ),
+        preset(
+            "siliconflow",
+            "openai_compatible",
+            "https://api.siliconflow.cn/v1",
+            &["Qwen/Qwen3-8B", "deepseek-ai/DeepSeek-V3"],
+        ),
+        preset(
+            "volcengine",
+            "openai_compatible",
+            "https://ark.cn-beijing.volces.com/api/v3",
+            &["doubao-seed-1.6"],
+        ),
+        preset(
+            "qianfan",
+            "openai_compatible",
+            "https://qianfan.baidubce.com/v2",
+            &["ernie-4.0-turbo-8k"],
+        ),
+        preset(
+            "qiniu",
+            "openai_compatible",
+            "https://api.qnaigc.com/v1",
+            &["qiniu/conatus-free"],
+        ),
+        preset(
+            "openrouter",
+            "openai_compatible",
+            "https://openrouter.ai/api/v1",
+            &["openrouter/auto"],
+        ),
+        preset(
+            "lmstudio",
+            "openai_compatible",
+            "http://127.0.0.1:1234/v1",
+            &["local-model"],
+        ),
     ]
 }

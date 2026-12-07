@@ -2,7 +2,9 @@ mod config;
 mod db;
 mod plugins;
 mod providers;
+mod routing;
 mod server;
+mod signals;
 
 use anyhow::{Context, Result};
 use std::net::SocketAddr;
@@ -43,7 +45,10 @@ fn parse_args() -> Options {
 
 fn gateway_root() -> PathBuf {
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("."));
-    let mut candidate = exe.parent().unwrap_or(std::path::Path::new(".")).to_path_buf();
+    let mut candidate = exe
+        .parent()
+        .unwrap_or(std::path::Path::new("."))
+        .to_path_buf();
     for _ in 0..4 {
         if candidate.join("python").join("host.py").exists() {
             return candidate;
@@ -54,7 +59,9 @@ fn gateway_root() -> PathBuf {
             break;
         }
     }
-    exe.parent().unwrap_or(std::path::Path::new(".")).to_path_buf()
+    exe.parent()
+        .unwrap_or(std::path::Path::new("."))
+        .to_path_buf()
 }
 
 #[tokio::main]
@@ -155,7 +162,10 @@ async fn main() -> Result<()> {
     let requested_port = cfg.server.port;
     let mut listener = None;
     for port in std::iter::once(requested_port)
-        .chain((requested_port.saturating_add(1)..=requested_port.saturating_add(20)).filter(|p| *p >= 1024))
+        .chain(
+            (requested_port.saturating_add(1)..=requested_port.saturating_add(20))
+                .filter(|p| *p >= 1024),
+        )
         .chain(std::iter::once(0))
     {
         let address: SocketAddr = format!("{}:{}", host, port).parse()?;
@@ -175,7 +185,11 @@ async fn main() -> Result<()> {
     if address.port() != requested_port || address.ip().to_string() != host {
         cfg.server.port = address.port();
         state.replace_config(cfg.clone())?;
-        tracing::info!("网关实际监听 {}（请求端口 {} 被占用或地址已回退）", address, requested_port);
+        tracing::info!(
+            "网关实际监听 {}（请求端口 {} 被占用或地址已回退）",
+            address,
+            requested_port
+        );
     }
 
     tracing::info!("小M网关已启动: http://{}", address);

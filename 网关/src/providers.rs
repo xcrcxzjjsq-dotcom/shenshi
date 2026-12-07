@@ -1,4 +1,5 @@
-use crate::config::{GatewayConfig, ProviderConfig};
+use crate::config::{GatewayConfig, ModelCapability, ProviderConfig};
+use crate::signals::{self, Signals};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -25,6 +26,7 @@ pub struct Target {
     pub provider: ProviderConfig,
     pub model: String,
     pub upstream_model: String,
+    pub capabilities: ModelCapability,
 }
 
 #[derive(Clone, Debug)]
@@ -45,53 +47,21 @@ pub fn is_auto(model: &str, cfg: &GatewayConfig) -> bool {
     cfg.router.auto_models.iter().any(|m| m == trimmed) || trimmed.is_empty()
 }
 
-pub fn classify_prompt(body: &Value) -> &'static str {
-    let mut text = String::new();
-    if let Some(messages) = body.get("messages").and_then(|v| v.as_array()) {
-        for message in messages {
-            if let Some(parts) = message.get("content") {
-                match parts {
-                    Value::String(s) => text.push_str(s),
-                    Value::Array(items) => {
-                        for item in items {
-                            if let Some(s) = item.get("text").and_then(|v| v.as_str()) {
-                                text.push_str(s);
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        }
-    }
-    if let Some(system) = body.get("system").and_then(|v| v.as_str()) {
-        text.push_str(system);
-    }
-    let lower = text.to_lowercase();
-    let code_signals = [
-        "代码", "编程", "报错", "bug", "编译", "函数", "重构", "接口", "rust",
-        "python", "javascript", "typescript", "sql", "regex", "stack trace",
-        "exception",
-    ];
-    let reasoning_signals = [
-        "推理", "证明", "数学", "分析", "为什么", "根因", "架构", "规划", "比较",
-        "论文", "复杂", "逐步", "chain of thought",
-    ];
-    if code_signals.iter().any(|s| lower.contains(s)) {
-        "code"
-    } else if reasoning_signals.iter().any(|s| lower.contains(s)) {
-        "reasoning"
-    } else if lower.chars().count() <= 24 {
-        "simple"
-    } else {
-        "default"
-    }
-}
-
+#[cfg(test)]
 pub fn resolve_targets(
     cfg: &GatewayConfig,
     requested_model: &str,
     body: &Value,
+    skill: Option<&str>,
+) -> Vec<String> {
+    let signals = signals::extract_signals(body, 0, "auto", false);
+    resolve_targets_with_signals(cfg, requested_model, &signals, skill)
+}
+
+pub fn resolve_targets_with_signals(
+    cfg: &GatewayConfig,
+    requested_model: &str,
+    signals: &Signals,
     skill: Option<&str>,
 ) -> Vec<String> {
     let mut targets: Vec<String> = Vec::new();
@@ -106,23 +76,19 @@ pub fn resolve_targets(
         let configured = if !cfg.router.enabled || !cfg.router.smart_classify {
             &cfg.router.default_targets
         } else {
-            match classify_prompt(body) {
+            match signals.intent.as_str() {
                 "code" => &cfg.router.code_targets,
                 "reasoning" => &cfg.router.reasoning_targets,
+                "creative" if !cfg.router.creative_targets.is_empty() => {
+                    &cfg.router.creative_targets
+                }
                 "simple" => &cfg.router.simple_targets,
                 _ => &cfg.router.default_targets,
             }
         };
         targets.extend(configured.iter().cloned());
         if targets.is_empty() {
-            let mut enabled: Vec<&ProviderConfig> =
-                cfg.providers.iter().filter(|p| p.enabled).collect();
-            enabled.sort_by_key(|p| p.priority);
-            for provider in enabled {
-                for model in &provider.models {
-                    targets.push(format!("{}/{}", provider.id, model));
-                }
-            }
+            targets.extend(auto_fallback(cfg, signals));
         }
     } else if let Some(alias) = cfg.routes.get(requested_model) {
         targets.extend(alias.iter().cloned());
@@ -135,16 +101,73 @@ pub fn resolve_targets(
     targets
 }
 
+fn auto_fallback(cfg: &GatewayConfig, signals: &Signals) -> Vec<String> {
+    let mut enabled: Vec<&ProviderConfig> = cfg.providers.iter().filter(|p| p.enabled).collect();
+    enabled.sort_by_key(|p| p.priority);
+    let mut targets = Vec::new();
+    for provider in enabled {
+        for model in &provider.models {
+            let capability = capabilities_for(provider, model);
+            if capability.known && !purpose_allows_chat(&capability.purpose) {
+                continue;
+            }
+            if !capability.known || capability_allows(&capability, signals) {
+                targets.push(format!("{}/{}", provider.id, model));
+            }
+        }
+    }
+    targets
+}
+
+fn capabilities_for(provider: &ProviderConfig, upstream_model: &str) -> ModelCapability {
+    provider
+        .model_caps
+        .get(upstream_model)
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn purpose_allows_chat(purpose: &str) -> bool {
+    let purpose = purpose.trim();
+    purpose.is_empty() || purpose == "通用" || purpose == "视觉"
+}
+
+fn capability_allows(capability: &ModelCapability, signals: &Signals) -> bool {
+    if !capability.known {
+        return true;
+    }
+    if !purpose_allows_chat(&capability.purpose) {
+        return false;
+    }
+    if signals.requirements.tools && !capability.tools {
+        return false;
+    }
+    if signals.requirements.vision && !capability.vision {
+        return false;
+    }
+    if signals.requirements.stream && !capability.stream {
+        return false;
+    }
+    if signals.requirements.json && !capability.json {
+        return false;
+    }
+    if capability.context_input > 0
+        && signals
+            .context_length
+            .saturating_add(signals.max_output_tokens)
+            > capability.context_input
+    {
+        return false;
+    }
+    true
+}
+
 fn provider_for_target<'a>(
     cfg: &'a GatewayConfig,
     target: &str,
 ) -> Option<(&'a ProviderConfig, String)> {
     if let Some((prefix, rest)) = target.split_once('/') {
-        if let Some(provider) = cfg
-            .providers
-            .iter()
-            .find(|p| p.enabled && p.id == prefix)
-        {
+        if let Some(provider) = cfg.providers.iter().find(|p| p.enabled && p.id == prefix) {
             let upstream = if rest.is_empty() {
                 provider.models.first().cloned().unwrap_or_default()
             } else {
@@ -161,15 +184,49 @@ fn provider_for_target<'a>(
     None
 }
 
+pub fn target_for_label(cfg: &GatewayConfig, label: &str) -> Option<Target> {
+    let (provider, upstream) = provider_for_target(cfg, label)?;
+    let capability = capabilities_for(provider, &upstream);
+    Some(Target {
+        provider: provider.clone(),
+        model: if label.contains('/') {
+            label.to_string()
+        } else {
+            format!("{}/{}", provider.id, upstream)
+        },
+        upstream_model: upstream,
+        capabilities: capability,
+    })
+}
+
+#[cfg(test)]
 pub fn candidates(
     cfg: &GatewayConfig,
     requested_model: &str,
     body: &Value,
     skill: Option<&str>,
 ) -> Vec<Target> {
+    let signals = signals::extract_signals(body, 0, "auto", false);
+    candidates_with_signals(cfg, requested_model, &signals, skill)
+}
+
+pub fn candidates_with_signals(
+    cfg: &GatewayConfig,
+    requested_model: &str,
+    signals: &Signals,
+    skill: Option<&str>,
+) -> Vec<Target> {
+    let explicit = !is_auto(requested_model, cfg)
+        && !cfg.routes.contains_key(requested_model)
+        && skill.is_none();
     let mut targets = Vec::new();
-    for name in resolve_targets(cfg, requested_model, body, skill) {
+    for name in resolve_targets_with_signals(cfg, requested_model, signals, skill) {
         if let Some((provider, upstream)) = provider_for_target(cfg, &name) {
+            let capability = capabilities_for(provider, &upstream);
+            // 用户显式指定的模型优先于能力过滤；自动/技能路由才做兼容性筛选。
+            if !explicit && !capability_allows(&capability, signals) {
+                continue;
+            }
             let model = if name.contains('/') {
                 name.clone()
             } else {
@@ -179,19 +236,32 @@ pub fn candidates(
                 provider: provider.clone(),
                 model,
                 upstream_model: upstream,
+                capabilities: capability,
             });
         }
     }
     if targets.is_empty() {
-        let mut enabled: Vec<ProviderConfig> =
-            cfg.providers.iter().filter(|p| p.enabled).cloned().collect();
+        let mut enabled: Vec<ProviderConfig> = cfg
+            .providers
+            .iter()
+            .filter(|p| p.enabled)
+            .cloned()
+            .collect();
         enabled.sort_by_key(|p| p.priority);
         for provider in enabled {
             if let Some(model) = provider.models.first().cloned() {
+                let capability = capabilities_for(&provider, &model);
+                if !explicit && !capability_allows(&capability, signals) {
+                    continue;
+                }
+                if !explicit && capability.known && !purpose_allows_chat(&capability.purpose) {
+                    continue;
+                }
                 targets.push(Target {
                     model: format!("{}/{}", provider.id, model),
                     provider,
                     upstream_model: model,
+                    capabilities: capability,
                 });
             }
         }
@@ -456,9 +526,9 @@ fn text_blocks(value: &Value) -> Vec<Value> {
                 if kind != "text" {
                     return None;
                 }
-                item.get("text").and_then(|v| v.as_str()).map(|text| {
-                    json!({"type": "text", "text": text})
-                })
+                item.get("text")
+                    .and_then(|v| v.as_str())
+                    .map(|text| json!({"type": "text", "text": text}))
             })
             .collect(),
         _ => Vec::new(),
@@ -467,7 +537,10 @@ fn text_blocks(value: &Value) -> Vec<Value> {
 
 fn split_data_uri(url: &str) -> Option<(String, String)> {
     let (header, data) = url.strip_prefix("data:")?.split_once(',')?;
-    let mime = header.split(';').next().unwrap_or("application/octet-stream");
+    let mime = header
+        .split(';')
+        .next()
+        .unwrap_or("application/octet-stream");
     Some((mime.to_string(), data.to_string()))
 }
 
@@ -704,7 +777,6 @@ fn gemini_function_calls(value: &Value) -> Vec<Value> {
         .unwrap_or_default()
 }
 
-
 #[allow(dead_code)]
 fn flatten_prompt(body: &Value) -> (Option<String>, String) {
     let mut system = None;
@@ -791,7 +863,9 @@ fn to_openai_request(body: &Value, model: &str, from: Protocol, stream: bool) ->
                                             Value::String(s) => s.clone(),
                                             Value::Array(items) => items
                                                 .iter()
-                                                .filter_map(|item| item.get("text").and_then(|v| v.as_str()))
+                                                .filter_map(|item| {
+                                                    item.get("text").and_then(|v| v.as_str())
+                                                })
                                                 .collect::<Vec<_>>()
                                                 .join("\n"),
                                             _ => String::new(),
@@ -854,7 +928,9 @@ fn to_openai_request(body: &Value, model: &str, from: Protocol, stream: bool) ->
             }
             let tools = anthropic_tool_defs(body);
             if !tools.is_empty() {
-                out.as_object_mut().unwrap().insert("tools".into(), json!(tools));
+                out.as_object_mut()
+                    .unwrap()
+                    .insert("tools".into(), json!(tools));
             }
             for key in ["temperature", "top_p"] {
                 if let Some(value) = body.get(key) {
@@ -896,7 +972,8 @@ fn to_openai_request(body: &Value, model: &str, from: Protocol, stream: bool) ->
                             }
                             if let Some(call) = part.get("functionCall") {
                                 let id = format!("call_xiaom_{}", Uuid::new_v4().simple());
-                                let name = call.get("name").and_then(|v| v.as_str()).unwrap_or("tool");
+                                let name =
+                                    call.get("name").and_then(|v| v.as_str()).unwrap_or("tool");
                                 tool_names.insert(id.clone(), name.to_string());
                                 tool_calls.push(json!({
                                     "id": id,
@@ -912,10 +989,8 @@ fn to_openai_request(body: &Value, model: &str, from: Protocol, stream: bool) ->
                                     .get("name")
                                     .and_then(|v| v.as_str())
                                     .unwrap_or("tool");
-                                let payload = response
-                                    .get("response")
-                                    .cloned()
-                                    .unwrap_or(json!({}));
+                                let payload =
+                                    response.get("response").cloned().unwrap_or(json!({}));
                                 let result_text = payload
                                     .get("result")
                                     .map(|v| match v {
@@ -927,7 +1002,9 @@ fn to_openai_request(body: &Value, model: &str, from: Protocol, stream: bool) ->
                                     .iter()
                                     .find(|(_, mapped)| mapped.as_str() == name)
                                     .map(|(id, _)| id.clone())
-                                    .unwrap_or_else(|| format!("call_xiaom_{}", Uuid::new_v4().simple()));
+                                    .unwrap_or_else(|| {
+                                        format!("call_xiaom_{}", Uuid::new_v4().simple())
+                                    });
                                 tool_results.push(json!({
                                     "role": "tool",
                                     "tool_call_id": call_id,
@@ -1040,7 +1117,10 @@ fn to_anthropic_request(body: &Value, model: &str, from: Protocol, stream: bool)
                         let mut blocks = text_blocks(message);
                         for call in openai_tool_calls(message) {
                             let id = call["id"].as_str().unwrap_or("call_xiaom").to_string();
-                            let name = call["function"]["name"].as_str().unwrap_or("tool").to_string();
+                            let name = call["function"]["name"]
+                                .as_str()
+                                .unwrap_or("tool")
+                                .to_string();
                             tool_names.insert(id.clone(), name.clone());
                             blocks.push(json!({
                                 "type": "tool_use",
@@ -1080,7 +1160,9 @@ fn to_anthropic_request(body: &Value, model: &str, from: Protocol, stream: bool)
             }
             let tools = openai_tool_defs(body);
             if !tools.is_empty() {
-                out.as_object_mut().unwrap().insert("tools".into(), json!(tools));
+                out.as_object_mut()
+                    .unwrap()
+                    .insert("tools".into(), json!(tools));
             }
             if let Some(choice) = body.get("tool_choice") {
                 let mapped = match choice {
@@ -1100,7 +1182,9 @@ fn to_anthropic_request(body: &Value, model: &str, from: Protocol, stream: bool)
                     }
                     _ => json!({"type":"auto"}),
                 };
-                out.as_object_mut().unwrap().insert("tool_choice".into(), mapped);
+                out.as_object_mut()
+                    .unwrap()
+                    .insert("tool_choice".into(), mapped);
             }
             for key in ["temperature", "top_p"] {
                 if let Some(value) = body.get(key) {
@@ -1116,7 +1200,9 @@ fn to_anthropic_request(body: &Value, model: &str, from: Protocol, stream: bool)
                     _ => Value::Null,
                 };
                 if !seq.is_null() {
-                    out.as_object_mut().unwrap().insert("stop_sequences".into(), seq);
+                    out.as_object_mut()
+                        .unwrap()
+                        .insert("stop_sequences".into(), seq);
                 }
             }
             out
@@ -1181,7 +1267,10 @@ fn to_gemini_request(body: &Value, model: &str, from: Protocol) -> Value {
                     parts.extend(openai_gemini_parts(message));
                     for call in openai_tool_calls(message) {
                         let id = call["id"].as_str().unwrap_or("call_xiaom").to_string();
-                        let name = call["function"]["name"].as_str().unwrap_or("tool").to_string();
+                        let name = call["function"]["name"]
+                            .as_str()
+                            .unwrap_or("tool")
+                            .to_string();
                         tool_names.insert(id, name.clone());
                         parts.push(json!({
                             "functionCall": {
@@ -1223,9 +1312,10 @@ fn to_gemini_request(body: &Value, model: &str, from: Protocol) -> Value {
                         })
                     })
                     .collect();
-                out.as_object_mut()
-                    .unwrap()
-                    .insert("tools".into(), json!([{"functionDeclarations": declarations}]));
+                out.as_object_mut().unwrap().insert(
+                    "tools".into(),
+                    json!([{"functionDeclarations": declarations}]),
+                );
             }
             out.as_object_mut()
                 .unwrap()
@@ -1243,16 +1333,25 @@ pub fn sanitize_gemini_body(mut body: Value) -> Value {
 }
 
 pub fn extract_prompt_tokens(body: &Value) -> i64 {
-    let mut chars = 0i64;
-    if let Some(messages) = body.get("messages").and_then(|v| v.as_array()) {
-        for message in messages {
-            chars += message_text(message).chars().count() as i64;
-        }
-    }
-    if let Some(system) = body.get("system").and_then(|v| v.as_str()) {
-        chars += system.chars().count() as i64;
-    }
-    (chars / 3).max(0)
+    signals::estimate_prompt_tokens(body) as i64
+}
+
+/// 流式会话只留可审计的元信息，不落库任何提示词、附件或工具参数原文。
+pub fn stream_request_summary(body: &Value) -> String {
+    let message_count = body
+        .get("messages")
+        .and_then(|v| v.as_array())
+        .or_else(|| body.get("contents").and_then(|v| v.as_array()))
+        .map(|items| items.len())
+        .unwrap_or(0);
+    json!({
+        "sanitized": true,
+        "model": body.get("model").and_then(|v| v.as_str()).unwrap_or(""),
+        "stream": body.get("stream").and_then(|v| v.as_bool()).unwrap_or(false),
+        "message_count": message_count,
+        "prompt_tokens_estimate": extract_prompt_tokens(body),
+    })
+    .to_string()
 }
 
 pub fn openai_error(status: u16, message: &str, kind: &str) -> Value {
@@ -1294,6 +1393,23 @@ mod tests {
     use super::*;
     use crate::config::{GatewayConfig, ProviderAccount, ProviderConfig};
 
+    #[test]
+    fn stream_request_summary_keeps_only_metadata() {
+        let body = json!({
+            "model": "gpt-test",
+            "stream": true,
+            "messages": [
+                {"role": "system", "content": "机密系统提示词"},
+                {"role": "user", "content": "不要把这段原文写进库"}
+            ]
+        });
+        let summary = stream_request_summary(&body);
+        assert!(summary.contains("\"sanitized\":true"));
+        assert!(summary.contains("\"message_count\":2"));
+        assert!(!summary.contains("机密系统提示词"));
+        assert!(!summary.contains("不要把这段原文写进库"));
+    }
+
     fn provider_with_accounts() -> ProviderConfig {
         ProviderConfig {
             id: "demo".into(),
@@ -1301,6 +1417,7 @@ mod tests {
             base_url: "http://local".into(),
             api_key: String::new(),
             models: vec!["fast".into()],
+            model_caps: Default::default(),
             priority: 10,
             enabled: true,
             accounts: vec![
@@ -1345,7 +1462,10 @@ mod tests {
         cfg.router.default_targets = vec!["demo/fast".into()];
         cfg.router.code_targets = vec!["demo/fast".into()];
         let body = json!({"messages":[{"role":"user","content":"帮我写一段 Rust 代码"}]});
-        assert_eq!(resolve_targets(&cfg, "auto", &body, None), vec!["demo/fast"]);
+        assert_eq!(
+            resolve_targets(&cfg, "auto", &body, None),
+            vec!["demo/fast"]
+        );
     }
 
     #[test]
@@ -1355,7 +1475,10 @@ mod tests {
         cfg.router.default_targets = vec!["demo/fast".into()];
         cfg.router.code_targets = vec!["demo/code".into()];
         let body = json!({"messages":[{"role":"user","content":"帮我写一段 Rust 代码"}]});
-        assert_eq!(resolve_targets(&cfg, "auto", &body, None), vec!["demo/code"]);
+        assert_eq!(
+            resolve_targets(&cfg, "auto", &body, None),
+            vec!["demo/code"]
+        );
     }
 
     #[test]
@@ -1383,7 +1506,8 @@ mod tests {
 
     #[test]
     fn cache_key_ignores_stream_but_keeps_prompt() {
-        let body = json!({"model":"auto","messages":[{"role":"user","content":"你好"}],"stream":true});
+        let body =
+            json!({"model":"auto","messages":[{"role":"user","content":"你好"}],"stream":true});
         let a = request_cache_key("auto", &body, None).unwrap();
         let b = request_cache_key("auto", &body, None).unwrap();
         assert_eq!(a, b);

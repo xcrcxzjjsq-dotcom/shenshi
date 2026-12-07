@@ -8,12 +8,26 @@ import { 网关控制请求, 启动自有网关, 网关状态 } from './管理'
  * 每次同步都读取明文 Key，但不会把密钥写进任何前端可见结构。
  */
 
+interface 网关能力 {
+  known: boolean
+  purpose: string
+  tools: boolean
+  vision: boolean
+  reasoning: boolean
+  json: boolean
+  stream: boolean
+  context_input: number
+  context_output: number
+  cost_tier: number
+}
+
 interface 网关Provider {
   id: string
   type: string
   base_url: string
   api_key: string
   models: string[]
+  model_caps: Record<string, 网关能力>
   priority: number
   enabled: boolean
   accounts: Array<{ id: string; api_key: string; weight?: number; enabled?: boolean }>
@@ -28,6 +42,7 @@ interface 网关Provider {
 interface 网关配置 {
   providers: 网关Provider[]
   routes: Record<string, string[]>
+  revision?: number
   router: {
     auto_models: string[]
     default_targets: string[]
@@ -194,7 +209,20 @@ export async function 同步模型到自有网关(): Promise<同步结果> {
         model: 模型.模型标识,
         modelHeaders: 供应商?.请求头 || '',
         apiKey: 读取供应商密钥(模型.供应商id),
-        当前: 模型.id === 当前id
+        当前: 模型.id === 当前id,
+        能力: {
+          known: true,
+          purpose: 模型.用途,
+          tools: Boolean(模型.工具调用),
+          vision: Boolean(模型.图片输入),
+          reasoning: Boolean(模型.推理模式),
+          // 云端对话接口普遍支持 JSON 输出与流式；模型库暂未单列这两项。
+          json: 模型.用途 === '通用' || 模型.用途 === '视觉',
+          stream: true,
+          context_input: Number(模型.上下文输入) || 0,
+          context_output: Number(模型.上下文输出) || 0,
+          cost_tier: 0
+        } satisfies 网关能力
       }
     })
     .filter((项) => /^https?:\/\//i.test(项.baseUrl) && Boolean(项.model))
@@ -219,6 +247,7 @@ export async function 同步模型到自有网关(): Promise<同步结果> {
       base_url: 模型.baseUrl.trim(),
       api_key: 模型.apiKey,
       models: [上游],
+      model_caps: { [上游]: 模型.能力 },
       priority: 10 + 序号,
       enabled: true,
       accounts: [],
@@ -253,12 +282,13 @@ export async function 同步模型到自有网关(): Promise<同步结果> {
   const 分流目标 = 选择分流目标(候选, 当前目标[0] ?? '', 配置.router)
   配置.router = {
     ...(配置.router ?? {}),
-    auto_models: Array.from(new Set([...(配置.router?.auto_models ?? []), 'auto', ''])).filter((项) => 项 !== ''),
+    auto_models: Array.from(new Set([...(配置.router?.auto_models ?? []), 'auto', 'app-current', ''])).filter((项) => 项 !== ''),
     ...分流目标
    }
 
   try {
-    await 网关控制请求('/control/config?keep_cache=true', { method: 'POST', body: 配置 })
+    const 版本参数 = Number.isFinite(Number(配置.revision)) ? `&revision=${Number(配置.revision)}` : ''
+    await 网关控制请求(`/control/config?keep_cache=true${版本参数}`, { method: 'POST', body: 配置 })
   } catch (错误) {
     return { ok: false, 模型数: 可接入.length, 路由: 路由名, 错误: 错误 instanceof Error ? 错误.message : String(错误) }
   }

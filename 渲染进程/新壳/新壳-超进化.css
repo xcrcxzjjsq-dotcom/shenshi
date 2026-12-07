@@ -1,0 +1,519 @@
+/* 超进化页：内嵌域的 L0-L6 控制台。独立文件，不并进其它大 CSS。 */
+
+.x-超进化页 {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+  min-height: 0;
+  padding: 26px 28px 44px;
+  overflow: auto;
+  color: var(--x-字);
+}
+
+.x-超进化头 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.x-超进化眉 {
+  color: var(--x-主);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.x-超进化题 {
+  margin: 6px 0 4px;
+  color: var(--x-字);
+  font-size: 30px;
+  font-weight: 760;
+  letter-spacing: -0.03em;
+}
+
+.x-超进化副 {
+  max-width: 760px;
+  margin: 0;
+  color: var(--x-次);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.x-超进化码 {
+  margin: 0 3px;
+  padding: 1px 5px;
+  border: 1px solid var(--x-线);
+  border-radius: 5px;
+  background: var(--x-面2);
+  color: var(--x-字);
+  font-family: var(--x-等宽);
+  font-size: 12px;
+}
+
+.x-超进化头钮 {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.x-超进化钮,
+.x-超进化小钮 {
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.x-超进化钮 {
+  min-height: 34px;
+  padding: 0 14px;
+}
+
+.x-超进化小钮 {
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+}
+
+.x-超进化钮:hover:not(:disabled),
+.x-超进化小钮:hover:not(:disabled) {
+  border-color: var(--x-主线);
+  color: var(--x-主);
+}
+
+.x-超进化钮[data-主='是'] {
+  border-color: var(--x-主);
+  background: var(--x-主);
+  color: var(--x-白-01);
+}
+
+.x-超进化钮[data-主='是']:hover:not(:disabled) {
+  background: var(--x-主线);
+  color: var(--x-白-01);
+}
+
+.x-超进化钮:disabled,
+.x-超进化小钮:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.x-超进化错,
+.x-超进化提示 {
+  padding: 10px 12px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.x-超进化错 {
+  border-color: var(--x-危);
+  color: var(--x-危);
+}
+
+.x-超进化概况 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.x-超进化概卡 {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 15px;
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--x-面2) 88%, var(--x-主) 12%);
+}
+
+.x-超进化概名 {
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-超进化概卡 strong {
+  color: var(--x-字);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.x-超进化概注 {
+  color: var(--x-弱);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.x-超进化双栏 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
+  gap: 14px;
+}
+
+.x-超进化卡 {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--x-线);
+  border-radius: 14px;
+  background: var(--x-面);
+}
+
+.x-超进化卡头 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.x-超进化卡头 h2 {
+  margin: 0;
+  color: var(--x-字);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.x-超进化卡头 p {
+  margin: 4px 0 0;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.x-超进化徽 {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 99px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.x-超进化徽[data-态='已提交'] {
+  border-color: var(--x-主线);
+  background: var(--x-主浅);
+  color: var(--x-主);
+}
+
+.x-超进化徽[data-态='已回滚'],
+.x-超进化徽[data-态='已拒绝'],
+.x-超进化徽[data-态='失败'] {
+  border-color: var(--x-危);
+  color: var(--x-危);
+}
+
+.x-超进化指标 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.x-超进化指标四 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.x-超进化指标 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面2);
+}
+
+.x-超进化指标 span {
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-超进化指标 strong {
+  color: var(--x-字);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.x-超进化明细 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+  margin: 0;
+}
+
+.x-超进化明细 > div {
+  min-width: 0;
+}
+
+.x-超进化明细 dt {
+  color: var(--x-弱);
+  font-size: 10px;
+}
+
+.x-超进化明细 dd {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--x-字);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-超进化说明 {
+  margin: 0;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.x-超进化原因 {
+  padding: 8px 10px;
+  border-left: 2px solid var(--x-主);
+  background: var(--x-主浅);
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.x-超进化原因 span {
+  color: var(--x-主);
+  font-weight: 700;
+}
+
+.x-超进化等宽 {
+  font-family: var(--x-等宽);
+  font-size: 11px;
+}
+
+.x-超进化空 {
+  padding: 18px 12px;
+  border: 1px dashed var(--x-线);
+  border-radius: 9px;
+  color: var(--x-弱);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.x-超进化校验 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面2);
+}
+
+.x-超进化校验 strong {
+  color: var(--x-字);
+  font-size: 13px;
+}
+
+.x-超进化校验 span {
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-超进化校验[data-通过='是'] strong {
+  color: var(--x-主);
+}
+
+.x-超进化校验[data-通过='否'] strong {
+  color: var(--x-危);
+}
+
+.x-超进化列表 {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.x-超进化行 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 11px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面2);
+}
+
+.x-超进化行主 {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.x-超进化行主 strong {
+  overflow: hidden;
+  color: var(--x-字);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-超进化行主 span {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-超进化行次 {
+  color: var(--x-弱) !important;
+  font-size: 10px !important;
+}
+
+.x-超进化对局 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.x-超进化对局 > div {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+}
+
+.x-超进化对局 span {
+  color: var(--x-主);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.x-超进化对局 pre {
+  max-height: 180px;
+  margin: 6px 0 0;
+  overflow: auto;
+  color: var(--x-次);
+  font-family: var(--x-等宽);
+  font-size: 10px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.x-超进化目标行 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.x-超进化目标输入 {
+  min-width: 0;
+  flex: 1;
+}
+
+.x-超进化链条 {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面2);
+}
+
+.x-超进化链名 {
+  color: var(--x-主);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.x-超进化链节 {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 4px 10px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--x-线);
+}
+
+.x-超进化链节 > span {
+  color: var(--x-弱);
+  font-size: 10px;
+}
+
+.x-超进化链节 > strong {
+  overflow: hidden;
+  color: var(--x-字);
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-超进化链节 > small {
+  grid-column: 2;
+  color: var(--x-次);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.x-超进化反事实 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.x-超进化反事实 > div {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+}
+
+.x-超进化反事实 dt {
+  color: var(--x-弱);
+  font-size: 10px;
+}
+
+.x-超进化反事实 dd {
+  margin: 3px 0 0;
+  color: var(--x-次);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+@media (max-width: 980px) {
+  .x-超进化页 {
+    padding: 20px 18px 36px;
+  }
+
+  .x-超进化概况,
+  .x-超进化双栏,
+  .x-超进化指标,
+  .x-超进化对局,
+  .x-超进化反事实 {
+    grid-template-columns: 1fr;
+  }
+
+  .x-超进化头,
+  .x-超进化目标行 {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -147,8 +147,14 @@ impl PluginManager {
                 self.script.display()
             )
         })?;
-        let stdin = child.stdin.take().ok_or_else(|| anyhow!("插件宿主 stdin 不可用"))?;
-        let stdout = child.stdout.take().ok_or_else(|| anyhow!("插件宿主 stdout 不可用"))?;
+        let stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| anyhow!("插件宿主 stdin 不可用"))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| anyhow!("插件宿主 stdout 不可用"))?;
         let stderr = child.stderr.take();
         if let Some(stderr) = stderr {
             tokio::spawn(async move {
@@ -172,7 +178,10 @@ impl PluginManager {
         let ready = self.request_locked("ping", json!({})).await;
         match ready {
             Ok(value) => {
-                let generation = value.get("generation").and_then(|v| v.as_u64()).unwrap_or(0);
+                let generation = value
+                    .get("generation")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0);
                 let mut guard = self.host.lock().await;
                 if let Some(process) = guard.as_mut() {
                     process.generation = generation;

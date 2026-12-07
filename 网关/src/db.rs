@@ -55,6 +55,64 @@ pub struct StreamChunk {
     pub created_at: i64,
 }
 
+#[derive(Clone, Debug)]
+pub struct RoutingDecisionRecord {
+    pub id: String,
+    pub created_at: i64,
+    pub tenant: String,
+    pub key_id: String,
+    pub conversation_id: String,
+    pub session_turn: u32,
+    pub mode: String,
+    pub requested: String,
+    pub intent: String,
+    pub confidence: f32,
+    pub intent_source: String,
+    pub shadow_intent: String,
+    pub shadow_confidence: f32,
+    pub signals_json: String,
+    pub candidates_json: String,
+    pub selected: String,
+    pub selected_provider: String,
+    pub cascade_requested: bool,
+    pub cascade_mode: String,
+    pub route_reason: String,
+    pub config_revision: u64,
+    pub config_hash: String,
+    pub classifier_version: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct RoutingAttemptRecord {
+    pub decision_id: String,
+    pub seq: i64,
+    pub stage: String,
+    pub target: String,
+    pub provider: String,
+    pub model: String,
+    pub status: i64,
+    pub outcome: String,
+    pub latency_ms: i64,
+    pub ttft_ms: i64,
+    pub prompt_tokens: i64,
+    pub completion_tokens: i64,
+    pub error: String,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct RoutingFilter {
+    pub from: Option<i64>,
+    pub to: Option<i64>,
+    pub intent: Option<String>,
+    pub outcome: Option<String>,
+    pub conversation_id: Option<String>,
+    pub status: Option<i64>,
+    pub cascade_used: Option<bool>,
+    pub limit: usize,
+    pub offset: usize,
+}
+
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
         if let Some(parent) = path.parent() {
@@ -161,7 +219,76 @@ impl Db {
               updated_at INTEGER NOT NULL,
               PRIMARY KEY(scope, key)
             );
+            CREATE TABLE IF NOT EXISTS routing_decisions (
+              id TEXT PRIMARY KEY,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL,
+              tenant TEXT NOT NULL DEFAULT 'local',
+              key_id TEXT NOT NULL DEFAULT '',
+              conversation_id TEXT NOT NULL DEFAULT '',
+              session_turn INTEGER NOT NULL DEFAULT 0,
+              mode TEXT NOT NULL DEFAULT 'auto',
+              requested TEXT NOT NULL DEFAULT '',
+              intent TEXT NOT NULL DEFAULT '',
+              confidence REAL NOT NULL DEFAULT 0,
+              intent_source TEXT NOT NULL DEFAULT '',
+              shadow_intent TEXT NOT NULL DEFAULT '',
+              shadow_confidence REAL NOT NULL DEFAULT 0,
+              signals_json TEXT NOT NULL DEFAULT '{}',
+              candidates_json TEXT NOT NULL DEFAULT '[]',
+              selected TEXT NOT NULL DEFAULT '',
+              selected_provider TEXT NOT NULL DEFAULT '',
+              cascade_requested INTEGER NOT NULL DEFAULT 0,
+              cascade_mode TEXT NOT NULL DEFAULT 'off',
+              cascade_used INTEGER NOT NULL DEFAULT 0,
+              escalated INTEGER NOT NULL DEFAULT 0,
+              route_reason TEXT NOT NULL DEFAULT '',
+              outcome TEXT NOT NULL DEFAULT 'pending',
+              status INTEGER NOT NULL DEFAULT 0,
+              duration_ms INTEGER NOT NULL DEFAULT 0,
+              ttft_ms INTEGER NOT NULL DEFAULT 0,
+              prompt_tokens INTEGER NOT NULL DEFAULT 0,
+              completion_tokens INTEGER NOT NULL DEFAULT 0,
+              error TEXT NOT NULL DEFAULT '',
+              config_revision INTEGER NOT NULL DEFAULT 0,
+              config_hash TEXT NOT NULL DEFAULT '',
+              classifier_version TEXT NOT NULL DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS idx_routing_decisions_created
+              ON routing_decisions(created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_routing_decisions_intent
+              ON routing_decisions(intent, created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_routing_decisions_outcome
+              ON routing_decisions(outcome, created_at DESC);
+            CREATE TABLE IF NOT EXISTS routing_attempts (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              decision_id TEXT NOT NULL,
+              seq INTEGER NOT NULL DEFAULT 0,
+              stage TEXT NOT NULL DEFAULT 'primary',
+              target TEXT NOT NULL DEFAULT '',
+              provider TEXT NOT NULL DEFAULT '',
+              model TEXT NOT NULL DEFAULT '',
+              status INTEGER NOT NULL DEFAULT 0,
+              outcome TEXT NOT NULL DEFAULT '',
+              latency_ms INTEGER NOT NULL DEFAULT 0,
+              ttft_ms INTEGER NOT NULL DEFAULT 0,
+              prompt_tokens INTEGER NOT NULL DEFAULT 0,
+              completion_tokens INTEGER NOT NULL DEFAULT 0,
+              error TEXT NOT NULL DEFAULT '',
+              reason TEXT NOT NULL DEFAULT '',
+              created_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_routing_attempts_decision
+              ON routing_attempts(decision_id, seq);
+            PRAGMA user_version=2;
             "#,
+        )?;
+        // 旧版本曾把完整请求体写进流式会话；升级后只保留脱敏摘要，启动时清掉历史原文。
+        conn.execute(
+            r#"UPDATE stream_sessions
+               SET request_json='{"sanitized":true,"legacy_scrubbed":true}'
+               WHERE request_json NOT LIKE '{"sanitized":true%'"#,
+            [],
         )?;
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
@@ -171,6 +298,344 @@ impl Db {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    pub fn record_routing_decision(&self, r: &RoutingDecisionRecord) -> Result<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            r#"INSERT OR REPLACE INTO routing_decisions
+               (id,created_at,updated_at,tenant,key_id,conversation_id,session_turn,mode,requested,
+                intent,confidence,intent_source,shadow_intent,shadow_confidence,signals_json,
+                candidates_json,selected,selected_provider,cascade_requested,cascade_mode,
+                route_reason,outcome,status,duration_ms,ttft_ms,prompt_tokens,completion_tokens,
+                error,config_revision,config_hash,classifier_version)
+               VALUES(?1,?2,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,
+                      ?20,'pending',0,0,0,0,0,'',?21,?22,?23)"#,
+            params![
+                r.id,
+                r.created_at,
+                r.tenant,
+                r.key_id,
+                r.conversation_id,
+                r.session_turn as i64,
+                r.mode,
+                r.requested,
+                r.intent,
+                r.confidence as f64,
+                r.intent_source,
+                r.shadow_intent,
+                r.shadow_confidence as f64,
+                r.signals_json,
+                r.candidates_json,
+                r.selected,
+                r.selected_provider,
+                r.cascade_requested as i32,
+                r.cascade_mode,
+                r.route_reason,
+                r.config_revision as i64,
+                r.config_hash,
+                r.classifier_version
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn finish_routing_decision(
+        &self,
+        id: &str,
+        outcome: &str,
+        status: i64,
+        duration_ms: i64,
+        ttft_ms: i64,
+        prompt_tokens: i64,
+        completion_tokens: i64,
+        error: &str,
+    ) -> Result<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            r#"UPDATE routing_decisions SET
+                 updated_at=?2,outcome=?3,status=?4,duration_ms=?5,ttft_ms=?6,
+                 prompt_tokens=?7,completion_tokens=?8,error=?9
+               WHERE id=?1"#,
+            params![
+                id,
+                Utc::now().timestamp_millis(),
+                outcome,
+                status,
+                duration_ms,
+                ttft_ms,
+                prompt_tokens,
+                completion_tokens,
+                error
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn record_routing_attempt(&self, r: &RoutingAttemptRecord) -> Result<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            r#"INSERT INTO routing_attempts
+               (decision_id,seq,stage,target,provider,model,status,outcome,latency_ms,ttft_ms,
+                prompt_tokens,completion_tokens,error,reason,created_at)
+               VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)"#,
+            params![
+                r.decision_id,
+                r.seq,
+                r.stage,
+                r.target,
+                r.provider,
+                r.model,
+                r.status,
+                r.outcome,
+                r.latency_ms,
+                r.ttft_ms,
+                r.prompt_tokens,
+                r.completion_tokens,
+                r.error,
+                r.reason,
+                Utc::now().timestamp_millis()
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn routing_decisions(&self, filter: &RoutingFilter) -> Result<Vec<Value>> {
+        let conn = self.conn.lock();
+        let limit = filter.limit.clamp(1, 500) as i64;
+        let offset = filter.offset as i64;
+        let mut stmt = conn.prepare(
+            r#"SELECT id,created_at,updated_at,conversation_id,session_turn,mode,requested,intent,
+                      confidence,intent_source,shadow_intent,shadow_confidence,selected,
+                      selected_provider,cascade_requested,cascade_mode,cascade_used,escalated,
+                      route_reason,outcome,status,duration_ms,ttft_ms,prompt_tokens,
+                      completion_tokens,error,config_revision,config_hash,classifier_version,
+                      signals_json,candidates_json
+               FROM routing_decisions
+               WHERE (?1=0 OR created_at>=?1)
+                 AND (?2=0 OR created_at<=?2)
+                 AND (?3='' OR intent=?3)
+                 AND (?4='' OR outcome=?4)
+                 AND (?5='' OR conversation_id=?5)
+                 AND (?6=-1 OR status=?6)
+                 AND (?7=-1 OR cascade_used=?7)
+               ORDER BY created_at DESC LIMIT ?8 OFFSET ?9"#,
+        )?;
+        let rows = stmt.query_map(
+            params![
+                filter.from.unwrap_or(0),
+                filter.to.unwrap_or(0),
+                filter.intent.clone().unwrap_or_default(),
+                filter.outcome.clone().unwrap_or_default(),
+                filter.conversation_id.clone().unwrap_or_default(),
+                filter.status.unwrap_or(-1),
+                filter.cascade_used.map(|v| if v { 1 } else { 0 }).unwrap_or(-1),
+                limit,
+                offset
+            ],
+            |row| {
+                Ok(serde_json::json!({
+                    "id": row.get::<_, String>(0)?,
+                    "request_id": row.get::<_, String>(0)?,
+                    "created_at": row.get::<_, i64>(1)?,
+                    "updated_at": row.get::<_, i64>(2)?,
+                    "conversation_id": row.get::<_, String>(3)?,
+                    "session_turn": row.get::<_, i64>(4)?,
+                    "mode": row.get::<_, String>(5)?,
+                    "requested": row.get::<_, String>(6)?,
+                    "intent": row.get::<_, String>(7)?,
+                    "confidence": row.get::<_, f64>(8)?,
+                    "intent_source": row.get::<_, String>(9)?,
+                    "shadow_intent": row.get::<_, String>(10)?,
+                    "shadow_confidence": row.get::<_, f64>(11)?,
+                    "selected": row.get::<_, String>(12)?,
+                    "selected_provider": row.get::<_, String>(13)?,
+                    "cascade_requested": row.get::<_, i64>(14)? != 0,
+                    "cascade_mode": row.get::<_, String>(15)?,
+                    "cascade_used": row.get::<_, i64>(16)? != 0,
+                    "escalated": row.get::<_, i64>(17)? != 0,
+                    "route_reason": row.get::<_, String>(18)?,
+                    "outcome": row.get::<_, String>(19)?,
+                    "status": row.get::<_, i64>(20)?,
+                    "duration_ms": row.get::<_, i64>(21)?,
+                    "ttft_ms": row.get::<_, i64>(22)?,
+                    "prompt_tokens": row.get::<_, i64>(23)?,
+                    "completion_tokens": row.get::<_, i64>(24)?,
+                    "error": row.get::<_, String>(25)?,
+                    "config_revision": row.get::<_, i64>(26)?,
+                    "config_hash": row.get::<_, String>(27)?,
+                    "classifier_version": row.get::<_, String>(28)?,
+                    "signals": serde_json::from_str::<Value>(&row.get::<_, String>(29)?).unwrap_or(Value::Null),
+                    "candidates": serde_json::from_str::<Value>(&row.get::<_, String>(30)?).unwrap_or(Value::Null),
+                }))
+            },
+        )?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn routing_decision(&self, id: &str) -> Result<Option<Value>> {
+        let conn = self.conn.lock();
+        let found = conn
+            .query_row(
+                r#"SELECT id,created_at,updated_at,conversation_id,session_turn,mode,requested,intent,
+                          confidence,intent_source,shadow_intent,shadow_confidence,selected,
+                          selected_provider,cascade_requested,cascade_mode,cascade_used,escalated,
+                          route_reason,outcome,status,duration_ms,ttft_ms,prompt_tokens,
+                          completion_tokens,error,config_revision,config_hash,classifier_version,
+                          signals_json,candidates_json
+                   FROM routing_decisions WHERE id=?1"#,
+                params![id],
+                |row| {
+                    Ok(serde_json::json!({
+                        "id": row.get::<_, String>(0)?,
+                        "request_id": row.get::<_, String>(0)?,
+                        "created_at": row.get::<_, i64>(1)?,
+                        "updated_at": row.get::<_, i64>(2)?,
+                        "conversation_id": row.get::<_, String>(3)?,
+                        "session_turn": row.get::<_, i64>(4)?,
+                        "mode": row.get::<_, String>(5)?,
+                        "requested": row.get::<_, String>(6)?,
+                        "intent": row.get::<_, String>(7)?,
+                        "confidence": row.get::<_, f64>(8)?,
+                        "intent_source": row.get::<_, String>(9)?,
+                        "shadow_intent": row.get::<_, String>(10)?,
+                        "shadow_confidence": row.get::<_, f64>(11)?,
+                        "selected": row.get::<_, String>(12)?,
+                        "selected_provider": row.get::<_, String>(13)?,
+                        "cascade_requested": row.get::<_, i64>(14)? != 0,
+                        "cascade_mode": row.get::<_, String>(15)?,
+                        "cascade_used": row.get::<_, i64>(16)? != 0,
+                        "escalated": row.get::<_, i64>(17)? != 0,
+                        "route_reason": row.get::<_, String>(18)?,
+                        "outcome": row.get::<_, String>(19)?,
+                        "status": row.get::<_, i64>(20)?,
+                        "duration_ms": row.get::<_, i64>(21)?,
+                        "ttft_ms": row.get::<_, i64>(22)?,
+                        "prompt_tokens": row.get::<_, i64>(23)?,
+                        "completion_tokens": row.get::<_, i64>(24)?,
+                        "error": row.get::<_, String>(25)?,
+                        "config_revision": row.get::<_, i64>(26)?,
+                        "config_hash": row.get::<_, String>(27)?,
+                        "classifier_version": row.get::<_, String>(28)?,
+                        "signals": serde_json::from_str::<Value>(&row.get::<_, String>(29)?).unwrap_or(Value::Null),
+                        "candidates": serde_json::from_str::<Value>(&row.get::<_, String>(30)?).unwrap_or(Value::Null),
+                    }))
+                },
+            )
+            .optional()?;
+        let Some(mut value) = found else {
+            return Ok(None);
+        };
+        let mut stmt = conn.prepare(
+            r#"SELECT seq,stage,target,provider,model,status,outcome,latency_ms,ttft_ms,
+                      prompt_tokens,completion_tokens,error,reason,created_at
+               FROM routing_attempts WHERE decision_id=?1 ORDER BY seq ASC"#,
+        )?;
+        let attempts = stmt
+            .query_map(params![id], |row| {
+                Ok(serde_json::json!({
+                    "seq": row.get::<_, i64>(0)?,
+                    "stage": row.get::<_, String>(1)?,
+                    "target": row.get::<_, String>(2)?,
+                    "provider": row.get::<_, String>(3)?,
+                    "model": row.get::<_, String>(4)?,
+                    "status": row.get::<_, i64>(5)?,
+                    "outcome": row.get::<_, String>(6)?,
+                    "latency_ms": row.get::<_, i64>(7)?,
+                    "ttft_ms": row.get::<_, i64>(8)?,
+                    "prompt_tokens": row.get::<_, i64>(9)?,
+                    "completion_tokens": row.get::<_, i64>(10)?,
+                    "error": row.get::<_, String>(11)?,
+                    "reason": row.get::<_, String>(12)?,
+                    "created_at": row.get::<_, i64>(13)?,
+                }))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        if let Some(object) = value.as_object_mut() {
+            object.insert("attempts".into(), Value::Array(attempts));
+        }
+        Ok(Some(value))
+    }
+
+    pub fn update_routing_outcome(&self, id: &str, outcome: &str) -> Result<bool> {
+        let conn = self.conn.lock();
+        let changed = conn.execute(
+            "UPDATE routing_decisions SET outcome=?2,updated_at=?3 WHERE id=?1",
+            params![id, outcome, Utc::now().timestamp_millis()],
+        )?;
+        Ok(changed > 0)
+    }
+
+    pub fn update_routing_selected(
+        &self,
+        id: &str,
+        selected: &str,
+        provider: &str,
+    ) -> Result<bool> {
+        let conn = self.conn.lock();
+        let changed = conn.execute(
+            "UPDATE routing_decisions SET selected=?2,selected_provider=?3,updated_at=?4 WHERE id=?1",
+            params![id, selected, provider, Utc::now().timestamp_millis()],
+        )?;
+        Ok(changed > 0)
+    }
+
+    pub fn update_routing_cascade(&self, id: &str, used: bool, escalated: bool) -> Result<bool> {
+        let conn = self.conn.lock();
+        let changed = conn.execute(
+            "UPDATE routing_decisions SET cascade_used=?2,escalated=?3,updated_at=?4 WHERE id=?1",
+            params![
+                id,
+                if used { 1 } else { 0 },
+                if escalated { 1 } else { 0 },
+                Utc::now().timestamp_millis()
+            ],
+        )?;
+        Ok(changed > 0)
+    }
+
+    #[cfg(test)]
+    pub fn prune_routing_decisions(&self, before: i64) -> Result<usize> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "DELETE FROM routing_attempts WHERE decision_id IN (SELECT id FROM routing_decisions WHERE created_at<?1)",
+            params![before],
+        )?;
+        let removed = conn.execute(
+            "DELETE FROM routing_decisions WHERE created_at<?1",
+            params![before],
+        )?;
+        Ok(removed)
+    }
+
+    /// 统一清理网关观测数据：请求、流式会话/分片、Provider 事件、路由决策。
+    /// 保留期由 `router.observation.retention_days` 控制；正在写入的会话不会被删。
+    pub fn prune_observability(&self, before: i64) -> Result<(usize, usize, usize, usize)> {
+        let mut conn = self.conn.lock();
+        let tx = conn.transaction()?;
+        tx.execute(
+            "DELETE FROM stream_chunks WHERE session_id IN (SELECT id FROM stream_sessions WHERE updated_at<?1)",
+            params![before],
+        )?;
+        let streams = tx.execute(
+            "DELETE FROM stream_sessions WHERE updated_at<?1",
+            params![before],
+        )?;
+        let requests = tx.execute("DELETE FROM requests WHERE created_at<?1", params![before])?;
+        let events = tx.execute(
+            "DELETE FROM provider_events WHERE created_at<?1",
+            params![before],
+        )?;
+        tx.execute(
+            "DELETE FROM routing_attempts WHERE decision_id IN (SELECT id FROM routing_decisions WHERE created_at<?1)",
+            params![before],
+        )?;
+        let routes = tx.execute(
+            "DELETE FROM routing_decisions WHERE created_at<?1",
+            params![before],
+        )?;
+        tx.commit()?;
+        Ok((streams, requests, events, routes))
     }
 
     pub fn record_request(&self, r: &RequestRecord) -> Result<()> {
@@ -186,7 +651,11 @@ impl Db {
             ],
         )?;
         let day = Local::now().format("%Y-%m-%d").to_string();
-        let failed = if r.status >= 200 && r.status < 400 { 0 } else { 1 };
+        let failed = if r.status >= 200 && r.status < 400 {
+            0
+        } else {
+            1
+        };
         conn.execute(
             r#"INSERT INTO usage_daily(key_id,day,requests,failed,tokens,prompt_tokens,completion_tokens)
                VALUES(?1,?2,1,?3,?4,?5,?6)
@@ -375,7 +844,8 @@ impl Db {
                 },
             )
             .optional()?;
-        let Some((model, provider, body, prompt_tokens, completion_tokens, expires_at)) = found else {
+        let Some((model, provider, body, prompt_tokens, completion_tokens, expires_at)) = found
+        else {
             return Ok(None);
         };
         if expires_at <= now {
@@ -417,13 +887,19 @@ impl Db {
             r#"INSERT OR REPLACE INTO response_cache
                (key,created_at,expires_at,model,provider,body,prompt_tokens,completion_tokens,hits)
                VALUES(?1,?2,?3,?4,?5,?6,?7,?8,0)"#,
-            params![key, now, expires_at, model, provider, raw, prompt_tokens, completion_tokens],
+            params![
+                key,
+                now,
+                expires_at,
+                model,
+                provider,
+                raw,
+                prompt_tokens,
+                completion_tokens
+            ],
         )?;
-        let count: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM response_cache",
-            [],
-            |row| row.get(0),
-        )?;
+        let count: i64 =
+            conn.query_row("SELECT COUNT(*) FROM response_cache", [], |row| row.get(0))?;
         let remove = count.saturating_sub(max_entries.max(1) as i64);
         if remove > 0 {
             conn.execute(
@@ -455,7 +931,9 @@ impl Db {
         Ok(())
     }
 
-    pub fn load_contexts(&self) -> Result<std::collections::HashMap<String, std::collections::HashMap<String, Value>>> {
+    pub fn load_contexts(
+        &self,
+    ) -> Result<std::collections::HashMap<String, std::collections::HashMap<String, Value>>> {
         let conn = self.conn.lock();
         let mut statement = conn.prepare("SELECT scope,key,value FROM context_entries")?;
         let rows = statement.query_map([], |row| {
@@ -465,8 +943,10 @@ impl Db {
                 row.get::<_, String>(2)?,
             ))
         })?;
-        let mut result: std::collections::HashMap<String, std::collections::HashMap<String, Value>> =
-            std::collections::HashMap::new();
+        let mut result: std::collections::HashMap<
+            String,
+            std::collections::HashMap<String, Value>,
+        > = std::collections::HashMap::new();
         for row in rows {
             let (scope, key, raw) = row?;
             if let Ok(value) = serde_json::from_str::<Value>(&raw) {
@@ -644,7 +1124,10 @@ impl Db {
         let stamp = Local::now().format("%Y%m%d-%H%M%S");
         let target = directory.join(format!("网关-{}.db", stamp));
         let conn = self.conn.lock();
-        conn.execute("VACUUM INTO ?1", params![target.to_string_lossy().to_string()])?;
+        conn.execute(
+            "VACUUM INTO ?1",
+            params![target.to_string_lossy().to_string()],
+        )?;
         Ok(target)
     }
 
@@ -687,8 +1170,10 @@ mod tests {
     fn cache_roundtrip_and_clear() {
         let (db, path) = temporary_db();
         let key = "cache-key";
-        let value = serde_json::json!({"id":"chatcmpl-test","choices":[{"message":{"content":"hi"}}]});
-        db.cache_put(key, 60, "auto", "demo", &value, 3, 2, 10).unwrap();
+        let value =
+            serde_json::json!({"id":"chatcmpl-test","choices":[{"message":{"content":"hi"}}]});
+        db.cache_put(key, 60, "auto", "demo", &value, 3, 2, 10)
+            .unwrap();
         let hit = db.cache_get(key).unwrap().unwrap();
         assert_eq!(hit["provider"], "demo");
         assert_eq!(hit["value"]["id"], "chatcmpl-test");
@@ -702,15 +1187,138 @@ mod tests {
     #[test]
     fn context_survives_db_reopen() {
         let (db, path) = temporary_db();
-        db.context_put("workspace:default", "mode", &serde_json::json!({"level":"skill"}))
-            .unwrap();
+        db.context_put(
+            "workspace:default",
+            "mode",
+            &serde_json::json!({"level":"skill"}),
+        )
+        .unwrap();
         drop(db);
         let reopened = Db::open(&path).unwrap();
         let contexts = reopened.load_contexts().unwrap();
         assert_eq!(contexts["workspace:default"]["mode"]["level"], "skill");
-        reopened.context_delete("workspace:default", "mode").unwrap();
+        reopened
+            .context_delete("workspace:default", "mode")
+            .unwrap();
         assert!(reopened.load_contexts().unwrap().is_empty());
         drop(reopened);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn legacy_stream_request_json_is_scrubbed_on_open() {
+        let (db, path) = temporary_db();
+        db.create_stream(
+            "stream-1",
+            "demo/fast",
+            "demo",
+            r#"{"messages":[{"role":"user","content":"不要留存的原文"}]}"#,
+            "openai",
+        )
+        .unwrap();
+        drop(db);
+        let reopened = Db::open(&path).unwrap();
+        let session = reopened.get_stream_session("stream-1").unwrap().unwrap();
+        assert!(session.request_json.contains("\"sanitized\":true"));
+        assert!(!session.request_json.contains("不要留存的原文"));
+        drop(reopened);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn prune_observability_removes_requests_streams_and_events() {
+        let (db, path) = temporary_db();
+        db.record_request(&RequestRecord {
+            id: "req-old".into(),
+            created_at: 1,
+            method: "POST".into(),
+            path: "/v1/chat/completions".into(),
+            model: "demo/fast".into(),
+            provider: "demo".into(),
+            status: 200,
+            duration_ms: 10,
+            ttft_ms: 2,
+            prompt_tokens: 1,
+            completion_tokens: 1,
+            total_tokens: 2,
+            stream: false,
+            tenant: "local".into(),
+            key_id: "k".into(),
+            error: String::new(),
+        })
+        .unwrap();
+        db.record_provider_event("req-old", "demo", "a", "fast", "success", 200, "")
+            .unwrap();
+        db.conn
+            .lock()
+            .execute("UPDATE provider_events SET created_at=1", [])
+            .unwrap();
+        db.create_stream(
+            "stream-old",
+            "demo/fast",
+            "demo",
+            r#"{"sanitized":true}"#,
+            "openai",
+        )
+        .unwrap();
+        db.conn
+            .lock()
+            .execute("UPDATE stream_sessions SET updated_at=1", [])
+            .unwrap();
+        let (streams, requests, events, routes) = db.prune_observability(i64::MAX).unwrap();
+        assert_eq!((streams, requests, events, routes), (1, 1, 1, 0));
+        drop(db);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn routing_decision_roundtrip_and_prune() {
+        let (db, path) = temporary_db();
+        db.record_routing_decision(&RoutingDecisionRecord {
+            id: "req-1".into(),
+            created_at: Utc::now().timestamp_millis(),
+            tenant: "local".into(),
+            key_id: "k".into(),
+            conversation_id: "c-1".into(),
+            session_turn: 2,
+            mode: "auto".into(),
+            requested: "app-current".into(),
+            intent: "code".into(),
+            confidence: 0.82,
+            intent_source: "current_turn".into(),
+            shadow_intent: "reasoning".into(),
+            shadow_confidence: 0.61,
+            signals_json: "{}".into(),
+            candidates_json: "[]".into(),
+            selected: "demo/m".into(),
+            selected_provider: "demo".into(),
+            cascade_requested: false,
+            cascade_mode: "off".into(),
+            route_reason: "规则分类 code".into(),
+            config_revision: 3,
+            config_hash: "abc".into(),
+            classifier_version: "rules-v1".into(),
+        })
+        .unwrap();
+        let filter = RoutingFilter {
+            conversation_id: Some("c-1".into()),
+            limit: 10,
+            ..Default::default()
+        };
+        let rows = db.routing_decisions(&filter).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["id"], "req-1");
+        assert_eq!(rows[0]["request_id"], "req-1");
+        assert_eq!(rows[0]["intent"], "code");
+        assert!(rows[0].get("messages").is_none());
+        db.update_routing_selected("req-1", "demo/fallback", "demo")
+            .unwrap();
+        db.update_routing_outcome("req-1", "failure").unwrap();
+        let detail = db.routing_decision("req-1").unwrap().unwrap();
+        assert_eq!(detail["selected"], "demo/fallback");
+        assert_eq!(detail["outcome"], "failure");
+        assert_eq!(db.prune_routing_decisions(i64::MAX).unwrap(), 1);
+        drop(db);
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 }

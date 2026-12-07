@@ -1,10 +1,41 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import { 安装测试内核 } from './测试内核'
 
 test('市场令牌与请求头只存密钥库，旧设置自动迁移并在删除时清理', () => {
   const 设置: Record<string, string> = {}
   const 密钥 = new Map<string, string>()
+  const 恢复内核 = 安装测试内核({
+    '数据层.读取设置': () => ({ ...设置 }),
+    '数据层.保存设置': (部分: Record<string, string>) => {
+      Object.assign(设置, 部分)
+      return { ...设置 }
+    },
+    '数据层.密钥仓库': {
+      保存密钥: (键: string, 值: string) => {
+        密钥.set(键, 值)
+      },
+      读取密钥: (键: string) => 密钥.get(键) || '',
+      删除密钥: (键: string) => {
+        密钥.delete(键)
+      }
+    },
+    '技能.库': {
+      导入技能原文: () => { throw new Error('本测试不应导入技能') },
+      导入技能压缩包: () => { throw new Error('本测试不应导入技能') },
+      列出技能: () => [],
+      设置技能启用: () => { throw new Error('本测试不应启用技能') }
+    },
+    '专家.个性库': {
+      保存专家个性: () => { throw new Error('本测试不应安装客卿') },
+      列出专家个性: () => []
+    },
+    '专家.团库': {
+      保存专家团: () => { throw new Error('本测试不应安装客卿团') },
+      列出专家团: () => []
+    }
+  })
   const 模块加载器 = require('node:module') as any
   const 原始加载 = 模块加载器._load
   const 来自外部市场 = (父: any) =>
@@ -134,6 +165,7 @@ test('市场令牌与请求头只存密钥库，旧设置自动迁移并在删�
     assert.equal(密钥.has('外部市场.请求头.' + 私有.id), false)
   } finally {
     模块加载器._load = 原始加载
+    恢复内核()
   }
 })
 

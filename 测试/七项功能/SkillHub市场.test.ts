@@ -2,12 +2,71 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import path from 'node:path'
+import { 安装测试内核 } from './测试内核'
 
 test('SkillHub 市场：整站分页、关键词、排序、命名空间与下载安装', async () => {
   const 设置: Record<string, string> = {}
   let 技能页参数 = new URLSearchParams()
   let 下载参数 = new URLSearchParams()
   const 调用状态: Record<string, { file: string; enabled: boolean }> = {}
+  const 恢复内核 = 安装测试内核({
+    '数据层.读取设置': () => ({ ...设置 }),
+    '数据层.保存设置': (部分: Record<string, string>) => {
+      Object.assign(设置, 部分)
+      return { ...设置 }
+    },
+    '数据层.密钥仓库': {
+      保存密钥: () => {},
+      读取密钥: () => '',
+      删除密钥: () => {}
+    },
+    '专家.个性库': {
+      保存专家个性: () => { throw new Error('本测试不应安装客卿') },
+      列出专家个性: () => []
+    },
+    '专家.团库': {
+      保存专家团: () => { throw new Error('本测试不应安装客卿团') },
+      列出专家团: () => []
+    },
+    '技能.库': {
+      导入技能原文: (原文: string, 文件: string) => ({
+        name: 'Deep Research',
+        description: '深度检索并整理来源。',
+        tags: '',
+        content: 原文,
+        file: 文件,
+        updatedAt: Date.now()
+      }),
+      导入技能压缩包: () => {
+        throw new Error('本测试不应使用 ZIP')
+      },
+      列出技能: () => [],
+      记录技能来源: () => {},
+      记录技能图标: () => {},
+      保存技能: () => {
+        throw new Error('本测试不应重写技能')
+      },
+      设置技能启用: (文件: string, 启用: boolean) => {
+        调用状态.本次启用 = { file: 文件, enabled: 启用 }
+        return {
+          name: 'Deep Research',
+          description: '深度检索并整理来源。',
+          tags: '',
+          file: 文件,
+          updatedAt: Date.now(),
+          useCount: 0,
+          successCount: 0,
+          failCount: 0,
+          lastFeedback: '',
+          scripts: [],
+          installed: true,
+          enabled: 启用,
+          program: '',
+          installedAt: Date.now()
+        }
+      }
+    }
+  })
   const 服务 = http.createServer((请求, 响应) => {
     const 地址 = new URL(String(请求.url || ''), 'http://127.0.0.1')
     if (地址.pathname === '/api/skills') {
@@ -202,6 +261,7 @@ test('SkillHub 市场：整站分页、关键词、排序、命名空间与下�
     await assert.rejects(() => 市场.安装市场技能(配置.id, 'bad'), /条目标识不合法/)
   } finally {
     模块加载器._load = 原始加载
+    恢复内核()
     await new Promise<void>((完成) => 服务.close(() => 完成()))
   }
 })

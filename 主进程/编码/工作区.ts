@@ -4,7 +4,7 @@ import iconv from 'iconv-lite'
 import { 取能力, 取能力模块 } from '../内核/能力'
 
 import { 解析受限路径, 规范化路径 } from '../工具/安全'
-import type { 编码文件条目, 编码工作区概览, 编码文件内容, 编码保存结果, 编码搜索命中, 编码移动结果, 编码删除结果 } from '../../共享/类型'
+import type { 编码文件条目, 编码工作区概览, 编码文件内容, 编码保存结果, 编码搜索命中, 编码移动结果, 编码删除结果, 编码批量文件结果, 编码批量文件失败 } from '../../共享/类型'
 import { 安全门槛启用 } from '../../共享/安全门槛'
 
 const 版本库 = 取能力模块<typeof import('../数据层/版本库')>('数据层.版本库', '编码')
@@ -128,8 +128,9 @@ function 列目录绝对(根: string, 目录: string): 编码文件条目[] {
 }
 
 export function 读取编码概览(根覆盖?: string): 编码工作区概览 {
-  const 设置 = 读取设置()
-  const 原始根 = String(根覆盖 ?? 设置.编码工作区目录 ?? '').trim()
+  const 指定根 = String(根覆盖 ?? '').trim()
+  const 设置 = 指定根 ? null : 读取设置()
+  const 原始根 = 指定根 || String(设置?.编码工作区目录 ?? '').trim()
   if (!原始根) {
     return { 根目录: '', 名称: '', 已选择: false, 条目: [], 提示: '尚未选择编码工作区，请选择一个本地文件夹' }
   }
@@ -283,9 +284,193 @@ export function 删除编码文件(相对路径: string, 修订?: number, 根覆
   return { 相对路径: 相对显示(根, 目标), 大小: 信息.size }
 }
 
+/** 整理批量操作路径：去空、去重、限制数量，并拒绝目录和符号链接 */
+function 整理批量路径(路径们: string[], 根: string): Array<{ 相对: string; 绝对: string; 信息: fs.Stats }> {
+  if (!Array.isArray(路径们)) throw new Error('批量路径必须是数组')
+  if (路径们.length === 0) throw new Error('请至少选择一个文件')
+  if (路径们.length > 200) throw new Error('一次最多批量处理 200 个文件')
+  const 已见 = new Set<string>()
+  const 结果: Array<{ 相对: string; 绝对: string; 信息: fs.Stats }> = []
+  for (const 原始 of 路径们) {
+    const 文本 = String(原始 ?? '').trim()
+    if (!文本) continue
+    const 绝对 = 解析受限路径(文本, 根)
+    const 相对 = 相对显示(根, 绝对)
+    if (已见.has(绝对)) continue
+    已见.add(绝对)
+    检查受保护路径(相对)
+    if (绝对 === 根) throw new Error('不能批量操作编码工作区根目录')
+    if (!fs.existsSync(绝对)) throw new Error(`${相对} 已不存在，请刷新文件树`)
+    const 信息 = fs.lstatSync(绝对)
+    if (信息.isSymbolicLink()) throw new Error(`${相对} 是符号链接，批量操作不支持`)
+    if (!信息.isFile()) throw new Error(`${相对} 不是文件，批量操作只处理单个文件`)
+    结果.push({ 相对, 绝对, 信息 })
+  }
+  if (!结果.length) throw new Error('没有可处理的文件')
+  return 结果
+}
+
+function 批量目标目录(目标目录: string, 根: string): string {
+  const 文本 = String(目标目录 ?? '').trim()
+  if (!文本) throw new Error('目标文件夹不能为空')
+  const 目标 = 解析受限路径(文本, 根)
+  if (!fs.existsSync(目标)) throw new Error('目标文件夹不存在，请先创建文件夹')
+  if (!fs.statSync(目标).isDirectory()) throw new Error('目标路径不是文件夹')
+  return 目标
+}
+
+function 批量失败结果(
+  动作: '移动' | '复制' | '删除',
+  目标目录: string,
+  失败: 编码批量文件失败[],
+  已处理: string[] = []
+): 编码批量文件结果 {
+  return {
+    ok: false,
+    message: `批量${动作}未全部完成：${失败.length} 个文件失败`,
+    动作,
+    目标目录,
+    已处理,
+    失败
+  }
+}
+
+/** 批量移动文件到同一个已存在的目标文件夹；先全量预检，遇到冲突不做任何改动 */
+export function 批量移动编码文件(路径们: string[], 目标目录: string, 根覆盖?: string): 编码批量文件结果 {
+  const 根 = 根目录(根覆盖)
+  const 条目 = 整理批量路径(路径们, 根)
+  const 目标根 = 批量目标目录(目标目录, 根)
+  const 目标相对 = 相对显示(根, 目标根)
+  const 失败: 编码批量文件失败[] = []
+  const 计划: Array<{ 源: string; 目标: string; 相对: string; 目标相对: string }> = []
+  const 目标集 = new Set<string>()
+  for (const 项 of 条目) {
+    const 目标 = path.join(目标根, path.basename(项.绝对))
+    const 目标显示 = 相对显示(根, 目标)
+    if (目标 === 项.绝对) {
+      失败.push({ 相对路径: 项.相对, 原因: '源文件和目标位置相同' })
+      continue
+    }
+    if (目标集.has(目标)) {
+      失败.push({ 相对路径: 项.相对, 原因: `多个源文件会移动到同一个目标 ${目标显示}` })
+      continue
+    }
+    if (fs.existsSync(目标)) {
+      失败.push({ 相对路径: 项.相对, 原因: `目标 ${目标显示} 已存在，批量移动不会覆盖` })
+      continue
+    }
+    目标集.add(目标)
+    计划.push({ 源: 项.绝对, 目标, 相对: 项.相对, 目标相对: 目标显示 })
+  }
+  if (失败.length) return 批量失败结果('移动', 目标相对, 失败)
+  const 已移动: Array<{ 源: string; 目标: string }> = []
+  try {
+    for (const 项 of 计划) {
+      记录文件版本({ 绝对路径: 项.源, 操作: '删除' })
+      fs.renameSync(项.源, 项.目标)
+      记录文件版本({ 绝对路径: 项.目标, 操作: '写', 前内容: Buffer.alloc(0) })
+      已移动.push({ 源: 项.源, 目标: 项.目标 })
+    }
+  } catch (错误) {
+    const 原因 = 错误 instanceof Error ? 错误.message : '移动失败'
+    for (const 项 of 已移动.reverse()) {
+      try {
+        fs.renameSync(项.目标, 项.源)
+      } catch {
+        // 回滚失败时保留已处理列表，交给用户手动核对
+      }
+    }
+    return 批量失败结果('移动', 目标相对, [{ 相对路径: '批量移动', 原因 }])
+  }
+  return {
+    ok: true,
+    message: `已移动 ${计划.length} 个文件到 ${目标相对}`,
+    动作: '移动',
+    目标目录: 目标相对,
+    已处理: 计划.map((项) => 项.目标相对),
+    失败: []
+  }
+}
+
+/** 批量复制文件到同一个已存在的目标文件夹；不覆盖已有文件 */
+export function 批量复制编码文件(路径们: string[], 目标目录: string, 根覆盖?: string): 编码批量文件结果 {
+  const 根 = 根目录(根覆盖)
+  const 条目 = 整理批量路径(路径们, 根)
+  const 目标根 = 批量目标目录(目标目录, 根)
+  const 目标相对 = 相对显示(根, 目标根)
+  const 失败: 编码批量文件失败[] = []
+  const 计划: Array<{ 源: string; 目标: string; 目标相对: string }> = []
+  const 目标集 = new Set<string>()
+  for (const 项 of 条目) {
+    const 目标 = path.join(目标根, path.basename(项.绝对))
+    const 目标显示 = 相对显示(根, 目标)
+    if (目标集.has(目标)) {
+      失败.push({ 相对路径: 项.相对, 原因: `多个源文件会复制到同一个目标 ${目标显示}` })
+      continue
+    }
+    if (fs.existsSync(目标)) {
+      失败.push({ 相对路径: 项.相对, 原因: `目标 ${目标显示} 已存在，批量复制不会覆盖` })
+      continue
+    }
+    目标集.add(目标)
+    计划.push({ 源: 项.绝对, 目标, 目标相对: 目标显示 })
+  }
+  if (失败.length) return 批量失败结果('复制', 目标相对, 失败)
+  const 已复制: string[] = []
+  try {
+    for (const 项 of 计划) {
+      记录文件版本({ 绝对路径: 项.目标, 操作: '写', 前内容: Buffer.alloc(0) })
+      fs.copyFileSync(项.源, 项.目标)
+      已复制.push(项.目标相对)
+    }
+  } catch (错误) {
+    for (const 相对 of 已复制) {
+      try {
+        fs.unlinkSync(解析受限路径(相对, 根))
+      } catch {
+        // 清理失败时保留已处理列表
+      }
+    }
+    const 原因 = 错误 instanceof Error ? 错误.message : '复制失败'
+    return 批量失败结果('复制', 目标相对, [{ 相对路径: '批量复制', 原因 }])
+  }
+  return {
+    ok: true,
+    message: `已复制 ${计划.length} 个文件到 ${目标相对}`,
+    动作: '复制',
+    目标目录: 目标相对,
+    已处理: 已复制,
+    失败: []
+  }
+}
+
+/** 批量删除文件；先全量预检，删除过程中失败会返回已删除列表和失败原因 */
+export function 批量删除编码文件(路径们: string[], 根覆盖?: string): 编码批量文件结果 {
+  const 根 = 根目录(根覆盖)
+  const 条目 = 整理批量路径(路径们, 根)
+  const 已处理: string[] = []
+  const 失败: 编码批量文件失败[] = []
+  for (const 项 of 条目) {
+    try {
+      记录文件版本({ 绝对路径: 项.绝对, 操作: '删除' })
+      fs.unlinkSync(项.绝对)
+      已处理.push(项.相对)
+    } catch (错误) {
+      失败.push({ 相对路径: 项.相对, 原因: 错误 instanceof Error ? 错误.message : '删除失败' })
+    }
+  }
+  return {
+    ok: 失败.length === 0,
+    message: 失败.length ? `批量删除完成 ${已处理.length} 个，失败 ${失败.length} 个` : `已删除 ${已处理.length} 个文件`,
+    动作: '删除',
+    目标目录: '',
+    已处理,
+    失败
+  }
+}
+
 /** 按文本内容搜索编码工作区，返回文件、行号和命中行片段。 */
-export function 搜索编码文件(关键词: string, 相对路径 = '', 上限 = 50, 根覆盖?: string): 编码搜索命中[] {
-  const 词 = String(关键词 ?? '').trim()
+export function 搜索编码文件(关键词: string, 相对路径 = '', 上限 = 50, 根覆盖?: string): 编码搜索命中[] {  const 词 = String(关键词 ?? '').trim()
   if (!词) throw new Error('搜索关键词不能为空')
   const 根 = 根目录(根覆盖)
   const 起点 = 解析受限路径(相对路径 || '.', 根)

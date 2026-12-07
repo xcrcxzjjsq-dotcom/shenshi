@@ -51,3 +51,26 @@ export interface 测试映射结果 {
   项: 测试映射项[]
   说明: string
 }
+
+/** LSP 语义跳转里的一个文件位置；行、列均从 1 开始，方便编辑器直接使用 */
+export interface 编码语义位置 {
+  路径: string
+  行: number
+  列: number
+  /** 该位置的符号名或行内预览，便于用户确认 */
+  预览: string
+}
+
+/** 当前光标处的定义/引用查询结果 */
+export interface 编码语义跳转结果 {
+  ok: boolean
+  说明: string
+  路径: string
+  行: number
+  列: number
+  符号: string
+  类型: string
+  定义: 编码语义位置[]
+  引用: 编码语义位置[]
+  错误?: string
+}

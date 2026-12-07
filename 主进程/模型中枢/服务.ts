@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { 应用设置 } from '../../共享/类型'
 import { 是对话模型标识 } from '../../共享/模型中枢'
+import { 取能力 } from '../内核/能力'
+
 import type {
   中枢概览,
   中枢模型,
@@ -15,7 +17,6 @@ import type {
   中枢凭据输入,
   中枢探测结果
 } from '../../共享/模型中枢'
-import { 取能力 } from '../内核/能力'
 import { 本地日期 } from '../基础/本地日期'
 import {
   确保中枢表,
@@ -64,6 +65,11 @@ import {
   读取运行时日志
 } from './运行时'
 import { 流式请求, 一次性请求, type 请求目标, type 消息负载, type 补全事件 } from './传输'
+
+// 网关能力经内核派发：模型中枢只取用，不直接 import 自有网关实现。
+const 启动自有网关 = 取能力<typeof import('../自有网关/管理').启动自有网关>('自有网关.启动', '模型中枢')
+const 同步模型到自有网关 = 取能力<typeof import('../自有网关/同步').同步模型到自有网关>('自有网关.同步模型', '模型中枢')
+const 网关状态 = 取能力<typeof import('../自有网关/管理').网关状态>('自有网关.状态', '模型中枢')
 
 // 数据库能力经内核派发，调用方 '模型'
 const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '模型')
@@ -166,6 +172,64 @@ function 是外部本地服务(模型: 中枢模型, 供应商: 中枢供应商 
   return Boolean(供应商.baseUrl) && !模型.本地文件
 }
 
+let 网关上次同步 = 0
+let 网关同步中: Promise<boolean> | null = null
+
+/** 打开「使用网关聊天」时，确保本机网关已启动并同步过模型库；失败则回退直连。 */
+async function 确保网关聊天可用(设置: 应用设置): Promise<boolean> {
+  try {
+    if (!设置.开放爪?.常规?.使用网关聊天) return false
+    let 状态 = 网关状态()
+    if (!状态.running) {
+      状态 = await 启动自有网关()
+      if (!状态.running) return false
+    }
+    if (Date.now() - 网关上次同步 < 60_000) return true
+    if (!网关同步中) {
+      网关同步中 = 同步模型到自有网关()
+        .then((结果) => {
+          if (结果.ok) 网关上次同步 = Date.now()
+          return 结果.ok
+        })
+        .catch(() => false)
+        .finally(() => {
+          网关同步中 = null
+        })
+    }
+    return await 网关同步中
+  } catch {
+    return false
+  }
+}
+
+function 网关聊天目标(
+  模型: 中枢模型,
+  显式: boolean,
+  温度: number,
+  思考强度: '低' | '中' | '高',
+  空闲超时毫秒: number,
+  自动路由: boolean
+): 请求目标 | null {
+  const 状态 = 网关状态()
+  if (!状态.running || 模型.来源 !== '云端') return null
+  return {
+    baseUrl: `${状态.baseUrl}/v1`,
+    模型: 显式 || !自动路由 ? 模型.id : 'app-current',
+    路径: '',
+    头: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${状态.localKey}`
+    },
+    本地: false,
+    供应商id: 模型.供应商id,
+    模型id: 模型.id,
+    温度,
+    思考强度,
+    空闲超时毫秒,
+    网关: true
+  }
+}
+
 async function 解析模型(模型: 中枢模型, 设置: 应用设置): Promise<解析结果> {
   const 供应商 = 模型.供应商id ? 读取供应商(模型.供应商id) : null
   const 温度 = Number.isFinite(Number(设置.temperature)) ? Number(设置.temperature) : 0.6
@@ -257,6 +321,7 @@ export async function* 中枢流式对话(
   选项: { 记录用量?: boolean; 技能?: string; 模型id?: string; 空闲超时毫秒?: number } = {}
 ): AsyncGenerator<补全事件> {
   const 指定 = 选项.模型id ? 读取模型(选项.模型id) : null
+  const 网关可用 = 指定 ? false : await 确保网关聊天可用(设置)
   const 候选: 中枢模型[] = []
   const 追加 = (模型: 中枢模型 | null | undefined) => {
     if (模型 && 模型.启用 && !候选.some((项) => 项.id === 模型.id)) 候选.push(模型)
@@ -288,6 +353,17 @@ export async function* 中枢流式对话(
       最后错误 = 错误
       continue
     }
+    if (网关可用 && !指定 && 模型.来源 === '云端') {
+      const 网关目标 = 网关聊天目标(
+        模型,
+        序号 > 0,
+        解析.目标.温度,
+        解析.目标.思考强度,
+        解析.目标.空闲超时毫秒 ?? 90_000,
+        设置.开放爪.常规.网关自动路由 !== false
+      )
+      if (网关目标) 解析 = { ...解析, 目标: 网关目标, 说明: `自有网关：${模型.名称}` }
+    }
 
     let 已产出内容 = false
     try {
@@ -317,14 +393,15 @@ export async function* 中枢流式对话(
 export async function 中枢一次性对话(
   设置: 应用设置,
   消息: 消息负载[],
-  选项: { temperature?: number; maxTokens?: number; 允许思考?: boolean; 用途?: '标题' | '视觉' | '嵌入' | '通用' } = {}
+  选项: { temperature?: number; maxTokens?: number; 允许思考?: boolean; 用途?: '标题' | '视觉' | '嵌入' | '通用'; 超时毫秒?: number } = {}
 ): Promise<string> {
   const 解析 = await 解析任务目标(设置, 选项.用途 || '通用')
   const 目标 = { ...解析.目标 }
   if (Number.isFinite(Number(选项.temperature))) 目标.温度 = Number(选项.temperature)
   return 一次性请求(目标, 消息, {
     maxTokens: 选项.maxTokens,
-    允许思考: 选项.允许思考
+    允许思考: 选项.允许思考,
+    超时毫秒: 选项.超时毫秒
   })
 }
 

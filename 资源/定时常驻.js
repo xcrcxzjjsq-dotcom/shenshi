@@ -17,7 +17,7 @@ const 主程序 = 取参数('exe')
 const 工作目录 = 取参数('cwd')
 const 是否安装版 = 取参数('packaged') === '1'
 const 日志路径 = path.join(path.dirname(数据库路径), '定时常驻执行器.log')
-const 租约目录 = path.join(path.dirname(数据库路径), '..', '调度租约')
+const 租约目录 = path.join(path.dirname(数据库路径), '超进化', '租约')
 
 function 租约文件(scope) {
   const hash = crypto.createHash('sha256').update(scope).digest('hex')

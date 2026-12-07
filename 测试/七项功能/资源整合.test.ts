@@ -5,6 +5,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
+import { 安装测试内核 } from './测试内核'
 
 async function 等待任务(整合: any, 任务id: string): Promise<any> {
   const 截止 = Date.now() + 8000
@@ -26,6 +27,59 @@ test('主进程资源任务、去重、规则、取消与安装校验全链路',
   const 技能原文 = '# 汇聚技能\n\n用于主进程安装链路测试。'
   const 技能摘要 = createHash('sha256').update(技能原文).digest('hex')
   let 根地址 = ''
+  const 恢复内核 = 安装测试内核({
+    '数据层.读取设置': () => ({ ...设置 }),
+    '数据层.保存设置': (部分: Record<string, string>) => {
+      Object.assign(设置, 部分)
+      return { ...设置 }
+    },
+    '数据层.密钥仓库': {
+      读取密钥: (键: string) => 密钥表.get(键) || '',
+      保存密钥: (键: string, 值: string) => {
+        if (String(值 || '').trim()) 密钥表.set(键, String(值))
+      },
+      删除密钥: (键: string) => {
+        密钥表.delete(键)
+      }
+    },
+    '数据层.技能版本仓库': {
+      记录技能版本: () => undefined
+    },
+    '技能.库': {
+      读取技能: () => null,
+      导入技能原文: (原文: string, 名称: string) => {
+        技能导入.push({ 类型: '原文', 名称, 内容: 原文 })
+        return { file: 名称 }
+      },
+      导入技能压缩包: async (名称: string, 数据: Uint8Array) => {
+        技能导入.push({ 类型: '压缩包', 名称, 内容: Buffer.from(数据).toString('utf-8') })
+        return { file: 名称.replace(/\.zip$/i, '.md') }
+      },
+      设置技能启用: (文件: string, 启用: boolean) => ({ file: 文件, installed: true, enabled: 启用 }),
+      保存技能: () => ({ file: 'restored.md', installed: true }),
+      删除技能: (文件: string) => {
+        技能删除.push(文件)
+      },
+      技能脚本目录: (文件: string) => path.join(临时, '技能', `${path.basename(文件, '.md')}.scripts`),
+      技能源目录: () => path.join(临时, '技能库')
+    },
+    '专家.个性库': {
+      保存专家个性: (输入: any) => {
+        专家导入.push(输入)
+        return { ...输入, id: 'expert-test' }
+      },
+      列出专家个性: () => [],
+      删除专家个性: () => undefined
+    },
+    '专家.团库': {
+      保存专家团: (输入: any) => ({ ...输入, id: 'team-test' }),
+      删除专家团: () => undefined,
+      列出专家团: () => []
+    },
+    '推理后端.MCP': {
+      重载MCP: async () => ({})
+    }
+  })
 
   const 服务器 = http.createServer((请求, 响应) => {
     const 地址 = new URL(请求.url || '/', 根地址)
@@ -84,6 +138,7 @@ test('主进程资源任务、去重、规则、取消与安装校验全链路',
       if (请求 === '../设置窗口') return { 广播设置变更: () => undefined }
     }
     if (来自整合(父)) {
+      if (请求 === '../基础/路径') return { 数据目录: () => 临时 }
       if (请求 === '../数据层/数据库') return { 数据目录: () => 临时 }
       if (请求 === '../数据层/密钥仓库') {
         return {
@@ -144,6 +199,7 @@ test('主进程资源任务、去重、规则、取消与安装校验全链路',
     服务器.closeAllConnections()
     await new Promise<void>((resolve) => 服务器.close(() => resolve()))
     await fs.promises.rm(临时, { recursive: true, force: true })
+    恢复内核()
   })
 
   const 输入 = { 网址们: [根地址, `${根地址}/missing`], 令牌: 'secret-token', 请求头: { 'X-Test': 'resource-hub' } }

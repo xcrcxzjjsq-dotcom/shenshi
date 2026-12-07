@@ -1,10 +1,13 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { 数据目录 } from '../基础/路径'
+import { 数据子目录 } from '../基础/数据根'
 
 /**
  * 超进化调度租约：替代三类心跳。
+ *
+ * 租约只负责互斥与 epoch 接管，不判断 L0-L2 是否免验证；
+ * 验证门统一由 超进化.验证 在闭环内执行，避免两套判定分叉。
  *
  * - owner：谁在运行
  * - epoch：fencing token，旧进程复活后不能覆盖新 owner 的写入
@@ -21,9 +24,7 @@ export interface 调度租约 {
 }
 
 function 租约目录(): string {
-  const dir = path.join(数据目录(), '调度租约')
-  fs.mkdirSync(dir, { recursive: true })
-  return dir
+  return 数据子目录('数据', '超进化', '租约')
 }
 
 function 租约文件(scope: string): string {

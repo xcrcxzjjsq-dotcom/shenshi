@@ -1,7 +1,8 @@
 use crate::config::{self, GatewayConfig};
-use crate::db::{Db, RequestRecord};
+use crate::db::{Db, RequestRecord, RoutingAttemptRecord, RoutingDecisionRecord, RoutingFilter};
 use crate::plugins::PluginManager;
 use crate::providers::{self, Prepared, Protocol};
+use crate::routing::{self, RoutePlan};
 use axum::body::{Body, Bytes};
 use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
@@ -19,8 +20,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::sync::mpsc;
 use tokio::sync::broadcast;
+use tokio::sync::mpsc;
 use tokio::time::sleep;
 use tokio_stream::wrappers::ReceiverStream;
 use tower_http::cors::{AllowOrigin, Any};
@@ -45,6 +46,8 @@ struct Inner {
     account_cursor: AtomicU64,
     rate_window: parking_lot::Mutex<std::collections::VecDeque<Instant>>,
     live_streams: RwLock<HashMap<String, broadcast::Sender<(i64, Bytes)>>>,
+    /// 会话最近一次确认的意图，仅用于多轮追问继承；不保存正文。
+    session_intents: RwLock<HashMap<String, (String, i64)>>,
     /// 三级上下文：workspace / skill / plugin 各自命名空间。
     contexts: RwLock<HashMap<String, HashMap<String, Value>>>,
 }
@@ -112,6 +115,7 @@ impl AppState {
                 account_cursor: AtomicU64::new(0),
                 rate_window: parking_lot::Mutex::new(std::collections::VecDeque::new()),
                 live_streams: RwLock::new(HashMap::new()),
+                session_intents: RwLock::new(HashMap::new()),
                 contexts: RwLock::new(contexts),
             }),
         })
@@ -181,6 +185,159 @@ impl AppState {
 
     fn finish_live_stream(&self, session: &str) {
         self.inner.live_streams.write().remove(session);
+    }
+
+    fn previous_intent(&self, conversation_id: &str) -> Option<String> {
+        if conversation_id.is_empty() {
+            return None;
+        }
+        let now = Utc::now().timestamp_millis();
+        let ttl = 10 * 60 * 1000;
+        let mut intents = self.inner.session_intents.write();
+        intents.retain(|_, (_, at)| now.saturating_sub(*at) <= ttl);
+        intents
+            .get(conversation_id)
+            .filter(|(_, at)| now.saturating_sub(*at) <= ttl)
+            .map(|(intent, _)| intent.clone())
+    }
+
+    fn remember_intent(&self, conversation_id: &str, intent: &str) {
+        if conversation_id.is_empty() || intent.trim().is_empty() {
+            return;
+        }
+        let now = Utc::now().timestamp_millis();
+        let mut intents = self.inner.session_intents.write();
+        if intents.len() > 2000 {
+            intents.retain(|_, (_, at)| now.saturating_sub(*at) <= 10 * 60 * 1000);
+        }
+        intents.insert(conversation_id.to_string(), (intent.to_string(), now));
+    }
+
+    fn record_route_plan(&self, plan: &RoutePlan, caller: &Caller) {
+        // 意图继承是路由行为，不受观测开关影响；关闭观测只停止落库。
+        self.remember_intent(&plan.conversation_id, &plan.intent);
+        if !self.inner.config.read().router.observation.enabled {
+            return;
+        }
+        let selected_provider = plan
+            .candidates
+            .first()
+            .map(|candidate| candidate.provider.clone())
+            .unwrap_or_default();
+        let record = RoutingDecisionRecord {
+            id: plan.request_id.clone(),
+            created_at: Utc::now().timestamp_millis(),
+            tenant: caller.tenant.clone(),
+            key_id: caller.key_id.clone(),
+            conversation_id: plan.conversation_id.clone(),
+            session_turn: plan.session_turn,
+            mode: plan.mode.clone(),
+            requested: plan.requested_model.clone(),
+            intent: plan.intent.clone(),
+            confidence: plan.confidence,
+            intent_source: plan.intent_source.clone(),
+            shadow_intent: plan.shadow_intent.clone(),
+            shadow_confidence: plan.shadow_confidence,
+            signals_json: plan
+                .to_json()
+                .get("signals")
+                .cloned()
+                .unwrap_or(Value::Null)
+                .to_string(),
+            candidates_json: plan
+                .to_json()
+                .get("candidates")
+                .cloned()
+                .unwrap_or(Value::Array(Vec::new()))
+                .to_string(),
+            selected: plan.selected.clone(),
+            selected_provider,
+            cascade_requested: plan.cascade_requested,
+            cascade_mode: plan.cascade_mode.clone(),
+            route_reason: plan.route_reason.clone(),
+            config_revision: plan.config_revision,
+            config_hash: plan.config_hash.clone(),
+            classifier_version: plan.classifier_version.clone(),
+        };
+        let _ = self.db().record_routing_decision(&record);
+        tracing::debug!("路由计划 {}", route_plan_summary(plan));
+    }
+
+    fn record_route_attempt(
+        &self,
+        request_id: &str,
+        seq: i64,
+        stage: &str,
+        target: &providers::Target,
+        status: i64,
+        outcome: &str,
+        latency_ms: i64,
+        error: &str,
+        reason: &str,
+    ) {
+        if !self.inner.config.read().router.observation.enabled {
+            return;
+        }
+        let _ = self.db().record_routing_attempt(&RoutingAttemptRecord {
+            decision_id: request_id.to_string(),
+            seq,
+            stage: stage.to_string(),
+            target: target.model.clone(),
+            provider: target.provider.id.clone(),
+            model: target.upstream_model.clone(),
+            status,
+            outcome: outcome.to_string(),
+            latency_ms,
+            ttft_ms: 0,
+            prompt_tokens: 0,
+            completion_tokens: 0,
+            error: error.to_string(),
+            reason: reason.to_string(),
+        });
+    }
+
+    fn finish_route_plan(
+        &self,
+        request_id: &str,
+        outcome: &str,
+        status: i64,
+        duration_ms: i64,
+        ttft_ms: i64,
+        prompt_tokens: i64,
+        completion_tokens: i64,
+        error: &str,
+    ) {
+        if !self.inner.config.read().router.observation.enabled {
+            return;
+        }
+        let _ = self.db().finish_routing_decision(
+            request_id,
+            outcome,
+            status,
+            duration_ms,
+            ttft_ms,
+            prompt_tokens,
+            completion_tokens,
+            error,
+        );
+    }
+
+    fn mark_route_selected(&self, request_id: &str, selected: &str, provider: &str) {
+        if !self.inner.config.read().router.observation.enabled {
+            return;
+        }
+        let _ = self
+            .db()
+            .update_routing_selected(request_id, selected, provider);
+    }
+
+    fn mark_route_cascade(&self, request_id: &str, used: bool, escalated: bool) {
+        if !self.inner.config.read().router.observation.enabled {
+            return;
+        }
+        let _ = self
+            .db()
+            .update_routing_cascade(request_id, used, escalated);
     }
 
     fn context_put(&self, scope: &str, key: &str, value: Value) {
@@ -260,16 +417,17 @@ impl AppState {
                 })
             })
             .collect();
-            scopes.sort_by(|a, b| {
-                a.get("scope")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .cmp(b.get("scope").and_then(|v| v.as_str()).unwrap_or(""))
-            });
+        scopes.sort_by(|a, b| {
+            a.get("scope")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .cmp(b.get("scope").and_then(|v| v.as_str()).unwrap_or(""))
+        });
         scopes
     }
 
-    pub fn health_snapshot(&self) -> Vec<Health> {        let mut values: Vec<_> = self.inner.health.read().values().cloned().collect();
+    pub fn health_snapshot(&self) -> Vec<Health> {
+        let mut values: Vec<_> = self.inner.health.read().values().cloned().collect();
         values.sort_by(|a, b| a.provider.cmp(&b.provider));
         values
     }
@@ -277,9 +435,31 @@ impl AppState {
     pub fn replace_config(&self, mut cfg: GatewayConfig) -> anyhow::Result<()> {
         config::normalize_config(&mut cfg);
         validate_config(&cfg)?;
+        let current_revision = self.inner.config.read().revision;
+        if cfg.revision <= current_revision {
+            cfg.revision = current_revision.saturating_add(1);
+        }
         config::save(&self.inner.config_path, &cfg)?;
         *self.inner.config.write() = cfg;
         Ok(())
+    }
+
+    fn prune_observability_now(&self) {
+        let cfg = self.config();
+        if !cfg.router.observation.enabled {
+            return;
+        }
+        let days = cfg.router.observation.retention_days.max(1) as i64;
+        let before = Utc::now().timestamp_millis() - days * 24 * 3600 * 1000;
+        match self.db().prune_observability(before) {
+            Ok((streams, requests, events, routes)) if streams + requests + events + routes > 0 => {
+                tracing::info!(
+                    "清理过期观测数据：流式会话 {streams}、请求 {requests}、Provider 事件 {events}、路由决策 {routes}"
+                );
+            }
+            Ok(_) => {}
+            Err(err) => tracing::warn!("清理过期观测数据失败: {err}"),
+        }
     }
 
     pub fn start_background_tasks(&self) {
@@ -289,6 +469,14 @@ impl AppState {
                 if let Err(err) = state.plugins.ensure_started().await {
                     tracing::warn!("Python 插件层启动失败: {err}");
                 }
+            }
+        });
+        let state = self.clone();
+        tokio::spawn(async move {
+            state.prune_observability_now();
+            loop {
+                sleep(Duration::from_secs(6 * 3600)).await;
+                state.prune_observability_now();
             }
         });
         let state = self.clone();
@@ -330,7 +518,13 @@ impl AppState {
         health.total += 1;
     }
 
-    fn note_failure(&self, provider: &str, config: &config::ProviderConfig, status: u16, error: &str) {
+    fn note_failure(
+        &self,
+        provider: &str,
+        config: &config::ProviderConfig,
+        status: u16,
+        error: &str,
+    ) {
         let mut map = self.inner.health.write();
         let health = map
             .entry(provider.to_string())
@@ -365,7 +559,11 @@ struct Caller {
 fn auth_error(message: &str) -> Response {
     (
         StatusCode::UNAUTHORIZED,
-        Json(providers::openai_error(401, message, "authentication_error")),
+        Json(providers::openai_error(
+            401,
+            message,
+            "authentication_error",
+        )),
     )
         .into_response()
 }
@@ -414,10 +612,7 @@ fn authenticate(state: &AppState, headers: &HeaderMap, scope: &str) -> Result<Ca
     }
     if key.daily_request_cap > 0 || key.daily_token_cap > 0 {
         let day = chrono::Local::now().format("%Y-%m-%d").to_string();
-        let (tokens, requests) = state
-            .db()
-            .daily_usage(&key.id, &day)
-            .unwrap_or((0, 0));
+        let (tokens, requests) = state.db().daily_usage(&key.id, &day).unwrap_or((0, 0));
         if key.daily_request_cap > 0 && requests >= key.daily_request_cap as i64 {
             return Err((
                 StatusCode::TOO_MANY_REQUESTS,
@@ -510,10 +705,27 @@ pub fn router(state: AppState) -> Router {
                 .delete(context_delete_handler),
         )
         .route("/control/status", get(control_status))
-        .route("/control/config", get(control_config_get).post(control_config_post))
+        .route("/control/health", get(control_health))
+        .route(
+            "/control/config",
+            get(control_config_get).post(control_config_post),
+        )
+        .route(
+            "/control/router",
+            get(control_router_get).patch(control_router_patch),
+        )
+        .route("/control/routing/decisions", get(control_routing_decisions))
+        .route(
+            "/control/routing/decisions/{id}",
+            get(control_routing_decision),
+        )
+        .route("/control/routing/outcome", post(control_routing_outcome))
         .route("/control/logs", get(control_logs))
         .route("/control/usage", get(control_usage))
-        .route("/control/cache", get(control_cache).delete(control_cache_clear))
+        .route(
+            "/control/cache",
+            get(control_cache).delete(control_cache_clear),
+        )
         .route("/control/providers/test", post(control_provider_test))
         .route("/control/plugins", get(control_plugins))
         .route("/control/plugins/reload", post(control_plugins_reload))
@@ -555,7 +767,10 @@ pub async fn write_runtime_file(state: &AppState, address: &std::net::SocketAddr
         "startedAt": Utc::now().to_rfc3339(),
     });
     let path = state.data_dir().join("runtime.json");
-    let _ = std::fs::write(path, serde_json::to_string_pretty(&runtime).unwrap_or_default());
+    let _ = std::fs::write(
+        path,
+        serde_json::to_string_pretty(&runtime).unwrap_or_default(),
+    );
 }
 
 async fn healthz() -> Response {
@@ -632,6 +847,254 @@ fn request_record(
     });
 }
 
+fn apply_route_headers(response: &mut Response, plan: &RoutePlan) {
+    for (name, value) in routing::route_headers(plan) {
+        if let (Ok(name), Ok(value)) = (
+            HeaderName::from_bytes(name.as_bytes()),
+            HeaderValue::from_str(&value),
+        ) {
+            response.headers_mut().insert(name, value);
+        }
+    }
+}
+
+fn route_plan_summary(plan: &RoutePlan) -> String {
+    format!(
+        "{}:{} {:.0}% → {}",
+        plan.mode,
+        plan.intent,
+        plan.confidence * 100.0,
+        if plan.selected.is_empty() {
+            "无候选"
+        } else {
+            &plan.selected
+        }
+    )
+}
+
+/// 受控级联 preflight：只在非流式请求、规则置信度达到门槛、且意图允许降级时，
+/// 先试一个轻量目标；失败、超时或上游非成功状态立即回到正常主链路。
+async fn try_cascade_preflight(
+    state: &AppState,
+    cfg: &GatewayConfig,
+    plan: &mut RoutePlan,
+    body: &Value,
+    request_id: &str,
+    caller: &Caller,
+    started: Instant,
+    front_protocol: Protocol,
+) -> Option<Response> {
+    let cascade = &cfg.router.cascade;
+    if !cascade.enabled
+        || cascade.mode != "preflight"
+        || plan.mode != "auto"
+        || cascade.light_targets.is_empty()
+    {
+        return None;
+    }
+    if plan.confidence < cascade.quality_threshold {
+        return None;
+    }
+    if !matches!(plan.intent.as_str(), "simple" | "creative" | "default") {
+        return None;
+    }
+    let light = cascade
+        .light_targets
+        .iter()
+        .find_map(|label| providers::target_for_label(cfg, label))?;
+    if light.model == plan.selected {
+        return None;
+    }
+    let accounts = light.provider.effective_accounts();
+    if accounts.is_empty() {
+        return None;
+    }
+    let (account_id, account_key) = providers::account_for(&light.provider, 0, 0);
+    let prepared = providers::prepare(
+        &light.provider,
+        account_id,
+        account_key,
+        &light.upstream_model,
+        front_protocol,
+        body.clone(),
+        false,
+        1,
+    );
+    let wait = Duration::from_millis(cascade.max_extra_latency_ms.max(300));
+    let result =
+        tokio::time::timeout(wait, send_upstream(state, &prepared, false, request_id)).await;
+    let response = match result {
+        Err(_) => {
+            state.record_route_attempt(
+                request_id,
+                1,
+                "cascade_light",
+                &light,
+                0,
+                "timeout",
+                started.elapsed().as_millis() as i64,
+                "轻量级联超过额外延迟上限",
+                "",
+            );
+            return None;
+        }
+        Ok(Err(failure)) => {
+            state.record_route_attempt(
+                request_id,
+                1,
+                "cascade_light",
+                &light,
+                failure.status as i64,
+                "upstream_error",
+                started.elapsed().as_millis() as i64,
+                &failure.message,
+                "",
+            );
+            state.mark_route_cascade(request_id, true, true);
+            return None;
+        }
+        Ok(Ok(response)) => response,
+    };
+    if !response.status().is_success() {
+        state.record_route_attempt(
+            request_id,
+            1,
+            "cascade_light",
+            &light,
+            response.status().as_u16() as i64,
+            "http_error",
+            started.elapsed().as_millis() as i64,
+            "",
+            "",
+        );
+        state.mark_route_cascade(request_id, true, true);
+        return None;
+    }
+    state.record_route_attempt(
+        request_id,
+        1,
+        "cascade_light",
+        &light,
+        200,
+        "success",
+        started.elapsed().as_millis() as i64,
+        "",
+        "",
+    );
+    state.mark_route_selected(request_id, &light.model, &light.provider.id);
+    state.mark_route_cascade(request_id, true, false);
+    let mut served_plan = plan.clone();
+    served_plan.selected = light.model.clone();
+    let response = complete_openai_nonstream(
+        state.clone(),
+        response,
+        request_id.to_string(),
+        caller.clone(),
+        light.model.clone(),
+        light.provider.id,
+        prepared.upstream_protocol,
+        started,
+        plan.signals.context_length as i64,
+        None,
+        served_plan,
+    )
+    .await;
+    Some(convert_protocol_response(response, front_protocol, &light.model).await)
+}
+
+/// 级联内部始终用 OpenAI 形状生成；协议入口在返回前换回客户端协议。
+async fn convert_protocol_response(
+    response: Response,
+    front_protocol: Protocol,
+    model: &str,
+) -> Response {
+    if front_protocol == Protocol::OpenAi {
+        return response;
+    }
+    let (parts, body) = response.into_parts();
+    let bytes = match axum::body::to_bytes(body, 32 * 1024 * 1024).await {
+        Ok(bytes) => bytes,
+        Err(err) => {
+            let mut failed = Response::from_parts(
+                parts,
+                Body::from(
+                    serde_json::to_vec(&providers::openai_error(
+                        502,
+                        &format!("读取级联响应失败: {err}"),
+                        "upstream_read_error",
+                    ))
+                    .unwrap_or_default(),
+                ),
+            );
+            *failed.status_mut() = StatusCode::BAD_GATEWAY;
+            failed.headers_mut().insert(
+                "content-type",
+                HeaderValue::from_static("application/json; charset=utf-8"),
+            );
+            return failed;
+        }
+    };
+    let value: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    let converted = match front_protocol {
+        Protocol::Anthropic => convert_to_anthropic(&value, Protocol::OpenAi, model),
+        Protocol::Gemini => convert_to_gemini(&value, Protocol::OpenAi, model),
+        Protocol::OpenAi => value,
+    };
+    let payload = serde_json::to_vec(&converted).unwrap_or_default();
+    let mut result = Response::from_parts(parts, Body::from(payload));
+    result.headers_mut().insert(
+        "content-type",
+        HeaderValue::from_static("application/json; charset=utf-8"),
+    );
+    result
+}
+
+/// 流式请求不做“先非流式试答再回放”的缓冲级联，避免把完整生成伪装成流式；
+/// 置信度达标时直接把轻量目标提到首位，失败仍由既有候选循环回退。
+fn prefer_stream_cascade_target(
+    cfg: &GatewayConfig,
+    plan: &mut RoutePlan,
+    candidates: &mut Vec<providers::Target>,
+) -> bool {
+    let cascade = &cfg.router.cascade;
+    if !cascade.enabled
+        || cascade.mode != "preflight"
+        || plan.mode != "auto"
+        || cascade.light_targets.is_empty()
+        || plan.confidence < cascade.quality_threshold
+        || !matches!(plan.intent.as_str(), "simple" | "creative" | "default")
+    {
+        return false;
+    }
+    let Some(light) = cascade
+        .light_targets
+        .iter()
+        .find_map(|label| providers::target_for_label(cfg, label))
+    else {
+        return false;
+    };
+    if light.model == plan.selected {
+        return false;
+    }
+    let Some(index) = candidates
+        .iter()
+        .position(|item| item.model == light.model && item.provider.id == light.provider.id)
+    else {
+        return false;
+    };
+    if index > 0 {
+        let target = candidates.remove(index);
+        candidates.insert(0, target);
+    }
+    plan.cascade_requested = true;
+    plan.selected = light.model.clone();
+    if !plan.route_reason.is_empty() {
+        plan.route_reason.push(';');
+    }
+    plan.route_reason.push_str("stream_cascade_light");
+    true
+}
+
 async fn openai_chat(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -644,7 +1107,10 @@ async fn openai_chat(
     if !state.allow_request() {
         return rate_limited_response();
     }
-    let stream = body.get("stream").and_then(|v| v.as_bool()).unwrap_or(false);
+    let stream = body
+        .get("stream")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     let requested = body
         .get("model")
         .and_then(|v| v.as_str())
@@ -652,12 +1118,29 @@ async fn openai_chat(
         .to_string();
     let cfg = state.config();
     let skill = requested_skill(&headers);
+    let request_id = state.next_request_id();
+    let started = Instant::now();
+    state.inner.request_count.fetch_add(1, Ordering::Relaxed);
+    let (conversation_id, session_turn) = routing::session_meta(&headers);
+    let previous_intent = state.previous_intent(&conversation_id);
+    let (mut plan, mut candidates) = routing::build_plan(
+        &cfg,
+        &requested,
+        &body,
+        skill.as_deref(),
+        session_turn,
+        &conversation_id,
+        &request_id,
+        previous_intent.as_deref(),
+    );
+    state.record_route_plan(&plan, &caller);
     let cache_key = if cfg.cache.enabled
         && !stream
         && body.get("tools").is_none()
         && body.get("functions").is_none()
     {
         providers::request_cache_key(&requested, &body, skill.as_deref())
+            .map(|key| format!("{key}:r{}", cfg.revision))
     } else {
         None
     };
@@ -677,9 +1160,9 @@ async fn openai_chat(
                 .get("completion_tokens")
                 .and_then(|v| v.as_i64())
                 .unwrap_or(0);
-            let request_id = state.next_request_id();
-            let started = Instant::now();
-            state.inner.request_count.fetch_add(1, Ordering::Relaxed);
+            plan.mode = "cache".into();
+            plan.selected = format!("{cache_provider}/cache");
+            state.mark_route_selected(&request_id, &plan.selected, &cache_provider);
             request_record(
                 &state,
                 &request_id,
@@ -694,41 +1177,91 @@ async fn openai_chat(
                 completion,
                 "",
             );
-            let mut response = Response::new(Body::from(
-                serde_json::to_vec(&cached).unwrap_or_default(),
-            ));
+            state.finish_route_plan(
+                &request_id,
+                "cache_hit",
+                200,
+                started.elapsed().as_millis() as i64,
+                0,
+                prompt,
+                completion,
+                "",
+            );
+            let mut response =
+                Response::new(Body::from(serde_json::to_vec(&cached).unwrap_or_default()));
             response.headers_mut().insert(
                 "content-type",
                 HeaderValue::from_static("application/json; charset=utf-8"),
             );
+            response
+                .headers_mut()
+                .insert("x-xiaom-cache", HeaderValue::from_static("hit"));
             response.headers_mut().insert(
                 "x-xiaom-request-id",
-                HeaderValue::from_str(&request_id)
-                    .unwrap_or_else(|_| HeaderValue::from_static("")),
+                HeaderValue::from_str(&request_id).unwrap_or_else(|_| HeaderValue::from_static("")),
             );
-            response.headers_mut().insert("x-xiaom-cache", HeaderValue::from_static("hit"));
+            apply_route_headers(&mut response, &plan);
             return response;
         }
     }
-    let candidates = providers::candidates(&cfg, &requested, &body, skill.as_deref());
     if candidates.is_empty() {
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(providers::openai_error(
-                503,
-                "没有可用的 Provider。请在小M网关设置中启用至少一个供应商。",
-                "no_provider",
-            )),
-        )
-            .into_response();
+        state.finish_route_plan(
+            &request_id,
+            "no_compatible_candidate",
+            503,
+            started.elapsed().as_millis() as i64,
+            0,
+            plan.signals.context_length as i64,
+            0,
+            "没有与工具/视觉/上下文要求兼容的候选模型",
+        );
+        let error = providers::openai_error(
+            503,
+            "没有可用的候选 Provider。请检查模型能力、上下文窗口和网关分流配置。",
+            "no_compatible_candidate",
+        );
+        request_record(
+            &state,
+            &request_id,
+            &caller,
+            &requested,
+            "",
+            503,
+            started,
+            0,
+            stream,
+            plan.signals.context_length as i64,
+            0,
+            "no_compatible_candidate",
+        );
+        let mut response = (StatusCode::SERVICE_UNAVAILABLE, Json(error)).into_response();
+        apply_route_headers(&mut response, &plan);
+        return response;
     }
-    let request_id = state.next_request_id();
-    let started = Instant::now();
-    state.inner.request_count.fetch_add(1, Ordering::Relaxed);
     let account_cursor = state.next_account_cursor();
     let prompt_estimate = providers::extract_prompt_tokens(&body);
+    let mut stream_cascade = false;
+    if !stream {
+        if let Some(response) = try_cascade_preflight(
+            &state,
+            &cfg,
+            &mut plan,
+            &body,
+            &request_id,
+            &caller,
+            started,
+            Protocol::OpenAi,
+        )
+        .await
+        {
+            return response;
+        }
+    } else {
+        stream_cascade = prefer_stream_cascade_target(&cfg, &mut plan, &mut candidates);
+    }
     let max_attempts = cfg.router.max_attempts.max(1);
     let mut attempt = 0usize;
+    let mut attempt_seq = 0i64;
     let mut last_failure: Option<(u16, String, String)> = None;
 
     for (target_index, target) in candidates.iter().enumerate() {
@@ -774,6 +1307,31 @@ async fn openai_chat(
             match send_upstream(&state, &prepared, stream, &request_id).await {
                 Ok(response) => {
                     state.note_success(&target.provider.id, started.elapsed().as_millis() as i64);
+                    plan.selected = target.model.clone();
+                    if stream_cascade {
+                        state.mark_route_cascade(&request_id, true, target_index > 0);
+                    }
+                    attempt_seq += 1;
+                    state.record_route_attempt(
+                        &request_id,
+                        attempt_seq,
+                        if target_index == 0 {
+                            "primary"
+                        } else {
+                            "fallback"
+                        },
+                        target,
+                        200,
+                        "success",
+                        started.elapsed().as_millis() as i64,
+                        "",
+                        if plan.mode == "auto" {
+                            &plan.route_reason
+                        } else {
+                            ""
+                        },
+                    );
+                    state.mark_route_selected(&request_id, &target.model, &target.provider.id);
                     if stream {
                         if prepared.upstream_protocol == Protocol::OpenAi {
                             let session_id = Uuid::new_v4().to_string();
@@ -781,12 +1339,22 @@ async fn openai_chat(
                                 &session_id,
                                 &target.model,
                                 &target.provider.id,
-                                &serde_json::to_string(&body).unwrap_or_default(),
+                                &providers::stream_request_summary(&body),
                                 Protocol::OpenAi.as_str(),
                             );
                             request_record(
-                                &state, &request_id, &caller, &target.model, &target.provider.id,
-                                200, started, 0, true, prompt_estimate, 0, "",
+                                &state,
+                                &request_id,
+                                &caller,
+                                &target.model,
+                                &target.provider.id,
+                                200,
+                                started,
+                                0,
+                                true,
+                                prompt_estimate,
+                                0,
+                                "",
                             );
                             return stream_openai(
                                 state.clone(),
@@ -797,6 +1365,7 @@ async fn openai_chat(
                                 target.provider.id.clone(),
                                 started,
                                 prompt_estimate,
+                                plan.clone(),
                             );
                         }
                         let session_id = Uuid::new_v4().to_string();
@@ -804,12 +1373,22 @@ async fn openai_chat(
                             &session_id,
                             &target.model,
                             &target.provider.id,
-                            &serde_json::to_string(&body).unwrap_or_default(),
+                            &providers::stream_request_summary(&body),
                             Protocol::OpenAi.as_str(),
                         );
                         request_record(
-                            &state, &request_id, &caller, &target.model, &target.provider.id,
-                            200, started, 0, true, prompt_estimate, 0, "",
+                            &state,
+                            &request_id,
+                            &caller,
+                            &target.model,
+                            &target.provider.id,
+                            200,
+                            started,
+                            0,
+                            true,
+                            prompt_estimate,
+                            0,
+                            "",
                         );
                         return bridge_stream(
                             state.clone(),
@@ -822,6 +1401,7 @@ async fn openai_chat(
                             target.provider.id.clone(),
                             started,
                             prompt_estimate,
+                            Some(plan.clone()),
                         );
                     }
                     return complete_openai_nonstream(
@@ -835,6 +1415,7 @@ async fn openai_chat(
                         started,
                         prompt_estimate,
                         cache_key.clone(),
+                        plan.clone(),
                     )
                     .await;
                 }
@@ -859,6 +1440,22 @@ async fn openai_chat(
                         failure.message.clone(),
                         target.provider.id.clone(),
                     ));
+                    attempt_seq += 1;
+                    state.record_route_attempt(
+                        &request_id,
+                        attempt_seq,
+                        if target_index == 0 {
+                            "primary"
+                        } else {
+                            "fallback"
+                        },
+                        target,
+                        failure.status as i64,
+                        "upstream_error",
+                        started.elapsed().as_millis() as i64,
+                        &failure.message,
+                        "",
+                    );
                     if !failure.retryable {
                         // 上游明确拒绝（如 401/402/403）时，换账户重试没有意义，但分类路由的备用目标仍应尝试。
                         let 还有备用目标 = candidates
@@ -887,8 +1484,23 @@ async fn openai_chat(
                             0,
                             &failure.message,
                         );
-                        return (StatusCode::from_u16(failure.status).unwrap_or(StatusCode::BAD_GATEWAY), Json(error))
+                        state.finish_route_plan(
+                            &request_id,
+                            "failure",
+                            failure.status as i64,
+                            started.elapsed().as_millis() as i64,
+                            0,
+                            0,
+                            0,
+                            &failure.message,
+                        );
+                        let mut response = (
+                            StatusCode::from_u16(failure.status).unwrap_or(StatusCode::BAD_GATEWAY),
+                            Json(error),
+                        )
                             .into_response();
+                        apply_route_headers(&mut response, &plan);
+                        return response;
                     }
                     let backoff = failure.retry_after.unwrap_or(0).max(
                         (200u64.saturating_mul(1u64 << attempt.min(5))) + (attempt as u64 % 3) * 50,
@@ -907,7 +1519,11 @@ async fn openai_chat(
             "all_providers_cooling",
         ),
     };
-    let http_status = if status == 429 || status == 503 { status } else { 502 };
+    let http_status = if status == 429 || status == 503 {
+        status
+    } else {
+        502
+    };
     let error = providers::openai_error(
         http_status,
         &format!("所有候选 Provider 暂不可用: {message}"),
@@ -927,11 +1543,27 @@ async fn openai_chat(
         0,
         &message,
     );
-    (
+    state.finish_route_plan(
+        &request_id,
+        if error_code == "all_providers_cooling" {
+            "all_providers_cooling"
+        } else {
+            "failure"
+        },
+        http_status as i64,
+        started.elapsed().as_millis() as i64,
+        0,
+        0,
+        0,
+        &message,
+    );
+    let mut response = (
         StatusCode::from_u16(http_status).unwrap_or(StatusCode::BAD_GATEWAY),
         Json(error),
     )
-        .into_response()
+        .into_response();
+    apply_route_headers(&mut response, &plan);
+    response
 }
 
 struct UpstreamFailure {
@@ -971,7 +1603,8 @@ async fn send_upstream(
                 builder = builder.header("x-goog-api-key", &prepared.account_key);
             }
             _ => {
-                builder = builder.header("authorization", format!("Bearer {}", prepared.account_key));
+                builder =
+                    builder.header("authorization", format!("Bearer {}", prepared.account_key));
             }
         }
     }
@@ -1058,10 +1691,7 @@ fn extract_openai_delta(bytes: &[u8]) -> (String, String, Option<i64>, Option<i6
         if let Ok(value) = serde_json::from_str::<Value>(data) {
             if let Some(choices) = value.get("choices").and_then(|v| v.as_array()) {
                 for choice in choices {
-                    if let Some(s) = choice
-                        .pointer("/delta/content")
-                        .and_then(|v| v.as_str())
-                    {
+                    if let Some(s) = choice.pointer("/delta/content").and_then(|v| v.as_str()) {
                         delta.push_str(s);
                     }
                     if let Some(s) = choice.get("finish_reason").and_then(|v| v.as_str()) {
@@ -1093,6 +1723,7 @@ fn stream_openai(
     provider: String,
     started: Instant,
     prompt_estimate: i64,
+    plan: RoutePlan,
 ) -> Response {
     let db = state.db().clone();
     let session = session_id.clone();
@@ -1172,6 +1803,16 @@ fn stream_openai(
                         final_completion,
                         &message,
                     );
+                    state.finish_route_plan(
+                        &record_id,
+                        "stream_error",
+                        502,
+                        started.elapsed().as_millis() as i64,
+                        ttft,
+                        prompt_tokens,
+                        final_completion,
+                        &message,
+                    );
                     let error = Bytes::from(format!(
                         "data: {}\n\n",
                         providers::openai_error(502, &message, "upstream_stream_error")
@@ -1219,6 +1860,16 @@ fn stream_openai(
             final_completion,
             "",
         );
+        state.finish_route_plan(
+            &record_id,
+            "success",
+            200,
+            started.elapsed().as_millis() as i64,
+            ttft,
+            prompt_tokens,
+            final_completion,
+            "",
+        );
     });
     let body = Body::from_stream(ReceiverStream::new(rx));
     let mut response = Response::new(body);
@@ -1231,10 +1882,9 @@ fn stream_openai(
         "cache-control",
         HeaderValue::from_static("no-cache, no-transform"),
     );
-    response.headers_mut().insert(
-        "x-accel-buffering",
-        HeaderValue::from_static("no"),
-    );
+    response
+        .headers_mut()
+        .insert("x-accel-buffering", HeaderValue::from_static("no"));
     response.headers_mut().insert(
         "x-xiaom-session-id",
         HeaderValue::from_str(&session_id).unwrap_or_else(|_| HeaderValue::from_static("")),
@@ -1247,6 +1897,7 @@ fn stream_openai(
         "x-xiaom-provider",
         HeaderValue::from_str(&provider).unwrap_or_else(|_| HeaderValue::from_static("")),
     );
+    apply_route_headers(&mut response, &plan);
     let _ = model;
     response
 }
@@ -1454,16 +2105,34 @@ fn convert_to_anthropic(value: &Value, upstream: Protocol, model: &str) -> Value
     };
     let (prompt, completion) = match upstream {
         Protocol::OpenAi => (
-            value.pointer("/usage/prompt_tokens").and_then(|v| v.as_i64()).unwrap_or(0),
-            value.pointer("/usage/completion_tokens").and_then(|v| v.as_i64()).unwrap_or(0),
+            value
+                .pointer("/usage/prompt_tokens")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
+            value
+                .pointer("/usage/completion_tokens")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
         ),
         Protocol::Gemini => (
-            value.pointer("/usageMetadata/promptTokenCount").and_then(|v| v.as_i64()).unwrap_or(0),
-            value.pointer("/usageMetadata/candidatesTokenCount").and_then(|v| v.as_i64()).unwrap_or(0),
+            value
+                .pointer("/usageMetadata/promptTokenCount")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
+            value
+                .pointer("/usageMetadata/candidatesTokenCount")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
         ),
         Protocol::Anthropic => (
-            value.pointer("/usage/input_tokens").and_then(|v| v.as_i64()).unwrap_or(0),
-            value.pointer("/usage/output_tokens").and_then(|v| v.as_i64()).unwrap_or(0),
+            value
+                .pointer("/usage/input_tokens")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
+            value
+                .pointer("/usage/output_tokens")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
         ),
     };
     json!({
@@ -1500,16 +2169,34 @@ fn convert_to_gemini(value: &Value, upstream: Protocol, model: &str) -> Value {
     }
     let (prompt, completion) = match upstream {
         Protocol::OpenAi => (
-            value.pointer("/usage/prompt_tokens").and_then(|v| v.as_i64()).unwrap_or(0),
-            value.pointer("/usage/completion_tokens").and_then(|v| v.as_i64()).unwrap_or(0),
+            value
+                .pointer("/usage/prompt_tokens")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
+            value
+                .pointer("/usage/completion_tokens")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
         ),
         Protocol::Anthropic => (
-            value.pointer("/usage/input_tokens").and_then(|v| v.as_i64()).unwrap_or(0),
-            value.pointer("/usage/output_tokens").and_then(|v| v.as_i64()).unwrap_or(0),
+            value
+                .pointer("/usage/input_tokens")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
+            value
+                .pointer("/usage/output_tokens")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
         ),
         Protocol::Gemini => (
-            value.pointer("/usageMetadata/promptTokenCount").and_then(|v| v.as_i64()).unwrap_or(0),
-            value.pointer("/usageMetadata/candidatesTokenCount").and_then(|v| v.as_i64()).unwrap_or(0),
+            value
+                .pointer("/usageMetadata/promptTokenCount")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
+            value
+                .pointer("/usageMetadata/candidatesTokenCount")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
         ),
     };
     json!({
@@ -1527,7 +2214,8 @@ fn convert_to_gemini(value: &Value, upstream: Protocol, model: &str) -> Value {
     })
 }
 
-fn bridge_usage(protocol: Protocol, value: &Value) -> Option<Value> {    match protocol {
+fn bridge_usage(protocol: Protocol, value: &Value) -> Option<Value> {
+    match protocol {
         Protocol::Anthropic => {
             let input = value
                 .pointer("/message/usage/input_tokens")
@@ -1687,7 +2375,12 @@ fn bridge_end(
             ))]
         }
         Protocol::OpenAi => {
-            let mut out = vec![openai_sse_chunk(model, None, Some(finish_reason), usage.cloned())];
+            let mut out = vec![openai_sse_chunk(
+                model,
+                None,
+                Some(finish_reason),
+                usage.cloned(),
+            )];
             out.push(Bytes::from("data: [DONE]\n\n"));
             out
         }
@@ -1707,12 +2400,14 @@ fn bridge_stream(
     provider: String,
     started: Instant,
     prompt_estimate: i64,
+    plan: Option<RoutePlan>,
 ) -> Response {
     let (tx, rx) = mpsc::channel::<Result<Bytes, io::Error>>(128);
     let db = state.db().clone();
     let session = session_id.clone();
     let bridge_model = model.clone();
     let bridge_request = request_id.clone();
+    let trace_plan = plan.clone();
     let header_provider = provider.clone();
     let message_id = format!("msg_xiaom_{}", Uuid::new_v4().simple());
     let live = state.register_live_stream(&session_id);
@@ -1781,6 +2476,18 @@ fn bridge_stream(
                         completion,
                         &message,
                     );
+                    if trace_plan.is_some() {
+                        state.finish_route_plan(
+                            &bridge_request,
+                            "stream_error",
+                            502,
+                            duration,
+                            ttft,
+                            prompt,
+                            completion,
+                            &message,
+                        );
+                    }
                     seq += 1;
                     let error = bridge_native_error(front_protocol, &message);
                     let raw = String::from_utf8_lossy(&error).to_string();
@@ -1863,10 +2570,8 @@ fn bridge_stream(
                                     .and_then(|v| v.as_str())
                                     == Some("tool_use")
                                 {
-                                    let block_index = value
-                                        .get("index")
-                                        .and_then(|v| v.as_i64())
-                                        .unwrap_or(0);
+                                    let block_index =
+                                        value.get("index").and_then(|v| v.as_i64()).unwrap_or(0);
                                     let id = value
                                         .pointer("/content_block/id")
                                         .and_then(|v| v.as_str())
@@ -1888,7 +2593,9 @@ fn bridge_stream(
                                         anth_next_block += 1;
                                         anth_upstream_blocks.insert(block_index, local_block);
                                         push_stream_chunk!(anthropic_tool_start(
-                                            local_block, id, name
+                                            local_block,
+                                            id,
+                                            name
                                         ));
                                     } else if front_protocol == Protocol::Gemini {
                                         // Gemini 需要完整参数，等 content_block_stop 再发 functionCall
@@ -1905,11 +2612,9 @@ fn bridge_stream(
                                                 Some(name),
                                                 None,
                                             );
-                                            let raw =
-                                                String::from_utf8_lossy(&chunk).to_string();
-                                            let _ = db.append_stream_chunk(
-                                                &session, seq, &raw, "", "",
-                                            );
+                                            let raw = String::from_utf8_lossy(&chunk).to_string();
+                                            let _ =
+                                                db.append_stream_chunk(&session, seq, &raw, "", "");
                                             let _ = live.send((seq, chunk.clone()));
                                             let _ = tx.send(Ok(chunk)).await;
                                         }
@@ -1923,9 +2628,7 @@ fn bridge_stream(
                                 {
                                     text = Some(delta.to_string());
                                 }
-                                if value
-                                    .pointer("/delta/type")
-                                    .and_then(|v| v.as_str())
+                                if value.pointer("/delta/type").and_then(|v| v.as_str())
                                     == Some("input_json_delta")
                                 {
                                     if let Some(partial) = value
@@ -1959,10 +2662,8 @@ fn bridge_stream(
                                                 .get("index")
                                                 .and_then(|v| v.as_i64())
                                                 .unwrap_or(0);
-                                            let openai_index = tool_slots
-                                                .get(&block_index)
-                                                .copied()
-                                                .unwrap_or(0);
+                                            let openai_index =
+                                                tool_slots.get(&block_index).copied().unwrap_or(0);
                                             push_stream_chunk!(openai_tool_chunk(
                                                 &bridge_model,
                                                 openai_index,
@@ -1975,10 +2676,8 @@ fn bridge_stream(
                                 }
                             }
                             Some("content_block_stop") => {
-                                let block_index = value
-                                    .get("index")
-                                    .and_then(|v| v.as_i64())
-                                    .unwrap_or(0);
+                                let block_index =
+                                    value.get("index").and_then(|v| v.as_i64()).unwrap_or(0);
                                 if let Some(name) = anth_tool_names.get(&block_index) {
                                     let args = anth_tool_args
                                         .get(&block_index)
@@ -2014,14 +2713,18 @@ fn bridge_stream(
                         }
                     }
                     Protocol::Gemini => {
-                        if let Some(candidates) = value.get("candidates").and_then(|v| v.as_array()) {
+                        if let Some(candidates) = value.get("candidates").and_then(|v| v.as_array())
+                        {
                             if let Some(candidate) = candidates.first() {
-                                if let Some(parts) =
-                                    candidate.pointer("/content/parts").and_then(|v| v.as_array())
+                                if let Some(parts) = candidate
+                                    .pointer("/content/parts")
+                                    .and_then(|v| v.as_array())
                                 {
                                     let joined = parts
                                         .iter()
-                                        .filter_map(|part| part.get("text").and_then(|v| v.as_str()))
+                                        .filter_map(|part| {
+                                            part.get("text").and_then(|v| v.as_str())
+                                        })
                                         .collect::<Vec<_>>()
                                         .join("");
                                     if !joined.is_empty() {
@@ -2055,8 +2758,7 @@ fn bridge_stream(
                                                     name
                                                 ));
                                                 push_stream_chunk!(anthropic_tool_delta(
-                                                    block,
-                                                    &args
+                                                    block, &args
                                                 ));
                                                 push_stream_chunk!(anthropic_tool_stop(block));
                                                 tool_index += 1;
@@ -2103,14 +2805,14 @@ fn bridge_stream(
                                         text = Some(delta.to_string());
                                     }
                                 }
-                                if let Some(calls) =
-                                    choice.pointer("/delta/tool_calls").and_then(|v| v.as_array())
+                                if let Some(calls) = choice
+                                    .pointer("/delta/tool_calls")
+                                    .and_then(|v| v.as_array())
                                 {
                                     for call in calls {
-                                        let call_index = call
-                                            .get("index")
-                                            .and_then(|v| v.as_u64())
-                                            .unwrap_or(0) as usize;
+                                        let call_index =
+                                            call.get("index").and_then(|v| v.as_u64()).unwrap_or(0)
+                                                as usize;
                                         let id = call
                                             .get("id")
                                             .and_then(|v| v.as_str())
@@ -2151,7 +2853,11 @@ fn bridge_stream(
                                             let entry = gemini_tools
                                                 .entry(call_index)
                                                 .or_insert_with(|| {
-                                                    (id.to_string(), name.to_string(), String::new())
+                                                    (
+                                                        id.to_string(),
+                                                        name.to_string(),
+                                                        String::new(),
+                                                    )
                                                 });
                                             entry.1 = name.to_string();
                                             entry.2.push_str(arguments);
@@ -2182,13 +2888,7 @@ fn bridge_stream(
                     seq += 1;
                     let chunk = bridge_text(front_protocol, &bridge_model, &text);
                     let raw = String::from_utf8_lossy(&chunk).to_string();
-                    let _ = db.append_stream_chunk(
-                        &session,
-                        seq,
-                        &raw,
-                        &text,
-                        "",
-                    );
+                    let _ = db.append_stream_chunk(&session, seq, &raw, &text, "");
                     let _ = live.send((seq, chunk.clone()));
                     let _ = tx.send(Ok(chunk)).await;
                 }
@@ -2208,15 +2908,19 @@ fn bridge_stream(
             let ttft = first_at
                 .map(|at| at.saturating_duration_since(started).as_millis() as i64)
                 .unwrap_or(duration);
-            let _ = db.finish_request(
-                &bridge_request,
-                duration,
-                ttft,
-                502,
-                prompt,
-                0,
-                message,
-            );
+            let _ = db.finish_request(&bridge_request, duration, ttft, 502, prompt, 0, message);
+            if trace_plan.is_some() {
+                state.finish_route_plan(
+                    &bridge_request,
+                    "empty_response",
+                    502,
+                    duration,
+                    ttft,
+                    prompt,
+                    0,
+                    message,
+                );
+            }
             let error = bridge_native_error(front_protocol, message);
             seq += 1;
             let raw = String::from_utf8_lossy(&error).to_string();
@@ -2262,15 +2966,19 @@ fn bridge_stream(
         let ttft = first_at
             .map(|at| at.saturating_duration_since(started).as_millis() as i64)
             .unwrap_or(duration);
-        let _ = db.finish_request(
-            &bridge_request,
-            duration,
-            ttft,
-            200,
-            prompt,
-            completion,
-            "",
-        );
+        let _ = db.finish_request(&bridge_request, duration, ttft, 200, prompt, completion, "");
+        if trace_plan.is_some() {
+            state.finish_route_plan(
+                &bridge_request,
+                "success",
+                200,
+                duration,
+                ttft,
+                prompt,
+                completion,
+                "",
+            );
+        }
         let _ = db.finish_stream(&session, "completed");
         state.finish_live_stream(&session);
         tracing::debug!(
@@ -2291,10 +2999,9 @@ fn bridge_stream(
         "cache-control",
         HeaderValue::from_static("no-cache, no-transform"),
     );
-    response.headers_mut().insert(
-        "x-accel-buffering",
-        HeaderValue::from_static("no"),
-    );
+    response
+        .headers_mut()
+        .insert("x-accel-buffering", HeaderValue::from_static("no"));
     response.headers_mut().insert(
         "x-xiaom-session-id",
         HeaderValue::from_str(&session_id).unwrap_or_else(|_| HeaderValue::from_static("")),
@@ -2307,6 +3014,9 @@ fn bridge_stream(
         "x-xiaom-provider",
         HeaderValue::from_str(&header_provider).unwrap_or_else(|_| HeaderValue::from_static("")),
     );
+    if let Some(plan) = plan.as_ref() {
+        apply_route_headers(&mut response, plan);
+    }
     response
 }
 
@@ -2321,6 +3031,7 @@ async fn complete_openai_nonstream(
     started: Instant,
     prompt_estimate: i64,
     cache_key: Option<String>,
+    plan: RoutePlan,
 ) -> Response {
     let status = response.status();
     let bytes = match response.bytes().await {
@@ -2340,7 +3051,17 @@ async fn complete_openai_nonstream(
                 0,
                 &err.to_string(),
             );
-            return (
+            state.finish_route_plan(
+                &request_id,
+                "upstream_read_error",
+                502,
+                started.elapsed().as_millis() as i64,
+                0,
+                prompt_estimate,
+                0,
+                &err.to_string(),
+            );
+            let mut response = (
                 StatusCode::BAD_GATEWAY,
                 Json(providers::openai_error(
                     502,
@@ -2349,6 +3070,8 @@ async fn complete_openai_nonstream(
                 )),
             )
                 .into_response();
+            apply_route_headers(&mut response, &plan);
+            return response;
         }
     };
     let value: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
@@ -2371,6 +3094,24 @@ async fn complete_openai_nonstream(
         prompt.max(prompt_estimate),
         completion,
         "",
+    );
+    state.finish_route_plan(
+        &request_id,
+        if status.is_success() {
+            "success"
+        } else {
+            "upstream_error"
+        },
+        status.as_u16() as i64,
+        started.elapsed().as_millis() as i64,
+        0,
+        prompt.max(prompt_estimate),
+        completion,
+        if status.is_success() {
+            ""
+        } else {
+            "上游返回非成功状态"
+        },
     );
     if let Some(key) = cache_key {
         let has_tool_calls = converted
@@ -2404,6 +3145,7 @@ async fn complete_openai_nonstream(
         "x-xiaom-request-id",
         HeaderValue::from_str(&request_id).unwrap_or_else(|_| HeaderValue::from_static("")),
     );
+    apply_route_headers(&mut response, &plan);
     let _ = total;
     response
 }
@@ -2644,7 +3386,10 @@ async fn anthropic_messages(
     if !state.allow_request() {
         return rate_limited_response();
     }
-    let stream = body.get("stream").and_then(|v| v.as_bool()).unwrap_or(false);
+    let stream = body
+        .get("stream")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     let requested = body
         .get("model")
         .and_then(|v| v.as_str())
@@ -2652,10 +3397,62 @@ async fn anthropic_messages(
         .to_string();
     let cfg = state.config();
     let skill = requested_skill(&headers);
-    let candidates = providers::candidates(&cfg, &requested, &body, skill.as_deref());
     let request_id = state.next_request_id();
     let started = Instant::now();
+    state.inner.request_count.fetch_add(1, Ordering::Relaxed);
+    let (conversation_id, session_turn) = routing::session_meta(&headers);
+    let previous_intent = state.previous_intent(&conversation_id);
+    let (mut plan, mut candidates) = routing::build_plan(
+        &cfg,
+        &requested,
+        &body,
+        skill.as_deref(),
+        session_turn,
+        &conversation_id,
+        &request_id,
+        previous_intent.as_deref(),
+    );
+    state.record_route_plan(&plan, &caller);
+    if candidates.is_empty() {
+        let message = "没有满足当前请求能力的模型候选";
+        state.finish_route_plan(
+            &request_id,
+            "no_compatible_candidate",
+            503,
+            started.elapsed().as_millis() as i64,
+            0,
+            0,
+            0,
+            message,
+        );
+        let mut response = (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(providers::anthropic_error(503, message, "api_error")),
+        )
+            .into_response();
+        apply_route_headers(&mut response, &plan);
+        return response;
+    }
     let prompt_estimate = providers::extract_prompt_tokens(&body);
+    let mut stream_cascade = false;
+    if !stream {
+        if let Some(response) = try_cascade_preflight(
+            &state,
+            &cfg,
+            &mut plan,
+            &body,
+            &request_id,
+            &caller,
+            started,
+            Protocol::Anthropic,
+        )
+        .await
+        {
+            return response;
+        }
+    } else {
+        stream_cascade = prefer_stream_cascade_target(&cfg, &mut plan, &mut candidates);
+    }
     let mut last_error = String::new();
     let max_attempts = cfg.router.max_attempts.max(1);
     let account_cursor = state.next_account_cursor();
@@ -2676,140 +3473,211 @@ async fn anthropic_messages(
             attempt += 1;
             let (account_id, account_key) =
                 providers::account_for(&target.provider, account_index, account_cursor);
-        let prepared = providers::prepare(
-            &target.provider,
-            account_id,
-            account_key,
-            &target.upstream_model,
-            Protocol::Anthropic,
-            body.clone(),
-            stream,
-            1,
-        );
-        let upstream_protocol = prepared.upstream_protocol;
-        match send_upstream(&state, &prepared, stream, &request_id).await {
-            Ok(response) => {
-                state.note_success(&target.provider.id, started.elapsed().as_millis() as i64);
-                if stream {
-                    let session_id = Uuid::new_v4().to_string();
-                    let _ = state.db().create_stream(
-                        &session_id,
-                        &target.model,
-                        &target.provider.id,
-                        &serde_json::to_string(&body).unwrap_or_default(),
-                        Protocol::Anthropic.as_str(),
+            let prepared = providers::prepare(
+                &target.provider,
+                account_id,
+                account_key,
+                &target.upstream_model,
+                Protocol::Anthropic,
+                body.clone(),
+                stream,
+                1,
+            );
+            let upstream_protocol = prepared.upstream_protocol;
+            match send_upstream(&state, &prepared, stream, &request_id).await {
+                Ok(response) => {
+                    state.note_success(&target.provider.id, started.elapsed().as_millis() as i64);
+                    plan.selected = target.model.clone();
+                    if stream_cascade {
+                        state.mark_route_cascade(&request_id, true, target_index > 0);
+                    }
+                    state.mark_route_selected(&request_id, &plan.selected, &target.provider.id);
+                    state.record_route_attempt(
+                        &request_id,
+                        attempt as i64,
+                        if target_index == 0 {
+                            "primary"
+                        } else {
+                            "fallback"
+                        },
+                        &target,
+                        response.status().as_u16() as i64,
+                        if response.status().is_success() {
+                            "success"
+                        } else {
+                            "http_error"
+                        },
+                        started.elapsed().as_millis() as i64,
+                        "",
+                        "",
                     );
+                    if stream {
+                        let session_id = Uuid::new_v4().to_string();
+                        let _ = state.db().create_stream(
+                            &session_id,
+                            &target.model,
+                            &target.provider.id,
+                            &providers::stream_request_summary(&body),
+                            Protocol::Anthropic.as_str(),
+                        );
+                        request_record(
+                            &state,
+                            &request_id,
+                            &caller,
+                            &target.model,
+                            &target.provider.id,
+                            200,
+                            started,
+                            0,
+                            true,
+                            prompt_estimate,
+                            0,
+                            "",
+                        );
+                        if upstream_protocol == Protocol::Anthropic {
+                            return proxy_native_stream(
+                                state.clone(),
+                                response,
+                                session_id,
+                                request_id,
+                                target.model,
+                                target.provider.id,
+                                "anthropic",
+                                started,
+                                prompt_estimate,
+                                Some(plan.clone()),
+                            );
+                        }
+                        return bridge_stream(
+                            state.clone(),
+                            response,
+                            upstream_protocol,
+                            Protocol::Anthropic,
+                            session_id,
+                            request_id,
+                            target.model.clone(),
+                            target.provider.id.clone(),
+                            started,
+                            prompt_estimate,
+                            Some(plan.clone()),
+                        );
+                    }
+                    let status = response.status();
+                    let bytes = response.bytes().await.unwrap_or_default();
+                    let value = serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null);
+                    let usage = bridge_usage(upstream_protocol, &value);
+                    let prompt = usage
+                        .as_ref()
+                        .and_then(|v| v.get("prompt_tokens"))
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(prompt_estimate);
+                    let completion = usage
+                        .as_ref()
+                        .and_then(|v| v.get("completion_tokens"))
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(0);
                     request_record(
                         &state,
                         &request_id,
                         &caller,
                         &target.model,
                         &target.provider.id,
-                        200,
+                        status.as_u16() as i64,
                         started,
                         0,
-                        true,
-                        prompt_estimate,
-                        0,
+                        false,
+                        prompt,
+                        completion,
                         "",
                     );
-                    if upstream_protocol == Protocol::Anthropic {
-                        return proxy_native_stream(
-                            state.clone(),
-                            response,
-                            session_id,
-                            request_id,
-                            target.model,
-                            target.provider.id,
-                            "anthropic",
-                            started,
-                            prompt_estimate,
-                        );
-                    }
-                    return bridge_stream(
-                        state.clone(),
-                        response,
-                        upstream_protocol,
-                        Protocol::Anthropic,
-                        session_id,
-                        request_id,
-                        target.model.clone(),
-                        target.provider.id.clone(),
-                        started,
-                        prompt_estimate,
+                    let is_success = status.is_success();
+                    state.finish_route_plan(
+                        &request_id,
+                        if is_success {
+                            "success"
+                        } else {
+                            "upstream_error"
+                        },
+                        status.as_u16() as i64,
+                        started.elapsed().as_millis() as i64,
+                        started.elapsed().as_millis() as i64,
+                        prompt,
+                        completion,
+                        if is_success {
+                            ""
+                        } else {
+                            "上游返回非成功状态"
+                        },
                     );
+                    let output = if upstream_protocol == Protocol::Anthropic {
+                        bytes
+                    } else {
+                        Bytes::from(
+                            serde_json::to_vec(&convert_to_anthropic(
+                                &value,
+                                upstream_protocol,
+                                &target.model,
+                            ))
+                            .unwrap_or_default(),
+                        )
+                    };
+                    let mut result = Response::new(Body::from(output));
+                    *result.status_mut() = status;
+                    result.headers_mut().insert(
+                        "content-type",
+                        HeaderValue::from_static("application/json; charset=utf-8"),
+                    );
+                    apply_route_headers(&mut result, &plan);
+                    return result;
                 }
-                let status = response.status();
-                let bytes = response.bytes().await.unwrap_or_default();
-                let value = serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null);
-                let usage = bridge_usage(upstream_protocol, &value);
-                let prompt = usage
-                    .as_ref()
-                    .and_then(|v| v.get("prompt_tokens"))
-                    .and_then(|v| v.as_i64())
-                    .unwrap_or(prompt_estimate);
-                let completion = usage
-                    .as_ref()
-                    .and_then(|v| v.get("completion_tokens"))
-                    .and_then(|v| v.as_i64())
-                    .unwrap_or(0);
-                request_record(
-                    &state,
-                    &request_id,
-                    &caller,
-                    &target.model,
-                    &target.provider.id,
-                    status.as_u16() as i64,
-                    started,
-                    0,
-                    false,
-                    prompt,
-                    completion,
-                    "",
-                );
-                let output = if upstream_protocol == Protocol::Anthropic {
-                    bytes
-                } else {
-                    Bytes::from(
-                        serde_json::to_vec(&convert_to_anthropic(
-                            &value,
-                            upstream_protocol,
-                            &target.model,
-                        ))
-                        .unwrap_or_default(),
-                    )
-                };
-                let mut result = Response::new(Body::from(output));
-                *result.status_mut() = status;
-                result.headers_mut().insert(
-                    "content-type",
-                    HeaderValue::from_static("application/json; charset=utf-8"),
-                );
-                return result;
-            }
-            Err(failure) => {
-                state.note_failure(
-                    &target.provider.id,
-                    &target.provider,
-                    failure.status,
-                    &failure.message,
-                );
-                last_error = failure.message;
-                if !failure.retryable {
-                    let 还有备用目标 = candidates
-                        .iter()
-                        .skip(target_index + 1)
-                        .any(|候选| state.can_attempt(&候选.provider.id));
-                    if 还有备用目标 {
-                        break;
+                Err(failure) => {
+                    state.record_route_attempt(
+                        &request_id,
+                        attempt as i64,
+                        if target_index == 0 {
+                            "primary"
+                        } else {
+                            "fallback"
+                        },
+                        &target,
+                        failure.status as i64,
+                        "upstream_error",
+                        started.elapsed().as_millis() as i64,
+                        &failure.message,
+                        "",
+                    );
+                    state.note_failure(
+                        &target.provider.id,
+                        &target.provider,
+                        failure.status,
+                        &failure.message,
+                    );
+                    last_error = failure.message;
+                    if !failure.retryable {
+                        let 还有备用目标 = candidates
+                            .iter()
+                            .skip(target_index + 1)
+                            .any(|候选| state.can_attempt(&候选.provider.id));
+                        if 还有备用目标 {
+                            break;
+                        }
+                        break 'outer;
                     }
-                    break 'outer;
                 }
             }
-        }
         }
     }
-    (
+    state.finish_route_plan(
+        &request_id,
+        "failure",
+        502,
+        started.elapsed().as_millis() as i64,
+        started.elapsed().as_millis() as i64,
+        0,
+        0,
+        &last_error,
+    );
+    let mut response = (
         StatusCode::BAD_GATEWAY,
         Json(providers::anthropic_error(
             502,
@@ -2817,7 +3685,9 @@ async fn anthropic_messages(
             "api_error",
         )),
     )
-        .into_response()
+        .into_response();
+    apply_route_headers(&mut response, &plan);
+    response
 }
 
 async fn gemini_generate(
@@ -2840,10 +3710,62 @@ async fn gemini_generate(
     let stream = action.starts_with("streamGenerateContent");
     let cfg = state.config();
     let skill = requested_skill(&headers);
-    let candidates = providers::candidates(&cfg, &model, &body, skill.as_deref());
     let request_id = state.next_request_id();
     let started = Instant::now();
+    state.inner.request_count.fetch_add(1, Ordering::Relaxed);
+    let (conversation_id, session_turn) = routing::session_meta(&headers);
+    let previous_intent = state.previous_intent(&conversation_id);
+    let (mut plan, mut candidates) = routing::build_plan(
+        &cfg,
+        &model,
+        &body,
+        skill.as_deref(),
+        session_turn,
+        &conversation_id,
+        &request_id,
+        previous_intent.as_deref(),
+    );
+    state.record_route_plan(&plan, &caller);
+    if candidates.is_empty() {
+        let message = "没有满足当前请求能力的模型候选";
+        state.finish_route_plan(
+            &request_id,
+            "no_compatible_candidate",
+            503,
+            started.elapsed().as_millis() as i64,
+            0,
+            0,
+            0,
+            message,
+        );
+        let mut response = (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(providers::gemini_error(503, message, "UNAVAILABLE")),
+        )
+            .into_response();
+        apply_route_headers(&mut response, &plan);
+        return response;
+    }
     let prompt_estimate = 0;
+    let mut stream_cascade = false;
+    if !stream {
+        if let Some(response) = try_cascade_preflight(
+            &state,
+            &cfg,
+            &mut plan,
+            &body,
+            &request_id,
+            &caller,
+            started,
+            Protocol::Gemini,
+        )
+        .await
+        {
+            return response;
+        }
+    } else {
+        stream_cascade = prefer_stream_cascade_target(&cfg, &mut plan, &mut candidates);
+    }
     let mut last_error = String::new();
     let max_attempts = cfg.router.max_attempts.max(1);
     let account_cursor = state.next_account_cursor();
@@ -2864,120 +3786,211 @@ async fn gemini_generate(
             attempt += 1;
             let (account_id, account_key) =
                 providers::account_for(&target.provider, account_index, account_cursor);
-        let prepared = providers::prepare(
-            &target.provider,
-            account_id,
-            account_key,
-            &target.upstream_model,
-            Protocol::Gemini,
-            body.clone(),
-            stream,
-            1,
-        );
-        let upstream_protocol = prepared.upstream_protocol;
-        match send_upstream(&state, &prepared, stream, &request_id).await {
-            Ok(response) => {
-                state.note_success(&target.provider.id, started.elapsed().as_millis() as i64);
-                if stream {
-                    let session_id = Uuid::new_v4().to_string();
-                    let _ = state.db().create_stream(
-                        &session_id,
-                        &target.model,
-                        &target.provider.id,
-                        &serde_json::to_string(&body).unwrap_or_default(),
-                        Protocol::Gemini.as_str(),
+            let prepared = providers::prepare(
+                &target.provider,
+                account_id,
+                account_key,
+                &target.upstream_model,
+                Protocol::Gemini,
+                body.clone(),
+                stream,
+                1,
+            );
+            let upstream_protocol = prepared.upstream_protocol;
+            match send_upstream(&state, &prepared, stream, &request_id).await {
+                Ok(response) => {
+                    state.note_success(&target.provider.id, started.elapsed().as_millis() as i64);
+                    plan.selected = target.model.clone();
+                    if stream_cascade {
+                        state.mark_route_cascade(&request_id, true, target_index > 0);
+                    }
+                    state.mark_route_selected(&request_id, &plan.selected, &target.provider.id);
+                    state.record_route_attempt(
+                        &request_id,
+                        attempt as i64,
+                        if target_index == 0 {
+                            "primary"
+                        } else {
+                            "fallback"
+                        },
+                        &target,
+                        response.status().as_u16() as i64,
+                        if response.status().is_success() {
+                            "success"
+                        } else {
+                            "http_error"
+                        },
+                        started.elapsed().as_millis() as i64,
+                        "",
+                        "",
                     );
-                    request_record(
-                        &state, &request_id, &caller, &target.model, &target.provider.id,
-                        200, started, 0, true, prompt_estimate, 0, "",
-                    );
-                    if upstream_protocol == Protocol::Gemini {
-                        return proxy_native_stream(
+                    if stream {
+                        let session_id = Uuid::new_v4().to_string();
+                        let _ = state.db().create_stream(
+                            &session_id,
+                            &target.model,
+                            &target.provider.id,
+                            &providers::stream_request_summary(&body),
+                            Protocol::Gemini.as_str(),
+                        );
+                        request_record(
+                            &state,
+                            &request_id,
+                            &caller,
+                            &target.model,
+                            &target.provider.id,
+                            200,
+                            started,
+                            0,
+                            true,
+                            prompt_estimate,
+                            0,
+                            "",
+                        );
+                        if upstream_protocol == Protocol::Gemini {
+                            return proxy_native_stream(
+                                state.clone(),
+                                response,
+                                session_id,
+                                request_id,
+                                target.model,
+                                target.provider.id,
+                                "gemini",
+                                started,
+                                prompt_estimate,
+                                Some(plan.clone()),
+                            );
+                        }
+                        return bridge_stream(
                             state.clone(),
                             response,
+                            upstream_protocol,
+                            Protocol::Gemini,
                             session_id,
                             request_id,
-                            target.model,
-                            target.provider.id,
-                            "gemini",
+                            target.model.clone(),
+                            target.provider.id.clone(),
                             started,
                             prompt_estimate,
+                            Some(plan.clone()),
                         );
                     }
-                    return bridge_stream(
-                        state.clone(),
-                        response,
-                        upstream_protocol,
-                        Protocol::Gemini,
-                        session_id,
-                        request_id,
-                        target.model.clone(),
-                        target.provider.id.clone(),
+                    let status = response.status();
+                    let bytes = response.bytes().await.unwrap_or_default();
+                    let value = serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null);
+                    let usage = bridge_usage(upstream_protocol, &value);
+                    let prompt = usage
+                        .as_ref()
+                        .and_then(|v| v.get("prompt_tokens"))
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(0);
+                    let completion = usage
+                        .as_ref()
+                        .and_then(|v| v.get("completion_tokens"))
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(0);
+                    request_record(
+                        &state,
+                        &request_id,
+                        &caller,
+                        &target.model,
+                        &target.provider.id,
+                        status.as_u16() as i64,
                         started,
-                        prompt_estimate,
+                        0,
+                        false,
+                        prompt,
+                        completion,
+                        "",
                     );
+                    let is_success = status.is_success();
+                    state.finish_route_plan(
+                        &request_id,
+                        if is_success {
+                            "success"
+                        } else {
+                            "upstream_error"
+                        },
+                        status.as_u16() as i64,
+                        started.elapsed().as_millis() as i64,
+                        started.elapsed().as_millis() as i64,
+                        prompt,
+                        completion,
+                        if is_success {
+                            ""
+                        } else {
+                            "上游返回非成功状态"
+                        },
+                    );
+                    let output = if upstream_protocol == Protocol::Gemini {
+                        bytes
+                    } else {
+                        Bytes::from(
+                            serde_json::to_vec(&convert_to_gemini(
+                                &value,
+                                upstream_protocol,
+                                &target.model,
+                            ))
+                            .unwrap_or_default(),
+                        )
+                    };
+                    let mut result = Response::new(Body::from(output));
+                    *result.status_mut() = status;
+                    result.headers_mut().insert(
+                        "content-type",
+                        HeaderValue::from_static("application/json; charset=utf-8"),
+                    );
+                    apply_route_headers(&mut result, &plan);
+                    return result;
                 }
-                let status = response.status();
-                let bytes = response.bytes().await.unwrap_or_default();
-                let value = serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null);
-                let usage = bridge_usage(upstream_protocol, &value);
-                let prompt = usage
-                    .as_ref()
-                    .and_then(|v| v.get("prompt_tokens"))
-                    .and_then(|v| v.as_i64())
-                    .unwrap_or(0);
-                let completion = usage
-                    .as_ref()
-                    .and_then(|v| v.get("completion_tokens"))
-                    .and_then(|v| v.as_i64())
-                    .unwrap_or(0);
-                request_record(
-                    &state, &request_id, &caller, &target.model, &target.provider.id,
-                    status.as_u16() as i64, started, 0, false, prompt, completion, "",
-                );
-                let output = if upstream_protocol == Protocol::Gemini {
-                    bytes
-                } else {
-                    Bytes::from(
-                        serde_json::to_vec(&convert_to_gemini(
-                            &value,
-                            upstream_protocol,
-                            &target.model,
-                        ))
-                        .unwrap_or_default(),
-                    )
-                };
-                let mut result = Response::new(Body::from(output));
-                *result.status_mut() = status;
-                result.headers_mut().insert(
-                    "content-type",
-                    HeaderValue::from_static("application/json; charset=utf-8"),
-                );
-                return result;
-            }
-            Err(failure) => {
-                state.note_failure(
-                    &target.provider.id,
-                    &target.provider,
-                    failure.status,
-                    &failure.message,
-                );
-                last_error = failure.message;
-                if !failure.retryable {
-                    let 还有备用目标 = candidates
-                        .iter()
-                        .skip(target_index + 1)
-                        .any(|候选| state.can_attempt(&候选.provider.id));
-                    if 还有备用目标 {
-                        break;
+                Err(failure) => {
+                    state.record_route_attempt(
+                        &request_id,
+                        attempt as i64,
+                        if target_index == 0 {
+                            "primary"
+                        } else {
+                            "fallback"
+                        },
+                        &target,
+                        failure.status as i64,
+                        "upstream_error",
+                        started.elapsed().as_millis() as i64,
+                        &failure.message,
+                        "",
+                    );
+                    state.note_failure(
+                        &target.provider.id,
+                        &target.provider,
+                        failure.status,
+                        &failure.message,
+                    );
+                    last_error = failure.message;
+                    if !failure.retryable {
+                        let 还有备用目标 = candidates
+                            .iter()
+                            .skip(target_index + 1)
+                            .any(|候选| state.can_attempt(&候选.provider.id));
+                        if 还有备用目标 {
+                            break;
+                        }
+                        break 'outer;
                     }
-                    break 'outer;
                 }
             }
-        }
         }
     }
-    (
+    state.finish_route_plan(
+        &request_id,
+        "failure",
+        502,
+        started.elapsed().as_millis() as i64,
+        started.elapsed().as_millis() as i64,
+        0,
+        0,
+        &last_error,
+    );
+    let mut response = (
         StatusCode::BAD_GATEWAY,
         Json(providers::gemini_error(
             502,
@@ -2985,7 +3998,9 @@ async fn gemini_generate(
             "INTERNAL",
         )),
     )
-        .into_response()
+        .into_response();
+    apply_route_headers(&mut response, &plan);
+    response
 }
 
 fn proxy_native_stream(
@@ -2998,11 +4013,13 @@ fn proxy_native_stream(
     protocol: &'static str,
     started: Instant,
     prompt_estimate: i64,
+    plan: Option<RoutePlan>,
 ) -> Response {
     let db = state.db().clone();
     let (tx, rx) = mpsc::channel::<Result<Bytes, io::Error>>(128);
     let task_session = session_id.clone();
     let record_id = request_id.clone();
+    let task_plan = plan.clone();
     let native_protocol = if protocol == "anthropic" {
         Protocol::Anthropic
     } else {
@@ -3062,8 +4079,16 @@ fn proxy_native_stream(
                                 .get("completion_tokens")
                                 .and_then(|v| v.as_i64())
                                 .unwrap_or(0);
-                            let merged_prompt = if next_prompt > 0 { next_prompt } else { previous_prompt };
-                            let merged_completion = if next_completion > 0 { next_completion } else { previous_completion };
+                            let merged_prompt = if next_prompt > 0 {
+                                next_prompt
+                            } else {
+                                previous_prompt
+                            };
+                            let merged_completion = if next_completion > 0 {
+                                next_completion
+                            } else {
+                                previous_completion
+                            };
                             usage = Some(json!({
                                 "prompt_tokens": merged_prompt,
                                 "completion_tokens": merged_completion,
@@ -3101,6 +4126,18 @@ fn proxy_native_stream(
                         final_completion,
                         &message,
                     );
+                    if task_plan.is_some() {
+                        state.finish_route_plan(
+                            &record_id,
+                            "error",
+                            502,
+                            duration,
+                            ttft,
+                            final_prompt,
+                            final_completion,
+                            &message,
+                        );
+                    }
                     let _ = db.finish_stream(&task_session, "error");
                     state.finish_live_stream(&task_session);
                     let _ = tx
@@ -3138,6 +4175,18 @@ fn proxy_native_stream(
             final_completion,
             "",
         );
+        if task_plan.is_some() {
+            state.finish_route_plan(
+                &record_id,
+                "success",
+                200,
+                duration,
+                ttft,
+                prompt_tokens,
+                final_completion,
+                "",
+            );
+        }
         let _ = db.finish_stream(&task_session, "completed");
         state.finish_live_stream(&task_session);
     });
@@ -3163,6 +4212,9 @@ fn proxy_native_stream(
         "x-xiaom-protocol",
         HeaderValue::from_str(protocol).unwrap_or_else(|_| HeaderValue::from_static("")),
     );
+    if let Some(plan) = plan.as_ref() {
+        apply_route_headers(&mut response, plan);
+    }
     let _ = model;
     let _ = provider;
     response
@@ -3220,10 +4272,14 @@ async fn context_get_handler(
         Err(response) => return response,
     };
     match state.context_get(&scope, key.trim()) {
-        Some(value) => Json(json!({"ok":true,"scope":scope,"key":key,"value":value})).into_response(),
+        Some(value) => {
+            Json(json!({"ok":true,"scope":scope,"key":key,"value":value})).into_response()
+        }
         None => (
             StatusCode::NOT_FOUND,
-            Json(json!({"ok":false,"scope":scope,"key":key,"error":{"message":"上下文 key 不存在"}})),
+            Json(
+                json!({"ok":false,"scope":scope,"key":key,"error":{"message":"上下文 key 不存在"}}),
+            ),
         )
             .into_response(),
     }
@@ -3309,7 +4365,8 @@ async fn context_resolve_handler(
     }
 }
 
-async fn list_tools(State(state): State<AppState>, headers: HeaderMap) -> Response {    if let Err(response) = authenticate(&state, &headers, "plugins") {
+async fn list_tools(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    if let Err(response) = authenticate(&state, &headers, "plugins") {
         return response;
     }
     if let Err(err) = state.plugins.ensure_started().await {
@@ -3430,7 +4487,11 @@ async fn execute_tool(state: AppState, body: ToolCallBody, allow_approval: bool)
                 &body.tool,
                 &body.tool,
                 approved,
-                if approval { "approval_required" } else { "error" },
+                if approval {
+                    "approval_required"
+                } else {
+                    "error"
+                },
                 started.elapsed().as_millis() as i64,
                 &message,
             );
@@ -3514,6 +4575,240 @@ async fn control_status(State(state): State<AppState>, headers: HeaderMap) -> Re
     .into_response()
 }
 
+async fn control_health(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    if let Err(response) = authenticate(&state, &headers, "control") {
+        return response;
+    }
+    let cfg = state.config();
+    let health = state.health_snapshot();
+    let providers = cfg
+        .providers
+        .iter()
+        .map(|provider| {
+            json!({
+                "id": provider.id,
+                "enabled": provider.enabled,
+                "priority": provider.priority,
+                "models": provider.models.len(),
+                "accounts": provider.accounts.len().max(if provider.api_key.is_empty() { 0 } else { 1 }),
+            })
+        })
+        .collect::<Vec<_>>();
+    Json(json!({
+        "ok": true,
+        "version": env!("CARGO_PKG_VERSION"),
+        "uptime_secs": state.inner.started_at.elapsed().as_secs(),
+        "request_count": state.inner.request_count.load(Ordering::Relaxed),
+        "config_revision": cfg.revision,
+        "config_hash": routing::config_hash(&cfg),
+        "local_only": cfg.server.local_only,
+        "auth_enabled": cfg.auth.enabled,
+        "providers": providers,
+        "health": health,
+    }))
+    .into_response()
+}
+
+async fn control_router_get(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    if let Err(response) = authenticate(&state, &headers, "control") {
+        return response;
+    }
+    let cfg = state.config();
+    Json(json!({
+        "ok": true,
+        "revision": cfg.revision,
+        "config_hash": routing::config_hash(&cfg),
+        "router": cfg.router,
+    }))
+    .into_response()
+}
+
+async fn control_router_patch(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<ConfigWriteQuery>,
+    Json(patch): Json<Value>,
+) -> Response {
+    if let Err(response) = authenticate(&state, &headers, "control") {
+        return response;
+    }
+    let Some(object) = patch.as_object() else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"ok": false, "error": "请求体必须是 JSON 对象"})),
+        )
+            .into_response();
+    };
+    let mut cfg = state.config();
+    if let Some(expected) = query.revision {
+        if cfg.revision != expected {
+            return (
+                StatusCode::CONFLICT,
+                Json(json!({"ok": false, "error": "配置已被其他写入修改，请刷新后重试", "revision": cfg.revision})),
+            )
+                .into_response();
+        }
+    }
+    let mut router = match serde_json::to_value(&cfg.router) {
+        Ok(Value::Object(map)) => map,
+        _ => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({"ok": false, "error": "当前路由配置无法序列化"})),
+            )
+                .into_response()
+        }
+    };
+    for (key, value) in object {
+        router.insert(key.clone(), value.clone());
+    }
+    match serde_json::from_value::<config::RouterConfig>(Value::Object(router)) {
+        Ok(next) => cfg.router = next,
+        Err(err) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"ok": false, "error": format!("路由配置不合法: {err}")})),
+            )
+                .into_response()
+        }
+    }
+    match state.replace_config(cfg) {
+        Ok(()) => {
+            let cfg = state.config();
+            Json(json!({
+                "ok": true,
+                "revision": cfg.revision,
+                "config_hash": routing::config_hash(&cfg),
+                "router": cfg.router,
+            }))
+            .into_response()
+        }
+        Err(err) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"ok": false, "error": err.to_string()})),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct RoutingQuery {
+    #[serde(default)]
+    limit: Option<usize>,
+    #[serde(default)]
+    offset: Option<usize>,
+    #[serde(default)]
+    from: Option<i64>,
+    #[serde(default)]
+    to: Option<i64>,
+    #[serde(default)]
+    intent: Option<String>,
+    #[serde(default)]
+    outcome: Option<String>,
+    #[serde(default)]
+    conversation_id: Option<String>,
+    #[serde(default)]
+    status: Option<i64>,
+    #[serde(default)]
+    cascade_used: Option<bool>,
+}
+
+async fn control_routing_decisions(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<RoutingQuery>,
+) -> Response {
+    if let Err(response) = authenticate(&state, &headers, "control") {
+        return response;
+    }
+    let filter = RoutingFilter {
+        from: query.from,
+        to: query.to,
+        intent: query.intent.filter(|value| !value.trim().is_empty()),
+        outcome: query.outcome.filter(|value| !value.trim().is_empty()),
+        conversation_id: query
+            .conversation_id
+            .filter(|value| !value.trim().is_empty()),
+        status: query.status,
+        cascade_used: query.cascade_used,
+        limit: query.limit.unwrap_or(100),
+        offset: query.offset.unwrap_or(0),
+    };
+    match state.db().routing_decisions(&filter) {
+        Ok(decisions) => {
+            Json(json!({"ok": true, "count": decisions.len(), "decisions": decisions}))
+                .into_response()
+        }
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"ok": false, "error": err.to_string()})),
+        )
+            .into_response(),
+    }
+}
+
+async fn control_routing_decision(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+) -> Response {
+    if let Err(response) = authenticate(&state, &headers, "control") {
+        return response;
+    }
+    match state.db().routing_decision(&id) {
+        Ok(Some(decision)) => Json(json!({"ok": true, "decision": decision})).into_response(),
+        Ok(None) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({"ok": false, "error": "路由决策不存在"})),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"ok": false, "error": err.to_string()})),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct RoutingOutcomeBody {
+    id: String,
+    outcome: String,
+}
+
+async fn control_routing_outcome(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<RoutingOutcomeBody>,
+) -> Response {
+    if let Err(response) = authenticate(&state, &headers, "control") {
+        return response;
+    }
+    if body.id.trim().is_empty() || body.outcome.trim().is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"ok": false, "error": "id 和 outcome 不能为空"})),
+        )
+            .into_response();
+    }
+    match state
+        .db()
+        .update_routing_outcome(body.id.trim(), body.outcome.trim())
+    {
+        Ok(true) => Json(json!({"ok": true})).into_response(),
+        Ok(false) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({"ok": false, "error": "路由决策不存在"})),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"ok": false, "error": err.to_string()})),
+        )
+            .into_response(),
+    }
+}
+
 #[derive(Deserialize)]
 struct ControlContextBody {
     scope: String,
@@ -3595,6 +4890,9 @@ async fn control_config_get(State(state): State<AppState>, headers: HeaderMap) -
 struct ConfigWriteQuery {
     #[serde(default)]
     keep_cache: bool,
+    /// 可选乐观并发：传入客户端读到的 revision，配置已被其他写入改过时返回 409。
+    #[serde(default)]
+    revision: Option<u64>,
 }
 
 async fn control_config_post(
@@ -3607,6 +4905,19 @@ async fn control_config_post(
         return response;
     }
     let current = state.config();
+    if let Some(expected) = query.revision {
+        if expected != current.revision {
+            return (
+                StatusCode::CONFLICT,
+                Json(json!({
+                    "ok": false,
+                    "error": "配置已被其他操作更新，请刷新后重试",
+                    "revision": current.revision
+                })),
+            )
+                .into_response();
+        }
+    }
     // 空密钥或掩码值表示保留旧密钥，避免前端回写脱敏配置时误删凭据。
     for provider in &mut cfg.providers {
         if provider.api_key.contains('*') || provider.api_key.is_empty() {
@@ -3694,7 +5005,10 @@ async fn control_usage(
     if let Err(response) = authenticate(&state, &headers, "control") {
         return response;
     }
-    let days = state.db().usage_days(query.days.min(90)).unwrap_or_default();
+    let days = state
+        .db()
+        .usage_days(query.days.min(90))
+        .unwrap_or_default();
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
     let keys = state.db().usage_by_key(&today).unwrap_or_default();
     Json(json!({"ok": true, "days": days, "keysToday": keys, "today": today})).into_response()
@@ -3755,10 +5069,7 @@ async fn control_provider_test(
     let (_, account_key) = providers::account_for(provider, 0, 0);
     let started = Instant::now();
     let url = if provider.kind == "gemini" {
-        format!(
-            "{}/v1beta/models",
-            provider.base_url.trim_end_matches('/')
-        )
+        format!("{}/v1beta/models", provider.base_url.trim_end_matches('/'))
     } else {
         let base = provider.base_url.trim_end_matches('/');
         let base = base.strip_suffix("/chat/completions").unwrap_or(base);

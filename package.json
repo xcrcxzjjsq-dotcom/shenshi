@@ -1,6 +1,6 @@
 {
   "name": "xiaom-desktop",
-  "version": "1.11.0",
+  "version": "1.12.3",
   "private": true,
   "description": "神识 - 本地桌面 AI 助手（Electron + React + TypeScript + SQLite）",
   "author": {
@@ -17,7 +17,7 @@
     "build": "npm run build:sandbox && npm run build:main && npm run build:renderer",
     "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.json --noEmit",
     "check:contracts": "node 脚本/契约检查.mjs",
-  "check:boundaries": "node 脚本/边界检查.cjs",
+    "check:boundaries": "node 脚本/边界检查.cjs",
     "check:prefixes": "node 脚本/通道前缀检查.cjs",
     "lint:style": "node 脚本/样式检查.mjs",
     "check:signature": "node 脚本/签名检查.mjs",
@@ -31,8 +31,8 @@
     "serve:update": "node 脚本/本地更新源.mjs",
     "start": "npm run build && electron .",
     "rebuild": "electron-rebuild -f -w better-sqlite3",
-    "dist": "npm run build && electron-builder",
-    "dist:dir": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder --config.electronDist=node_modules/electron/dist",
+    "dist:dir": "npm run build && electron-builder --dir --config.electronDist=node_modules/electron/dist",
     "dist:zip": "npm run build && electron-builder --win zip"
   },
   "dependencies": {
@@ -49,6 +49,7 @@
     "pdf-parse": "1.1.1",
     "pdfjs-dist": "^4.10.38",
     "pptxgenjs": "^4.0.1",
+    "typescript": "5.9.3",
     "web-tree-sitter": "0.25.10",
     "word-extractor": "^1.0.4",
     "xlsx": "file:资源/三方/xlsx-0.20.3.tgz"
@@ -67,7 +68,6 @@
     "react-markdown": "9.0.1",
     "remark-gfm": "4.0.0",
     "stylelint": "18.2.0",
-    "typescript": "^5.9.3",
     "vite": "^8.4.1"
   },
   "overrides": {

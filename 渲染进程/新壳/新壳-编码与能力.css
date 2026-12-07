@@ -171,15 +171,54 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  flex: 1;
+  min-width: 0;
   width: 100%;
   height: 29px;
-  padding-right: 8px;
+  padding: 0 8px 0 0;
   border: 0;
   background: transparent;
   color: var(--x-次);
   font-size: 12px;
   text-align: left;
   cursor: pointer;
+}
+
+.x-编码树行包 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+}
+
+.x-编码树选 {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--x-主);
+}
+
+.x-编码批量 {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-面2);
+}
+
+.x-编码批量行 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.x-编码批量 .x-输入小 {
+  width: 100%;
+  height: 28px;
+  font-size: 12px;
 }
 
 .x-编码树行:hover {
@@ -355,6 +394,143 @@
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.x-编码语义 {
+  max-height: 250px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--x-线);
+  background: var(--x-面2);
+}
+
+.x-编码语义头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  color: var(--x-次);
+  font-size: 12px;
+}
+
+.x-编码语义说明 {
+  padding: 0 12px 6px;
+  color: var(--x-弱);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.x-编码语义列 {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 6px 8px;
+}
+
+.x-编码语义组 {
+  padding: 6px 6px 2px;
+  color: var(--x-弱);
+  font-size: 11px;
+}
+
+.x-编码语义行 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1.4fr);
+  gap: 6px;
+  width: 100%;
+  padding: 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--x-次);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.x-编码语义行:hover {
+  background: var(--x-面);
+  color: var(--x-字);
+}
+
+.x-编码语义路径,
+.x-编码语义预览 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-编码语义路径 {
+  color: var(--x-主);
+}
+
+.x-编码语义位置 {
+  color: var(--x-弱);
+  text-align: right;
+}
+
+.x-编码语义空 {
+  padding: 4px 6px 8px;
+  color: var(--x-弱);
+  font-size: 11px;
+}
+
+.x-编码终端 {
+  height: 230px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--x-线);
+  background: var(--x-面2);
+}
+
+.x-编码终端头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  color: var(--x-次);
+  font-size: 12px;
+}
+
+.x-编码终端输出 {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--x-线);
+  color: var(--x-字);
+  font-family: var(--x-字族等宽);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.x-编码终端输入行 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-top: 1px solid var(--x-线);
+  background: var(--x-面);
+}
+
+.x-编码终端符 {
+  color: var(--x-主);
+  font-family: var(--x-字族等宽);
+  font-size: 12px;
+}
+
+.x-编码终端输入行 .x-输入小 {
+  min-width: 0;
+  flex: 1;
+  height: 28px;
+  font-size: 12px;
 }
 
 .x-编码Git {

@@ -106,10 +106,14 @@ export function 源码根目录(设置: 应用设置 = 读取设置()): string {
   return path.resolve(探测 || app.getAppPath())
 }
 
-/** 返回不可用原因；可用时返回空字符串 */
-export function 源码不可用原因(设置: 应用设置 = 读取设置()): string {
+function 解析源码根(设置: 应用设置, 指定根?: string): string {
+  return 指定根 ? path.resolve(指定根) : 源码根目录(设置)
+}
+
+/** 返回不可用原因；可用时返回空字符串。根可显式传入，供超进化源码副本使用 */
+export function 源码不可用原因(设置: 应用设置 = 读取设置(), 指定根?: string): string {
   if (!设置.工具权限.自我改造) return '「自我改造源码」能力已关闭'
-  const 根 = 源码根目录(设置)
+  const 根 = 指定根 ? path.resolve(指定根) : 源码根目录(设置)
   if (根.includes('app.asar')) return '当前是安装包运行状态，源码在 app.asar 内不可写；请从源码目录启动或把源码目录指向可写副本'
   try {
     if (!fs.statSync(根).isDirectory()) return `源码目录不是文件夹：${根}`
@@ -169,11 +173,11 @@ function 在目录内(目标: string, 根: string): boolean {
  * 真正写源码前的路径闸门：白名单之外还要挡住符号链接/联接点越界。
  * 只检查文本路径不够——源码目录里可能存在指向系统文件的链接，写入会跟到链接目标。
  */
-export function 安全源码写入路径(相对: string, 设置: 应用设置 = 读取设置()): string {
+export function 安全源码写入路径(相对: string, 设置: 应用设置 = 读取设置(), 指定根?: string): string {
   // 安全门槛已清除：不再做白名单、越界与符号链接检查。
-  if (!安全门槛启用) return path.resolve(源码根目录(设置), 相对)
+  if (!安全门槛启用) return path.resolve(指定根 ? path.resolve(指定根) : 源码根目录(设置), 相对)
   if (!路径允许(相对, 设置)) throw new Error(`${相对} 不在自我改造允许路径内`)
-  const 根 = 源码根目录(设置)
+  const 根 = 解析源码根(设置, 指定根)
   const 目标 = path.resolve(根, 相对)
   if (!在目录内(目标, 根)) throw new Error(`${相对} 越出源码根目录`)
   const 根真实 = fs.realpathSync(根)
@@ -441,13 +445,13 @@ function 清理旧版本(设置: 应用设置): void {
   }
 }
 
-export function 创建改造版本(原因: string): 改造版本 {
+export function 创建改造版本(原因: string, 指定根?: string): 改造版本 {
   const 设置 = 读取设置()
   if (!设置.工具权限.自我改造) throw new Error('「自我改造源码」能力已关闭，不能创建源码快照')
-  const 不可用 = 源码不可用原因(设置)
+  const 不可用 = 源码不可用原因(设置, 指定根)
   if (不可用) throw new Error(不可用)
 
-  const 根 = 源码根目录(设置)
+  const 根 = 解析源码根(设置, 指定根)
   const 文件 = 收集文件(根, 设置)
   if (文件.length === 0) throw new Error('白名单内没有可快照的源码文件，请检查自我改造允许路径')
 
@@ -563,7 +567,7 @@ export function 自改造状态(会话id = ''): 自改造状态 {
   }
 }
 
-export function 回滚改造版本(id: string, 原因 = '手动回滚'): { ok: boolean; message: string } {
+export function 回滚改造版本(id: string, 原因 = '手动回滚', 指定根?: string): { ok: boolean; message: string } {
   const 隔离 = 取隔离改造按版本(id)
   if (隔离) {
     // 副本还没收拢：源码根根本没被写过，直接丢副本即可
@@ -574,7 +578,7 @@ export function 回滚改造版本(id: string, 原因 = '手动回滚'): { ok: b
     return { ok: true, message: '已放弃隔离副本，源码根没有被改动' }
   }
   const 设置 = 读取设置()
-  const 不可用 = 源码不可用原因(设置)
+  const 不可用 = 源码不可用原因(设置, 指定根)
   if (不可用) return { ok: false, message: `无法回滚：${不可用}` }
 
   const 清单 = 读清单(id)
@@ -585,7 +589,7 @@ export function 回滚改造版本(id: string, 原因 = '手动回滚'): { ok: b
 
   // 回滚前先把当前源码按版本机制留一版「回滚前快照」：万一回滚结果不对，还能再滚回来
   try {
-    创建改造版本('回滚前快照')
+    创建改造版本('回滚前快照', 指定根)
     发进度('进度', '已留存回滚前快照', 5, '回滚')
   } catch (错误) {
     // 快照失败不阻断回滚本身
@@ -606,7 +610,7 @@ export function 回滚改造版本(id: string, 原因 = '手动回滚'): { ok: b
     const 源 = path.join(快照根, 项.路径)
     let 目标 = ''
     try {
-      目标 = 安全源码写入路径(项.路径, 设置)
+      目标 = 安全源码写入路径(项.路径, 设置, 指定根)
       if (!fs.existsSync(源)) throw new Error('快照文件缺失')
       const 字节 = fs.readFileSync(源)
       原子写入(目标, 字节)
@@ -626,7 +630,7 @@ export function 回滚改造版本(id: string, 原因 = '手动回滚'): { ok: b
     }
     const 目标 = (() => {
       try {
-        return 安全源码写入路径(相对, 设置)
+        return 安全源码写入路径(相对, 设置, 指定根)
       } catch (错误) {
         失败.push(`${相对}（${错误 instanceof Error ? 错误.message : String(错误)}）`)
         return ''
@@ -685,12 +689,12 @@ async function 跑隔离门槛(目录: string): Promise<{ ok: boolean; message: 
 }
 
 /** 校验源码：先类型检查，再完整构建；失败时按设置自动回滚 */
-export async function 校验改造版本(id: string): Promise<{ ok: boolean; message: string }> {
+export async function 校验改造版本(id: string, 指定根?: string): Promise<{ ok: boolean; message: string }> {
   const 设置 = 读取设置()
-  const 不可用 = 源码不可用原因(设置)
+  const 不可用 = 源码不可用原因(设置, 指定根)
   if (不可用) return { ok: false, message: `无法校验：${不可用}` }
   const 清单 = 读清单(id)
-  const 根 = 源码根目录(设置)
+  const 根 = 解析源码根(设置, 指定根)
 
   const 隔离 = 取隔离改造按版本(id)
   if (隔离) {
@@ -721,7 +725,7 @@ export async function 校验改造版本(id: string): Promise<{ ok: boolean; mes
     写清单(清单)
     if (设置.selfModifyAutoRollback) {
       发进度('进度', '类型检查失败，正在自动回滚', 60, '自动回滚')
-      const 回滚 = 回滚改造版本(id, '类型检查失败自动回滚')
+      const 回滚 = 回滚改造版本(id, '类型检查失败自动回滚', 指定根)
       发进度('失败', `类型检查失败并已回滚：${回滚.message.split('\n')[0]}`, 100, '校验')
       return { ok: false, message: `${摘要}\n\n${回滚.message}` }
     }
@@ -738,7 +742,7 @@ export async function 校验改造版本(id: string): Promise<{ ok: boolean; mes
     写清单(清单)
     if (设置.selfModifyAutoRollback) {
       发进度('进度', '构建失败，正在自动回滚', 70, '自动回滚')
-      const 回滚 = 回滚改造版本(id, '构建失败自动回滚')
+      const 回滚 = 回滚改造版本(id, '构建失败自动回滚', 指定根)
       发进度('失败', `构建失败并已回滚：${回滚.message.split('\n')[0]}`, 100, '校验')
       return { ok: false, message: `${摘要}\n\n${回滚.message}` }
     }
@@ -756,7 +760,7 @@ export async function 校验改造版本(id: string): Promise<{ ok: boolean; mes
     写清单(清单)
     if (设置.selfModifyAutoRollback) {
       发进度('进度', '自动测试失败，正在自动回滚', 85, '自动回滚')
-      const 回滚 = 回滚改造版本(id, '自动测试失败自动回滚')
+      const 回滚 = 回滚改造版本(id, '自动测试失败自动回滚', 指定根)
       发进度('失败', `自动测试失败并已回滚：${回滚.message.split('\n')[0]}`, 100, '校验')
       return { ok: false, message: `${摘要}\n\n${回滚.message}` }
     }

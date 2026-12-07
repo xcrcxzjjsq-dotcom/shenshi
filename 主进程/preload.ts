@@ -319,6 +319,12 @@ const 接口: 小M接口 = {
     新建: (相对路径: string, 内容: string) => ipcRenderer.invoke('编码:新建', 相对路径, 内容),
     移动: (原路径: string, 新路径: string, 修订?: number) => ipcRenderer.invoke('编码:移动', 原路径, 新路径, 修订),
     删除: (相对路径: string, 修订?: number) => ipcRenderer.invoke('编码:删除', 相对路径, 修订),
+    批量移动: (路径们: string[], 目标目录: string) => ipcRenderer.invoke('编码:批量移动', 路径们, 目标目录),
+    批量复制: (路径们: string[], 目标目录: string) => ipcRenderer.invoke('编码:批量复制', 路径们, 目标目录),
+    批量删除: (路径们: string[]) => ipcRenderer.invoke('编码:批量删除', 路径们),
+    启动Shell: () => ipcRenderer.invoke('编码:启动Shell'),
+    执行Shell: (id: string, 命令: string) => ipcRenderer.invoke('编码:执行Shell', id, 命令),
+    关闭Shell: (id: string) => ipcRenderer.invoke('编码:关闭Shell', id),
     最近变更: () => ipcRenderer.invoke('编码:最近变更'),
     撤回变更: () => ipcRenderer.invoke('编码:撤回变更'),
     Git状态: () => ipcRenderer.invoke('编码:Git状态'),
@@ -330,6 +336,7 @@ const 接口: 小M接口 = {
     Git取消暂存: (路径们: string[]) => ipcRenderer.invoke('编码:Git取消暂存', 路径们),
     Git提交变更: (消息: string) => ipcRenderer.invoke('编码:Git提交变更', 消息),
     Git切换分支: (分支: string) => ipcRenderer.invoke('编码:Git切换分支', 分支),
+    语义跳转: (相对路径: string, 行: number, 列: number) => ipcRenderer.invoke('编码:语义跳转', 相对路径, 行, 列),
     符号索引: (上限?: number) => ipcRenderer.invoke('编码:符号索引', 上限),
     符号引用: (名称: string) => ipcRenderer.invoke('编码:符号引用', 名称),
     测试映射: (路径们: string[]) => ipcRenderer.invoke('编码:测试映射', 路径们)
@@ -467,6 +474,32 @@ const 接口: 小M接口 = {
     创建: (原因: string) => ipcRenderer.invoke('自改造:创建', 原因),
     回滚: (id: string) => ipcRenderer.invoke('自改造:回滚', id),
     校验: (id?: string) => ipcRenderer.invoke('自改造:校验', id)
+  },
+  超进化: {
+    状态: () =>
+      ipcRenderer.invoke('超进化.状态') as Promise<import('../共享/类型').超进化状态>,
+    跑闭环: (选项?: { 严格?: boolean; 失败轨迹?: string; 回写?: boolean }) =>
+      ipcRenderer.invoke('超进化.跑闭环', 选项) as Promise<import('../共享/类型').超进化闭环结果>,
+    跑进化场: (选项?: { 失败轨迹?: string; 候选数?: number; 严格?: boolean; 回写?: boolean; 预算?: number }) =>
+      ipcRenderer.invoke('超进化.进化场', 选项) as Promise<import('../共享/类型').超进化进化场结果>,
+    按目标进化: (目标: string, 选项?: { 候选数?: number; 严格?: boolean; 回写?: boolean; 预算?: number }) =>
+      ipcRenderer.invoke('超进化.目标', 目标, 选项) as Promise<import('../共享/类型').超进化目标记录>,
+    快照: () =>
+      ipcRenderer.invoke('超进化.快照') as Promise<import('../共享/类型').改造版本[]>,
+    回滚: (id: string) =>
+      ipcRenderer.invoke('超进化.回滚', id) as Promise<import('../共享/类型').操作结果>,
+    工具库: () =>
+      ipcRenderer.invoke('超进化.工具库') as Promise<import('../共享/类型').超进化工具[]>,
+    生成工具: (名称: string, 描述: string, 类型?: '文本统计' | '哈希' | 'JSON校验') =>
+      ipcRenderer.invoke('超进化.工具库', { 动作: '生成', 名称, 描述, 类型 }) as Promise<import('../共享/类型').超进化工具>,
+    基因校验: () =>
+      ipcRenderer.invoke('超进化.基因校验') as Promise<import('../共享/类型').超进化基因校验>,
+    基因看板: () =>
+      ipcRenderer.invoke('超进化.基因看板') as Promise<import('../共享/类型').超进化基因看板>,
+    清零: () =>
+      ipcRenderer.invoke('超进化.清零') as Promise<import('../共享/类型').操作结果>,
+    自博弈: (课程?: string) =>
+      ipcRenderer.invoke('超进化.自博弈', 课程) as Promise<import('../共享/类型').超进化自博弈记录>
   },
   系统: {
     总线统计: () => ipcRenderer.invoke('系统:总线统计') as Promise<import('../共享/类型').总线通道统计[]>,
