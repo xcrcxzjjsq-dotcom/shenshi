@@ -7,6 +7,7 @@ import type {
   进化自博弈记录,
   进化状态
 } from '../../共享/类型'
+import type { 巡检结果 } from '../../共享/巡检'
 import { 桥 } from '../接口/桥接'
 import { 提示 } from '../组件/提示框'
 import { 错误文本 } from './反馈'
@@ -42,6 +43,8 @@ export function 进化页() {
   const [目标, 设目标] = useState('')
   const [回滚中, 设回滚中] = useState('')
   const [对局中, 设对局中] = useState(false)
+  const [巡检, 设巡检] = useState<巡检结果 | null>(null)
+  const [巡检中, 设巡检中] = useState(false)
   const [错误, 设错误] = useState('')
   /** 状态更新前也能挡住同一帧内的重复点击；后端租约负责跨进程互斥 */
   const 动作引用 = useRef(false)
@@ -76,6 +79,45 @@ export function 进化页() {
   useEffect(() => {
     void 刷新()
   }, [刷新])
+
+  useEffect(() => {
+    void 桥.进化
+      .巡检最近()
+      .then((结果) => {
+        if (结果) 设巡检(结果)
+      })
+      .catch(() => {
+        // 最近巡检只是历史展示，读不到不影响页面
+      })
+  }, [])
+
+  const 跑巡检 = async (跑测试: boolean) => {
+    if (巡检中 || !状态?.启用) return
+    设巡检中(true)
+    设错误('')
+    try {
+      const 结果 = await 桥.进化.巡检({ 跑测试 })
+      设巡检(结果)
+      if (!结果.ok) 设错误(结果.说明)
+      else 提示(结果.说明)
+    } catch (错误) {
+      设错误(错误文本(错误))
+    } finally {
+      设巡检中(false)
+    }
+  }
+
+  const 巡检转目标 = () => {
+    if (!巡检 || 巡检.项.length === 0) return
+    const 高 = 巡检.项.filter((项) => 项.严重度 === '高').slice(0, 8)
+    const 中 = 巡检.项.filter((项) => 项.严重度 === '中').slice(0, 8)
+    const 选中 = [...高, ...中]
+    const 轨迹 = 选中
+      .map((项) => `- [${项.类别}] ${项.文件}${项.行号 ? `:${项.行号}` : ''} ${项.摘要}`)
+      .join('\n')
+    设目标(`修复自省巡检发现的问题（先在源码副本验证，失败自动回滚）：\n${轨迹 || '无高/中优先级项'}`)
+    提示(`已把 ${选中.length} 条高/中优先级巡检项填入目标，可继续补充范围后点「按目标进化」。`)
+  }
 
   const 跑闭环 = async () => {
     if (跑中 || 场中 || 目标中 || 回滚中 || 对局中) return
@@ -198,6 +240,9 @@ export function 进化页() {
           <button type="button" className="x-进化钮" disabled={载入} onClick={() => void 刷新()}>
             {载入 ? '刷新中…' : '刷新'}
           </button>
+          <button type="button" className="x-进化钮" disabled={巡检中 || !状态?.启用} onClick={() => void 跑巡检(true)}>
+            {巡检中 ? '巡检中…' : '自省巡检'}
+          </button>
           <button type="button" className="x-进化钮" disabled={动作忙 || !状态?.启用} onClick={() => void 跑进化场()}>
             {场中 ? '进化场运行中…' : '并行进化场'}
           </button>
@@ -231,6 +276,62 @@ export function 进化页() {
           <strong>{状态?.记忆链长度 ?? 0}</strong>
           <span className="x-进化概注">哈希链块数</span>
         </div>
+      </section>
+
+      <section className="x-进化卡" aria-label="自省巡检">
+        <div className="x-进化卡头">
+          <div>
+            <h2>自省巡检</h2>
+            <p>
+              只读扫描源码的 TODO、console、空 catch 与未用导出，可选跑单元测试；巡检不占进化动作锁，不会和闭环/回滚抢租约。结果落在
+              <code className="x-进化码">设置/数据/进化/巡检</code>。
+            </p>
+          </div>
+          <span className="x-进化徽" data-态={巡检 ? (巡检.ok ? '已提交' : '失败') : '未开始'}>
+            {巡检 ? `${巡检.项数} 项` : '未巡检'}
+          </span>
+        </div>
+        <div className="x-进化目标行">
+          <button type="button" className="x-进化钮" data-主="是" disabled={巡检中 || !状态?.启用} onClick={() => void 跑巡检(true)}>
+            {巡检中 ? '巡检中…' : '开始巡检（含测试）'}
+          </button>
+          <button type="button" className="x-进化小钮" disabled={巡检中 || !状态?.启用} onClick={() => void 跑巡检(false)}>
+            仅静态扫描
+          </button>
+          <button type="button" className="x-进化小钮" disabled={!巡检 || 巡检.项.length === 0} onClick={巡检转目标}>
+            把高/中项填入目标
+          </button>
+        </div>
+        {巡检 ? (
+          <>
+            <div className="x-进化指标 x-进化指标四">
+              <div><span>扫描文件</span><strong>{巡检.扫描文件数}</strong></div>
+              <div><span>新增 / 已修复</span><strong>{巡检.新增数} / {巡检.已修复数}</strong></div>
+              <div><span>耗时</span><strong>{(巡检.耗时毫秒 / 1000).toFixed(1)}s</strong></div>
+              <div><span>单元测试</span><strong>{巡检.测试运行 ? 巡检.测试说明 : '未运行'}</strong></div>
+            </div>
+            <p className="x-进化说明">{巡检.说明}{巡检.基线时间 ? ` · 基线 ${时间文(巡检.基线时间)}` : ''}</p>
+            {巡检.项.length > 0 ? (
+              <div className="x-进化列表">
+                {巡检.项.slice(0, 80).map((项) => (
+                  <article className="x-进化行" key={项.id}>
+                    <div className="x-进化行主">
+                      <strong>{项.类别} · {项.摘要}</strong>
+                      <span className="x-进化等宽">{项.文件 || '全仓'}{项.行号 ? `:${项.行号}` : ''}</span>
+                      <span className="x-进化行次">{项.规则} · {项.严重度}优先级</span>
+                    </div>
+                    <span className="x-进化徽">{项.严重度}</span>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="x-进化空">本次巡检没有发现项。{巡检.测试运行 ? ` ${巡检.测试说明}` : ''}</div>
+            )}
+            {巡检.项.length > 80 ? <p className="x-进化说明">仅显示前 80 项，共 {巡检.项.length} 项；完整结果在巡检 JSON 中。</p> : null}
+          </>
+        ) : (
+          <div className="x-进化空">还没有巡检记录。先点「开始巡检（含测试）」或「仅静态扫描」。</div>
+        )}
       </section>
 
       <section className="x-进化卡">

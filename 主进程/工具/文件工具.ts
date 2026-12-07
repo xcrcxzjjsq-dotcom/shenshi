@@ -12,7 +12,7 @@ const { 追加审计 } = 审计链
 const 版本库 = 取能力模块<typeof import('../数据层/版本库')>('数据层.版本库', '工具')
 const { 记录文件版本 } = 版本库
 const 自改造版本库 = 取能力模块<typeof import('../自改造/版本库')>('自改造.版本库', '工具')
-const { 取活动版本, 源码根目录, 路径允许, 记录新增文件, 源码不可用原因, 安全源码写入路径 } = 自改造版本库
+const { 取活动版本, 源码根目录, 路径允许, 记录新增文件, 源码不可用原因, 安全源码写入路径, 改造写入根 } = 自改造版本库
 
 // 设置能力经内核派发，调用方 '工具'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '工具')
@@ -84,10 +84,10 @@ function 解析路径(输入: string, ctx: 工具上下文, 模式: '读' | '写
   const 额外 = [安装 && (模式 === '读' || ctx.权限 === '高权限') ? 安装 : '', 自改, 可读源码].filter(Boolean)
 
   // 自我改造期间允许用“相对源码根”的路径写文件，例如 主进程/工具/注册.ts；
-  // 只对白名单内路径生效，避免把工作目录里的同名文件误当成源码。
+  // 有隔离副本时落到副本，校验通过后才收拢，避免“写源码根、验副本”的假闭环。
   if (自改 && !path.isAbsolute(String(输入 || '').trim())) {
     const 候选 = String(输入 || '').trim().replace(/\\/g, '/').replace(/^\.\//, '')
-    if (路径允许(候选)) return path.resolve(自改, 候选)
+    if (路径允许(候选)) return path.resolve(改造写入根(ctx.conversationId, 设置).根, 候选)
   }
 
   try {
@@ -124,17 +124,20 @@ function 解析路径(输入: string, ctx: 工具上下文, 模式: '读' | '写
   }
 }
 
-/** 目标是否位于本次自我改造的源码根内；返回相对路径，否则返回空 */
+/** 目标是否位于本次自我改造的写入根内；返回相对路径，否则返回空 */
 function 源码相对(绝对: string, ctx: 工具上下文): string {
   const 版本 = 取活动版本(ctx.conversationId)
   if (!版本 || ctx.权限 !== '高权限') return ''
-  const 根 = 源码根目录()
-  if (!是否在目录内(绝对, 根)) return ''
-  // 解析路径返回的是 realpath 规范化结果（Windows 上可能是 8.3 短路径），根也要同样规范化再取相对，
-  // 否则同一目录会被算成 ../../../.. 而误判成不在白名单内。
-  const 相对 = path.relative(规范化路径(根), 规范化路径(绝对)).replace(/\\/g, '/')
-  if (!相对 || 相对.startsWith('..') || path.isAbsolute(相对)) return ''
-  return 相对
+  const 设置 = ctx.设置 ?? 读取设置()
+  const 根列表 = [改造写入根(ctx.conversationId, 设置).根, 源码根目录(设置)]
+  for (const 根 of 根列表) {
+    if (!根 || !是否在目录内(绝对, 根)) continue
+    // 解析路径返回的是 realpath 规范化结果（Windows 上可能是 8.3 短路径），根也要同样规范化再取相对，
+    // 否则同一目录会被算成 ../../../.. 而误判成不在白名单内。
+    const 相对 = path.relative(规范化路径(根), 规范化路径(绝对)).replace(/\\/g, '/')
+    if (相对 && !相对.startsWith('..') && !path.isAbsolute(相对)) return 相对
+  }
+  return ''
 }
 
 function 显示大小(字节: number): string {
@@ -201,8 +204,10 @@ export async function 写入文件(参数: Record<string, unknown>, ctx: 工具�
         content: `⛔ ${自改相对} 不在自我改造允许路径内，本次未写入。把「${顶层}」加入 设置 → 自动化 → 自我改造 → 允许改写的相对路径（也可点「全部添加」）后重试。`
       }
     }
-    const 已存在 = fs.existsSync(路径)
-    if (已存在 && fs.statSync(路径).isDirectory()) return { ok: false, content: `❌ ${相对} 是目录，不能写入` }
+    const 写入根 = 改造写入根(ctx.conversationId, 设置)
+    const 落点 = 安全源码写入路径(自改相对, 设置, 写入根.根)
+    const 已存在 = fs.existsSync(落点)
+    if (已存在 && fs.statSync(落点).isDirectory()) return { ok: false, content: `❌ ${相对} 是目录，不能写入` }
     if (设置.selfModifyRequireApproval) {
       const 预览 = 内容.length > 400 ? `${内容.slice(0, 400)}……` : 内容
       const 同意 = await ctx.请求确认({
@@ -210,22 +215,25 @@ export async function 写入文件(参数: Record<string, unknown>, ctx: 工具�
         detail:
           `改造版本：${取活动版本(ctx.conversationId)}\n` +
           `文件：${自改相对}\n` +
+          `落点：${写入根.隔离 ? '隔离副本（校验通过后收拢到源码根）' : '源码根'}\n` +
           `动作：${已存在 ? '覆盖已有源码' : '新增源码文件'}\n` +
           `新内容：${内容.length} 字符\n\n预览：\n${预览}`,
-        risk: '这会直接改动神识自身源码。已创建快照，校验失败或手动回滚可恢复。',
+        risk: '这会改动神识自身源码。已创建快照；隔离副本校验失败不会收拢，源码根保持原样。',
         kind: 'file'
       })
       if (!同意) return { ok: false, content: `⛔ 用户拒绝修改源码 ${自改相对}` }
     }
-    if (!已存在) 记录新增文件(ctx.conversationId, 自改相对)
-    const 落点 = 安全源码写入路径(自改相对, 设置)
-    fs.mkdirSync(path.dirname(落点), { recursive: true })
     const 源码前内容 = 已存在 ? fs.readFileSync(落点) : Buffer.alloc(0)
-    fs.writeFileSync(落点, 内容, 'utf-8')
+    const 预演 = 原子写入(落点, 内容, ctx.conversationId)
+    if (!预演.ok) return { ok: false, content: `❌ 写入未提交：${预演.说明}` }
+    if (!已存在) 记录新增文件(ctx.conversationId, 自改相对)
     记录文件版本({ 绝对路径: 落点, 会话: ctx.conversationId, 操作: '写', 前内容: 源码前内容 })
     return {
       ok: true,
-      content: `✅ 已写入源码 ${自改相对}（${内容.length} 字符）；版本 ${取活动版本(ctx.conversationId)}，完成后请调用 validate_self_modification 校验`
+      content:
+        `✅ 已写入${写入根.隔离 ? '隔离副本' : '源码'} ${自改相对}（${内容.length} 字符）；` +
+        `版本 ${取活动版本(ctx.conversationId)}，完成后请调用 validate_self_modification 校验` +
+        `${写入根.隔离 ? '；校验通过后才会收拢到源码根' : ''}`
     }
   }
 

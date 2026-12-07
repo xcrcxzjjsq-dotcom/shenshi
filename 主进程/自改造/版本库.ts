@@ -490,6 +490,22 @@ export function 取活动版本(会话id: string): string {
   return 活动版本.get(会话id) || ''
 }
 
+/**
+ * 当前改造应写入的根。
+ *
+ * 有隔离副本时写副本，校验通过后由 校验并收拢 合并到源码根；
+ * 没有副本时（旧版本或未建立副本）退回源码根。写入方必须用这个函数，
+ * 不能只写源码根再拿副本去校验，否则校验的不是本次改动。
+ */
+export function 改造写入根(
+  会话id: string,
+  设置: 应用设置 = 读取设置()
+): { 根: string; 隔离: boolean } {
+  const 隔离 = 取隔离改造(会话id)
+  if (隔离) return { 根: 隔离.副本, 隔离: true }
+  return { 根: 源码根目录(设置), 隔离: false }
+}
+
 export function 结束改造(会话id: string): void {
   const 隔离 = 取隔离改造(会话id)
   if (隔离) {
@@ -544,7 +560,11 @@ export function 回滚改造版本(id: string, 原因 = '手动回滚', 指定�
   const 隔离 = 取隔离改造按版本(id)
   if (隔离) {
     // 副本还没收拢：源码根根本没被写过，直接丢副本即可
-    放弃隔离改造(隔离.副本)
+    const 清理 = 放弃隔离改造(隔离.副本)
+    if (!清理.ok) {
+      发进度('失败', `副本清理失败：${清理.message}`, 100, '回滚')
+      return { ok: false, message: `副本清理失败，源码根没有被改动：${清理.message}` }
+    }
     结束隔离改造(隔离.会话id)
     活动版本.delete(隔离.会话id)
     发进度('完成', '已放弃隔离副本，源码根没有被改动', 100, '回滚')
@@ -656,7 +676,7 @@ async function 跑隔离门槛(目录: string): Promise<{ ok: boolean; message: 
   if (类型检查.code !== 0) return { ok: false, message: `类型检查失败（退出码 ${类型检查.code}）\n${类型检查.输出.slice(-6000)}` }
   const 构建 = await 运行命令('npm run build', 目录, 240000)
   if (构建.code !== 0) return { ok: false, message: `构建失败（退出码 ${构建.code}）\n${构建.输出.slice(-8000)}` }
-  const 测试 = await 运行命令('node 脚本/自动测试.mjs', 目录, 240000)
+  const 测试 = await 运行命令('npm run test:unit', 目录, 240000)
   if (测试.code !== 0) return { ok: false, message: `自动测试失败（退出码 ${测试.code}）\n${测试.输出.slice(-8000)}` }
   return { ok: true, message: `类型检查、完整构建与自动测试均通过\n${测试.输出.slice(-3000)}` }
 }
@@ -725,7 +745,7 @@ export async function 校验改造版本(id: string, 指定根?: string): Promis
 
   发进度('进度', '构建通过，开始自动测试', 75, '校验')
 
-  const 自动测试 = await 运行命令('node 脚本/自动测试.mjs', 根, 240000)
+  const 自动测试 = await 运行命令('npm run test:unit', 根, 240000)
   if (自动测试.code !== 0) {
     const 摘要 = `自动测试失败（退出码 ${自动测试.code}）\n${自动测试.输出.slice(-8000)}`
     清单.status = '验证失败'

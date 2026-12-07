@@ -18,6 +18,7 @@ import type {
   改造版本,
   操作结果
 } from '../../共享/类型'
+import type { 巡检选项, 巡检结果 } from '../../共享/巡检'
 import { 取能力, 取能力模块 } from '../内核/能力'
 import type { 注册器 } from './基础'
 
@@ -118,5 +119,18 @@ export function 注册进化通道(注册通道: 注册器): void {
       '进化'
     )
     return 自博弈({ 动作: '运行', 课程: 课程 ? String(课程) : undefined })
+  })
+
+  // 巡检是只读扫描，不进入 执行进化动作 的域租约；否则一次测试会挡住闭环和回滚。
+  注册通道('进化.巡检', async (_事件, 选项?: 巡检选项): Promise<巡检结果> => {
+    确保进化启用()
+    const { 执行巡检 } = await import('../进化/巡检')
+    return 执行巡检(选项)
+  })
+
+  注册通道('进化.巡检最近', async (): Promise<巡检结果 | null> => {
+    确保进化启用()
+    const { 读取最近巡检 } = await import('../进化/巡检')
+    return 读取最近巡检()
   })
 }

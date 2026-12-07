@@ -8,7 +8,7 @@ import { 文生图工具 } from './图像工具'
 import { 文生视频工具 } from './视频工具'
 import { 生成Word, 生成Excel, 生成PPT, 生成PDF } from './文档工具'
 import { 列出技能工具, 调用技能工具, 创建技能工具, 运行技能脚本工具 } from './技能工具'
-import { 开始改造工具, 校验改造工具, 回滚改造工具, 列出版本工具 } from './自改造工具'
+import { 开始改造工具, 提出改造工具, 校验改造工具, 视觉验证工具, 回滚改造工具, 列出版本工具 } from './自改造工具'
 import { 搜索连接器条目 } from '../连接器/服务'
 import { 派生子智能体工具 } from './子智能体工具'
 import { 桌面工具 } from './桌面工具'
@@ -641,7 +641,7 @@ export const 工具定义: 工具定义项[] = [
     function: {
       name: 'begin_self_modification',
       description:
-        '开始一次神识源码自我改造：先创建完整版本快照，之后 write_file 才能写源码。直接执行，不弹确认。',
+        '开始一次神识源码自我改造：先创建完整版本快照和隔离副本。跨多个文件优先用 propose_self_modification；单个文件可直接 write_file。直接执行，不弹确认。',
       parameters: {
         type: 'object',
         properties: { reason: 字符串('本次改造目标和原因，例如 修复滚动条并补充回归测试') },
@@ -652,9 +652,61 @@ export const 工具定义: 工具定义项[] = [
   {
     type: 'function',
     function: {
+      name: 'propose_self_modification',
+      description:
+        '先提交一份完整的多个文件改造方案（目标、每个文件的路径/操作/说明/完整内容），弹一次确认后批量写入隔离副本，再调用 validate_self_modification 校验。比逐个 write_file 更适合跨文件改造。',
+      parameters: {
+        type: 'object',
+        properties: {
+          goal: 字符串('这次改造要达成的目标，用户能看懂的一句话'),
+          reason: 字符串('可选：为什么要改；不填用 goal'),
+          files: {
+            type: 'array',
+            description: '要改的文件，最多 30 个；新增/修改必须给完整 content，删除不需要 content',
+            maxItems: 30,
+            items: {
+              type: 'object',
+              properties: {
+                path: 字符串('相对源码根的路径，例如 主进程/工具/注册.ts'),
+                action: {
+                  type: 'string',
+                  enum: ['新增', '修改', '删除'],
+                  description: '新增 / 修改 / 删除'
+                },
+                description: 字符串('这个文件改什么、为什么'),
+                content: 字符串('新增/修改后的完整文件内容；删除时省略'),
+                expectedHash: 字符串('可选：修改前文件的 sha256，用于防止覆盖别人刚改过的内容')
+              },
+              required: ['path', 'action', 'description']
+            }
+          }
+        },
+        required: ['goal', 'files']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'visual_verify_self_modification',
+      description:
+        '启动独立 Electron 实例加载当前构建，打开指定页面、等待选择器、截图并收集控制台错误；验证的是新构建，不是当前正在运行的旧窗口。',
+      parameters: {
+        type: 'object',
+        properties: {
+          version: 字符串('可选：改造版本 id；留空使用当前会话活动版本'),
+          page: 字符串('要打开的页面：对话 / 工作台 / 能力 / 任务域 / 知识库 / 知识 / 编码 / 浏览器 / 进化；默认 进化'),
+          selector: 字符串('可选：等待出现的 CSS 选择器；默认 .x-进化页')
+        }
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'validate_self_modification',
       description:
-        '校验当前改造版本：依次执行 npm run typecheck 和 npm run build；失败时按报错继续修。直接执行。',
+        '校验当前改造版本：在隔离副本依次执行 npm run typecheck、npm run build、npm run test:unit；通过后收拢到源码根，失败不污染源码。直接执行。',
       parameters: {
         type: 'object',
         properties: { version: 字符串('可选：要校验的版本 id；留空校验当前会话活动版本') }
@@ -1031,7 +1083,9 @@ function 入口放行签名(名称: string, 参数: Record<string, unknown>): st
   run_skill_script: '技能脚本',
   spawn_agents: '子智能体',
   begin_self_modification: '自我改造',
+  propose_self_modification: '自我改造',
   validate_self_modification: '自我改造',
+  visual_verify_self_modification: '自我改造',
   rollback_self_modification: '自我改造',
   desktop_control: '桌面控制'
 }
@@ -1403,8 +1457,12 @@ async function 执行工具内核(
       }
       case 'begin_self_modification':
         return await 开始改造工具(参数, 运行上下文)
+      case 'propose_self_modification':
+        return await 提出改造工具(参数, 运行上下文)
       case 'validate_self_modification':
         return await 校验改造工具(参数, 运行上下文)
+      case 'visual_verify_self_modification':
+        return await 视觉验证工具(参数, 运行上下文)
       case 'rollback_self_modification':
         return await 回滚改造工具(参数, 运行上下文)
       case 'list_self_versions':

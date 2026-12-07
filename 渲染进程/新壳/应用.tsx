@@ -69,6 +69,16 @@ function 写本地(键: string, 值: string): void {
   }
 }
 
+/** 自验证窗口用 ?页=进化 直接落到目标页；正常启动没有这个参数，仍读上次页面。 */
+function 取查询面(): 面 | '' {
+  try {
+    const 值 = new URLSearchParams(window.location.search).get('页') || ''
+    return 导航全部.includes(值) ? (值 as 面) : ''
+  } catch {
+    return ''
+  }
+}
+
 function 导航图形({ 名 }: { 名: string }) {
   const 图形 =
     名 === '对话' ? <path d="M21 11.5a8.4 8.4 0 0 1-9.3 8.3c-1.1 0-2.1-.2-3-.5L3 21l1.7-5.1A8.4 8.4 0 1 1 21 11.5z" /> :
@@ -90,7 +100,9 @@ function 导航图形({ 名 }: { 名: string }) {
 }
 
 export function 新壳应用() {
+  const 查询面 = 取查询面()
   const [面, 设面] = useState<面>(() => {
+    if (查询面) return 查询面
     const 值 = 读本地(本地键.面)
     return 值 === '工作台' || 值 === '能力' || 值 === '任务域' || 值 === '知识库' || 值 === '知识' || 值 === '编码' || 值 === '浏览器' || 值 === '进化' ? 值 : '对话'
   })
@@ -99,7 +111,7 @@ export function 新壳应用() {
     const 存 = 读本地(本地键.标签列)
       .split('|')
       .filter((项) => 导航全部.includes(项) || 项 === '会话') as 标签键[]
-    const 初次面 = 读本地(本地键.面)
+    const 初次面 = 查询面 || 读本地(本地键.面)
     if (导航全部.includes(初次面) && !存.includes(初次面 as 面)) 存.push(初次面 as 面)
     if (!存.includes('对话')) 存.unshift('对话')
     if (!存.includes('会话')) 存.push('会话')

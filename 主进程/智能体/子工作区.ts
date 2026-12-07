@@ -8,10 +8,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-/** 需要参与构建与校验的源码目录 */
-const 白名单目录 = ['主进程', '渲染进程', '共享', '脚本']
+/** 需要参与构建与校验的源码目录（资源只带构建/测试真正会用到的子目录） */
+const 白名单目录 = ['主进程', '渲染进程', '共享', '脚本', '测试', '资源/沙箱', '资源/语法']
 /** 构建入口需要的配置文件 */
-const 白名单文件 = ['package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.main.json', 'vite.config.ts']
+const 白名单文件 = ['package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.main.json', 'tsconfig.test.json', 'vite.config.ts', '资源/神识标识.svg']
 
 export interface 子工作区结果 {
   目录: string
@@ -30,17 +30,33 @@ function 统计目录(目录: string): { 文件数: number; 字节: number } {
   let 字节 = 0
   const 遍历 = (当前: string): void => {
     for (const 项 of fs.readdirSync(当前, { withFileTypes: true })) {
+      // Windows junction / 符号链接先跳过，避免统计时跟到整个 node_modules
+      if (项.isSymbolicLink()) continue
       const 完整 = path.join(当前, 项.name)
       if (项.isDirectory()) 遍历(完整)
       else if (项.isFile()) {
         文件数 += 1
         字节 += fs.statSync(完整).size
       }
-      // 符号链接不统计：node_modules 是 junction，跟进去会把整个依赖树算成复制体积
     }
   }
   遍历(目录)
   return { 文件数, 字节 }
+}
+
+/** 删除目录树，但不跟随 junction / 符号链接；Windows 上 rmSync 递归可能跟链接走。 */
+function 安全删除目录(目录: string): void {
+  for (const 项 of fs.readdirSync(目录, { withFileTypes: true })) {
+    const 完整 = path.join(目录, 项.name)
+    if (项.isSymbolicLink()) {
+      fs.unlinkSync(完整)
+    } else if (项.isDirectory()) {
+      安全删除目录(完整)
+    } else {
+      fs.rmSync(完整, { force: true })
+    }
+  }
+  fs.rmdirSync(目录)
 }
 
 /**
@@ -91,6 +107,6 @@ export function 清理子工作区(目录: string): 清理结果 {
   const 目标 = path.resolve(目录)
   if (!fs.existsSync(目标)) return { 已删除: true, 删除文件数: 0 }
   const 统计 = 统计目录(目标)
-  fs.rmSync(目标, { recursive: true, force: true })
+  安全删除目录(目标)
   return { 已删除: !fs.existsSync(目标), 删除文件数: 统计.文件数 }
 }

@@ -535,7 +535,11 @@ const 接口: 神识接口 = {
     清零: () =>
       ipcRenderer.invoke('进化.清零') as Promise<import('../共享/类型').操作结果>,
     自博弈: (课程?: string) =>
-      ipcRenderer.invoke('进化.自博弈', 课程) as Promise<import('../共享/类型').进化自博弈记录>
+      ipcRenderer.invoke('进化.自博弈', 课程) as Promise<import('../共享/类型').进化自博弈记录>,
+    巡检: (选项?: import('../共享/巡检').巡检选项) =>
+      ipcRenderer.invoke('进化.巡检', 选项) as Promise<import('../共享/巡检').巡检结果>,
+    巡检最近: () =>
+      ipcRenderer.invoke('进化.巡检最近') as Promise<import('../共享/巡检').巡检结果 | null>
   },
   系统: {
     总线统计: () => ipcRenderer.invoke('系统:总线统计') as Promise<import('../共享/类型').总线通道统计[]>,

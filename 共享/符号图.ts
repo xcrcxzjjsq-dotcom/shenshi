@@ -27,7 +27,7 @@ export interface 符号索引 {
   符号数: number
   /** 因上限或读失败被跳过的文件数 */
   跳过: number
-  /** 未索引的 .tsx/.jsx 文件数（需要单独语法包） */
+  /** 因缺少 tsx 语法包而未索引的 .tsx/.jsx 文件数；语法包可用时为 0 */
   跳过的tsx: number
   截断: boolean
   耗时毫秒: number

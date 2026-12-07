@@ -16,6 +16,7 @@ import type {
   中枢诊断,
   中枢一键设置
 } from './模型中枢'
+import type { 巡检选项, 巡检结果 } from './巡检'
 
 import type {
   推理快照,
@@ -3859,6 +3860,8 @@ export interface 神识接口 {
     基因看板(): Promise<进化基因看板>
     清零(): Promise<操作结果>
     自博弈(课程?: string): Promise<进化自博弈记录>
+    巡检(选项?: 巡检选项): Promise<巡检结果>
+    巡检最近(): Promise<巡检结果 | null>
   }
   系统: {
     总线统计(): Promise<总线通道统计[]>

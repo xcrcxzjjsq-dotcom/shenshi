@@ -1,4 +1,6 @@
 import { app, BrowserWindow, dialog, Menu, nativeTheme } from 'electron'
+import fs from 'node:fs'
+import path from 'node:path'
 import { 组装内核, 内核就绪 } from './启动装配'
 import { 内核宿主 } from './内核/实例'
 import { 取能力 } from './内核/能力'
@@ -41,6 +43,13 @@ const 停止自有网关 = 取能力<typeof import('./自有网关/管理').停�
 
 const 后台守护 = process.argv.includes('--executor-daemon')
 const 开机拉活 = process.argv.includes('--executor-launch')
+const 自验证 = process.argv.includes('--self-verify')
+if (自验证) {
+  const 临时根 = String(process.env.XM_DATA_ROOT || '').trim()
+  if (临时根 && path.isAbsolute(临时根)) {
+    app.setPath('userData', path.join(临时根, 'Electron用户数据'))
+  }
+}
 if (后台守护) app.disableHardwareAcceleration()
 const 后台任务id = (() => {
   const 位置 = process.argv.indexOf('--run-task')
@@ -51,7 +60,7 @@ const 仅后台任务 = Boolean(后台任务id)
 // 关闭 Chromium 进程沙箱，避免 Windows ACL/AppContainer 拦截渲染与工具进程。
 app.commandLine.appendSwitch('no-sandbox')
 
-const 单实例锁 = 后台守护 || 开机拉活 ? true : app.requestSingleInstanceLock()
+const 单实例锁 = 后台守护 || 开机拉活 || 自验证 ? true : app.requestSingleInstanceLock()
 if (!单实例锁) {
   app.quit()
 } else {
@@ -79,8 +88,34 @@ if (!单实例锁) {
       if (!仅后台任务 && !后台守护 && !开机拉活) 收尾遗留定时任务()
     } catch (错误) {
       const 信息 = 转中文错误(错误)
-      if (!仅后台任务 && !后台守护) dialog.showErrorBox('神识 启动失败', 信息)
+      if (!仅后台任务 && !后台守护 && !自验证) dialog.showErrorBox('神识 启动失败', 信息)
       app.quit()
+      return
+    }
+
+    if (自验证) {
+      try {
+        注册IPC()
+        const { 运行视觉验证 } = await import('./自改造/视觉验证')
+        const 结果 = await 运行视觉验证()
+        app.exit(结果.ok ? 0 : 1)
+      } catch (错误) {
+        const 文本 = 错误 instanceof Error ? 错误.message : String(错误)
+        const 结果文件 = String(process.env.XM_VERIFY_RESULT || '').trim()
+        if (结果文件) {
+          try {
+            fs.mkdirSync(path.dirname(结果文件), { recursive: true })
+            fs.writeFileSync(
+              结果文件,
+              JSON.stringify({ ok: false, 说明: `自验证启动失败：${文本}`, 截图: '', 控制台错误: [] }, null, 2),
+              'utf8'
+            )
+          } catch {
+            // 父进程只能看到退出码
+          }
+        }
+        app.exit(1)
+      }
       return
     }
 

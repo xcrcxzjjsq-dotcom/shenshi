@@ -120,6 +120,8 @@ export interface 合并选项 {
   分支: 合并分支[]
   /** 合并完成后是否删掉副本目录 */
   清理副本?: boolean
+  /** 构建/测试生成物，不参与合并；相对路径使用 / 分隔 */
+  忽略路径?: (相对路径: string) => boolean
 }
 
 /**
@@ -178,6 +180,7 @@ export function 合并子工作区(选项: 合并选项): 合并结果 {
     const 当前 = 取快照(分支.目录).条目
     const 变化: string[] = []
     for (const 相对 of Object.keys(分支.基线)) {
+      if (选项.忽略路径?.(相对)) continue
       const 现在 = 当前[相对]
       if (!现在) {
         变化.push(相对) // 删除
@@ -186,6 +189,7 @@ export function 合并子工作区(选项: 合并选项): 合并结果 {
       if (现在.哈希 !== 分支.基线[相对]) 变化.push(相对)
     }
     for (const 相对 of Object.keys(当前)) {
+      if (选项.忽略路径?.(相对)) continue
       if (!(相对 in 分支.基线)) 变化.push(相对) // 新增
     }
 

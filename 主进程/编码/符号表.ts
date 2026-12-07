@@ -7,9 +7,8 @@ import type { 源码符号, 文件符号, 符号索引, 符号引用结果, 测�
  * 阶段 4 遗留 A1/A2：仓库图第二批——符号表与测试映射。
  *
  * 范围与取舍（实测口径）：
- * - 用 web-tree-sitter 0.25.10 + tree-sitter-typescript.wasm（2,342,690 B，随 extraResources 放 `语法/`）。
- * - 只索引 TypeScript 源文件（.ts/.mts/.cts）；.tsx 需要另一份 tsx 语言包（再加 2.3 MB），本批不引入，
- *   索引结果里单独计数并给出中文说明，不假装覆盖。
+ * - 用 web-tree-sitter 0.25.10 + tree-sitter-typescript.wasm / tree-sitter-tsx.wasm（随 extraResources 放 `语法/`）。
+ * - 索引 TypeScript 与 TSX/JSX 源文件；tsx 语法包缺失时只跳过 .tsx/.jsx 并明确计数，绝不用 ts 语法假装解析。
  * - 「引用」按导入关系算：谁 import 了这个文件，就是这个文件里的符号的引用者；不做跨文件符号级解析
  *   （那需要 TypeScript 语言服务），避免把近似结果当精确结果。
  * - LSP 诊断不在本批（见清单 A3 的评估结论）；这里只报语法错误节点（hasError），这是语法层事实。
@@ -38,10 +37,12 @@ const 默认跳过目录 = [
   '技能模板'
 ]
 
-const 可解析扩展 = ['.ts', '.mts', '.cts']
-const 仅跳过扩展 = ['.tsx', '.jsx']
+const 可解析扩展 = ['.ts', '.mts', '.cts', '.tsx', '.jsx']
+const TSX扩展 = new Set(['.tsx', '.jsx'])
 
-let 解析器承诺: Promise<Parser> | null = null
+type 解析器类型 = 'ts' | 'tsx'
+const 解析器承诺 = new Map<解析器类型, Promise<Parser>>()
+let 运行时初始化: Promise<void> | null = null
 
 function 语法目录(): string {
   const 环境指定 = String(process.env.XM_语法目录 || '').trim()
@@ -53,21 +54,38 @@ function 语法目录(): string {
   return path.join(process.cwd(), '资源', '语法')
 }
 
-async function 取解析器(): Promise<Parser> {
-  if (解析器承诺) return 解析器承诺
-  解析器承诺 = (async () => {
+async function 取解析器(类型: 解析器类型 = 'ts'): Promise<Parser> {
+  const 已有 = 解析器承诺.get(类型)
+  if (已有) return 已有
+  const 承诺 = (async () => {
     const ts核心 = require.resolve('web-tree-sitter/tree-sitter.wasm')
-    const 语法 = path.join(语法目录(), 'tree-sitter-typescript.wasm')
+    const 文件名 = 类型 === 'tsx' ? 'tree-sitter-tsx.wasm' : 'tree-sitter-typescript.wasm'
+    const 语法 = path.join(语法目录(), 文件名)
     if (!fs.existsSync(ts核心)) throw new 符号表错误('缺少 tree-sitter 运行时（web-tree-sitter/tree-sitter.wasm），请重新安装依赖')
-    if (!fs.existsSync(语法)) throw new 符号表错误(`缺少 TypeScript 语法包：${语法}，请检查安装包里的「语法」目录`)
-    await Parser.init({ locateFile: () => ts核心 })
+    if (!fs.existsSync(语法)) {
+      throw new 符号表错误(
+        类型 === 'tsx'
+          ? `缺少 TSX 语法包：${语法}；.tsx/.jsx 会保持未索引，不会用 ts 语法假装解析`
+          : `缺少 TypeScript 语法包：${语法}，请检查安装包里的「语法」目录`
+      )
+    }
+    运行时初始化 = 运行时初始化 || Parser.init({ locateFile: () => ts核心 })
+    await 运行时初始化
     const 语言 = await Language.load(语法)
     const 解析器 = new Parser()
     解析器.setLanguage(语言)
     return 解析器
   })()
-  return 解析器承诺
-}function 去引号(文本: string): string {
+  解析器承诺.set(类型, 承诺)
+  try {
+    return await 承诺
+  } catch (错误) {
+    解析器承诺.delete(类型)
+    throw 错误
+  }
+}
+
+function 去引号(文本: string): string {
   const 值 = String(文本 || '').trim()
   if ((值.startsWith("'") && 值.endsWith("'")) || (值.startsWith('"') && 值.endsWith('"')) || (值.startsWith('`') && 值.endsWith('`'))) {
     return 值.slice(1, -1)
@@ -138,8 +156,11 @@ function 收集声明(节点: 语法节点, 导出: boolean, 所属类: string, 
 }
 
 /** 解析一段源码，返回符号与导入。纯函数（除 wasm 初始化），不读盘。 */
-export async function 提取文件符号(源码: string): Promise<{ 符号: 源码符号[]; 导入: string[]; 语法错误: boolean }> {
-  const 解析器 = await 取解析器()
+export async function 提取文件符号(
+  源码: string,
+  扩展 = '.ts'
+): Promise<{ 符号: 源码符号[]; 导入: string[]; 语法错误: boolean }> {
+  const 解析器 = await 取解析器(TSX扩展.has(扩展.toLowerCase()) ? 'tsx' : 'ts')
   const 树 = 解析器.parse(String(源码 || ''))
   if (!树) throw new 符号表错误('语法解析没有返回结果，请重试')
   const 根 = 树.rootNode
@@ -164,18 +185,26 @@ export async function 提取文件符号(源码: string): Promise<{ 符号: 源�
   return { 符号: [...去重.values()], 导入: [...new Set(导入)], 语法错误: 根.hasError }
 }
 
-function 收集文件(根: string, 目录: string, 跳过: Set<string>, 结果: string[], tsx: { 数: number }, 上限: number): void {
+function 收集文件(
+  根: string,
+  目录: string,
+  跳过: Set<string>,
+  结果: string[],
+  tsx: { 数: number },
+  上限: number,
+  支持tsx: boolean
+): void {
   const 项 = fs.readdirSync(目录, { withFileTypes: true })
   for (const 子 of 项) {
     if (结果.length >= 上限) return
     if (子.isDirectory()) {
       if (跳过.has(子.name)) continue
-      收集文件(根, path.join(目录, 子.name), 跳过, 结果, tsx, 上限)
+      收集文件(根, path.join(目录, 子.name), 跳过, 结果, tsx, 上限, 支持tsx)
       continue
     }
     if (!子.isFile()) continue
     const 扩展 = path.extname(子.name).toLowerCase()
-    if (仅跳过扩展.includes(扩展)) {
+    if (TSX扩展.has(扩展) && !支持tsx) {
       tsx.数 += 1
       continue
     }
@@ -190,25 +219,32 @@ export async function 建立符号索引(根: string, 选项: 索引选项 = {})
   if (!目录) return 空索引('', '没有设置编码工作区目录', 开始)
   if (!fs.existsSync(目录)) return 空索引(目录, '编码工作区目录不存在', 开始)
   if (!fs.statSync(目录).isDirectory()) return 空索引(目录, '编码工作区目录不是文件夹', 开始)
-  const 上限 = Math.max(20, Math.min(800, Math.floor(Number(选项.文件上限) || 300)))
+  const 上限 = Math.max(20, Math.min(1200, Math.floor(Number(选项.文件上限) || 400)))
   const 跳过 = new Set([...默认跳过目录, ...(选项.跳过目录 || [])])
+  let tsx可用 = true
+  try {
+    await 取解析器('ts')
+  } catch (错误) {
+    return 空索引(目录, 错误 instanceof 符号表错误 ? 错误.message : '语法解析器初始化失败，请检查安装包里的「语法」目录', 开始)
+  }
+  try {
+    await 取解析器('tsx')
+  } catch {
+    // 没有 tsx 语法包时只索引 ts，不拿 ts 语法硬解 tsx。
+    tsx可用 = false
+  }
   const 文件列表: string[] = []
   const tsx = { 数: 0 }
   try {
-    收集文件(目录, 目录, 跳过, 文件列表, tsx, 上限)
-  } catch (错误) {
+    收集文件(目录, 目录, 跳过, 文件列表, tsx, 上限, tsx可用)
+  } catch {
     return 空索引(目录, '扫描目录失败，请检查目录权限', 开始)
-  }
-  try {
-    await 取解析器()
-  } catch (错误) {
-    return 空索引(目录, 错误 instanceof 符号表错误 ? 错误.message : '语法解析器初始化失败，请检查安装包里的「语法」目录', 开始)
   }
   const 文件: 文件符号[] = []
   for (const 绝对 of 文件列表) {
     try {
       const 源码 = fs.readFileSync(绝对, 'utf8')
-      const 结果 = await 提取文件符号(源码)
+      const 结果 = await 提取文件符号(源码, path.extname(绝对))
       文件.push({
         路径: path.relative(目录, 绝对).split(path.sep).join('/'),
         符号: 结果.符号,
@@ -220,6 +256,7 @@ export async function 建立符号索引(根: string, 选项: 索引选项 = {})
     }
   }
   const 符号数 = 文件.reduce((合, 项) => 合 + 项.符号.length, 0)
+  const tsx文件数 = 文件.filter((项) => TSX扩展.has(path.extname(项.路径).toLowerCase())).length
   return {
     ok: true,
     根: 目录,
@@ -230,7 +267,10 @@ export async function 建立符号索引(根: string, 选项: 索引选项 = {})
     跳过的tsx: tsx.数,
     截断: 文件列表.length >= 上限,
     耗时毫秒: Date.now() - 开始,
-    说明: `索引 ${文件.length} 个 TypeScript 文件、${符号数} 个符号${tsx.数 ? `；另有 ${tsx.数} 个 .tsx/.jsx 文件未索引（需要单独的 tsx 语法包）` : ''}`
+    说明:
+      `索引 ${文件.length} 个 TypeScript/TSX 文件、${符号数} 个符号` +
+      (tsx文件数 ? `（其中 ${tsx文件数} 个 .tsx/.jsx）` : '') +
+      (tsx.数 ? `；另有 ${tsx.数} 个 .tsx/.jsx 未索引（缺少 tsx 语法包，不会用 ts 语法假装解析）` : '')
   }
 }
 
@@ -254,8 +294,22 @@ function 解析导入目标(引用文件: string, 目标: string): string {
   if (!原.startsWith('./') && !原.startsWith('../')) return ''
   const 基准 = path.posix.dirname(规范化相对(引用文件))
   const 拼接 = path.posix.normalize(path.posix.join(基准 === '.' ? '' : 基准, 原))
-  const 候选 = [拼接, `${拼接}.ts`, `${拼接}.mts`, `${拼接}.cts`, `${拼接}/index.ts`]
+  const 候选 = [
+    拼接,
+    `${拼接}.ts`,
+    `${拼接}.mts`,
+    `${拼接}.cts`,
+    `${拼接}.tsx`,
+    `${拼接}.jsx`,
+    `${拼接}/index.ts`,
+    `${拼接}/index.tsx`,
+    `${拼接}/index.jsx`
+  ]
   return 候选.find((项) => 项 && !项.startsWith('..')) || ''
+}
+
+function 去源码扩展(值: string): string {
+  return String(值 || '').replace(/\.(ts|mts|cts|tsx|jsx|js)$/, '')
 }
 
 /** A1 的「引用」：按导入关系反查。找不到定义时明确说没找到，不猜。 */
@@ -272,7 +326,9 @@ export function 查找符号引用(索引: 符号索引, 名称: string, 上限 
     for (const 导入 of 文件.导入) {
       const 解析 = 解析导入目标(文件.路径, 导入)
       if (!解析) continue
-      const 命中 = [...定义文件].find((项) => 项 === 解析 || 项.replace(/\.(ts|mts|cts)$/, '') === 解析.replace(/\.(ts|mts|cts)$/, ''))
+      const 命中 = [...定义文件].find(
+        (项) => 项 === 解析 || 去源码扩展(项) === 去源码扩展(解析)
+      )
       if (命中 && !定义文件.has(文件.路径)) 引用者.push({ 路径: 文件.路径, 导入: 解析 })
     }
   }
@@ -294,7 +350,7 @@ function 测试候选(变更路径: string, 索引: 符号索引): string[] {
     .filter((项) => {
       if (项.路径 === 相对) return false
       const 名 = path.posix.basename(项.路径)
-      const 是测试 = /\.(test|spec)\.(ts|mts|cts)$/.test(名) || 项.路径.includes('__tests__/')
+      const 是测试 = /\.(test|spec)\.(ts|mts|cts|tsx|jsx)$/.test(名) || 项.路径.includes('__tests__/')
       if (!是测试) return false
       // 同名测试最相关（甲.ts → 甲.test.ts）
       if (名.startsWith(`${主干}.`)) return true
