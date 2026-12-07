@@ -34,6 +34,9 @@ const { 开始任务, 更新任务计划, 开始步骤, 结束步骤, 记录任�
 const 知识库仓库 = 取能力模块<typeof import('../数据层/知识库仓库')>('数据层.知识库仓库', '模型')
 const { 检索知识库, 检索知识库增强 } = 知识库仓库
 const 嵌入能力 = 取能力模块<typeof import('../模型中枢/嵌入')>('模型中枢.嵌入', '模型')
+const 重排能力 = 取能力模块<typeof import('../模型中枢/重排')>('模型中枢.重排', '模型')
+const 网页搜索 = 取能力模块<typeof import('../搜索/网页搜索')>('搜索.网页搜索', '模型')
+const 网页抓取 = 取能力模块<typeof import('../搜索/网页抓取')>('搜索.网页抓取', '模型')
 const 智能体仓库 = 取能力模块<typeof import('../数据层/智能体仓库')>('数据层.智能体仓库', '模型')
 const { 追加智能体事件, 保存智能体检查点 } = 智能体仓库
 const 权限门 = 取能力模块<typeof import('../智能体/权限门')>('智能体.权限门', '模型')
@@ -90,6 +93,61 @@ function 构造知识嵌入器(设置: 应用设置) {
   return {
     模型id: 状态.模型id,
     文本嵌入: (文本: string) => 嵌入能力.文本嵌入(文本, 指定)
+  }
+}
+
+/** 当前设置下的重排器；关闭或模型缺失时返回 null，保持融合分排序 */
+function 构造知识重排器(设置: 应用设置) {
+  if (设置.知识库重排启用 === false) return null
+  const 指定 = String(设置.知识库重排模型id || '').trim()
+  const 状态 = 重排能力.读取重排状态(指定)
+  if (!状态.可用) return null
+  return {
+    模型id: 状态.模型id,
+    重排: (查询: string, 文本们: string[]) => 重排能力.重排打分(查询, 文本们, 指定)
+  }
+}
+
+/** 只有明显依赖时事的问法才在回答前自动联网，避免每轮都触发外部请求 */
+function 需要联网预检索(查询: string, 设置: 应用设置): boolean {
+  if (设置.searchProvider === 'off') return false
+  if (/https?:\/\//i.test(查询)) return true
+  return /(最新|今天|今日|现在|实时|新闻|热点|价格|股价|汇率|天气|比分|赛程|发布|发布日期|版本|更新|官网|下载|搜一下|查一下|网上|202[3-9]|203[0-9])/i.test(查询)
+}
+
+/** 联网预检索：搜索前三条并抓正文；失败只返回空数组，不影响本地检索 */
+async function 联网预检索(设置: 应用设置, 查询: string): Promise<知识片段[]> {
+  try {
+    const 结果 = await 网页搜索.搜索网页(设置, 查询, 3)
+    if (结果.length === 0) return []
+    const 片段们: 知识片段[] = []
+    await Promise.all(
+      结果.slice(0, 3).map(async (项, 序) => {
+        try {
+          const 内容 = await 网页抓取.抓取网页(项.url, 2600, 设置.fetchTimeoutMs)
+          片段们.push({
+            id: 900_000 + 序,
+            title: 内容.title || 项.title,
+            source: 项.url,
+            content: String(内容.text || 项.snippet || '').slice(0, 2600),
+            score: Math.max(0.35, 0.6 - 序 * 0.06),
+            来源类型: '联网搜索'
+          })
+        } catch {
+          片段们.push({
+            id: 900_000 + 序,
+            title: 项.title,
+            source: 项.url,
+            content: 项.snippet,
+            score: Math.max(0.3, 0.5 - 序 * 0.05),
+            来源类型: '联网搜索'
+          })
+        }
+      })
+    )
+    return 片段们.sort((甲, 乙) => 乙.score - 甲.score)
+  } catch {
+    return []
   }
 }
 
@@ -657,14 +715,23 @@ export async function 运行对话(
     const 知识召回数 = Math.max(1, Math.min(12, Math.floor(设置.知识召回条数 || 4)))
     const 知识集合 = 设置.知识库集合列表?.length ? 设置.知识库集合列表 : undefined
     const 检索嵌入器 = 构造知识嵌入器(设置)
+    const 重排器 = 构造知识重排器(设置)
     let 预检索知识: 知识片段[] = []
-    try {
-      预检索知识 = 检索嵌入器
-        ? await 检索知识库增强(检索查询, 知识召回数, 知识集合, 检索嵌入器)
-        : 检索知识库(检索查询, 知识召回数, 知识集合)
-    } catch {
-      预检索知识 = 检索知识库(检索查询, 知识召回数, 知识集合)
-    }
+    // 本地知识库与联网预检索并行；任何一路失败都不阻塞另一路，也不阻塞回答
+    const [本地发现, 联网发现] = await Promise.allSettled([
+      (async (): Promise<知识片段[]> => {
+        try {
+          return 检索嵌入器
+            ? await 检索知识库增强(检索查询, 知识召回数, 知识集合, 检索嵌入器, 重排器)
+            : 检索知识库(检索查询, 知识召回数, 知识集合)
+        } catch {
+          return 检索知识库(检索查询, 知识召回数, 知识集合)
+        }
+      })(),
+      需要联网预检索(检索查询, 设置) ? 联网预检索(设置, 检索查询) : Promise.resolve([])
+    ])
+    if (本地发现.status === 'fulfilled') 预检索知识.push(...本地发现.value)
+    if (联网发现.status === 'fulfilled') 预检索知识.push(...联网发现.value)
     const 基础系统提示 = 构建系统提示(设置, 存库内容, 权限, {
       稳定缓存: 设置.当前模型运行器 !== 'openai' && 预检索知识.length === 0,
       检索查询,

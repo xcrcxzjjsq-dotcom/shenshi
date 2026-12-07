@@ -301,7 +301,7 @@ export async function 解析聊天目标(设置: 应用设置): Promise<解析�
 }
 
 /** 后台短任务：优先「标题」专用模型，否则复用当前模型 */
-export async function 解析任务目标(设置: 应用设置, 用途: '标题' | '视觉' | '嵌入' | '通用' = '通用'): Promise<解析结果> {
+export async function 解析任务目标(设置: 应用设置, 用途: '标题' | '视觉' | '嵌入' | '重排' | '通用' = '通用'): Promise<解析结果> {
   确保中枢表()
   const 全部 = 可用模型()
   if (全部.length === 0) return 解析聊天目标(设置)
@@ -393,7 +393,7 @@ export async function* 中枢流式对话(
 export async function 中枢一次性对话(
   设置: 应用设置,
   消息: 消息负载[],
-  选项: { temperature?: number; maxTokens?: number; 允许思考?: boolean; 用途?: '标题' | '视觉' | '嵌入' | '通用'; 超时毫秒?: number } = {}
+  选项: { temperature?: number; maxTokens?: number; 允许思考?: boolean; 用途?: '标题' | '视觉' | '嵌入' | '重排' | '通用'; 超时毫秒?: number } = {}
 ): Promise<string> {
   const 解析 = await 解析任务目标(设置, 选项.用途 || '通用')
   const 目标 = { ...解析.目标 }

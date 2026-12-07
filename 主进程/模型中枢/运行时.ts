@@ -465,6 +465,12 @@ export async function 停止全部本地运行时(): Promise<void> {
   } catch {
     // 嵌入模块未加载或没有运行进程
   }
+  try {
+    const 重排 = await import('./重排')
+    await 重排.停止重排运行时()
+  } catch {
+    // 重排模块未加载或没有运行进程
+  }
 }
 
 /** 生成进程日志尾部，诊断时用 */export function 读取运行时日志(行数 = 80): string {

@@ -11,7 +11,7 @@ import type { 索引进度, 索引结果 } from '../../共享/类型'
 
 import { 取能力模块 } from '../内核/能力'
 const 知识库仓库 = 取能力模块<typeof import('../数据层/知识库仓库')>('数据层.知识库仓库', '知识')
-const { 添加文档增强 } = 知识库仓库
+const { 添加文档增强, 更新文档摘要 } = 知识库仓库
 
 // 这几个包没有可靠类型声明，统一按 require 取
 const pdfParse = require('pdf-parse') as (缓冲: Buffer) => Promise<{ text: string }>
@@ -23,8 +23,8 @@ const ExcelJS = require('exceljs') as {
   }
 }
 
-const 文本后缀 = new Set(['.txt', '.md', '.markdown', '.json', '.csv', '.log', '.html', '.htm', '.yml', '.yaml'])
-const 解析后缀 = new Set(['.pdf', '.docx', '.xlsx'])
+export const 文本后缀 = new Set(['.txt', '.md', '.markdown', '.json', '.csv', '.log', '.html', '.htm', '.yml', '.yaml'])
+export const 解析后缀 = new Set(['.pdf', '.docx', '.xlsx'])
 const 跳过目录 = new Set([
   'node_modules',
   '.git',
@@ -52,7 +52,7 @@ function 去标签(文本: string): string {
     .replace(/[ \t]{2,}/g, ' ')
 }
 
-async function 抽正文(绝对路径: string): Promise<string> {
+export async function 抽正文(绝对路径: string): Promise<string> {
   const 后缀 = path.extname(绝对路径).toLowerCase()
   if (文本后缀.has(后缀)) {
     const 文本 = fs.readFileSync(绝对路径, 'utf8')
@@ -84,7 +84,7 @@ async function 抽正文(绝对路径: string): Promise<string> {
 }
 
 /** 递归收集候选文件；目录名命中跳过名单就不进 */
-function 收集(根: string, 上限: number): { 文件们: string[]; 被截断: boolean } {
+export function 收集(根: string, 上限: number): { 文件们: string[]; 被截断: boolean } {
   const 文件们: string[] = []
   let 被截断 = false
 
@@ -127,7 +127,8 @@ export async function 索引文件夹(
   根: string,
   进度?: (状态: 索引进度) => void,
   信号?: AbortSignal,
-  嵌入?: import('../数据层/知识库仓库').知识嵌入器 | null
+  嵌入?: import('../数据层/知识库仓库').知识嵌入器 | null,
+  摘要器?: ((标题: string, 正文: string) => Promise<string>) | null
 ): Promise<索引结果> {
   const 规范根 = path.resolve(根)
   if (!fs.existsSync(规范根) || !fs.statSync(规范根).isDirectory()) {
@@ -171,6 +172,14 @@ export async function 索引文件夹(
       块数 += 结果.块数
       if (结果.未变) 未变 += 1
       入库 += 1
+      if (!结果.未变 && 摘要器) {
+        try {
+          const 摘要 = await 摘要器(相对, 正文)
+          if (摘要) 更新文档摘要(相对, 摘要, '模型')
+        } catch {
+          // 模型摘要失败时保留抽取式摘要，不阻断入库
+        }
+      }
     } catch (错误) {
       跳过.push({ 路径: 相对, 原因: `解析失败：${错误 instanceof Error ? 错误.message : String(错误)}` })
     }

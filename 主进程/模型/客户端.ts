@@ -63,7 +63,7 @@ export async function* 流式对话(
 export async function 一次性对话(
   设置: 应用设置,
   消息: 消息负载[],
-  选项: { temperature?: number; maxTokens?: number; 记录用量?: boolean; 直连?: boolean; 超时毫秒?: number; 允许思考?: boolean; 用途?: '标题' | '视觉' | '嵌入' | '通用' } = {}
+  选项: { temperature?: number; maxTokens?: number; 记录用量?: boolean; 直连?: boolean; 超时毫秒?: number; 允许思考?: boolean; 用途?: '标题' | '视觉' | '嵌入' | '重排' | '通用' } = {}
 ): Promise<string> {
   return 中枢一次性对话(设置, 消息, {
     temperature: 选项.temperature,

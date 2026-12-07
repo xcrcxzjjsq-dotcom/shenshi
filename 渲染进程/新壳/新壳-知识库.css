@@ -54,7 +54,7 @@
 
 .x-知识库统计 {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 1px;
   overflow: hidden;
   margin-bottom: 14px;
@@ -646,5 +646,274 @@
 
   .x-知识库侧列 {
     display: flex;
+  }
+}
+
+/* 摘要来源、标签编辑与外部连接器 */
+.x-知识库摘要行 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -2px 0 8px;
+}
+
+.x-知识库摘要源 {
+  padding: 1px 7px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  color: var(--x-文弱);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.x-知识库摘要源[data-源="模型"] {
+  border-color: color-mix(in srgb, var(--x-主) 42%, var(--x-线));
+  color: var(--x-主);
+}
+
+.x-知识库文钮 {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--x-主);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.x-知识库文钮:hover {
+  text-decoration: underline;
+}
+
+.x-知识库文钮:disabled {
+  color: var(--x-文弱);
+  cursor: default;
+  text-decoration: none;
+}
+
+.x-知识库标签行 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.x-知识库连接器列 {
+  display: grid;
+  gap: 9px;
+}
+
+.x-知识库连接器 {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面2);
+}
+
+.x-知识库连接器[data-状态="错误"] {
+  border-color: color-mix(in srgb, var(--x-红) 42%, var(--x-线));
+}
+
+.x-知识库连接器头 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.x-知识库连接器头 strong {
+  overflow: hidden;
+  color: var(--x-文);
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-知识库连接器类型,
+.x-知识库连接器停 {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  color: var(--x-文弱);
+  font-size: 10px;
+}
+
+.x-知识库连接器停 {
+  color: var(--x-红);
+}
+
+.x-知识库连接器摘 {
+  overflow: hidden;
+  color: var(--x-文弱);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-知识库连接器状 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--x-文弱);
+  font-size: 10px;
+}
+
+.x-知识库连接器错 {
+  color: var(--x-红);
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.x-知识库连接器钮 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.x-知识库连接器钮 button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--x-主);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.x-知识库连接器钮 button:disabled {
+  color: var(--x-文弱);
+  cursor: default;
+}
+
+.x-知识库同步全部 {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.x-知识库遮罩 {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: color-mix(in srgb, var(--x-绿-57) 34%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.x-知识库弹 {
+  display: grid;
+  gap: 13px;
+  width: min(520px, calc(100vw - 56px));
+  max-height: min(760px, calc(100vh - 56px));
+  padding: 17px;
+  border: 1px solid color-mix(in srgb, var(--x-线强) 70%, transparent);
+  border-radius: 16px;
+  background: var(--x-面);
+  box-shadow: 0 30px 90px var(--x-绿-58);
+  overflow: auto;
+}
+
+.x-知识库连接器弹 {
+  width: min(720px, calc(100vw - 56px));
+}
+
+.x-知识库弹头 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.x-知识库弹头 div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.x-知识库弹头 strong {
+  color: var(--x-文);
+  font-size: 16px;
+  font-weight: 680;
+}
+
+.x-知识库弹头 span {
+  color: var(--x-文弱);
+  font-size: 11px;
+}
+
+.x-知识库弹关 {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+  color: var(--x-文弱);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.x-知识库字段 {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.x-知识库字段 > span {
+  color: var(--x-文弱);
+  font-size: 11px;
+}
+
+.x-知识库字段行 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.x-知识库路径行 {
+  display: flex;
+  gap: 8px;
+}
+
+.x-知识库路径行 .x-输入 {
+  flex: 1;
+  min-width: 0;
+}
+
+.x-知识库文本域 {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.x-知识库开关 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  color: var(--x-文);
+  font-size: 12px;
+}
+
+.x-知识库弹底 {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  padding-top: 4px;
+}
+
+@media (max-width: 760px) {
+  .x-知识库字段行 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .x-知识库遮罩 {
+    padding: 12px;
   }
 }

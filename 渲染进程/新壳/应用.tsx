@@ -121,6 +121,7 @@ export function 新壳应用() {
   const [能力定位, 设能力定位] = useState<{ 词: string; 键: number } | null>(null)
   const [任务定位, 设任务定位] = useState<{ 页: 任务页; 词?: string; 键: number }>()
   const [知识定位, 设知识定位] = useState<{ 页签: 知识页签; 词?: string; 键: number }>()
+  const [知识库定位, 设知识库定位] = useState<{ 词: string; 键: number } | null>(null)
   const [编码定位, 设编码定位] = useState<{ 路径: string; 键: number }>()
   const [队列, 刷新队列] = use全局队列()
   const [队列开, 设队列开] = useState(false)
@@ -614,7 +615,9 @@ export function 新壳应用() {
   const 打开全局目标 = (目标: 全局搜索目标) => {
     if (目标.类 === '页面') {
       切面(目标.页)
-      if (目标.词) window.setTimeout(() => 定位文字(目标.词!), 300)
+      if (目标.页 === '知识库' && 目标.词) {
+        设知识库定位({ 词: 目标.词, 键: Date.now() })
+      } else if (目标.词) window.setTimeout(() => 定位文字(目标.词!), 300)
       return
     }
     if (目标.类 === '炼神') {
@@ -1330,7 +1333,7 @@ export function 新壳应用() {
           ) : 项 === '能力' ? (
             <能力面 on打开会话={打开会话} 初始页签={能力页签} 初始搜索={能力定位?.词} 搜索键={能力定位?.键} />
           ) : 项 === '知识库' ? (
-            <知识库面 on去设置页={打开设置页} />
+            <知识库面 on去设置页={打开设置页} 初始搜索={知识库定位?.词} 搜索键={知识库定位?.键} />
           ) : 项 === '知识' ? (
             <知识面 定位={知识定位} on打开会话={打开会话} />
           ) : 项 === '浏览器' ? (

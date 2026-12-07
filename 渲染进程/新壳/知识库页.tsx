@@ -9,9 +9,13 @@ import type {
   索引进度,
   知识库统计,
   知识库嵌入状态,
+  知识库重排状态,
   知识文档摘要,
   知识集合摘要,
-  知识片段
+  知识片段,
+  知识连接器,
+  知识连接器类型,
+  知识同步状态
 } from '../../共享/类型'
 import { 桥 } from '../接口/桥接'
 import { 确认 } from '../组件/确认框'
@@ -49,11 +53,80 @@ function 日期文本(时间?: number): string {
   return `${值.getFullYear()}-${String(值.getMonth() + 1).padStart(2, '0')}-${String(值.getDate()).padStart(2, '0')}`
 }
 
-export function 知识库面(属性: { on去设置页?: (页: string) => void }) {
+const 连接器类型名: Record<知识连接器类型, string> = {
+  obsidian: 'Obsidian',
+  notion: 'Notion',
+  folder: '本地文件夹',
+  rss: 'RSS / Atom'
+}
+
+interface 连接器草稿 {
+  id?: string
+  名称: string
+  类型: 知识连接器类型
+  启用: boolean
+  vaultPath: string
+  watchPath: string
+  feeds: string
+  integrationToken: string
+  databaseIds: string
+  interval: number
+}
+
+function 空草稿(): 连接器草稿 {
+  return {
+    名称: '',
+    类型: 'folder',
+    启用: true,
+    vaultPath: '',
+    watchPath: '',
+    feeds: '',
+    integrationToken: '',
+    databaseIds: '',
+    interval: 300
+  }
+}
+
+function 草稿来自(连接器: 知识连接器): 连接器草稿 {
+  return {
+    id: 连接器.id,
+    名称: 连接器.名称,
+    类型: 连接器.类型,
+    启用: 连接器.启用,
+    vaultPath: String(连接器.配置.vaultPath || ''),
+    watchPath: String(连接器.配置.watchPath || ''),
+    feeds: (连接器.配置.feeds || []).join('\n'),
+    integrationToken: String(连接器.配置.integrationToken || ''),
+    databaseIds: (连接器.配置.databaseIds || []).join('\n'),
+    interval: Number(连接器.配置.interval || 300)
+  }
+}
+
+function 连接器摘要(连接器: 知识连接器): string {
+  if (连接器.类型 === 'obsidian') return String(连接器.配置.vaultPath || '未设置仓库目录')
+  if (连接器.类型 === 'folder') return String(连接器.配置.watchPath || '未设置文件夹')
+  if (连接器.类型 === 'rss') return `${(连接器.配置.feeds || []).length} 个订阅源`
+  return `${(连接器.配置.databaseIds || []).length} 个 Notion 数据库`
+}
+
+export function 知识库面(属性: {
+  on去设置页?: (页: string) => void
+  初始搜索?: string
+  搜索键?: number
+}) {
   const [统计, 设统计] = useState<知识库统计 | null>(null)
   const [文档们, 设文档们] = useState<知识文档摘要[]>([])
   const [集合们, 设集合们] = useState<知识集合摘要[]>([])
   const [嵌入, 设嵌入] = useState<知识库嵌入状态 | null>(null)
+  const [重排, 设重排] = useState<知识库重排状态 | null>(null)
+  const [连接器们, 设连接器们] = useState<知识连接器[]>([])
+  const [同步表, 设同步表] = useState<Record<string, 知识同步状态>>({})
+  const [连接器开, 设连接器开] = useState(false)
+  const [连接器草稿, 设连接器草稿] = useState<连接器草稿>(空草稿)
+  const [连接器保存中, 设连接器保存中] = useState(false)
+  const [同步中, 设同步中] = useState('')
+  const [标签编辑, 设标签编辑] = useState<{ 标题: string; 值: string } | null>(null)
+  const [摘要中, 设摘要中] = useState('')
   const [知识目录, 设知识目录] = useState('')
   const [载入, 设载入] = useState(true)
   const [载入错误, 设载入错误] = useState('')
@@ -62,7 +135,7 @@ export function 知识库面(属性: { on去设置页?: (页: string) => void })
   const [重建中, 设重建中] = useState(false)
   const [进度, 设进度] = useState<索引进度 | null>(null)
   const [集合筛选, 设集合筛选] = useState('全部')
-  const [词, 设词] = useState('')
+  const [词, 设词] = useState(() => String(属性.初始搜索 || '').trim())
   const [展开表, 设展开表] = useState<Record<string, 知识片段[] | null>>({})
   const [召回词, 设召回词] = useState('')
   const [召回果, 设召回果] = useState<知识片段[] | null>(null)
@@ -75,17 +148,21 @@ export function 知识库面(属性: { on去设置页?: (页: string) => void })
     设刷新中(true)
     设载入错误('')
     try {
-      const [统计值, 文档值, 集合值, 嵌入值, 设置] = await Promise.all([
+      const [统计值, 文档值, 集合值, 嵌入值, 重排值, 连接器值, 设置] = await Promise.all([
         桥.知识库.统计(),
         桥.知识库.列表(),
         桥.知识库.集合列表(),
         桥.知识库.嵌入状态(),
+        桥.知识库.重排状态(),
+        桥.知识库.连接器列表(),
         桥.设置.读取()
       ])
       设统计(统计值)
       设文档们(文档值)
       设集合们(集合值)
       设嵌入(嵌入值)
+      设重排(重排值)
+      设连接器们(连接器值)
       设知识目录(String(设置.知识库目录 || ''))
     } catch (错误) {
       设载入错误(错误文本(错误))
@@ -104,6 +181,20 @@ export function 知识库面(属性: { on去设置页?: (页: string) => void })
       设进度(状态)
       if (状态.阶段 === '完成') {
         window.setTimeout(() => 设进度(null), 1500)
+      }
+    })
+  }, [])
+
+  useEffect(() => {
+    const 值 = String(属性.初始搜索 || '').trim()
+    if (值) 设词(值)
+  }, [属性.搜索键])
+
+  useEffect(() => {
+    return 桥.知识库.订阅同步((状态) => {
+      设同步表((旧) => ({ ...旧, [状态.连接器id]: 状态 }))
+      if (状态.状态 === '完成' || 状态.状态 === '错误') {
+        void 读取()
       }
     })
   }, [])
@@ -216,10 +307,127 @@ export function 知识库面(属性: { on去设置页?: (页: string) => void })
     try {
       const 集合 = 集合筛选 === '全部' ? undefined : 集合筛选
       设召回果(await 桥.知识库.检索(查询, 8, 集合))
+      const [嵌入值, 重排值] = await Promise.all([桥.知识库.嵌入状态(), 桥.知识库.重排状态()])
+      设嵌入(嵌入值)
+      设重排(重排值)
     } catch (错误) {
       提示(`召回测试失败：${错误文本(错误)}`)
     } finally {
       设召回中(false)
+    }
+  }
+
+  const 生成摘要 = async (标题?: string) => {
+    const 键 = 标题 || '*'
+    if (摘要中) return
+    设摘要中(键)
+    try {
+      const 结果 = await 桥.知识库.生成摘要(标题)
+      提示(结果.说明)
+      await 读取()
+    } catch (错误) {
+      提示(`生成摘要失败：${错误文本(错误)}`)
+    } finally {
+      设摘要中('')
+    }
+  }
+
+  const 保存标签 = async () => {
+    if (!标签编辑) return
+    const 标签们 = 标签编辑.值
+      .split(/[,，\s]+/)
+      .map((项) => 项.trim())
+      .filter(Boolean)
+    try {
+      await 桥.知识库.设文档标签(标签编辑.标题, 标签们)
+      提示(`已更新「${标签编辑.标题}」的标签`)
+      设标签编辑(null)
+      await 读取()
+    } catch (错误) {
+      提示(`保存标签失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 打开连接器 = (连接器?: 知识连接器) => {
+    设连接器草稿(连接器 ? 草稿来自(连接器) : 空草稿())
+    设连接器开(true)
+  }
+
+  const 选择连接器目录 = async (字段: 'vaultPath' | 'watchPath') => {
+    try {
+      const 目录 = await 桥.系统.选择目录('选择要同步的文件夹', 连接器草稿[字段])
+      if (目录) 设连接器草稿((旧) => ({ ...旧, [字段]: 目录 }))
+    } catch (错误) {
+      提示(`选择目录失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 保存连接器表单 = async () => {
+    if (连接器保存中) return
+    const 名称 = 连接器草稿.名称.trim()
+    if (!名称) {
+      提示('先给连接器起一个名字。')
+      return
+    }
+    const 配置 = {
+      ...(连接器草稿.类型 === 'obsidian' ? { vaultPath: 连接器草稿.vaultPath.trim() } : {}),
+      ...(连接器草稿.类型 === 'folder' ? { watchPath: 连接器草稿.watchPath.trim() } : {}),
+      ...(连接器草稿.类型 === 'rss'
+        ? { feeds: 连接器草稿.feeds.split(/\n+/).map((项) => 项.trim()).filter(Boolean) }
+        : {}),
+      ...(连接器草稿.类型 === 'notion'
+        ? {
+            integrationToken: 连接器草稿.integrationToken.trim(),
+            databaseIds: 连接器草稿.databaseIds.split(/\n+/).map((项) => 项.trim()).filter(Boolean)
+          }
+        : {}),
+      interval: Math.max(60, Math.round(Number(连接器草稿.interval) || 300))
+    }
+    设连接器保存中(true)
+    try {
+      await 桥.知识库.保存连接器({
+        id: 连接器草稿.id,
+        名称,
+        类型: 连接器草稿.类型,
+        启用: 连接器草稿.启用,
+        配置
+      })
+      提示(连接器草稿.id ? '连接器已更新。' : '连接器已添加。')
+      设连接器开(false)
+      await 读取()
+    } catch (错误) {
+      提示(`保存连接器失败：${错误文本(错误)}`)
+    } finally {
+      设连接器保存中(false)
+    }
+  }
+
+  const 同步 = async (id?: string) => {
+    const 键 = id || '*'
+    if (同步中) return
+    设同步中(键)
+    try {
+      const 结果 = await 桥.知识库.同步连接器(id)
+      const 新增 = 结果.reduce((和, 项) => 和 + Number(项.新增数 || 0), 0)
+      const 错 = 结果.filter((项) => 项.状态 === '错误')
+      提示(错.length ? `同步完成，新增/更新 ${新增} 篇；${错.map((项) => `${项.名称}：${项.错误}`).join('；')}` : `同步完成，新增/更新 ${新增} 篇`)
+      for (const 项 of 结果) 设同步表((旧) => ({ ...旧, [项.连接器id]: 项 }))
+      await 读取()
+    } catch (错误) {
+      提示(`同步失败：${错误文本(错误)}`)
+    } finally {
+      设同步中('')
+    }
+  }
+
+  const 删除连接器 = async (连接器: 知识连接器) => {
+    if (!(await 确认(`删除连接器「${连接器.名称}」？已导入的文档不会删除。`, { 危险: true, 确认文字: '删除' }))) return
+    try {
+      await 桥.知识库.删除连接器(连接器.id)
+      提示('连接器已删除，已导入的文档仍保留。')
+      await 读取()
+    } catch (错误) {
+      提示(`删除连接器失败：${错误文本(错误)}`)
     }
   }
 
@@ -277,7 +485,8 @@ export function 知识库面(属性: { on去设置页?: (页: string) => void })
           ['片段', 统计?.块数 || 0],
           ['集合', 统计?.集合数 || 0],
           ['标签', 统计?.标签数 || 0],
-          ['已向量化', 统计?.已向量化 || 0]
+          ['已向量化', 统计?.已向量化 || 0],
+          ['外部连接', 统计?.外部连接器数 || 0]
         ].map(([名, 值]) => (
           <div key={String(名)} className="x-知识库统计项">
             <strong>{值}</strong>
@@ -302,6 +511,27 @@ export function 知识库面(属性: { on去设置页?: (页: string) => void })
           ) : (
             <button type="button" className="x-资源次钮" onClick={() => 属性.on去设置页?.('模型')}>
               去安装嵌入模型
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="x-知识库嵌入" data-可用={重排?.可用 ? '是' : '否'} data-运行={重排?.运行中 ? '是' : '否'}>
+        <span className="x-知识库嵌入标" aria-hidden="true">{重排?.可用 ? '✓' : '○'}</span>
+        <div className="x-知识库嵌入文">
+          <strong>精排</strong>
+          <span>
+            {重排?.可用
+              ? `${重排.模型名 || '本地重排模型'}${重排.运行中 ? ' · 运行中' : ' · 待加载'}${重排.端口 ? ` · 端口 ${重排.端口}` : ''}`
+              : 重排?.说明 || '未安装本地重排模型；当前按融合分排序'}
+          </span>
+        </div>
+        <div className="x-知识库嵌入钮">
+          {重排?.可用 ? (
+            <span className="x-知识库小字">Cross-Encoder · 前 12 条精排</span>
+          ) : (
+            <button type="button" className="x-资源次钮" onClick={() => 属性.on去设置页?.('知识库')}>
+              去配置重排
             </button>
           )}
         </div>
@@ -364,12 +594,36 @@ export function 知识库面(属性: { on去设置页?: (页: string) => void })
                       <strong className="x-知识库文档题">{项.title}</strong>
                       {项.导入时间 ? <span className="x-知识库日期">{日期文本(项.导入时间)}</span> : null}
                     </div>
-                    <p className="x-知识库文档摘要">{项.摘要 || '暂无摘要；重新导入该文档后会生成。'}</p>
-                    {项.标签?.length ? (
-                      <div className="x-知识库标签行">
-                        {项.标签.map((标签) => <span key={标签} className="x-知识库标签">{标签}</span>)}
-                      </div>
-                    ) : null}
+                    <p className="x-知识库文档摘要">{项.摘要 || '暂无摘要；可点「生成摘要」补上。'}</p>
+                    <div className="x-知识库摘要行">
+                      <span className="x-知识库摘要源" data-源={项.摘要来源 || '空'}>
+                        {项.摘要来源 === '模型' ? '模型摘要' : 项.摘要来源 === '抽取' ? '抽取摘要' : '无摘要'}
+                      </span>
+                      <button
+                        type="button"
+                        className="x-知识库文钮"
+                        disabled={Boolean(摘要中)}
+                        onClick={() => void 生成摘要(项.title)}
+                      >
+                        {摘要中 === 项.title ? '生成中…' : 项.摘要来源 === '模型' ? '重新生成' : '生成摘要'}
+                      </button>
+                    </div>
+                    <div className="x-知识库标签行">
+                      {项.标签?.length ? (
+                        <>
+                          {项.标签.map((标签) => <span key={标签} className="x-知识库标签">{标签}</span>)}
+                        </>
+                      ) : (
+                        <span className="x-知识库小字">暂无标签</span>
+                      )}
+                      <button
+                        type="button"
+                        className="x-知识库文钮"
+                        onClick={() => 设标签编辑({ 标题: 项.title, 值: (项.标签 || []).join(', ') })}
+                      >
+                        编辑标签
+                      </button>
+                    </div>
                     <div className="x-知识库文档元">
                       <span>{项.source || '本机导入'}</span>
                       <span>集合：{项.collection || '默认'}</span>
@@ -425,10 +679,69 @@ export function 知识库面(属性: { on去设置页?: (页: string) => void })
               <button type="button" className="x-资源次钮" disabled={重建中 || 导入中} onClick={() => void 重建()}>
                 {重建中 ? '重建中…' : '重建索引'}
               </button>
+              <button type="button" className="x-资源次钮" disabled={Boolean(摘要中)} onClick={() => void 生成摘要()}>
+                {摘要中 === '*' ? '生成中…' : '补齐模型摘要'}
+              </button>
             </div>
             <p className="x-知识库小字">
               重建会重算概念倒排；嵌入模型可用时同时重算向量。文档内容未变化时，导入会自动跳过。
             </p>
+          </section>
+
+          <section className="x-知识库卡">
+            <div className="x-知识库卡头">
+              <strong>外部资料</strong>
+              <button type="button" className="x-知识库文钮" onClick={() => 打开连接器()}>
+                添加连接
+              </button>
+            </div>
+            {连接器们.length === 0 ? (
+              <p className="x-知识库小字">
+                接入 Obsidian、Notion、本地文件夹或 RSS。同步后和本地文档一样切块、向量化和召回。
+              </p>
+            ) : (
+              <div className="x-知识库连接器列">
+                {连接器们.map((连接器) => {
+                  const 状态 = 同步表[连接器.id]
+                  const 当前状态 = 状态?.状态 || 连接器.状态
+                  return (
+                    <div key={连接器.id} className="x-知识库连接器" data-状态={当前状态}>
+                      <div className="x-知识库连接器头">
+                        <strong>{连接器.名称}</strong>
+                        <span className="x-知识库连接器类型">{连接器类型名[连接器.类型]}</span>
+                        {连接器.启用 ? null : <span className="x-知识库连接器停">已停用</span>}
+                      </div>
+                      <div className="x-知识库连接器摘">{连接器摘要(连接器)}</div>
+                      <div className="x-知识库连接器状">
+                        <span>{当前状态}</span>
+                        <span>{连接器.上次同步 ? `上次 ${日期文本(连接器.上次同步)}` : '尚未同步'}</span>
+                        {连接器.新增数 ? <span>+{连接器.新增数}</span> : null}
+                      </div>
+                      {状态?.错误 || 连接器.错误 ? (
+                        <div className="x-知识库连接器错">{状态?.错误 || 连接器.错误}</div>
+                      ) : null}
+                      <div className="x-知识库连接器钮">
+                        <button type="button" disabled={同步中 === 连接器.id || 当前状态 === '同步中'} onClick={() => void 同步(连接器.id)}>
+                          {同步中 === 连接器.id || 当前状态 === '同步中' ? '同步中…' : '立即同步'}
+                        </button>
+                        <button type="button" onClick={() => 打开连接器(连接器)}>编辑</button>
+                        <button type="button" className="x-知识库危险" onClick={() => void 删除连接器(连接器)}>删除</button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            {连接器们.some((项) => 项.启用) ? (
+              <button
+                type="button"
+                className="x-资源次钮 x-知识库同步全部"
+                disabled={Boolean(同步中)}
+                onClick={() => void 同步()}
+              >
+                {同步中 === '*' ? '同步中…' : '同步全部启用的连接器'}
+              </button>
+            ) : null}
           </section>
 
           <section className="x-知识库卡 x-知识库召回卡">
@@ -461,6 +774,9 @@ export function 知识库面(属性: { on去设置页?: (页: string) => void })
                           {标.名}{标.分 ? ` ${标.分.toFixed(2)}` : ''}
                         </span>
                       ))}
+                      {typeof 项.重排分 === 'number' ? (
+                        <span className="x-知识库通道" data-通道="重排">重排 {项.重排分.toFixed(3)}</span>
+                      ) : null}
                     </div>
                     <div className="x-知识库召回头">
                       <strong>{项.title || '未命名文档'}</strong>
@@ -474,6 +790,175 @@ export function 知识库面(属性: { on去设置页?: (页: string) => void })
           </section>
         </aside>
       </div>
+
+      {标签编辑 ? (
+        <div className="x-知识库遮罩" role="presentation" onMouseDown={(事件) => { if (事件.target === 事件.currentTarget) 设标签编辑(null) }}>
+          <div className="x-知识库弹" role="dialog" aria-modal="true" aria-label="编辑文档标签">
+            <div className="x-知识库弹头">
+              <div>
+                <strong>编辑标签</strong>
+                <span>{标签编辑.标题}</span>
+              </div>
+              <button type="button" className="x-知识库弹关" onClick={() => 设标签编辑(null)} aria-label="关闭">×</button>
+            </div>
+            <label className="x-知识库字段">
+              <span>标签（逗号或空格分隔，最多 12 个）</span>
+              <input
+                className="x-输入"
+                autoFocus
+                value={标签编辑.值}
+                onChange={(事件) => 设标签编辑({ ...标签编辑, 值: 事件.target.value })}
+                onKeyDown={(事件) => { if (事件.key === 'Enter') void 保存标签() }}
+                placeholder="例如：Kubernetes, 部署, 运维"
+              />
+            </label>
+            <div className="x-知识库弹底">
+              <button type="button" className="x-资源次钮" onClick={() => 设标签编辑(null)}>取消</button>
+              <button type="button" className="x-资源主钮" onClick={() => void 保存标签()}>保存标签</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {连接器开 ? (
+        <div className="x-知识库遮罩" role="presentation" onMouseDown={(事件) => { if (事件.target === 事件.currentTarget) 设连接器开(false) }}>
+          <div className="x-知识库弹 x-知识库连接器弹" role="dialog" aria-modal="true" aria-label={连接器草稿.id ? '编辑连接器' : '添加连接器'}>
+            <div className="x-知识库弹头">
+              <div>
+                <strong>{连接器草稿.id ? '编辑连接器' : '添加外部资料'}</strong>
+                <span>同步后与本地文档一样参与切块、向量化和召回</span>
+              </div>
+              <button type="button" className="x-知识库弹关" onClick={() => 设连接器开(false)} aria-label="关闭">×</button>
+            </div>
+
+            <div className="x-知识库字段行">
+              <label className="x-知识库字段">
+                <span>名称</span>
+                <input
+                  className="x-输入"
+                  autoFocus
+                  value={连接器草稿.名称}
+                  onChange={(事件) => 设连接器草稿((旧) => ({ ...旧, 名称: 事件.target.value }))}
+                  placeholder="例如：我的 Obsidian 笔记"
+                />
+              </label>
+              <label className="x-知识库字段">
+                <span>类型</span>
+                <select
+                  className="x-输入"
+                  value={连接器草稿.类型}
+                  onChange={(事件) => 设连接器草稿((旧) => ({ ...旧, 类型: 事件.target.value as 知识连接器类型 }))}
+                >
+                  <option value="folder">本地文件夹</option>
+                  <option value="obsidian">Obsidian 仓库</option>
+                  <option value="rss">RSS / Atom</option>
+                  <option value="notion">Notion 数据库</option>
+                </select>
+              </label>
+            </div>
+
+            {连接器草稿.类型 === 'obsidian' ? (
+              <label className="x-知识库字段">
+                <span>Obsidian 仓库根目录</span>
+                <div className="x-知识库路径行">
+                  <input
+                    className="x-输入"
+                    value={连接器草稿.vaultPath}
+                    onChange={(事件) => 设连接器草稿((旧) => ({ ...旧, vaultPath: 事件.target.value }))}
+                    placeholder="包含 .obsidian 的仓库目录"
+                  />
+                  <button type="button" className="x-资源次钮" onClick={() => void 选择连接器目录('vaultPath')}>选择目录</button>
+                </div>
+              </label>
+            ) : null}
+
+            {连接器草稿.类型 === 'folder' ? (
+              <label className="x-知识库字段">
+                <span>监控的文件夹</span>
+                <div className="x-知识库路径行">
+                  <input
+                    className="x-输入"
+                    value={连接器草稿.watchPath}
+                    onChange={(事件) => 设连接器草稿((旧) => ({ ...旧, watchPath: 事件.target.value }))}
+                    placeholder="例如 D:\笔记"
+                  />
+                  <button type="button" className="x-资源次钮" onClick={() => void 选择连接器目录('watchPath')}>选择目录</button>
+                </div>
+              </label>
+            ) : null}
+
+            {连接器草稿.类型 === 'rss' ? (
+              <label className="x-知识库字段">
+                <span>订阅地址（每行一个 RSS / Atom 地址）</span>
+                <textarea
+                  className="x-输入 x-知识库文本域"
+                  rows={5}
+                  value={连接器草稿.feeds}
+                  onChange={(事件) => 设连接器草稿((旧) => ({ ...旧, feeds: 事件.target.value }))}
+                  placeholder="https://example.com/feed.xml"
+                />
+              </label>
+            ) : null}
+
+            {连接器草稿.类型 === 'notion' ? (
+              <>
+                <label className="x-知识库字段">
+                  <span>Notion Integration Token</span>
+                  <input
+                    className="x-输入"
+                    type="password"
+                    value={连接器草稿.integrationToken}
+                    onChange={(事件) => 设连接器草稿((旧) => ({ ...旧, integrationToken: 事件.target.value }))}
+                    placeholder="secret_…"
+                  />
+                </label>
+                <label className="x-知识库字段">
+                  <span>数据库 id（每行一个，可粘贴数据库链接）</span>
+                  <textarea
+                    className="x-输入 x-知识库文本域"
+                    rows={4}
+                    value={连接器草稿.databaseIds}
+                    onChange={(事件) => 设连接器草稿((旧) => ({ ...旧, databaseIds: 事件.target.value }))}
+                    placeholder="32 位 id 或完整 Notion 数据库链接"
+                  />
+                </label>
+              </>
+            ) : null}
+
+            <div className="x-知识库字段行">
+              <label className="x-知识库字段">
+                <span>自动同步间隔（秒，最少 60）</span>
+                <input
+                  className="x-输入"
+                  type="number"
+                  min={60}
+                  value={连接器草稿.interval}
+                  onChange={(事件) => 设连接器草稿((旧) => ({ ...旧, interval: Number(事件.target.value) || 300 }))}
+                />
+              </label>
+              <label className="x-知识库开关">
+                <input
+                  type="checkbox"
+                  checked={连接器草稿.启用}
+                  onChange={(事件) => 设连接器草稿((旧) => ({ ...旧, 启用: 事件.target.checked }))}
+                />
+                <span>启用自动同步</span>
+              </label>
+            </div>
+
+            <p className="x-知识库小字">
+              Token 与配置只保存在本机数据库；Obsidian 和文件夹按文件相对路径去重，RSS 与 Notion 按标题去重。
+            </p>
+
+            <div className="x-知识库弹底">
+              <button type="button" className="x-资源次钮" onClick={() => 设连接器开(false)}>取消</button>
+              <button type="button" className="x-资源主钮" disabled={连接器保存中} onClick={() => void 保存连接器表单()}>
+                {连接器保存中 ? '保存中…' : '保存'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   )
 }

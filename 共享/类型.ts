@@ -525,6 +525,8 @@ export interface 知识文档摘要 {  title: string
   字数: number
   /** 文档级摘要；旧库未生成时为空 */
   摘要?: string
+  /** 摘要来源：模型生成或抽取式兜底 */
+  摘要来源?: '模型' | '抽取' | ''
   /** 标签 JSON 解析后的数组 */
   标签?: string[]
   /** markdown / pdf / docx / xlsx / code / text / other */
@@ -570,6 +572,8 @@ export interface 知识片段 {
   命中通道?: 知识命中通道
   /** 召回测试用：各通道原始分 */
   通道分?: 知识通道分
+  /** Cross-Encoder 重排后的归一化分；未启用重排时为空 */
+  重排分?: number
 }
 
 /** 本地嵌入运行时状态（知识库语义检索） */
@@ -583,6 +587,69 @@ export interface 知识库嵌入状态 {
   缓存数: number
   说明: string
   端口?: number
+}
+
+/** 本地重排运行时状态（Cross-Encoder） */
+export interface 知识库重排状态 {
+  可用: boolean
+  启用: boolean
+  运行中: boolean
+  模型id: string
+  模型名: string
+  说明: string
+  端口?: number
+}
+
+/** 外部知识库连接器类型 */
+export type 知识连接器类型 = 'obsidian' | 'notion' | 'folder' | 'rss'
+
+/** 外部知识库连接器配置；不同连接器只读取自己需要的字段 */
+export interface 知识连接器配置 {
+  /** Obsidian 仓库根目录 */
+  vaultPath?: string
+  /** 监控的本地文件夹 */
+  watchPath?: string
+  /** RSS / Atom 地址列表 */
+  feeds?: string[]
+  /** Notion Integration Token */
+  integrationToken?: string
+  /** Notion 数据库 id 列表 */
+  databaseIds?: string[]
+  /** 同步间隔，秒；0 或未填按 300 秒 */
+  interval?: number
+}
+
+/** 外部知识库连接器 */
+export interface 知识连接器 {
+  id: string
+  名称: string
+  类型: 知识连接器类型
+  说明: string
+  启用: boolean
+  配置: 知识连接器配置
+  上次同步: number
+  新增数: number
+  状态: '等待' | '同步中' | '完成' | '错误'
+  错误: string
+}
+
+/** 新建或更新外部知识库连接器的输入 */
+export interface 知识连接器输入 {
+  id?: string
+  名称: string
+  类型: 知识连接器类型
+  启用: boolean
+  配置: 知识连接器配置
+}
+
+/** 一次外部知识库同步的状态 */
+export interface 知识同步状态 {
+  连接器id: string
+  名称: string
+  状态: '等待' | '同步中' | '完成' | '错误'
+  新增数: number
+  错误: string
+  时间: number
 }
 
 /** 知识库首页统计 */
@@ -1463,6 +1530,16 @@ export interface 应用设置 {
   知识库嵌入启用?: boolean
   /** 指定用于知识库的本地嵌入模型 id；空表示自动选择第一个启用的本地嵌入模型 */
   知识库嵌入模型id?: string
+  /** 是否启用 Cross-Encoder 重排；模型不可用时按融合分排序 */
+  知识库重排启用?: boolean
+  /** 指定用于知识库的本地重排模型 id；空表示自动选择第一个可用的重排模型 */
+  知识库重排模型id?: string
+  /** 导入文档时是否用当前模型自动生成摘要；关闭或失败时用抽取式摘要 */
+  知识摘要自动生成?: boolean
+  /** 搜索工具是否自动抓取前几条结果的正文，减少一次 fetch_url 调用 */
+  搜索自动抓正文?: boolean
+  /** 自动抓正文的条数（1-5） */
+  搜索自动抓正文条数?: number
   /** 对话自动召回限定的知识库集合；空或“全部”表示跨集合召回 */
   知识库集合?: string
   /** 多集合召回范围；空数组表示全部集合；与旧字段同时保存以兼容旧数据 */
@@ -3599,6 +3676,21 @@ export interface 小M接口 {
     文档片段(标题: string, 上限?: number): Promise<知识片段[]>
     /** 本地嵌入模型与语义检索状态 */
     嵌入状态(): Promise<知识库嵌入状态>
+    /** 本地 Cross-Encoder 重排状态 */
+    重排状态(): Promise<知识库重排状态>
+    /** 用当前模型为指定文档重新生成摘要；不传标题时补齐所有抽取式摘要 */
+    生成摘要(标题?: string): Promise<{ 更新: number; 失败: number; 说明: string }>
+    /** 覆盖文档标签 */
+    设文档标签(标题: string, 标签: string[]): Promise<number>
+    /** 外部知识库连接器列表 */
+    连接器列表(): Promise<知识连接器[]>
+    /** 新建或更新外部知识库连接器 */
+    保存连接器(输入: { id?: string; 名称: string; 类型: 知识连接器类型; 启用: boolean; 配置: 知识连接器配置 }): Promise<知识连接器>
+    删除连接器(id: string): Promise<void>
+    /** 立即同步一个连接器；不传 id 时同步全部启用的连接器 */
+    同步连接器(id?: string): Promise<知识同步状态[]>
+    /** 订阅连接器同步状态，返回取消订阅函数 */
+    订阅同步(回调: (状态: 知识同步状态) => void): () => void
     /** 按当前全部文档重建向量索引 */
     重建向量索引(): Promise<向量重建结果>
     /** 按现有文档全文重建概念索引，返回写入的片段数 */

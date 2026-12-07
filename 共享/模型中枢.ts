@@ -14,7 +14,7 @@ export type 中枢供应商协议 = 'openai' | 'ollama' | 'llama-server' | 'lmst
 export type 中枢模型来源 = '云端' | '本地'
 
 /** 任务级路由用途 */
-export type 中枢用途 = '通用' | '标题' | '视觉' | '嵌入'
+export type 中枢用途 = '通用' | '标题' | '视觉' | '嵌入' | '重排'
 
 /** 供应商 /models 也返回图像、嵌入等非聊天端点，不能把它们导入成通用对话模型 */
 export function 是对话模型标识(模型标识: string): boolean {

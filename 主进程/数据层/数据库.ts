@@ -357,6 +357,7 @@ function 建主表(连接: 数据库连接): void {
       title TEXT PRIMARY KEY,
       source TEXT NOT NULL DEFAULT '',
       摘要 TEXT NOT NULL DEFAULT '',
+      摘要来源 TEXT NOT NULL DEFAULT '',
       标签 TEXT NOT NULL DEFAULT '[]',
       文档类型 TEXT NOT NULL DEFAULT 'other',
       页数 INTEGER NOT NULL DEFAULT 0,
@@ -366,6 +367,22 @@ function 建主表(连接: 数据库连接): void {
       导入时间 INTEGER NOT NULL DEFAULT 0,
       更新时间 INTEGER NOT NULL DEFAULT 0
     );
+
+    -- 外部知识库连接器：Obsidian、Notion、本地文件夹、RSS；配置按 JSON 保存
+    CREATE TABLE IF NOT EXISTS 知识连接器表 (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      type TEXT NOT NULL,
+      config TEXT NOT NULL DEFAULT '{}',
+      enabled INTEGER NOT NULL DEFAULT 1,
+      last_sync INTEGER NOT NULL DEFAULT 0,
+      last_count INTEGER NOT NULL DEFAULT 0,
+      last_status TEXT NOT NULL DEFAULT '等待',
+      last_error TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS 知识连接器启用索引 ON 知识连接器表(enabled, type);
 
     CREATE TABLE IF NOT EXISTS 定时任务表 (
       id TEXT PRIMARY KEY,
@@ -531,6 +548,7 @@ function 升级旧列(连接: 数据库连接): void {
   补列(连接, 'main', '知识库表', 'collection', "TEXT NOT NULL DEFAULT '默认'")
   连接.exec('CREATE INDEX IF NOT EXISTS main."知识库集合索引" ON "知识库表"(collection)')
   连接.exec(`INSERT OR IGNORE INTO main."知识集合表" (name, created_at) VALUES ('默认', ${Date.now()})`)
+  补列(连接, 'main', '知识元数据表', '摘要来源', "TEXT NOT NULL DEFAULT ''")
 
   补列(连接, 'main', '技能统计表', 'success_count', 'INTEGER NOT NULL DEFAULT 0')
   补列(连接, 'main', '技能统计表', 'fail_count', 'INTEGER NOT NULL DEFAULT 0')

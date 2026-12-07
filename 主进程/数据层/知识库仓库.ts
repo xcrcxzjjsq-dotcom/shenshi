@@ -1,8 +1,18 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
+import path from 'node:path'
 import { 获取数据库, type 数据库连接 } from './数据库'
 import { 文本相似度 } from './本地向量'
 import { 概念倒排项, 概念向量, 查询概念键, 向量余弦 } from './概念向量'
+import { 数据目录 } from '../基础/路径'
+import {
+  HNSW索引,
+  保存索引,
+  加载索引,
+  归一化向量,
+  索引文件路径,
+  读取索引头
+} from './向量索引'
 import type {
   知识文档摘要,
   知识命中通道,
@@ -22,6 +32,13 @@ export interface 知识嵌入器 {
   /** 返回单位向量；失败应抛错，由仓库决定降级 */
   文本嵌入: (文本: string) => Promise<Float32Array>
   /** 当前模型标识；不同模型的向量不混用 */
+  模型id: string
+}
+
+/** Cross-Encoder 重排器；返回与输入同序的 0-1 相关度 */
+export interface 知识重排器 {
+  重排: (查询: string, 文本们: string[]) => Promise<number[]>
+  /** 当前重排模型标识 */
   模型id: string
 }
 
@@ -377,18 +394,20 @@ function 写入元数据(
   类型: string,
   哈希: string,
   嵌入模型: string,
-  时间: number
+  时间: number,
+  摘要来源 = '抽取'
 ): void {
   库
     .prepare(
       `INSERT OR REPLACE INTO 知识元数据表
-       (title, source, 摘要, 标签, 文档类型, 页数, 文件大小, 内容哈希, 嵌入模型, 导入时间, 更新时间)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (title, source, 摘要, 摘要来源, 标签, 文档类型, 页数, 文件大小, 内容哈希, 嵌入模型, 导入时间, 更新时间)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       标题,
       来源,
       摘要文本,
+      摘要来源,
       JSON.stringify(标签们),
       类型,
       0,
@@ -523,6 +542,7 @@ export async function 添加文档增强(
     return 块.length
   })
   const 块数 = 事务()
+  清空向量索引缓存()
   const 向量数 = 向量们.filter((项) => 项 && 项.length > 0).length
   return { 块数, 向量数, 未变: false, 摘要: 摘要(全文), 错误: 向量错误 }
 }
@@ -533,7 +553,7 @@ export function 列文档(): 知识文档摘要[] {
   const 行 = 连接()
     .prepare(
       `SELECT k.title, k.collection, k.source, k.块数, k.字数,
-              m.摘要, m.标签, m.文档类型, m.页数, m.导入时间, m.文件大小
+              m.摘要, m.摘要来源, m.标签, m.文档类型, m.页数, m.导入时间, m.文件大小
        FROM (
          SELECT title, MAX(collection) AS collection, MAX(source) AS source,
                 COUNT(*) AS 块数, SUM(LENGTH(content)) AS 字数
@@ -549,6 +569,7 @@ export function 列文档(): 知识文档摘要[] {
     块数: number
     字数: number
     摘要?: string
+    摘要来源?: string
     标签?: string
     文档类型?: string
     页数?: number
@@ -570,6 +591,7 @@ export function 列文档(): 知识文档摘要[] {
       块数: Number(项.块数),
       字数: Number(项.字数),
       摘要: 项.摘要 || '',
+      摘要来源: 项.摘要来源 === '模型' ? '模型' : 项.摘要 ? '抽取' : '',
       标签: 标签们,
       文档类型: 项.文档类型 && 项.文档类型 !== 'other' ? 项.文档类型 : 文档类型(项.source, 项.title),
       页数: Number(项.页数 || 0),
@@ -579,8 +601,37 @@ export function 列文档(): 知识文档摘要[] {
   })
 }
 
-export function 文档片段(标题: string, 上限 = 3): 知识片段[] {
-  const 条数 = Math.max(1, Math.min(20, Math.floor(上限 || 3)))
+/** 读取文档全文，供模型生成摘要；不存在返回 null */
+export function 读取文档正文(标题: string): { title: string; source: string; 全文: string } | null {
+  const 行 = 连接()
+    .prepare('SELECT title, source, content FROM 知识库表 WHERE title = ? ORDER BY chunk_index, id')
+    .all(标题) as Array<{ title: string; source: string; content: string }>
+  if (行.length === 0) return null
+  return { title: 行[0].title, source: 行[0].source, 全文: 行.map((项) => 项.content).join('\n\n') }
+}
+
+/** 写回模型摘要并标记来源；不传标题时更新所有文档（用于批量补齐） */
+export function 更新文档摘要(标题: string, 摘要文本: string, 来源: '模型' | '抽取' = '模型'): number {
+  return 连接()
+    .prepare('UPDATE 知识元数据表 SET 摘要 = ?, 摘要来源 = ?, 更新时间 = ? WHERE title = ?')
+    .run(String(摘要文本 || '').trim(), 来源, Date.now(), 标题).changes
+}
+
+/** 覆盖文档标签；保留原有合法标签顺序，去重后最多 12 个 */
+export function 设文档标签(标题: string, 标签们: string[]): number {
+  const 规范 = Array.from(
+    new Set(
+      标签们
+        .map((项) => String(项 || '').trim().replace(/^#+/, '').slice(0, 24))
+        .filter((项) => 项 && !/^\d+$/.test(项))
+    )
+  ).slice(0, 12)
+  return 连接()
+    .prepare('UPDATE 知识元数据表 SET 标签 = ?, 更新时间 = ? WHERE title = ?')
+    .run(JSON.stringify(规范), Date.now(), 标题).changes
+}
+
+export function 文档片段(标题: string, 上限 = 3): 知识片段[] {  const 条数 = Math.max(1, Math.min(20, Math.floor(上限 || 3)))
   const 行 = 连接()
     .prepare('SELECT id, title, source, content FROM 知识库表 WHERE title = ? ORDER BY chunk_index, id LIMIT ?')
     .all(标题, 条数) as Array<{ id: number; title: string; source: string; content: string }>
@@ -642,7 +693,10 @@ export function 知识库统计(当前模型 = ''): {
   } catch {
     // 旧数据
   }
-  return { 文档数, 块数, 集合数, 标签数, 已向量化, 向量模型: 规范模型 || 模型行?.model || '', 外部连接器数: 0 }
+  const 外部连接器数 = Number(
+    (库.prepare('SELECT COUNT(*) AS n FROM 知识连接器表 WHERE enabled = 1').get() as { n: number } | undefined)?.n || 0
+  )
+  return { 文档数, 块数, 集合数, 标签数, 已向量化, 向量模型: 规范模型 || 模型行?.model || '', 外部连接器数 }
 }
 
 export function 新建集合(名称: string): 知识集合摘要 {
@@ -694,6 +748,7 @@ export function 删除文档(标题: string): void {
     库.prepare('DELETE FROM 知识元数据表 WHERE title = ?').run(标题)
   })
   事务()
+  清空向量索引缓存()
 }
 
 export function 清空知识库(): void {
@@ -706,6 +761,7 @@ export function 清空知识库(): void {
     库.prepare("DELETE FROM 知识集合表 WHERE name != '默认'").run()
   })
   事务()
+  清空向量索引缓存()
 }
 
 /** 给旧版本留下的文档补概念索引；一次最多 200 块，避免启动时长时间卡住 */
@@ -748,6 +804,7 @@ export function 重建概念索引(): number {
 /** 全量重算向量；用于首次升级旧库或更换嵌入模型后手动重建 */
 export async function 重建向量索引(嵌入: 知识嵌入器): Promise<向量重建结果> {
   const 开始 = Date.now()
+  清空向量索引缓存()
   const 库 = 连接()
   const 全部 = 库.prepare('SELECT id, title, content FROM 知识库表 ORDER BY id').all() as Array<{
     id: number
@@ -772,6 +829,18 @@ export async function 重建向量索引(嵌入: 知识嵌入器): Promise<向�
     嵌入.模型id,
     Date.now()
   )
+  // 重建后立即建好 HNSW，避免用户下一次检索再等一次建图
+  try {
+    const 首 = 库.prepare('SELECT vector FROM 知识向量表 WHERE model = ? LIMIT 1').get(嵌入.模型id) as
+      | { vector: Buffer }
+      | undefined
+    if (首) {
+      const 维度 = 反序列化向量(首.vector).length
+      if (维度 > 0) await 取索引(嵌入.模型id, 维度)
+    }
+  } catch {
+    // 建图失败时检索会自动退回全量扫描
+  }
   return { 总数: 全部.length, 成功, 失败, 模型: 嵌入.模型id, 耗时毫秒: Date.now() - 开始 }
 }
 
@@ -952,12 +1021,127 @@ function 候选块(查询: string, 上限: number, 限定: 集合限定 | null =
 }
 
 interface 向量命中 {
-  向量: Float32Array
   语义分: number
 }
 
-/** 全量向量余弦扫描；本地知识库规模下足够，后续可替换为 HNSW 索引 */
-function 向量扫描(查询向量: Float32Array, 条数: number, 限定: 集合限定 | null, 模型id: string): Map<number, 向量命中> {
+interface 索引缓存状态 {
+  模型id: string
+  维度: number
+  签名: string
+  索引: HNSW索引 | null
+}
+
+let 索引缓存: 索引缓存状态 | null = null
+let 索引构建中: Promise<HNSW索引 | null> | null = null
+let 索引构建模型 = ''
+
+function 索引目录(): string {
+  const 目录 = path.join(数据目录(), '索引')
+  fs.mkdirSync(目录, { recursive: true })
+  return 目录
+}
+
+/** 用向量表数量、最大 id 和 id 总和做轻量签名；增删改任意 block 都会变化 */
+function 向量签名(模型id: string): { 签名: string; 数量: number } {
+  const 行 = 连接()
+    .prepare(
+      `SELECT COUNT(*) AS n,
+              COALESCE(MAX(chunk_id), 0) AS 最大,
+              COALESCE(SUM(chunk_id), 0) AS 总和,
+              COALESCE(MAX(created_at), 0) AS 最近,
+              COALESCE(SUM(created_at % 1000003), 0) AS 时间散列
+       FROM 知识向量表 WHERE model = ?`
+    )
+    .get(模型id) as { n: number; 最大: number; 总和: number; 最近: number; 时间散列: number } | undefined
+  const 数量 = Number(行?.n || 0)
+  return {
+    签名: `${数量}:${Number(行?.最大 || 0)}:${Number(行?.总和 || 0)}:${Number(行?.最近 || 0)}:${Number(行?.时间散列 || 0)}`,
+    数量
+  }
+}
+
+async function 构建并保存索引(模型id: string): Promise<HNSW索引 | null> {
+  const 库 = 连接()
+  const 迭代 = 库
+    .prepare('SELECT chunk_id, vector FROM 知识向量表 WHERE model = ? ORDER BY chunk_id')
+    .iterate(模型id) as IterableIterator<{ chunk_id: number; vector: Buffer }>
+  let 索引: HNSW索引 | null = null
+  let 维度 = 0
+  let 序号 = 0
+  for (const 行 of 迭代) {
+    const 向量 = 反序列化向量(行.vector)
+    if (!向量.length) continue
+    if (!索引) {
+      维度 = 向量.length
+      索引 = new HNSW索引(维度)
+    }
+    if (向量.length !== 维度) continue
+    索引.插入(Number(行.chunk_id), 归一化向量(向量))
+    序号 += 1
+    // 建图在主线程执行；每 500 条让出一次，避免大会话卡住界面
+    if (序号 % 500 === 0) await new Promise((解决) => setImmediate(解决))
+  }
+  if (!索引 || 索引.节点数 === 0) return null
+  保存索引(索引文件路径(索引目录(), 模型id), 索引)
+  return 索引
+}
+
+async function 取索引(模型id: string, 维度: number): Promise<HNSW索引 | null> {
+  const { 签名, 数量 } = 向量签名(模型id)
+  if (索引缓存 && 索引缓存.模型id === 模型id && 索引缓存.签名 === 签名 && 索引缓存.维度 === 维度) {
+    return 索引缓存.索引
+  }
+  if (索引构建中 && 索引构建模型 === 模型id) return 索引构建中
+  索引构建模型 = 模型id
+  索引构建中 = (async () => {
+    const 文件 = 索引文件路径(索引目录(), 模型id)
+    let 索引: HNSW索引 | null = null
+    const 头 = 读取索引头(文件)
+    if (头 && 头.维度 === 维度 && 头.节点数 === 数量) {
+      索引 = 加载索引(文件)
+      if (索引 && 索引.维度 !== 维度) 索引 = null
+    }
+    if (!索引) 索引 = await 构建并保存索引(模型id)
+    索引缓存 = { 模型id, 维度, 签名, 索引 }
+    return 索引
+  })().finally(() => {
+    索引构建中 = null
+  })
+  return 索引构建中
+}
+
+/** 清空内存索引缓存；重建向量后强制按新签名重新加载或建图 */
+export function 清空向量索引缓存(): void {
+  索引缓存 = null
+}
+
+/** HNSW 语义召回；返回 null 表示索引不可用，调用方退回全量扫描 */
+async function 向量检索HNSW(
+  查询向量: Float32Array,
+  条数: number,
+  限定: 集合限定 | null,
+  模型id: string
+): Promise<Map<number, 向量命中> | null> {
+  let 索引: HNSW索引 | null = null
+  try {
+    索引 = await 取索引(模型id, 查询向量.length)
+  } catch {
+    return null
+  }
+  if (!索引 || 索引.节点数 === 0) return null
+  const 候选数 = Math.max(64, Math.min(400, 条数 * 10))
+  const 命中 = 索引.查询(归一化向量(查询向量), 候选数, Math.max(128, 候选数 * 2))
+  const 结果 = new Map<number, 向量命中>()
+  for (const 项 of 命中) {
+    if (限定 && !限定.ids.has(项.id)) continue
+    结果.set(项.id, { 语义分: 项.相似度 })
+    if (结果.size >= 条数) break
+  }
+  return 结果
+}
+
+/** 降级路径：全量向量余弦扫描；仅在 HNSW 索引构建/加载失败时使用 */
+function 向量扫描降级(查询向量: Float32Array, 条数: number, 限定: 集合限定 | null, 模型id: string): Map<number, 向量命中> {
   const 库 = 连接()
   const 结果 = new Map<number, 向量命中>()
   const 行们 = 限定
@@ -975,8 +1159,7 @@ function 向量扫描(查询向量: Float32Array, 条数: number, 限定: 集合
   for (const 行 of 行们) {
     const 向量 = 反序列化向量(行.vector)
     if (!向量.length || 向量.length !== 查询向量.length) continue
-    const 语义分 = 密集余弦(查询向量, 向量)
-    结果.set(Number(行.id), { 向量, 语义分 })
+    结果.set(Number(行.id), { 语义分: 密集余弦(查询向量, 向量) })
   }
   if (结果.size <= 条数) return 结果
   const 保留 = new Set(
@@ -1064,7 +1247,8 @@ export async function 检索知识库增强(
   查询: string,
   上限 = 4,
   集合?: string | string[],
-  嵌入?: 知识嵌入器 | null
+  嵌入?: 知识嵌入器 | null,
+  重排?: 知识重排器 | null
 ): Promise<知识片段[]> {
   const 词 = String(查询 || '').trim()
   if (!词) return []
@@ -1084,7 +1268,9 @@ export async function 检索知识库增强(
   确保概念索引()
   const 库 = 连接()
   const 候选 = 候选块(词, 条数, 限定)
-  const 向量命中表 = 向量扫描(查询向量, 条数 * 6, 限定, 嵌入.模型id)
+  // 先走 HNSW 图索引；索引不可用时才退回 SQLite 全量余弦扫描
+  let 向量命中表 = await 向量检索HNSW(查询向量, 条数 * 6, 限定, 嵌入.模型id)
+  if (!向量命中表) 向量命中表 = 向量扫描降级(查询向量, 条数 * 6, 限定, 嵌入.模型id)
   for (const id of 向量命中表.keys()) {
     const 旧 = 候选.get(id) || { fts: false, 字面: false, 概念: false, 语义: false }
     旧.语义 = true
@@ -1127,8 +1313,30 @@ export async function 检索知识库增强(
     })
   }
 
-  return 结果
-    .sort((甲, 乙) => 乙.得分 - 甲.得分)
-    .slice(0, 条数)
-    .map((项) => 项.片段)
+  const 融合 = 结果.sort((甲, 乙) => 乙.得分 - 甲.得分)
+  if (重排 && 融合.length > 1) {
+    // Cross-Encoder 只看前若干条，避免把几十个候选全部送进模型拖慢对话
+    const 精排数 = Math.min(融合.length, Math.max(12, 条数 * 4))
+    const 待排 = 融合.slice(0, 精排数)
+    try {
+      const 分们 = await 重排.重排(
+        词,
+        待排.map((项) => `${项.片段.title}\n${项.片段.content}`)
+      )
+      const 最高融合 = 待排[0]?.得分 || 1
+      if (分们.length === 待排.length) {
+        待排.forEach((项, 序) => {
+          const 重排分 = Number(分们[序])
+          if (!Number.isFinite(重排分)) return
+          项.片段.重排分 = Number(重排分.toFixed(4))
+          项.得分 = 重排分 * 0.85 + (项.得分 / Math.max(1e-6, 最高融合)) * 0.15
+        })
+        待排.sort((甲, 乙) => 乙.得分 - 甲.得分)
+        融合.splice(0, 精排数, ...待排)
+      }
+    } catch {
+      // 重排失败时保持融合分排序，不阻断检索
+    }
+  }
+  return 融合.slice(0, 条数).map((项) => 项.片段)
 }
