@@ -22,7 +22,7 @@ import { 接线对话执行器 } from './注册/聊天'
 import { 接线安装进度 } from './注册/市场'
 import { 准备编排表, 启动编排调度 } from './注册/编排'
 
-export { 应用开放爪设置 } from './注册/应用行为'
+export { 应用自有网关设置 } from './注册/应用行为'
 
 export function 注册IPC(): void {
   // 顺序与原实现保持一致：执行器 → 进度监听 → 建表 → 注册 → 自动派单调度

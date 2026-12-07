@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import { 取能力 } from '../内核/能力'
-import type { 炼神情报, 炼神情报概览, 炼神情报状态 } from '../../共享/类型'
+import type { 任务域情报, 任务域情报概览, 任务域情报状态 } from '../../共享/类型'
 
 // 设置能力经内核派发，调用方 '任务'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '任务')
@@ -12,11 +12,11 @@ function 连接() {
   return 获取数据库()
 }
 
-function 转状态(值: string): 炼神情报状态 {
-  return ['新', '已用', '忽略'].includes(值) ? (值 as 炼神情报状态) : '新'
+function 转状态(值: string): 任务域情报状态 {
+  return ['新', '已用', '忽略'].includes(值) ? (值 as 任务域情报状态) : '新'
 }
 
-function 映射(行: Record<string, unknown>): 炼神情报 {
+function 映射(行: Record<string, unknown>): 任务域情报 {
   return {
     id: String(行.id || ''),
     标题: String(行.title || ''),
@@ -41,14 +41,14 @@ export function 保存情报(输入: {
   链接: string
   标签: string[]
   分数: number
-}): 炼神情报 | null {
+}): 任务域情报 | null {
   const 链接 = String(输入.链接 || '').trim()
   if (!/^https?:\/\//i.test(链接)) return null
   const 现在 = Date.now()
   const id = crypto.randomUUID()
   连接()
     .prepare(
-      `INSERT OR IGNORE INTO 炼神情报表
+      `INSERT OR IGNORE INTO 任务域情报表
        (id, title, summary, source, url, tags, score, status, fetched_at, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, '新', ?, ?)`
     )
@@ -63,19 +63,19 @@ export function 保存情报(输入: {
       现在,
       现在
     )
-  const 行 = 连接().prepare('SELECT * FROM 炼神情报表 WHERE url = ?').get(链接) as
+  const 行 = 连接().prepare('SELECT * FROM 任务域情报表 WHERE url = ?').get(链接) as
     | Record<string, unknown>
     | undefined
   return 行 ? 映射(行) : null
 }
 
-export function 列出情报(上限 = 24): 炼神情报[] {
+export function 列出情报(上限 = 24): 任务域情报[] {
   const 行 = 连接()
     .prepare(
       `SELECT i.*, (
-         SELECT COUNT(*) FROM 炼神任务表 t WHERE t.intelligence_id = i.id
+         SELECT COUNT(*) FROM 任务域任务表 t WHERE t.intelligence_id = i.id
        ) AS task_count
-       FROM 炼神情报表 i
+       FROM 任务域情报表 i
        WHERE i.status != '忽略'
        ORDER BY i.fetched_at DESC, i.score DESC
        LIMIT ?`
@@ -83,15 +83,15 @@ export function 列出情报(上限 = 24): 炼神情报[] {
     .all(Math.max(1, Math.min(80, 上限))) as Array<Record<string, unknown>>
   return 行.map(映射)
 }export function 标记情报已用(id: string): void {
-  连接().prepare("UPDATE 炼神情报表 SET status = '已用' WHERE id = ?").run(id)
+  连接().prepare("UPDATE 任务域情报表 SET status = '已用' WHERE id = ?").run(id)
 }
 
 export function 忽略情报(id: string): void {
-  连接().prepare("UPDATE 炼神情报表 SET status = '忽略' WHERE id = ?").run(id)
+  连接().prepare("UPDATE 任务域情报表 SET status = '忽略' WHERE id = ?").run(id)
 }
 
 function 读合计(键: string): string {
-  const 行 = 连接().prepare('SELECT value FROM 炼神采集合计表 WHERE key = ?').get(键) as
+  const 行 = 连接().prepare('SELECT value FROM 任务域采集合计表 WHERE key = ?').get(键) as
     | { value?: string }
     | undefined
   return String(行?.value || '')
@@ -99,11 +99,11 @@ function 读合计(键: string): string {
 
 function 写合计(键: string, 值: string): void {
   连接()
-    .prepare('INSERT INTO 炼神采集合计表 (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+    .prepare('INSERT INTO 任务域采集合计表 (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
     .run(键, 值)
 }
 
-export function 情报概览(): 炼神情报概览 {
+export function 情报概览(): 任务域情报概览 {
   const 设置 = 读取设置()
   const 最后采集 = Number(读合计('最后采集')) || 0
   const 最后状态 = 读合计('最后状态')
@@ -113,7 +113,7 @@ export function 情报概览(): 炼神情报概览 {
   return {
     列表: 列出情报(),
     最后采集,
-    最后状态: (['成功', '失败', '进行中'].includes(最后状态) ? 最后状态 : '') as 炼神情报概览['最后状态'],
+    最后状态: (['成功', '失败', '进行中'].includes(最后状态) ? 最后状态 : '') as 任务域情报概览['最后状态'],
     最后说明,
     采集次数,
     生成任务数,

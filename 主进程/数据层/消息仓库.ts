@@ -188,17 +188,6 @@ export function 删除消息及之后(会话id: string, 消息id: string): numbe
   return Number(结果.changes || 0)
 }
 
-/** 删除某条消息之后的全部消息（保留这条，重新生成时保留最后一条用户消息） */
-export function 删除消息之后(会话id: string, 消息id: string): number {
-  const 库 = 获取数据库()
-  const 目标 = 库
-    .prepare('SELECT rowid AS 行号 FROM 消息表 WHERE id = ? AND conversation_id = ?')
-    .get(消息id, 会话id) as { 行号: number } | undefined
-  if (!目标) return 0
-  const 结果 = 库.prepare('DELETE FROM 消息表 WHERE rowid > ? AND conversation_id = ?').run(目标.行号, 会话id)
-  return Number(结果.changes || 0)
-}
-
 /** 取某条消息之后的全部消息 id（重新生成时先保留旧回答，新回答落库后再删除） */
 export function 取消息之后(会话id: string, 消息id: string): string[] {
   const 库 = 获取数据库()
@@ -224,26 +213,6 @@ export function 最后用户消息(会话id: string): 消息 | null {
     )
     .get(会话id) as 消息行 | undefined
   return 行 ? 映射(行) : null
-}
-
-/** 按时间窗取全部消息（供每日复盘使用） */
-export function 按时间取消息(起始时间: number, 限制 = 400): 消息[] {
-  const 行 = 获取数据库()
-    .prepare('SELECT * FROM 消息表 WHERE created_at >= ? ORDER BY created_at ASC LIMIT ?')
-    .all(起始时间, 限制) as 消息行[]
-  return 行.map(映射)
-}
-
-/** 取最近 N 条工具消息（用于统计失败任务） */
-export function 最近工具消息(限制 = 120): 消息[] {
-  const 行 = 获取数据库()
-    .prepare(
-      `SELECT * FROM (
-         SELECT * FROM 消息表 WHERE role = 'tool' ORDER BY created_at DESC LIMIT ?
-       ) ORDER BY created_at ASC`
-    )
-    .all(限制) as 消息行[]
-  return 行.map(映射)
 }
 
 export function 消息总数(会话id: string): number {

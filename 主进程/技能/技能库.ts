@@ -1488,35 +1488,6 @@ export function 记录技能结果(文件名: string, 成功: boolean, 反馈 = 
     .run(文本, 基础)
 }
 
-/** 回滚到指定历史版本：先把当前内容留档，再用历史内容覆盖；保留现有描述与标签 */
-export function 回滚技能版本(版本Id: number): { ok: boolean; message: string } {
-  const 版本 = 取技能版本(版本Id)
-  if (!版本) return { ok: false, message: '找不到该历史版本' }
-  const 当前 = 读取技能(版本.file)
-  if (当前 && 当前.content.trim()) {
-    记录技能版本({
-      file: 当前.file,
-      name: 当前.name,
-      content: 当前.content,
-      reason: '回滚前留存',
-      source: '回滚'
-    })
-  }
-  // 按编辑保存：沿用技能原有安装/启用状态，已卸载的技能回滚后不会被重新安装启用
-  保存技能({
-    name: 版本.name,
-    description: 当前?.description ?? '',
-    tags: 当前?.tags ?? '',
-    content: 版本.content,
-    file: 版本.file,
-    编辑: true
-  })
-  return {
-    ok: true,
-    message: `已回滚到版本 #${版本.id}（${new Date(版本.createdAt).toLocaleString('zh-CN')}），当前内容已另存留档`
-  }
-}
-
 /** 注入系统提示词的技能索引：只收录已安装且已启动的技能 */
 export function 技能索引(): string {
   const 列表 = 列出已挂载技能()

@@ -158,7 +158,7 @@ const 命名空间表 = new Map()
 
 const 桥接调用 = []
 for (const { 文件, 文本 } of 渲染文件) {
-  for (const 匹配 of 文本.matchAll(/(?:桥|window\.小M)\.([\w\u4e00-\u9fa5]+)\.([\w\u4e00-\u9fa5]+)/g)) {
+  for (const 匹配 of 文本.matchAll(/(?:桥|window\.神识)\.([\w\u4e00-\u9fa5]+)\.([\w\u4e00-\u9fa5]+)/g)) {
     if (!命名空间表.has(匹配[1])) continue
     桥接调用.push({ 命名空间: 匹配[1], 方法: 匹配[2], 文件: relative(根, 文件) })
   }

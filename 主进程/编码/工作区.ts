@@ -5,7 +5,6 @@ import { 取能力, 取能力模块 } from '../内核/能力'
 
 import { 解析受限路径, 规范化路径 } from '../工具/安全'
 import type { 编码文件条目, 编码工作区概览, 编码文件内容, 编码保存结果, 编码搜索命中, 编码移动结果, 编码删除结果, 编码批量文件结果, 编码批量文件失败 } from '../../共享/类型'
-import { 安全门槛启用 } from '../../共享/安全门槛'
 
 const 版本库 = 取能力模块<typeof import('../数据层/版本库')>('数据层.版本库', '编码')
 const { 记录文件版本 } = 版本库
@@ -221,15 +220,6 @@ export function 新建编码文件(相对路径: string, 内容: string, 根覆�
   return { 相对路径: 相对显示(根, 目标), 大小: 信息.size, 修改时间: 信息.mtimeMs }
 }
 
-/** 禁止通过文件移动/删除直接操作仓库元数据目录；按解析后的相对路径判断，避免 ../ 绕过 */
-function 检查受保护路径(相对路径: string): void {
-  if (!安全门槛启用) return
-  const 首段 = 相对路径.replace(/\\/g, '/').split('/')[0]
-  if (['.git', '.svn', '.hg', '.skills'].includes(首段)) {
-    throw new Error(`不允许移动或删除受保护目录 ${首段} 里的内容`)
-  }
-}
-
 function 检查预期修改时间(信息: fs.Stats, 修订: number | undefined, 相对路径: string): void {
   if (!Number.isFinite(Number(修订))) return
   if (Math.abs(信息.mtimeMs - Number(修订)) > 1) {
@@ -245,8 +235,6 @@ export function 移动编码文件(原路径: string, 新路径: string, 修订?
   if (!源文本 || !标文本) throw new Error('原路径和新路径都不能为空')
   const 源 = 解析受限路径(源文本, 根)
   const 目标 = 解析受限路径(标文本, 根)
-  检查受保护路径(相对显示(根, 源))
-  检查受保护路径(相对显示(根, 目标))
   if (源 === 根) throw new Error('不能移动编码工作区根目录')
   if (目标 === 根) throw new Error('新路径不能是编码工作区根目录')
   if (!fs.existsSync(源)) throw new Error('原文件已不存在，请刷新文件树')
@@ -272,7 +260,6 @@ export function 删除编码文件(相对路径: string, 修订?: number, 根覆
   const 文本 = String(相对路径 ?? '').trim()
   if (!文本) throw new Error('文件路径不能为空')
   const 目标 = 解析受限路径(文本, 根)
-  检查受保护路径(相对显示(根, 目标))
   if (目标 === 根) throw new Error('不能删除编码工作区根目录')
   if (!fs.existsSync(目标)) throw new Error('文件已不存在，请刷新文件树')
   const 信息 = fs.lstatSync(目标)
@@ -298,8 +285,7 @@ function 整理批量路径(路径们: string[], 根: string): Array<{ 相对: s
     const 相对 = 相对显示(根, 绝对)
     if (已见.has(绝对)) continue
     已见.add(绝对)
-    检查受保护路径(相对)
-    if (绝对 === 根) throw new Error('不能批量操作编码工作区根目录')
+      if (绝对 === 根) throw new Error('不能批量操作编码工作区根目录')
     if (!fs.existsSync(绝对)) throw new Error(`${相对} 已不存在，请刷新文件树`)
     const 信息 = fs.lstatSync(绝对)
     if (信息.isSymbolicLink()) throw new Error(`${相对} 是符号链接，批量操作不支持`)

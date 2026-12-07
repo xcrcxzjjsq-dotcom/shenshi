@@ -21,7 +21,3 @@ export function 开始活跃请求(baseUrl: string, model: string): () => void {
     else 活跃.delete(名)
   }
 }
-
-export function 读取活跃请求(baseUrl: string, model: string): number {
-  return Math.max(0, 活跃.get(键(baseUrl, model)) || 0)
-}

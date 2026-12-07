@@ -1389,47 +1389,6 @@
   color: var(--x-字);
   font-weight: 500;
 }
-
-/* ---------- 6. 上下文用量角落显示 ---------- */
-
-.x-上下文用量 {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  color: var(--x-弱);
-  font-size: 11px;
-  line-height: 1;
-  flex: 0 0 auto;
-}
-.x-上下文轨 {
-  width: 64px;
-  height: 3px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--x-线);
-  flex: 0 0 64px;
-}
-.x-上下文轨 i {
-  display: block;
-  height: 100%;
-  background: var(--x-主);
-  border-radius: inherit;
-  transition: width 220ms ease;
-}
-.x-上下文文 {
-  font-size: 10.5px;
-  color: var(--x-弱);
-  white-space: nowrap;
-}
-/* 紧张态：>90% 变红 */
-.x-上下文用量[data-紧张='是'] .x-上下文轨 i {
-  background: var(--x-危);
-}
-.x-上下文用量[data-紧张='是'] .x-上下文文 {
-  color: var(--x-危);
-}
-
 /* ---------- 7. 输入卡微调 + 分段 chip 化 ---------- */
 
 .x-输入卡 {
@@ -3161,7 +3120,7 @@
 }
 
 /* ===== 任务页：悬赏/修行/情报 与状态筛选 ===== */
-.x-炼神签 {
+.x-任务域签 {
   display: inline-flex;
   gap: 4px;
   padding: 3px;
@@ -3169,7 +3128,7 @@
   border-radius: 9px;
   background: color-mix(in srgb, var(--x-块) 60%, transparent);
 }
-.x-炼神签 button {
+.x-任务域签 button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -3184,22 +3143,22 @@
   cursor: pointer;
   transition: background 120ms ease, color 120ms ease;
 }
-.x-炼神签 button:hover { color: var(--x-字); background: var(--x-区-浮); }
-.x-炼神签 button[data-选='是'] {
+.x-任务域签 button:hover { color: var(--x-字); background: var(--x-区-浮); }
+.x-任务域签 button[data-选='是'] {
   background: var(--x-区-浮);
   border-color: var(--x-线);
   color: var(--x-字);
   box-shadow: 0 1px 2px color-mix(in srgb, var(--x-字) 8%, transparent);
 }
-.x-炼神签 button b { font-weight: 600; }
-.x-炼神签 button span {
+.x-任务域签 button b { font-weight: 600; }
+.x-任务域签 button span {
   color: var(--x-弱);
   font-size: 11px;
   font-weight: 400;
   white-space: nowrap;
 }
-.x-炼神签 button[data-选='是'] span { color: var(--x-主); }
-.x-炼神签 button i {
+.x-任务域签 button[data-选='是'] span { color: var(--x-主); }
+.x-任务域签 button i {
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -3976,30 +3935,3 @@
 }
 .x-标签菜单项:hover:not(:disabled) { background: var(--x-块); }
 .x-标签菜单项:disabled { color: var(--x-弱); cursor: default; }
-/* 上下文用量与「总结对话」并排，靠近输入区状态行右侧 */
-.x-上下文条 {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  width: 100%;
-  flex-wrap: wrap;
-}
-.x-上下文总结 {
-  height: 24px;
-  padding: 0 9px;
-  border: 1px solid var(--x-线);
-  border-radius: 7px;
-  color: var(--x-次文);
-  background: var(--x-面2);
-  font-size: 11px;
-  cursor: pointer;
-}
-.x-上下文总结:hover:not(:disabled) {
-  color: var(--x-字);
-  border-color: var(--x-主);
-}
-.x-上下文总结:disabled {
-  opacity: .45;
-  cursor: default;
-}

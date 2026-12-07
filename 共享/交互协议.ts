@@ -5,7 +5,7 @@
  * 解析失败时保留可读正文，并把错误交给界面降级展示，避免一条坏卡片拖垮整条回答。
  */
 
-export interface 主提问选项 {
+interface 主提问选项 {
   标签: string
   值: string
   说明?: string
@@ -17,7 +17,7 @@ export interface 主提问块 {
   选项: 主提问选项[]
 }
 
-export interface 轮播项 {
+interface 轮播项 {
   标题: string
   副标题?: string
   内容: string

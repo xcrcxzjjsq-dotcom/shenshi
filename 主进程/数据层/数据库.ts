@@ -258,7 +258,7 @@ function 建主表(连接: 数据库连接): void {
       updated_at INTEGER NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS 炼神任务表 (
+    CREATE TABLE IF NOT EXISTS 任务域任务表 (
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL,
       summary TEXT NOT NULL DEFAULT '',
@@ -275,8 +275,8 @@ function 建主表(连接: 数据库连接): void {
       source TEXT NOT NULL DEFAULT '',
       created_at INTEGER NOT NULL
     );
-    CREATE INDEX IF NOT EXISTS 炼神任务状态索引 ON 炼神任务表(status, scheduled_at);
-    CREATE INDEX IF NOT EXISTS 炼神任务发布索引 ON 炼神任务表(published_at);
+    CREATE INDEX IF NOT EXISTS 任务域任务状态索引 ON 任务域任务表(status, scheduled_at);
+    CREATE INDEX IF NOT EXISTS 任务域任务发布索引 ON 任务域任务表(published_at);
 
     CREATE TABLE IF NOT EXISTS 工具评测表 (
       id TEXT PRIMARY KEY,
@@ -425,7 +425,7 @@ function 建主表(连接: 数据库连接): void {
     );
     CREATE INDEX IF NOT EXISTS 定时运行记录任务索引 ON 定时运行记录表(task_id, run_at DESC);
 
-    CREATE TABLE IF NOT EXISTS 炼神情报表 (
+    CREATE TABLE IF NOT EXISTS 任务域情报表 (
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL,
       summary TEXT NOT NULL DEFAULT '',
@@ -437,10 +437,10 @@ function 建主表(连接: 数据库连接): void {
       fetched_at INTEGER NOT NULL,
       created_at INTEGER NOT NULL
     );
-    CREATE INDEX IF NOT EXISTS 炼神情报时间索引 ON 炼神情报表(fetched_at);
-    CREATE UNIQUE INDEX IF NOT EXISTS 炼神情报链接唯一 ON 炼神情报表(url);
+    CREATE INDEX IF NOT EXISTS 任务域情报时间索引 ON 任务域情报表(fetched_at);
+    CREATE UNIQUE INDEX IF NOT EXISTS 任务域情报链接唯一 ON 任务域情报表(url);
 
-    CREATE TABLE IF NOT EXISTS 炼神采集合计表 (
+    CREATE TABLE IF NOT EXISTS 任务域采集合计表 (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL DEFAULT ''
     );
@@ -448,7 +448,7 @@ function 建主表(连接: 数据库连接): void {
 
   建知识库索引(连接)
   try {
-    连接.exec("ALTER TABLE main.炼神任务表 ADD COLUMN intelligence_id TEXT NOT NULL DEFAULT ''")
+    连接.exec("ALTER TABLE main.任务域任务表 ADD COLUMN intelligence_id TEXT NOT NULL DEFAULT ''")
   } catch {
     // 旧库已有该列时忽略
   }
@@ -863,7 +863,8 @@ export function 读取架构版本(): Array<{ 库: string; 版本: number; 更�
   }
 }
 
-function 记录架构版本(连接: 数据库连接): void {
+/** 读各库已记录的架构版本；没有版本表时按全新库（0）处理 */
+function 读架构版本(连接: 数据库连接): Map<string, number> {
   const 旧版本 = new Map<string, number>()
   try {
     const 行 = 连接.prepare('SELECT scope, version FROM schema_version').all() as Array<{ scope: string; version: number }>
@@ -871,6 +872,10 @@ function 记录架构版本(连接: 数据库连接): void {
   } catch {
     // 第一次启动没有版本表，按全新库处理
   }
+  return 旧版本
+}
+
+function 记录架构版本(连接: 数据库连接, 旧版本: Map<string, number>): void {
   写架构版本(连接, 'main', 当前架构版本)
   for (const 定义 of 分类库列表) 写架构版本(连接, 定义.别名, 当前架构版本)
   for (const [库, 版本] of 旧版本) {
@@ -896,11 +901,15 @@ export function 初始化数据库(): 数据库连接 {
     建主表(连接)
     升级旧列(连接)
     建分类表(连接)
-    迁移对话(连接)
-    迁移设置(连接)
-    迁移密钥(连接)
+    // schema_version 真正驱动迁移：已记录到当前版本就跳过整段幂等搬运，版本落后才执行
+    const 旧架构版本 = 读架构版本(连接)
+    if ((旧架构版本.get('main') ?? 0) < 当前架构版本) {
+      迁移对话(连接)
+      迁移设置(连接)
+      迁移密钥(连接)
+    }
     建消息索引(连接, 'duihua')
-    记录架构版本(连接)
+    记录架构版本(连接, 旧架构版本)
   } catch (错误) {
     try {
       连接.close()

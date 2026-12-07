@@ -339,12 +339,6 @@ export function 读取嵌入状态(指定id = ''): 知识库嵌入状态 {
   }
 }
 
-/** 取当前已配置的嵌入模型 id，用于写入向量时区分模型 */
-export function 当前嵌入模型标识(指定id = ''): string {
-  const 模型 = 候选模型(指定id)
-  return 模型?.id || ''
-}
-
 export async function 停止嵌入运行时(): Promise<void> {
   停止进程()
   运行时.模型id = ''

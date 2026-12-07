@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
-  小M接口,
+  神识接口,
   聊天事件,
   自改造事件,
   确认请求,
@@ -25,7 +25,7 @@ import type {
   任务运行记录,
   任务统计,
   任务模板,
-  炼神任务,
+  任务域任务,
   工具卡片,
   工具评测结果,
   操作结果,
@@ -33,8 +33,9 @@ import type {
   自有网关状态,
   自有网关控制结果,
   自有网关同步结果,
-  开放爪网关状态,
   语音转写状态,
+  语音合成结果,
+  语音合成状态,
   任务状态事件,
   市场本地化输入,
   内置网页状态
@@ -49,7 +50,7 @@ function 订阅<T>(频道: string, 回调: (数据: T) => void): () => void {
   }
 }
 
-const 接口: 小M接口 = {
+const 接口: 神识接口 = {
   版本: {
     最近: (条数?: number) => ipcRenderer.invoke('版本:最近', 条数),
     回到改动前: (序号: number) => ipcRenderer.invoke('版本:回到改动前', 序号),
@@ -250,15 +251,15 @@ const 接口: 小M接口 = {
   沙箱: {
     状态: () => ipcRenderer.invoke('沙箱:状态')
   },
-  炼神: {
-    列表: () => ipcRenderer.invoke('炼神:列表') as Promise<炼神任务[]>,
+  任务域: {
+    列表: () => ipcRenderer.invoke('任务域:列表') as Promise<任务域任务[]>,
     领取: (id: string, 会话id: string) =>
-      ipcRenderer.invoke('炼神:领取', id, 会话id) as Promise<炼神任务 | null>,
-    完成: (id: string) => ipcRenderer.invoke('炼神:完成', id) as Promise<炼神任务 | null>,
-    情报: () => ipcRenderer.invoke('炼神:情报'),
-    采集情报: () => ipcRenderer.invoke('炼神:采集情报'),
-    忽略情报: (id: string) => ipcRenderer.invoke('炼神:忽略情报', id) as Promise<void>,
-    设置自动采集: (开启: boolean) => ipcRenderer.invoke('炼神:设置自动采集', 开启) as Promise<void>
+      ipcRenderer.invoke('任务域:领取', id, 会话id) as Promise<任务域任务 | null>,
+    完成: (id: string) => ipcRenderer.invoke('任务域:完成', id) as Promise<任务域任务 | null>,
+    情报: () => ipcRenderer.invoke('任务域:情报'),
+    采集情报: () => ipcRenderer.invoke('任务域:采集情报'),
+    忽略情报: (id: string) => ipcRenderer.invoke('任务域:忽略情报', id) as Promise<void>,
+    设置自动采集: (开启: boolean) => ipcRenderer.invoke('任务域:设置自动采集', 开启) as Promise<void>
   },
   工具: {
     清单: () => ipcRenderer.invoke('工具:清单') as Promise<工具卡片[]>,
@@ -326,13 +327,6 @@ const 接口: 小M接口 = {
     打开下载位置: (id: string) => ipcRenderer.invoke('浏览器:打开下载位置', id) as Promise<void>,
     打开下载文件: (id: string) => ipcRenderer.invoke('浏览器:打开下载文件', id) as Promise<void>,
     清空下载: () => ipcRenderer.invoke('浏览器:清空下载') as Promise<void>
-  },
-  浮窗浏览器: {
-    操作: (参数: {
-      边界?: { x: number; y: number; width: number; height: number }
-      动作?: '去' | '后退' | '前进' | '刷新' | '停止'
-      地址?: string
-    }) => ipcRenderer.invoke('浮窗浏览器:操作', 参数)
   },
   办公: {
     打开窗口: (路径: string) => ipcRenderer.invoke('办公:打开窗口', 路径) as Promise<void>,
@@ -517,31 +511,31 @@ const 接口: 小M接口 = {
     回滚: (id: string) => ipcRenderer.invoke('自改造:回滚', id),
     校验: (id?: string) => ipcRenderer.invoke('自改造:校验', id)
   },
-  超进化: {
+  进化: {
     状态: () =>
-      ipcRenderer.invoke('超进化.状态') as Promise<import('../共享/类型').超进化状态>,
+      ipcRenderer.invoke('进化.状态') as Promise<import('../共享/类型').进化状态>,
     跑闭环: (选项?: { 严格?: boolean; 失败轨迹?: string; 回写?: boolean }) =>
-      ipcRenderer.invoke('超进化.跑闭环', 选项) as Promise<import('../共享/类型').超进化闭环结果>,
+      ipcRenderer.invoke('进化.跑闭环', 选项) as Promise<import('../共享/类型').进化闭环结果>,
     跑进化场: (选项?: { 失败轨迹?: string; 候选数?: number; 严格?: boolean; 回写?: boolean; 预算?: number }) =>
-      ipcRenderer.invoke('超进化.进化场', 选项) as Promise<import('../共享/类型').超进化进化场结果>,
+      ipcRenderer.invoke('进化.进化场', 选项) as Promise<import('../共享/类型').进化进化场结果>,
     按目标进化: (目标: string, 选项?: { 候选数?: number; 严格?: boolean; 回写?: boolean; 预算?: number }) =>
-      ipcRenderer.invoke('超进化.目标', 目标, 选项) as Promise<import('../共享/类型').超进化目标记录>,
+      ipcRenderer.invoke('进化.目标', 目标, 选项) as Promise<import('../共享/类型').进化目标记录>,
     快照: () =>
-      ipcRenderer.invoke('超进化.快照') as Promise<import('../共享/类型').改造版本[]>,
+      ipcRenderer.invoke('进化.快照') as Promise<import('../共享/类型').改造版本[]>,
     回滚: (id: string) =>
-      ipcRenderer.invoke('超进化.回滚', id) as Promise<import('../共享/类型').操作结果>,
+      ipcRenderer.invoke('进化.回滚', id) as Promise<import('../共享/类型').操作结果>,
     工具库: () =>
-      ipcRenderer.invoke('超进化.工具库') as Promise<import('../共享/类型').超进化工具[]>,
+      ipcRenderer.invoke('进化.工具库') as Promise<import('../共享/类型').进化工具[]>,
     生成工具: (名称: string, 描述: string, 类型?: '文本统计' | '哈希' | 'JSON校验') =>
-      ipcRenderer.invoke('超进化.工具库', { 动作: '生成', 名称, 描述, 类型 }) as Promise<import('../共享/类型').超进化工具>,
+      ipcRenderer.invoke('进化.工具库', { 动作: '生成', 名称, 描述, 类型 }) as Promise<import('../共享/类型').进化工具>,
     基因校验: () =>
-      ipcRenderer.invoke('超进化.基因校验') as Promise<import('../共享/类型').超进化基因校验>,
+      ipcRenderer.invoke('进化.基因校验') as Promise<import('../共享/类型').进化基因校验>,
     基因看板: () =>
-      ipcRenderer.invoke('超进化.基因看板') as Promise<import('../共享/类型').超进化基因看板>,
+      ipcRenderer.invoke('进化.基因看板') as Promise<import('../共享/类型').进化基因看板>,
     清零: () =>
-      ipcRenderer.invoke('超进化.清零') as Promise<import('../共享/类型').操作结果>,
+      ipcRenderer.invoke('进化.清零') as Promise<import('../共享/类型').操作结果>,
     自博弈: (课程?: string) =>
-      ipcRenderer.invoke('超进化.自博弈', 课程) as Promise<import('../共享/类型').超进化自博弈记录>
+      ipcRenderer.invoke('进化.自博弈', 课程) as Promise<import('../共享/类型').进化自博弈记录>
   },
   系统: {
     总线统计: () => ipcRenderer.invoke('系统:总线统计') as Promise<import('../共享/类型').总线通道统计[]>,
@@ -601,95 +595,14 @@ const 接口: 小M接口 = {
       停止拖动: () => ipcRenderer.invoke('系统:窗口停止拖动') as Promise<void>
     }
   },
-  // 旧 OpenClaw 网关已停用。保留只读兼容壳，旧页面若仍被打开会收到明确提示，
-  // 所有新链路统一走「自有网关」。
-  // 注意：contextBridge 使用结构化克隆，Proxy 无法被克隆，会导致整个 preload 注入失败。
-  // 这里必须使用普通对象，逐个列出方法。
-  开放爪: (() => {
-    const 提示 = '旧 OpenClaw 网关已替换为神识自有网关'
-    const 不可用 = async () => ({ ok: false, message: 提示 })
-    const 空数组 = async () => []
-    const 空对象 = async () => ({})
-    const 网关状态 = async (): Promise<开放爪网关状态> => ({
-      已连接: false,
-      连接中: false,
-      地址: '',
-      名称: '旧 OpenClaw 网关已停用',
-      令牌来源: '无',
-      错误: 提示,
-      错误代码: 'gateway_replaced',
-      服务器版本: '',
-      构建号: '',
-      认证角色: '',
-      认证范围: [],
-      设备ID: '',
-      延迟毫秒: null,
-      需要配对: false,
-      最近连接时间: null
-    })
-    return {
-      状态: 网关状态,
-      导入本机设置: async () => ({
-        ok: false,
-        message: 提示,
-        说明: [提示],
-        设置路径: '',
-        网关路径: ''
-      }),
-      发现: async () => ({ 地址: '', 令牌来源: '无', 有令牌: false, 名称: '神识 自有网关' }),
-      连接: 网关状态,
-      断开: 网关状态,
-      会话列表: 空数组,
-      代理列表: 空数组,
-      模型列表: 空数组,
-      节点列表: 空数组,
-      系统信息: 空对象,
-      自动化: 空对象,
-      自动化创建: 不可用,
-      自动化运行: 不可用,
-      自动化删除: 不可用,
-      技能状态: 空对象,
-      用量: 空对象,
-      配置读取: 空对象,
-      配置保存: 不可用,
-      节点调用: 不可用,
-      语音状态: () => ipcRenderer.invoke('语音:合成状态'),
-      语音合成: (文本: string, _提供商?: string) => ipcRenderer.invoke('语音:合成', 文本),
-      语音合成状态: (强制刷新?: boolean) => ipcRenderer.invoke('语音:合成状态', Boolean(强制刷新)),
-      语音识别: (音频: string, mimeType?: string, 语言?: string, 时长毫秒?: number) =>
-        ipcRenderer.invoke('语音:识别', 音频, mimeType, 语言, 时长毫秒),
-      语音听写: async () => ({
-        ok: false,
-        message: '请使用输入框麦克风按钮录音；识别由本机 whisper.cpp 完成'
-      }),
-      语音模型状态: async () => {
-        const 状态 = (await ipcRenderer.invoke('语音:转写状态')) as 语音转写状态
-        return {
-          ok: 状态.二进制已就绪 && 状态.模型已就绪,
-          已下载: 状态.二进制已就绪 && 状态.模型已就绪,
-          路径: 状态.模型路径,
-          字节: 状态.模型字节,
-          说明: 状态.说明
-        }
-      },
-      下载语音模型: async (型号?: string) => {
-        const 结果 = (await ipcRenderer.invoke('语音:安装转写', 型号)) as { ok: boolean; message: string }
-        const 状态 = (await ipcRenderer.invoke('语音:转写状态')) as 语音转写状态
-        return { ...结果, 已下载: 状态.模型已就绪, 路径: 状态.模型路径 }
-      },
-      语音转写状态: () => ipcRenderer.invoke('语音:转写状态') as Promise<语音转写状态>,
-      安装语音转写: (档位?: string) => ipcRenderer.invoke('语音:安装转写', 档位),
-      识别语音: (音频: string, mimeType?: string, 语言?: string, 时长毫秒?: number) =>
-        ipcRenderer.invoke('语音:识别', 音频, mimeType, 语言, 时长毫秒),
-      打开画布: 不可用,
-      打开控制台: 不可用,
-      本机Ollama: async () => ({ ok: false, 地址: 'http://127.0.0.1:11434', 模型: [], 错误: 提示 }),
-      测试通知分类: 不可用,
-      导出诊断事件: (名称: string, 属性?: Record<string, unknown>) =>
-        ipcRenderer.invoke('开放爪:导出诊断事件', 名称, 属性),
-      诊断导出状态: () => ipcRenderer.invoke('开放爪:诊断导出状态')
-    } as unknown as 小M接口['开放爪']
-  })(),
+  语音: {
+    合成: (文本: string, 提供商?: string) => ipcRenderer.invoke('语音:合成', 文本, 提供商) as Promise<语音合成结果>,
+    合成状态: (强制刷新?: boolean) => ipcRenderer.invoke('语音:合成状态', Boolean(强制刷新)) as Promise<语音合成状态>,
+    转写状态: () => ipcRenderer.invoke('语音:转写状态') as Promise<语音转写状态>,
+    安装转写: (档位?: string) => ipcRenderer.invoke('语音:安装转写', 档位) as Promise<操作结果>,
+    识别: (音频: string, mimeType?: string, 语言?: string, 时长毫秒?: number) =>
+      ipcRenderer.invoke('语音:识别', 音频, mimeType, 语言, 时长毫秒) as Promise<操作结果 & { 文本?: string }>
+  },
   数据: {
     导出会话: (会话id: string, 格式?: 导出格式) => ipcRenderer.invoke('数据:导出会话', 会话id, 格式),
     导出全部会话: (格式?: 导出格式) => ipcRenderer.invoke('数据:导出全部会话', 格式),
@@ -727,7 +640,7 @@ const 接口: 小M接口 = {
       订阅<{ conversationId: string }>('会话:更新', 回调),
     对话队列: (回调: (状态: import('../共享/类型').对话队列状态) => void) =>
       订阅<import('../共享/类型').对话队列状态>('对话:队列', 回调),
-    炼神: (回调: (数据: { 新发布: number }) => void) => 订阅<{ 新发布: number }>('炼神:事件', 回调),
+    任务域: (回调: (数据: { 新发布: number }) => void) => 订阅<{ 新发布: number }>('任务域:事件', 回调),
     任务状态: (回调: (数据: 任务状态事件) => void) => 订阅<任务状态事件>('任务:状态', 回调),
     专家团记录: (回调: (数据: { 团队id: string; 记录id: string }) => void) =>
       订阅<{ 团队id: string; 记录id: string }>('专家团:记录变更', 回调),
@@ -749,7 +662,7 @@ const 接口: 小M接口 = {
     ipcRenderer.invoke('结构化提问:取消', id) as Promise<void>
 }
 
-contextBridge.exposeInMainWorld('小M', 接口)
+contextBridge.exposeInMainWorld('神识', 接口)
 
 const 编排: import('../共享/编排').编排接口 = {
   定义: {

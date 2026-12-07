@@ -15,8 +15,3 @@ export function 忽略全局键(事件: KeyboardEvent, 目标?: EventTarget | nu
   if (!节点 || typeof 节点.closest !== 'function') return false
   return Boolean(节点.closest('[data-弹层="是"], [data-禁全局键="是"]'))
 }
-
-/** 当前有没有打开着的弹层：用于「弹层存在时全局面板不再响应」的判断 */
-export function 有弹层打开(): boolean {
-  return Boolean(document.querySelector('[data-弹层="是"]'))
-}

@@ -14,7 +14,7 @@ const 默认超时 = 12_000
 const 默认页数上限 = 100
 const 响应字节上限 = 8 * 1024 * 1024
 
-export const 默认爬取规则: 爬取规则配置 = {
+const 默认爬取规则: 爬取规则配置 = {
   条目选择器: '',
   名称选择器: '',
   简介选择器: '',
@@ -34,14 +34,14 @@ export interface 资源标准化上下文 {
   默认类型?: 汇聚资源类型
 }
 
-export interface 站点采集结果 {
+interface 站点采集结果 {
   站点: 资源站点信息
   资源: 汇聚资源条目[]
   分页数: number
   告警们: string[]
 }
 
-export interface 资源采集选项 {
+interface 资源采集选项 {
   fetch实现?: typeof fetch
   令牌?: string
   请求头?: Record<string, string>
@@ -122,7 +122,7 @@ export function 完整爬取规则(输入?: Partial<爬取规则配置>): 爬取
   return 结果
 }
 
-export function 识别资源类型(值: unknown, 兜底: 汇聚资源类型 = '技能'): 汇聚资源类型 {
+function 识别资源类型(值: unknown, 兜底: 汇聚资源类型 = '技能'): 汇聚资源类型 {
   const 类型 = 文本(值).toLowerCase()
   if (/^(skill|技能|agent.skill)$/.test(类型)) return '技能'
   if (/^(plugin|mcp|server|插件|工具)$/.test(类型)) return '插件'
@@ -132,7 +132,7 @@ export function 识别资源类型(值: unknown, 兜底: 汇聚资源类型 = '�
   return 兜底
 }
 
-export function 自动分类标签(资源: Pick<汇聚资源条目, '类型' | '名称' | '简介' | '分类' | '标签'>): {
+function 自动分类标签(资源: Pick<汇聚资源条目, '类型' | '名称' | '简介' | '分类' | '标签'>): {
   分类: string[]
   标签: string[]
 } {
@@ -698,7 +698,7 @@ function 适用robots组(组们: robots组[], 用户代理: string): robots组[]
   return 精确.length ? 精确 : 组们.filter((组) => 组.代理.includes('*'))
 }
 
-export function 检查robots(原文: string, 目标地址: string, 用户代理 = 'XiaomResourceHub'): boolean {
+function 检查robots(原文: string, 目标地址: string, 用户代理 = 'XiaomResourceHub'): boolean {
   const 适用 = 适用robots组(解析robots组(原文), 用户代理)
   const 路径 = `${new URL(目标地址).pathname}${new URL(目标地址).search}`
   const 匹配们 = 适用.flatMap((组) => 组.规则).filter((规则) => {

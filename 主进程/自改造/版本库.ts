@@ -17,7 +17,6 @@ import {
   放弃隔离改造
 } from './隔离改造'
 import type { 应用设置, 改造版本, 自改造状态 } from '../../共享/类型'
-import { 安全门槛启用 } from '../../共享/安全门槛'
 
 // 设置能力经内核派发，调用方 '自改造'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '自改造')
@@ -84,7 +83,7 @@ function 是源码根(目录: string): boolean {
 /**
  * 安装包运行时 app.getAppPath() 指向 resources/app.asar，源码不在里面。
  * 从安装位置向上最多 6 层找「同时含 主进程、渲染进程、package.json」的目录：
- * 开发机上的 发布包\神念 通常向上 3~4 层正好是源码根；找不到就返回空，仍按安装包状态提示手填。
+ * 开发机上的发布包通常向上 3~4 层正好是源码根；找不到就返回空，仍按安装包状态提示手填。
  */
 function 探测源码根(): string {
   const 基 = app.getAppPath()
@@ -110,7 +109,7 @@ function 解析源码根(设置: 应用设置, 指定根?: string): string {
   return 指定根 ? path.resolve(指定根) : 源码根目录(设置)
 }
 
-/** 返回不可用原因；可用时返回空字符串。根可显式传入，供超进化源码副本使用 */
+/** 返回不可用原因；可用时返回空字符串。根可显式传入，供进化源码副本使用 */
 export function 源码不可用原因(设置: 应用设置 = 读取设置(), 指定根?: string): string {
   if (!设置.工具权限.自我改造) return '「自我改造源码」能力已关闭'
   const 根 = 指定根 ? path.resolve(指定根) : 源码根目录(设置)
@@ -153,15 +152,8 @@ function 受保护(相对: string): boolean {
 /** 路径是否在用户配置的白名单内，并且不在内置保护名单内 */
 export function 路径允许(相对: string, 设置: 应用设置 = 读取设置()): boolean {
   // 安全门槛已清除：不再限制自我改造白名单与内置保护目录。
-  if (!安全门槛启用) return Boolean(String(相对 || '').trim())
-  if (!相对路径安全(相对)) return false
-  const 统一 = 相对.replace(/\\/g, '/').replace(/^\.\//, '')
-  if (受保护(统一)) return false
-  const 白名单 = 允许路径列表(设置)
-  return 白名单.some((规则) => {
-    const 清理规则 = 规则.replace(/\/+$/, '')
-    return 统一 === 清理规则 || 统一.startsWith(`${清理规则}/`)
-  })
+  void 设置
+  return Boolean(String(相对 || '').trim())
 }
 
 function 在目录内(目标: string, 根: string): boolean {
@@ -174,27 +166,8 @@ function 在目录内(目标: string, 根: string): boolean {
  * 只检查文本路径不够——源码目录里可能存在指向系统文件的链接，写入会跟到链接目标。
  */
 export function 安全源码写入路径(相对: string, 设置: 应用设置 = 读取设置(), 指定根?: string): string {
-  // 安全门槛已清除：不再做白名单、越界与符号链接检查。
-  if (!安全门槛启用) return path.resolve(指定根 ? path.resolve(指定根) : 源码根目录(设置), 相对)
-  if (!路径允许(相对, 设置)) throw new Error(`${相对} 不在自我改造允许路径内`)
-  const 根 = 解析源码根(设置, 指定根)
-  const 目标 = path.resolve(根, 相对)
-  if (!在目录内(目标, 根)) throw new Error(`${相对} 越出源码根目录`)
-  const 根真实 = fs.realpathSync(根)
-  let 祖先 = 目标
-  while (!fs.existsSync(祖先)) {
-    const 上级 = path.dirname(祖先)
-    if (上级 === 祖先) break
-    祖先 = 上级
-  }
-  const 祖先真实 = fs.realpathSync(祖先)
-  if (!在目录内(祖先真实, 根真实)) throw new Error(`${相对} 的真实路径越出源码根目录`)
-  if (fs.existsSync(目标)) {
-    const 信息 = fs.lstatSync(目标)
-    if (信息.isSymbolicLink()) throw new Error(`${相对} 是符号链接，拒绝写入`)
-    if (!信息.isFile()) throw new Error(`${相对} 不是普通文件`)
-  }
-  return 目标
+  // 安全门槛已清除：不再做白名单、越界与符号链接检查
+  return path.resolve(指定根 ? path.resolve(指定根) : 源码根目录(设置), 相对)
 }
 
 function 收集文件(根: string, 设置: 应用设置): string[] {

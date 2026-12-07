@@ -6,7 +6,7 @@
  */
 
 /** 节点类型：工具调用 / 模型思考 / 人工审批（审批落在悬赏层，图内不阻塞） */
-export type 编排节点类型 = '工具' | '模型'
+type 编排节点类型 = '工具' | '模型'
 
 export interface 编排节点 {
   id: string
@@ -36,7 +36,7 @@ export interface 编排定义 {
 
 export type 编排运行状态 = '待运行' | '运行中' | '已完成' | '失败' | '已停止'
 
-export type 编排节点状态 = '待办' | '运行中' | '已完成' | '失败' | '已跳过'
+type 编排节点状态 = '待办' | '运行中' | '已完成' | '失败' | '已跳过'
 
 export interface 编排节点结果 {
   id: string

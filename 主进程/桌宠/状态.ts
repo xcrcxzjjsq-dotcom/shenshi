@@ -129,6 +129,7 @@ export function 应用桌宠窗口(开启: boolean, 缩放 = 100, 形象 = '默�
     show: false,
     backgroundColor: '#00000000',
     webPreferences: {
+      preload: path.join(__dirname, '..', '桌宠预加载.js'),
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false

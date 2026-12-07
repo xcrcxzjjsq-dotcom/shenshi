@@ -9,7 +9,7 @@ const 敏感键 = /(api.?key|密钥|令牌|token|password|passwd|secret|credenti
 const 全量隐藏键 = /^(env|environment|headers|请求头)$/i
 
 /** 首尾保留的掩码；短值只显示长度 */
-export function 掩码文本(值: string): string {
+function 掩码文本(值: string): string {
   const 文本 = String(值 || '')
   if (!文本) return '（未配置）'
   if (文本.length <= 8) return `****（长度 ${文本.length}）`

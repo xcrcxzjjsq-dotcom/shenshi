@@ -21,9 +21,9 @@ export function 数据目录(): string {
   return 数据根目录()
 }
 
-/** 默认工作目录：我的文档/小M工作区 */
+/** 默认工作目录：我的文档/神识工作区 */
 export function 默认工作目录(): string {
-  const dir = path.join(app.getPath('documents'), '小M工作区')
+  const dir = path.join(app.getPath('documents'), '神识工作区')
   fs.mkdirSync(dir, { recursive: true })
   return dir
 }

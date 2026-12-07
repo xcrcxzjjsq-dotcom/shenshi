@@ -70,7 +70,7 @@ function 待办页(属性: { on变更: () => void }) {
     if (显示载入) 设载入(true)
     设载入错误('')
     try {
-      const 新列表 = await window.小M.提醒.列表()
+      const 新列表 = await window.神识.提醒.列表()
       if (请求序号.current !== 序) return
       设列表(新列表)
       设提示('')
@@ -83,7 +83,7 @@ function 待办页(属性: { on变更: () => void }) {
 
   useEffect(() => {
     void 刷新()
-    const 停 = window.小M.事件.提醒(() => {
+    const 停 = window.神识.事件.提醒(() => {
       设提示('有一条待办到期了')
       void 刷新()
     })
@@ -94,7 +94,7 @@ function 待办页(属性: { on变更: () => void }) {
     if (!标题.trim() || 忙) return
     设忙(true)
     try {
-      await window.小M.提醒.新增(标题.trim(), 备注.trim(), 到期)
+      await window.神识.提醒.新增(标题.trim(), 备注.trim(), 到期)
       设标题('')
       设备注('')
       设提示('待办已添加')
@@ -110,7 +110,7 @@ function 待办页(属性: { on变更: () => void }) {
   const 完成 = async (条目: 提醒条目) => {
     设忙(true)
     try {
-      await window.小M.提醒.完成(条目.id)
+      await window.神识.提醒.完成(条目.id)
       await 刷新()
       属性.on变更()
     } catch (错误) {
@@ -124,7 +124,7 @@ function 待办页(属性: { on变更: () => void }) {
     if (!(await 确认(`删除待办「${条目.title}」？`, { 危险: true, 确认文字: '删除' }))) return
     设忙(true)
     try {
-      await window.小M.提醒.删除(条目.id)
+      await window.神识.提醒.删除(条目.id)
       await 刷新()
       属性.on变更()
     } catch (错误) {
@@ -232,7 +232,7 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
     if (显示载入) 设载入(true)
     设载入错误('')
     try {
-      const [列表, 统计值] = await Promise.all([window.小M.任务.列表(50), window.小M.任务.统计()])
+      const [列表, 统计值] = await Promise.all([window.神识.任务.列表(50), window.神识.任务.统计()])
       设任务们(列表)
       设统计(统计值)
       if (通知) 属性.on变更?.()
@@ -257,7 +257,7 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
     设忙(任务.id)
     设详情(null)
     try {
-      设详情(await window.小M.任务.详情(任务.id))
+      设详情(await window.神识.任务.详情(任务.id))
     } catch (错误) {
       设提示(`读取任务详情失败：${错误文本(错误)}`)
     } finally {
@@ -267,7 +267,7 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
 
   const 打开产物 = async (路径: string) => {
     try {
-      await window.小M.系统.打开路径(路径)
+      await window.神识.系统.打开路径(路径)
     } catch (错误) {
       设提示(`打开产物失败：${错误文本(错误)}`)
     }
@@ -302,7 +302,7 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
     }
     设树((旧) => ({ ...旧, [任务.id]: '载入' }))
     try {
-      const 根 = await window.小M.任务.调用树(任务.id)
+      const 根 = await window.神识.任务.调用树(任务.id)
       设树((旧) => ({ ...旧, [任务.id]: 根 }))
     } catch (错误) {
       设树((旧) => ({ ...旧, [任务.id]: '错误' }))
@@ -320,7 +320,7 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
     if (!确定) return
     设忙('删除')
     try {
-      await window.小M.任务.删除(任务.id)
+      await window.神识.任务.删除(任务.id)
       if (详情?.id === 任务.id) 设详情(null)
       设提示('任务记录已删除')
       await 刷新()
@@ -532,7 +532,7 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
                         disabled={Boolean(忙)}
                         onClick={async () => {
                           if (!(await 确认('重新发送该任务所在会话的最后一条消息？', { 确认文字: '重新发送' }))) return
-                          void 动作('重试', () => window.小M.任务.重试(任务.id))
+                          void 动作('重试', () => window.神识.任务.重试(任务.id))
                         }}
                       >
                         重试
@@ -543,7 +543,7 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
                         type="button"
                         className="x-按钮 x-小钮"
                         disabled={Boolean(忙)}
-                        onClick={() => void 动作('继续', () => window.小M.任务.继续(任务.id))}
+                        onClick={() => void 动作('继续', () => window.神识.任务.继续(任务.id))}
                       >
                         继续
                       </button>
@@ -589,7 +589,7 @@ function 取任务标题(任务: 任务运行记录): string {
 
   const 刷新概览 = async () => {
     try {
-      const 提醒 = await window.小M.提醒.列表()
+      const 提醒 = await window.神识.提醒.列表()
       设待办数(提醒.filter((项) => !项.done).length)
     } catch {
       // 概览失败不阻塞待办页
@@ -598,7 +598,7 @@ function 取任务标题(任务: 任务运行记录): string {
 
   useEffect(() => {
     void 刷新概览()
-    const 停提醒 = window.小M.事件.提醒(() => void 刷新概览())
+    const 停提醒 = window.神识.事件.提醒(() => void 刷新概览())
     return 停提醒
   }, [])
 

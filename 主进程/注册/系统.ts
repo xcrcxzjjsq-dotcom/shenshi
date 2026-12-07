@@ -17,7 +17,6 @@ import { 全部任务工作区目录 } from '../任务/任务工作区'
 import fs from 'node:fs'
 import path from 'node:path'
 import { 是否允许打开 } from '../安全/路径白名单'
-import { 安全门槛启用 } from '../../共享/安全门槛'
 import mammoth from 'mammoth'
 import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
@@ -33,7 +32,6 @@ import { 注册启动通道 } from './启动'
 import { 注册自有网关通道 } from './自有网关'
 import { 应用标题栏主题 } from '../界面/原生主题'
 import { 注册设置窗口通道 } from './设置窗口'
-import { 注册开放爪通道 } from './开放爪'
 import { 安装程序更新, 检查程序更新 } from '../更新/程序更新'
 import { 注册数据通道 } from './数据'
 import type { 注册器 } from './基础'
@@ -541,13 +539,13 @@ const 进程启动时间 = Date.now()
 
   注册通道('系统:测试通知', () => {
     const 设置 = 读取设置()
-    if (!设置.开放爪.常规.显示通知) return { ok: false, message: '通知总开关已关闭' }
+    if (!设置.自有网关.常规.显示通知) return { ok: false, message: '通知总开关已关闭' }
     if (!Notification.isSupported()) return { ok: false, message: '当前系统不支持桌面通知' }
     try {
       new Notification({
         title: '神识 通知测试',
         body: '通知已开启；你会在提醒到期、构建完成或后台任务结束时收到消息。',
-        silent: 设置.开放爪.常规.通知声音 === '关闭'
+        silent: 设置.自有网关.常规.通知声音 === '关闭'
       }).show()
       return { ok: true, message: '测试通知已发送' }
     } catch (错误) {
@@ -601,14 +599,13 @@ const 进程启动时间 = Date.now()
   })
 
   注册通道('系统:复制文本', (_事件, 文本: string) => {
-    if (安全门槛启用 && 读取设置().开放爪.沙盒.剪贴板 !== '读写') throw new Error('沙盒设置禁止写入剪贴板')
     clipboard.writeText(String(文本 ?? ''))
   })
 
   注册启动通道(注册通道)
   注册自有网关通道(注册通道)
 
-  注册通道('系统:读取剪贴板文本', () => (安全门槛启用 && 读取设置().开放爪.沙盒.剪贴板 === '禁止' ? '' : clipboard.readText()))
+  注册通道('系统:读取剪贴板文本', () => clipboard.readText())
 
   注册通道('系统:设置标题栏主题', (事件, 深色: boolean) => {
     const 窗口 = BrowserWindow.fromWebContents(事件.sender)
@@ -747,7 +744,6 @@ const 进程启动时间 = Date.now()
       return { ok: false, message: `本地数据库异常：${错误 instanceof Error ? 错误.message : String(错误)}` }
     }
   })
-  注册开放爪通道(注册通道)
 
   注册通道('系统:检查程序更新', async (_事件, 更新源?: string) => {
     // 更新源必须真正落库：改读取设置的临时对象永远不会保存，渲染层下次读设置还是旧源

@@ -94,21 +94,3 @@ export function 清理子工作区(目录: string): 清理结果 {
   fs.rmSync(目标, { recursive: true, force: true })
   return { 已删除: !fs.existsSync(目标), 删除文件数: 统计.文件数 }
 }
-
-/** 扫描超过阈值的残留子工作区；只读，不自动删除 */
-export function 扫描残留子工作区(根目录: string, 阈值毫秒: number): string[] {
-  const 根 = path.resolve(根目录)
-  if (!fs.existsSync(根)) return []
-  const 截止 = Date.now() - Math.max(0, Number(阈值毫秒) || 0)
-  const 结果: string[] = []
-  for (const 项 of fs.readdirSync(根, { withFileTypes: true })) {
-    if (!项.isDirectory()) continue
-    const 完整 = path.join(根, 项.name)
-    try {
-      if (fs.statSync(完整).mtimeMs < 截止) 结果.push(完整)
-    } catch {
-      // 单个目录不可读时跳过
-    }
-  }
-  return 结果
-}

@@ -8,6 +8,7 @@
  *
  * 所有调用都使用当前模型；没有可用模型时直接把原因交回界面，不做本地模板冒充 AI。
  */
+import { 尝试解析JSON } from '../基础/解析'
 import type { 消息负载 } from '../模型中枢/传输'
 import { 取能力, 取能力模块 } from '../内核/能力'
 
@@ -36,15 +37,11 @@ function 去围栏(原文: string): string {
 }
 
 function 提取JSON(原文: string): unknown {
-  const 文本 = 去围栏(原文)
-  const 左 = 文本.indexOf('{')
-  const 右 = 文本.lastIndexOf('}')
-  if (左 < 0 || 右 <= 左) throw new Error('模型没有返回 JSON 对象')
-  try {
-    return JSON.parse(文本.slice(左, 右 + 1))
-  } catch {
-    throw new Error('模型返回的 JSON 不合法，请重试或换一个更具体的描述')
+  const 值 = 尝试解析JSON<unknown>(原文)
+  if (值 === null || typeof 值 !== 'object') {
+    throw new Error('模型没有返回合法 JSON 对象，请重试或换一个更具体的描述')
   }
+  return 值
 }
 
 function 短文本(值: unknown, 上限: number): string {

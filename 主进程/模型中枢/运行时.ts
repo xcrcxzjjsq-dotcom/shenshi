@@ -74,10 +74,6 @@ function 读取进程内存(pid: number): number {
   }
 }
 
-export function 记录生成吞吐(每秒token: number): void {
-  if (Number.isFinite(每秒token) && 每秒token > 0) 最近吞吐 = Math.round(每秒token * 10) / 10
-}
-
 /** 常见位置探测 llama-server；不做全盘搜索 */
 export function 探测可执行文件(): string {
   const 已保存 = 读取运行时可执行路径()
@@ -480,13 +476,5 @@ export async function 停止全部本地运行时(): Promise<void> {
     return 文本.split(/\r?\n/).slice(-行数).join('\n')
   } catch {
     return ''
-  }
-}
-
-export function 运行时宿主信息(): { 平台: string; 内存GB: number; 线程: number } {
-  return {
-    平台: `${process.platform} ${os.arch()}`,
-    内存GB: Math.round((os.totalmem() / 1024 ** 3) * 10) / 10,
-    线程: Math.max(1, os.cpus().length)
   }
 }

@@ -21,13 +21,13 @@ test('对象脱敏掩码敏感键并隐藏请求头/环境变量', () => {
   const 结果 = 脱敏值({
     apiKey: 'sk-1234567890abcdef',
     视频ApiKey: 'video-secret-123456',
-    开放爪: { 网关: { 令牌: 'gateway-token-123456' } },
+    自有网关: { 网关: { 令牌: 'gateway-token-123456' } },
     推理MCP配置: JSON.stringify({ env: { CUSTOM_SECRET: 'abc' }, headers: { 'X-Token': 'xyz' } }),
     普通字段: '保留'
   }) as Record<string, any>
   assert.ok(String(结果.apiKey).includes('****'))
   assert.ok(String(结果.视频ApiKey).includes('****'))
-  assert.ok(String(结果.开放爪.网关.令牌).includes('****'))
+  assert.ok(String(结果.自有网关.网关.令牌).includes('****'))
   assert.equal(结果.推理MCP配置.env.CUSTOM_SECRET, '[已隐藏]')
   assert.equal(结果.推理MCP配置.headers['X-Token'], '[已隐藏]')
   assert.equal(结果.普通字段, '保留')

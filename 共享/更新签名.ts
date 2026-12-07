@@ -44,7 +44,7 @@ export function 校验更新签名(清单: 程序清单签名字段 & { signatur
   return 校验签名字符串(更新签名文本(清单), String(清单.signature ?? ''), 公钥Base64)
 }
 
-export interface 自更新清单签名字段 {
+interface 自更新清单签名字段 {
   version?: string
   notes?: string
   promptPatch?: string

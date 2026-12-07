@@ -341,24 +341,3 @@ export function 回到时间点(版本序号: number, 会话?: string): 回退�
     message: `回到第 ${上限} 条时间点：恢复 ${恢复数} 个文件，跳过 ${跳过数} 个${失败.length ? `，失败 ${失败.length} 个` : ''}`
   }
 }
-
-/** 某个时间点的文件清单（只读展示，供界面确认后再恢复） */
-export function 时间点文件(版本序号: number): Array<{ 相对: string; 状态: '新增' | '修改' | '删除' | '未变' }> {
-  const 上限 = Number(版本序号)
-  const 清单 = 读清单()
-  const 终态 = new Map<string, { 哈希: string; 前哈希: string; 相对: string }>()
-  for (const 事件 of 清单) {
-    if (事件.序号 > 上限) break
-    const 旧 = 终态.get(事件.路径)
-    终态.set(事件.路径, { 哈希: 事件.后哈希, 前哈希: 旧?.哈希 ?? '', 相对: 事件.相对 })
-  }
-  const 结果: Array<{ 相对: string; 状态: '新增' | '修改' | '删除' | '未变' }> = []
-  for (const [, 信息] of 终态) {
-    let 状态: '新增' | '修改' | '删除' | '未变' = '未变'
-    if (!信息.哈希) 状态 = '删除'
-    else if (!信息.前哈希) 状态 = '新增'
-    else if (信息.前哈希 !== 信息.哈希) 状态 = '修改'
-    结果.push({ 相对: 信息.相对, 状态 })
-  }
-  return 结果.sort((甲, 乙) => 甲.相对.localeCompare(乙.相对, 'zh-CN'))
-}

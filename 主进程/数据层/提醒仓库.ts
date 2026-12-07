@@ -33,36 +33,12 @@ export function 新增提醒(标题: string, 备注: string, 到期毫秒: numbe
   return 取提醒(id) as 提醒条目
 }
 
-/**
- * 幂等新增：未完成且标题相同的待办直接复用，避免每次复盘都堆一条重复待办。
- * 已完成或已删除的旧条目不会挡住新待办。
- */
-export function 确保提醒(标题: string, 备注: string, 到期毫秒: number): 提醒条目 {
-  const 标题规范 = 标题.trim()
-  if (!标题规范) return 新增提醒(标题, 备注, 到期毫秒)
-  const 现有 = 连接()
-    .prepare(
-      'SELECT id, title, note, due_at, done, created_at, notified FROM 提醒表 WHERE done = 0 AND title = ? ORDER BY id DESC LIMIT 1'
-    )
-    .get(标题规范) as Record<string, unknown> | undefined
-  if (现有) return 映射行(现有)
-  return 新增提醒(标题规范, 备注, 到期毫秒)
-}
-
 export function 完成提醒(id: number): void {
   连接().prepare('UPDATE 提醒表 SET done = 1 WHERE id = ?').run(id)
 }
 
 export function 删除提醒(id: number): void {
   连接().prepare('DELETE FROM 提醒表 WHERE id = ?').run(id)
-}
-
-/** 取已到期、未完成、尚未通知的条目 */
-export function 取到期未通知(now: number): 提醒条目[] {
-  const 行 = 连接()
-    .prepare('SELECT id, title, note, due_at, done, created_at, notified FROM 提醒表 WHERE done = 0 AND notified = 0 AND due_at <= ? ORDER BY due_at ASC')
-    .all(now) as Array<Record<string, unknown>>
-  return 行.map(映射行)
 }
 
 /**
@@ -80,11 +56,6 @@ export function 取到期未通知并标记(now: number): 提醒条目[] {
       return 已到期
     })()
   return 行.map(映射行)
-}
-
-export function 标记已通知(id: number): void {
-  // SET notified = 1 本身按 id 幂等：重复调用不会把已通知的条目再推一遍
-  连接().prepare('UPDATE 提醒表 SET notified = 1 WHERE id = ?').run(id)
 }
 
 function 取提醒(id: number): 提醒条目 | undefined {

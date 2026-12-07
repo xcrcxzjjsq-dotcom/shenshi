@@ -15,7 +15,7 @@ import { app, powerSaveBlocker, session } from 'electron'
 import type { 应用设置 } from '../../共享/类型'
 import { 应用桌宠窗口 } from '../桌宠/状态'
 
-/** 让 OpenClaw 同构的常规设置真正生效：开机启动与桌面伙伴 */
+/** 让自有网关同构的常规设置真正生效：开机启动与桌面伙伴 */
 let 阻止挂起id: number | null = null
 let 阻止休眠id: number | null = null
 
@@ -57,11 +57,11 @@ function 应用电源与代理(设置: 应用设置): void {
  * 把设置落到应用级行为上：开机自启、电源与代理、桌宠窗口。
  * 由 main.ts 在启动时调用，并在 设置:保存 之后通过 app 事件再次触发。
  */
-export function 应用开放爪设置(设置: 应用设置): void {
+export function 应用自有网关设置(设置: 应用设置): void {
   if (app.isPackaged) {
     try {
       app.setLoginItemSettings({
-        openAtLogin: Boolean(设置.开放爪.常规.自动启动),
+        openAtLogin: Boolean(设置.自有网关.常规.自动启动),
         path: process.execPath,
         args: []
       })
@@ -70,9 +70,9 @@ export function 应用开放爪设置(设置: 应用设置): void {
     }
   }
   应用电源与代理(设置)
-  app.emit('开放爪:重设热键' as never)
+  app.emit('自有网关:重设热键' as never)
   try {
-    应用桌宠窗口(Boolean(设置.开放爪.常规.桌面伙伴), 设置.开放爪.常规.桌面伙伴缩放, 设置.开放爪.常规.桌面伙伴形象)
+    应用桌宠窗口(Boolean(设置.自有网关.常规.桌面伙伴), 设置.自有网关.常规.桌面伙伴缩放, 设置.自有网关.常规.桌面伙伴形象)
   } catch {
     // 桌宠启动失败只影响悬浮窗，不影响主设置
   }

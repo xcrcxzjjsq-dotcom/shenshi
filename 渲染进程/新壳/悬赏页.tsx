@@ -1,23 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { 悬赏单, 编排运行, 修为档案 } from '../../共享/编排'
-import type { 炼神任务, 炼神情报概览 } from '../../共享/类型'
+import type { 任务域任务, 任务域情报概览 } from '../../共享/类型'
 import { 桥 } from '../接口/桥接'
 import { 设快速待发文本 } from './快速通道'
 import { 复制到剪贴板, 取时间, 秒 } from './壳工具'
 import { 错误文本 } from './反馈'
 
-type 炼神页 = '悬赏' | '修行' | '情报'
+type 任务域页 = '悬赏' | '修行' | '情报'
 
 const 周目标 = 40
 
-function 难度色(难度: 炼神任务['难度']): string {
+function 难度色(难度: 任务域任务['难度']): string {
   if (难度 === '高阶') return '#b4443a'
   if (难度 === '进阶') return '#a8731a'
   return '#3d7a52'
 }
 
 /**
- * 炼神：把「短板」变成可领的活。
+ * 任务域：把「短板」变成可领的活。
  *
  * 三个工作区：
  *  - 悬赏：AI 自派自跑，人只验收，结算修为；
@@ -25,7 +25,7 @@ function 难度色(难度: 炼神任务['难度']): string {
  *  - 情报：外部素材流水线，采进来再转成修行单。
  */
 export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话id: string) => void }) {
-  const [页, 设页] = useState<炼神页>('悬赏')
+  const [页, 设页] = useState<任务域页>('悬赏')
   const [单们, 设单们] = useState<悬赏单[]>([])
   const [运行们, 设运行们] = useState<编排运行[]>([])
   const [档案, 设档案] = useState<修为档案 | null>(null)
@@ -39,9 +39,9 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
   const [筛态, 设筛态] = useState<'全部' | '待派单' | '执行中' | '待验收' | '已通过' | '已驳回' | '失败'>('全部')
   const [提示, 设提示] = useState('')
 
-  const [修行们, 设修行们] = useState<炼神任务[]>([])
+  const [修行们, 设修行们] = useState<任务域任务[]>([])
   const [领取中, 设领取中] = useState('')
-  const [情报, 设情报] = useState<炼神情报概览 | null>(null)
+  const [情报, 设情报] = useState<任务域情报概览 | null>(null)
   const [采集中, 设采集中] = useState(false)
   const [情报提示, 设情报提示] = useState('')
 
@@ -64,7 +64,7 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
 
   const 刷新修行 = async () => {
     try {
-      设修行们(await 桥.炼神.列表())
+      设修行们(await 桥.任务域.列表())
     } catch {
       /* 修行列表读取失败不影响悬赏 */
     }
@@ -72,7 +72,7 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
 
   const 刷新情报 = async () => {
     try {
-      设情报((await 桥.炼神.情报()) as 炼神情报概览)
+      设情报((await 桥.任务域.情报()) as 任务域情报概览)
     } catch {
       /* 情报读取失败时保留旧快照 */
     }
@@ -85,15 +85,15 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
     const 停 = window.编排.事件(() => {
       void 刷新()
     })
-    const 炼神更新 = () => {
+    const 任务域更新 = () => {
       void 刷新()
       void 刷新修行()
       void 刷新情报()
     }
-    window.addEventListener('神识:炼神更新', 炼神更新)
+    window.addEventListener('神识:任务域更新', 任务域更新)
     return () => {
       停()
-      window.removeEventListener('神识:炼神更新', 炼神更新)
+      window.removeEventListener('神识:任务域更新', 任务域更新)
     }
   }, [])
 
@@ -138,12 +138,12 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
     }
   }
 
-  const 领取修行 = async (任务: 炼神任务) => {
+  const 领取修行 = async (任务: 任务域任务) => {
     if (领取中) return
     设领取中(任务.id)
     try {
-      const 会话 = await 桥.会话.新建(`炼神 · ${任务.标题}`.slice(0, 60))
-      await 桥.炼神.领取(任务.id, 会话.id)
+      const 会话 = await 桥.会话.新建(`任务域 · ${任务.标题}`.slice(0, 60))
+      await 桥.任务域.领取(任务.id, 会话.id)
       const 正文 = [
         任务.提示词,
         '',
@@ -163,9 +163,9 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
     }
   }
 
-  const 完成修行 = async (任务: 炼神任务) => {
+  const 完成修行 = async (任务: 任务域任务) => {
     try {
-      await 桥.炼神.完成(任务.id)
+      await 桥.任务域.完成(任务.id)
       await 刷新修行()
       设提示(`已完成「${任务.标题}」`)
     } catch (错误) {
@@ -178,7 +178,7 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
     设采集中(true)
     设情报提示('正在采集情报：需要联网搜索与模型提炼…')
     try {
-      const 结果 = (await 桥.炼神.采集情报()) as { ok?: boolean; message?: string }
+      const 结果 = (await 桥.任务域.采集情报()) as { ok?: boolean; message?: string }
       设情报提示(结果?.message || (结果?.ok ? '采集完成' : '采集结束'))
       await 刷新情报()
       await 刷新修行()
@@ -191,7 +191,7 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
 
   const 忽略 = async (id: string) => {
     try {
-      await 桥.炼神.忽略情报(id)
+      await 桥.任务域.忽略情报(id)
       await 刷新情报()
     } catch (错误) {
       设情报提示(`忽略失败：${错误文本(错误)}`)
@@ -201,7 +201,7 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
   const 切自动采集 = async () => {
     if (!情报) return
     try {
-      await 桥.炼神.设置自动采集(!情报.自动采集)
+      await 桥.任务域.设置自动采集(!情报.自动采集)
       await 刷新情报()
     } catch (错误) {
       设情报提示(`切换失败：${错误文本(错误)}`)
@@ -265,18 +265,18 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
   const 修行在手 = 修行们.filter((项) => 项.状态 === '已领取').length
 
   return (
-    <div className={属性?.嵌入 ? 'x-炼神 x-嵌入' : 'x-炼神'}>
+    <div className={属性?.嵌入 ? 'x-任务域 x-嵌入' : 'x-任务域'}>
       {/* 修为概览与派单操作合用一行，页头标题不再占位 */}
-      <section className="x-炼神英雄" aria-label="进度概览">
-        <div className="x-炼神境界">
-          <div className="x-炼神徽" aria-hidden="true">
+      <section className="x-任务域英雄" aria-label="进度概览">
+        <div className="x-任务域境界">
+          <div className="x-任务域徽" aria-hidden="true">
             <span>{档案 ? 档案.境界序号 + 1 : '—'}</span>
             <i>阶</i>
           </div>
-          <div className="x-炼神境界文">
-            <span className="x-炼神境界名">{档案?.境界名 || '读取中'}</span>
-            <span className="x-炼神修为数">{档案?.修为 ?? 0} <em>经验值</em></span>
-            <div className="x-炼神轨" aria-hidden="true">
+          <div className="x-任务域境界文">
+            <span className="x-任务域境界名">{档案?.境界名 || '读取中'}</span>
+            <span className="x-任务域修为数">{档案?.修为 ?? 0} <em>经验值</em></span>
+            <div className="x-任务域轨" aria-hidden="true">
               <i style={{ width: `${档案?.进度 ?? 0}%` }} />
             </div>
             <span className="x-小字">
@@ -284,22 +284,22 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
             </span>
           </div>
         </div>
-        <div className="x-炼神指标">
-          <div className="x-炼神指标项">
+        <div className="x-任务域指标">
+          <div className="x-任务域指标项">
             <b>{档案?.本周获得 ?? 0}<em>/{周目标}</em></b>
             <span>本周目标</span>
           </div>
-          <div className="x-炼神指标项" data-热={连续结算 > 0 ? '是' : '否'}>
+          <div className="x-任务域指标项" data-热={连续结算 > 0 ? '是' : '否'}>
             <b>{连续结算}<em> 天</em></b>
             <span>连续结算</span>
           </div>
-          <div className="x-炼神指标项">
+          <div className="x-任务域指标项">
             <b>{档案?.通过率 ?? 0}<em>%</em></b>
             <span>验收通过率</span>
           </div>
         </div>
-        <div className="x-炼神操作">
-          <label className="x-炼神自动">
+        <div className="x-任务域操作">
+          <label className="x-任务域自动">
             <span>自动派单</span>
             <button
               type="button"
@@ -309,17 +309,17 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
               onClick={() => void 切自动()}
             />
           </label>
-          <button type="button" className="x-按钮 x-炼神派单" data-主="是" disabled={派单中} onClick={() => void 派单()}>
+          <button type="button" className="x-按钮 x-任务域派单" data-主="是" disabled={派单中} onClick={() => void 派单()}>
             {派单中 ? '派单中…' : '立即派单'}
           </button>
         </div>
       </section>
 
-      <nav className="x-炼神签" aria-label="炼神分区">
+      <nav className="x-任务域签" aria-label="任务域分区">
         {([
-          { 键: '悬赏' as 炼神页, 副: `${统计.待验收} 待验收` },
-          { 键: '修行' as 炼神页, 副: `${修行待领} 可领` },
-          { 键: '情报' as 炼神页, 副: `${情报?.列表.length ?? 0} 条` }
+          { 键: '悬赏' as 任务域页, 副: `${统计.待验收} 待验收` },
+          { 键: '修行' as 任务域页, 副: `${修行待领} 可领` },
+          { 键: '情报' as 任务域页, 副: `${情报?.列表.length ?? 0} 条` }
         ]).map((项) => (
           <button key={项.键} type="button" data-选={页 === 项.键 ? '是' : '否'} onClick={() => 设页(项.键)}>
             <b>{项.键}</b>
@@ -328,7 +328,7 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
         ))}
       </nav>
 
-      {提示 ? <div className="x-炼神提示" role="status">{提示}</div> : null}
+      {提示 ? <div className="x-任务域提示" role="status">{提示}</div> : null}
 
       {页 === '悬赏' ? (
         <>
@@ -585,8 +585,8 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
               </button>
             </div>
           </div>
-          {情报提示 ? <div className="x-炼神提示" role="status">{情报提示}</div> : null}
-          {情报?.需要联网 === false ? <div className="x-炼神提示">采集需要联网搜索：请在「设置 → 智能体 → 联网搜索」选一个搜索提供方。</div> : null}
+          {情报提示 ? <div className="x-任务域提示" role="status">{情报提示}</div> : null}
+          {情报?.需要联网 === false ? <div className="x-任务域提示">采集需要联网搜索：请在「设置 → 智能体 → 联网搜索」选一个搜索提供方。</div> : null}
           <div className="x-情报汇总">
             <span>采集次数 <b>{情报?.采集次数 ?? 0}</b></span>
             <span>生成修行单 <b>{情报?.生成任务数 ?? 0}</b></span>

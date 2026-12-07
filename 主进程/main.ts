@@ -4,7 +4,7 @@ import { 内核宿主 } from './内核/实例'
 import { 取能力 } from './内核/能力'
 import { 收尾遗留任务 } from './数据层/任务仓库'
 import { 自动备份数据 } from './数据层/导出'
-import { 注册IPC, 应用开放爪设置 } from './ipc'
+import { 注册IPC, 应用自有网关设置 } from './ipc'
 import { 注册快速窗Ipc } from './快速窗'
 import { 注册浮窗Ipc } from './浮窗'
 import { 注册页面浮窗Ipc } from './页面浮窗'
@@ -48,7 +48,7 @@ const 后台任务id = (() => {
 })()
 const 仅后台任务 = Boolean(后台任务id)
 
-// 安全门槛已清除：关闭 Chromium 进程沙箱，避免 Windows ACL/AppContainer 再次拦截渲染与工具进程。
+// 关闭 Chromium 进程沙箱，避免 Windows ACL/AppContainer 拦截渲染与工具进程。
 app.commandLine.appendSwitch('no-sandbox')
 
 const 单实例锁 = 后台守护 || 开机拉活 ? true : app.requestSingleInstanceLock()
@@ -71,7 +71,7 @@ if (!单实例锁) {
 
   app.whenReady().then(async () => {
     try {
-      // 数据根 / 数据库 / 密钥迁移 / 炼神表初始化都已进内核，按依赖图排序启动；
+      // 数据根 / 数据库 / 密钥迁移 / 任务域表初始化都已进内核，按依赖图排序启动；
       // 数据层是关键模块，失败会由 组装内核() 抛错，落到本函数的 catch 里弹框退出
       await 组装内核()
       // 这两个收尾动作要读数据库，必须排在内核启动之后
@@ -112,12 +112,27 @@ if (!单实例锁) {
     })()
     创建托盘()
     注册全局热键()
-    ;(app as unknown as NodeJS.EventEmitter).on('开放爪:重设热键', 注册全局热键)
+    ;(app as unknown as NodeJS.EventEmitter).on('自有网关:重设热键', 注册全局热键)
     注册快速窗Ipc()
     注册浮窗Ipc()
     注册页面浮窗Ipc()
-    // 窗口已建好，把内核里的调度模块推到「就绪」：提醒/炼神/连接器/定时/情报从此刻开始
+    // 窗口已建好，把内核里的调度模块推到「就绪」：提醒/任务域/连接器/定时/情报从此刻开始
     await 内核就绪()
+    try {
+      const 内核快照 = 内核宿主.当前?.健康()
+      if (内核快照 && 内核快照.统计.失败数 > 0) {
+        设置启动状态(
+          '部分失败',
+          `内核 ${内核快照.统计.就绪数}/${内核快照.统计.模块数} 个模块就绪，${内核快照.统计.失败数} 个失败；可在 设置 → 运行环境 → 内核健康 查看`,
+          内核快照.模块
+            .filter((项) => 项.状态 === '失败')
+            .map((项) => `${项.名称}：${项.错误 || '未知错误'}`)
+            .join('；')
+        )
+      }
+    } catch (错误) {
+      写崩溃日志('读取内核健康失败', 错误 instanceof Error ? 错误.message : String(错误))
+    }
     setTimeout(() => {
       void 同步全部后台任务()
         .then((结果) => {
@@ -140,17 +155,17 @@ if (!单实例锁) {
 
     // 本地运行时：由保活调度按「常驻保留」和当前硬件按需加载，不再拉起外部 llama-server
     try {
-      应用开放爪设置(读取设置())
+      应用自有网关设置(读取设置())
     } catch (错误) {
       写崩溃日志('读取本地运行时设置失败', 错误 instanceof Error ? 错误.message : String(错误))
     }
 
     // 设置保存成功后由注册层发信号，应用级副作用回到这里统一执行
-    app.on('设置:应用开放爪' as never, (...参数: unknown[]) => {
+    app.on('设置:应用自有网关' as never, (...参数: unknown[]) => {
       try {
-        应用开放爪设置(参数[0] as Parameters<typeof 应用开放爪设置>[0])
+        应用自有网关设置(参数[0] as Parameters<typeof 应用自有网关设置>[0])
       } catch (错误) {
-        写崩溃日志('应用开放爪设置失败', 错误 instanceof Error ? 错误.message : String(错误))
+        写崩溃日志('应用自有网关设置失败', 错误 instanceof Error ? 错误.message : String(错误))
       }
     })
 

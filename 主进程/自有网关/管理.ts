@@ -13,7 +13,7 @@ const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取
  *
  * 数据面是独立 Rust 进程，Python 插件宿主由 Rust 内核拉起。
  * Electron 只负责启动、健康检查、控制面调用和退出清理，不再连接
- * OpenClaw 的 18789 WebSocket 网关。
+ * 18789 WebSocket 网关。
  */
 
 export const 网关默认端口 = 18790
@@ -427,11 +427,4 @@ export async function 网关控制请求<T = unknown>(
   const 文本 = await 响应.text()
   if (!响应.ok) throw new Error(`网关控制面 HTTP ${响应.status}: ${文本.slice(0, 500)}`)
   return JSON.parse(文本) as T
-}
-
-export function 网关鉴权头(): Record<string, string> {
-  return {
-    authorization: `Bearer ${当前状态.localKey}`,
-    'content-type': 'application/json'
-  }
 }

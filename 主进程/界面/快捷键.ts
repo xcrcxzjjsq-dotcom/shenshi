@@ -52,7 +52,7 @@ export function 重新注册快捷键(设置?: 快捷键设置): { ok: boolean; 
   }
   let 开启 = true
   try {
-    开启 = Boolean(读取设置().开放爪.常规.全局热键)
+    开启 = Boolean(读取设置().自有网关.常规.全局热键)
   } catch {
     // 设置未建库时保持默认
   }
@@ -102,10 +102,4 @@ export function 重新注册快捷键(设置?: 快捷键设置): { ok: boolean; 
     ? `${失败.length} 个快捷键未注册：${失败.map((项) => `${项.键}（${项.错误}）`).join('；')}`
     : `已注册 ${最近结果.filter((项) => 项.成功).length} 个系统快捷键`
   return { ok: 失败.length === 0, 结果: [...最近结果], 说明: 最近说明 }
-}
-
-export function 注销快捷键(): void {
-  globalShortcut.unregisterAll()
-  最近结果 = []
-  最近说明 = '已注销全部系统快捷键'
 }

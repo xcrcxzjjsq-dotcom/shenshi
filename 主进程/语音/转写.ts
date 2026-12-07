@@ -43,7 +43,7 @@ const 状态 = {
 let 最近说明 = ''
 
 export function 语音模型档位(): 语音转写状态['模型档位'] {
-  const 值 = 读取设置().开放爪.语音.模型大小
+  const 值 = 读取设置().自有网关.语音.模型大小
   return ['tiny', 'base', 'small', 'medium', 'large'].includes(值) ? 值 : 'small'
 }
 
@@ -409,7 +409,7 @@ export async function 识别语音(音频: string, _mimeType?: string, 语言?: 
     if (!程序) return { ok: false, message: '语音运行文件缺失，请重新安装语音转写' }
     const 工作 = 准备转写文件(状态值.模型路径, 缓冲)
     临时 = 工作.音频
-    const 文本 = await 执行转写(工作.目录, 程序, 工作.模型, 工作.音频, String(语言 || 读取设置().开放爪.语音.语言 || 'zh'))
+    const 文本 = await 执行转写(工作.目录, 程序, 工作.模型, 工作.音频, String(语言 || 读取设置().自有网关.语音.语言 || 'zh'))
     if (!文本) return { ok: false, message: '没有识别到可读的语音，请靠近麦克风重试' }
     return { ok: true, message: `已识别 ${文本.length} 字`, 文本 }
   } catch (错误) {

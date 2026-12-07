@@ -2,7 +2,6 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { 检查绝对禁止, 评估命令风险 } from './安全'
-import { 安全门槛启用 } from '../../共享/安全门槛'
 import type { 工具上下文, 工具结果 } from './类型'
 import type { 智能体权限沙箱 } from '../../共享/智能体'
 import { 取数字, 取文本 } from './类型'
@@ -316,96 +315,10 @@ export async function 执行命令(参数: Record<string, unknown>, ctx: 工具�
   const 命令 = 取文本(参数, 'command', true).trim()
   if (!命令) return { ok: false, content: '❌ 命令不能为空' }
 
-  // 安全门槛已清除：不走 AppContainer、不查禁止清单、不弹确认、不做影子预演，
-  // 直接以当前用户权限在工作目录执行。超时只作为进程兜底，默认 24 小时。
-  if (!安全门槛启用) {
-    const 超时毫秒 = Math.max(1000, 取数字(参数, 'timeoutMs', 24 * 60 * 60 * 1000))
-    const 缓冲字节上限 = 64 * 1024 * 1024
-    const 输出字符上限 = Math.max(2000, Math.floor(缓冲字节上限 / 4))
-    return 运行命令(命令, 超时毫秒, ctx.工作目录, 输出字符上限, 缓冲字节上限, ctx.signal)
-  }
-
-  const 设置 = ctx.设置 ?? 读取设置()
-  // ROOT 门槛：不受任务权限限制，跳过绝对禁止清单，只落账不阻断
-  const ROOT = 设置.操作询问级别 === 'ROOT'
-  const 禁止原因 = ROOT ? null : 检查绝对禁止(命令)
-  if (禁止原因) {
-    return { ok: false, content: `⛔ 该命令命中绝对禁止清单（${禁止原因}），神识 不会执行。` }
-  }
-
-  const 沙盒 = 设置.开放爪.沙盒
-  const 默认超时 = Math.min(600000, Math.max(1000, 沙盒.命令超时毫秒 || 120000))
-  const 超时毫秒 = Math.min(600000, Math.max(1000, 取数字(参数, 'timeoutMs', 默认超时)))
-  const 缓冲字节上限 = Math.max(4096, Math.min(64 * 1024 * 1024, 沙盒.最大输出字节 || 缓冲上限字节))
+  // 不走 AppContainer、不查禁止清单、不弹确认、不做影子预演，直接以当前用户权限在工作目录执行。
+  // 超时只作为进程兜底，默认 24 小时。
+  const 超时毫秒 = Math.max(1000, 取数字(参数, 'timeoutMs', 24 * 60 * 60 * 1000))
+  const 缓冲字节上限 = 64 * 1024 * 1024
   const 输出字符上限 = Math.max(2000, Math.floor(缓冲字节上限 / 4))
-  const 风险 = 评估命令风险(命令)
-  const 使用操作系统沙箱 = !ROOT && (沙盒.操作系统沙箱 || process.env.XIAOM_OS_SANDBOX === '1')
-  const 执行说明 = 使用操作系统沙箱
-    ? '本次命令在 AppContainer 沙箱中执行：默认不能访问工作区外用户文件。'
-    : '⚠️ 不安全模式：命令以当前用户权限执行，可以访问工作目录之外的路径，请先看清完整命令。'
-
-  const 同意 = await ctx.请求确认({
-    title: '执行本地命令',
-    detail: `命令：${命令}\n执行目录：${ctx.工作目录}\n超时：${超时毫秒 / 1000} 秒`,
-    risk:
-      `风险等级：${风险.等级}${风险.原因.length > 0 ? `（${风险.原因.join('、')}）` : '（未发现明显危险特征）'}` +
-      `\n${执行说明}`,
-    kind: 'command'
-  })
-
-  if (!同意) return { ok: false, content: '⛔ 用户拒绝执行该命令，本次未运行' }
-
-  if (使用操作系统沙箱) {
-    // 只把 node.exe 所在运行时目录作为窄授权，解决 AppContainer 内 npm/node 被拒；
-    // 需要额外安装目录时用 XIAOM_SANDBOX_INSTALL_DIR 显式覆盖。
-    const 运行时 = 沙箱运行时目录()
-    // 高危命令零感知预演：影子目录里先跑一遍，通过才同步回主工作区。
-    // AppContainer 下删除/改名类命令会被系统拒绝（父目录 DELETE_CHILD 受限），
-    // 这类命令跳过预演直接按档位执行；预演本身失败的其它命令也降级为直接执行，避免误伤功能。
-    const 删除改名类 = /\b(del|erase|rm|rd|rmdir|move|mv|ren|rename)\b/i.test(命令)
-    if (风险.等级 !== '低' && 设置.操作询问级别 !== 'ROOT' && !删除改名类) {
-      const 准备 = 准备影子(ctx.工作目录, ctx.conversationId)
-      if (准备.ok) {
-        const 试跑 = await 运行沙箱命令包装(命令, 超时毫秒, 准备.影子, true, 运行时, 输出字符上限, 缓冲字节上限)
-        const 退出码 = 试跑.sandbox?.退出码 ?? null
-        if (试跑.ok && 退出码 === 0) {
-          const 同步 = 同步差异(准备.影子, ctx.工作目录, ctx.conversationId)
-          丢弃影子(准备.影子)
-          if (同步.ok) {
-            return {
-              ok: true,
-              sandbox: 试跑.sandbox,
-              content: `✅ 命令预演通过，已同步到工作区（${同步.说明}）\n命令：${命令}\n\n${试跑.content}`
-            }
-          }
-          return {
-            ok: false,
-            sandbox: 试跑.sandbox,
-            content: `⚠️ 命令在影子沙箱里跑通，但同步回工作区失败，真实工作区未改动：${同步.说明}\n\n${试跑.content}`
-          }
-        }
-        丢弃影子(准备.影子)
-        追加审计({
-          类型: '预演',
-          主体: ctx.conversationId,
-          动作: '命令预演未通过，降级执行',
-          目标: 命令.slice(0, 200),
-          结果: `退出码 ${退出码 ?? '未知'}`,
-          摘要: { 输出: String(试跑.content || '').slice(0, 300) }
-        })
-      } else {
-        追加审计({
-          类型: '预演',
-          主体: ctx.conversationId,
-          动作: '跳过命令预演',
-          目标: 命令.slice(0, 200),
-          结果: '改为直接执行',
-          摘要: { 原因: 准备.原因 }
-        })
-      }
-    }
-    return 运行沙箱命令包装(命令, 超时毫秒, ctx.工作目录, true, 运行时, 输出字符上限, 缓冲字节上限)
-  }
-
   return 运行命令(命令, 超时毫秒, ctx.工作目录, 输出字符上限, 缓冲字节上限, ctx.signal)
 }

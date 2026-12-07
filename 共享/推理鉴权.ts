@@ -4,7 +4,7 @@ import crypto from 'node:crypto'
  * 兼容接口令牌鉴权。
  * 抽成纯函数放在共享层：不依赖 http/electron，便于单测，也避免鉴权逻辑散落在服务实现里。
  */
-export interface 鉴权请求头 {
+interface 鉴权请求头 {
   authorization?: string | string[]
   'x-api-key'?: string | string[]
 }
@@ -25,7 +25,7 @@ export function 提取请求令牌(头: 鉴权请求头): string {
  * 恒时比较：先各自取 SHA-256 摘要再定长比较。
  * 不按字符提前返回、也不因长度不同直接短路，避免调用方从耗时推断令牌前缀。
  */
-export function 恒时相等(甲: string, 乙: string): boolean {
+function 恒时相等(甲: string, 乙: string): boolean {
   const 甲摘要 = crypto.createHash('sha256').update(甲, 'utf8').digest()
   const 乙摘要 = crypto.createHash('sha256').update(乙, 'utf8').digest()
   return crypto.timingSafeEqual(甲摘要, 乙摘要)

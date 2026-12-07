@@ -19,27 +19,6 @@ export type { 消息内容, 消息负载, 补全事件 } from '../模型中枢/�
 export { 模型请求错误 } from '../模型中枢/传输'
 export { 补全地址, 补全模型列表地址 } from '../模型中枢/传输'
 
-/** 解析旧设置里的自定义请求头；保留导出给兼容调用方 */
-export function 解析自定义请求头(原文: string): Record<string, string> {
-  const 文本 = String(原文 || '').trim()
-  if (!文本) return {}
-  try {
-    const 值 = JSON.parse(文本) as unknown
-    if (!值 || typeof 值 !== 'object' || Array.isArray(值)) {
-      throw new Error('自定义请求头必须是 JSON 对象')
-    }
-    const 结果: Record<string, string> = {}
-    for (const [键, 内容] of Object.entries(值 as Record<string, unknown>)) {
-      if (typeof 内容 !== 'string') throw new Error(`请求头「${键}」的值必须是字符串`)
-      if (/[\r\n]/.test(键) || /[\r\n]/.test(内容)) throw new Error(`请求头「${键}」不能包含换行`)
-      结果[键] = 内容
-    }
-    return 结果
-  } catch (错误) {
-    throw new Error(错误 instanceof Error ? 错误.message : String(错误))
-  }
-}
-
 /** 流式对话：云端与本机统一走中枢 */
 export async function* 流式对话(
   设置: 应用设置,
@@ -103,16 +82,6 @@ export async function 拉取模型列表(设置: 应用设置): Promise<模型�
   } catch (错误) {
     return { ok: false, message: 错误 instanceof Error ? 错误.message : String(错误), models: [] }
   }
-}
-
-/** 旧调用方仍在用的显式地址补全（测试、诊断） */
-export function 旧补全地址(baseUrl: string, 自定义路径 = ''): string {
-  return 补全地址(baseUrl, 自定义路径)
-}
-
-/** 旧调用方仍在用的模型列表地址补全 */
-export function 旧补全模型列表地址(baseUrl: string, 自定义路径 = ''): string {
-  return 补全模型列表地址(baseUrl, 自定义路径)
 }
 
 /** 旧调用方仍需要「运行模式解析」的结果结构 */

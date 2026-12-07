@@ -71,19 +71,19 @@ export function 注册设置通道(注册通道: 注册器): void {
       console.warn('同步原生主题失败', 错误)
     }
     // 应用级副作用（开机自启、电源策略、桌宠窗口）交给 main 处理，注册层只发信号
-    app.emit('设置:应用开放爪' as never, 结果)
+    app.emit('设置:应用自有网关' as never, 结果)
     try {
       重排对话队列()
     } catch (错误) {
       console.warn('重排对话队列失败', 错误)
     }
     try {
-      if (部分?.快捷键 || 部分?.开放爪?.常规?.全局热键 !== undefined) 重新注册快捷键(结果.快捷键)
+      if (部分?.快捷键 || 部分?.自有网关?.常规?.全局热键 !== undefined) 重新注册快捷键(结果.快捷键)
     } catch (错误) {
       console.warn('重新注册快捷键失败', 错误)
     }
     if (
-      旧设置.开放爪.权限.MCP服务器 !== 结果.开放爪.权限.MCP服务器 ||
+      旧设置.自有网关.权限.MCP服务器 !== 结果.自有网关.权限.MCP服务器 ||
       旧设置.推理MCP配置 !== 结果.推理MCP配置 ||
       旧设置.推理MCP启用 !== 结果.推理MCP启用
     ) {
@@ -133,16 +133,16 @@ export function 注册设置通道(注册通道: 注册器): void {
         记差异(`工具权限.${键}`, (旧设置.工具权限 as unknown as Record<string, unknown>)[键], 值)
       }
     }
-    if (部分?.开放爪 && typeof 部分.开放爪 === 'object') {
-      const 新爪 = 部分.开放爪
+    if (部分?.自有网关 && typeof 部分.自有网关 === 'object') {
+      const 新爪 = 部分.自有网关
       if (新爪.权限 && typeof 新爪.权限 === 'object') {
-        const 旧权限 = (旧设置.开放爪.权限 || {}) as unknown as Record<string, unknown>
+        const 旧权限 = (旧设置.自有网关.权限 || {}) as unknown as Record<string, unknown>
         const 新权限 = 新爪.权限 as unknown as Record<string, unknown>
-        for (const 键 of Object.keys(新权限)) 记差异(`开放爪.权限.${键}`, 旧权限[键], 新权限[键])
+        for (const 键 of Object.keys(新权限)) 记差异(`自有网关.权限.${键}`, 旧权限[键], 新权限[键])
       }
       if (新爪.沙盒 && typeof 新爪.沙盒 === 'object') {
         for (const 键 of ['操作系统沙箱', '剪贴板'] as const) {
-          if (键 in 新爪.沙盒) 记差异(`开放爪.沙盒.${键}`, 旧设置.开放爪.沙盒[键], 新爪.沙盒[键])
+          if (键 in 新爪.沙盒) 记差异(`自有网关.沙盒.${键}`, 旧设置.自有网关.沙盒[键], 新爪.沙盒[键])
         }
       }
     }

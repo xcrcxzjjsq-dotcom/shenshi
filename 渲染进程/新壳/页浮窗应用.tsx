@@ -10,7 +10,7 @@ import './页浮窗.css'
 /** 能在独立窗口里打开的页面（标题要和主进程 页面浮窗.ts 里的可浮页面一致） */
 const 标题表: Record<string, string> = {
   知识: '知识',
-  炼神: '任务',
+  任务域: '任务',
   能力: '能力市场',
   工作台: '运行记录',
   编码: '编码',
@@ -37,7 +37,7 @@ export function 页浮窗应用() {
 
   // 标题条自绘拖动：pointerdown 开始、pointerup / 失焦结束（原生 drag 区在部分机器上拖不动）
   useEffect(() => {
-    const 停 = () => void window.小M.系统.窗口控制.停止拖动().catch(() => undefined)
+    const 停 = () => void window.神识.系统.窗口控制.停止拖动().catch(() => undefined)
     window.addEventListener('pointerup', 停)
     window.addEventListener('pointercancel', 停)
     window.addEventListener('blur', 停)
@@ -55,7 +55,7 @@ export function 页浮窗应用() {
         onPointerDown={(事件) => {
           if (事件.button !== 0) return
           if ((事件.target as HTMLElement).closest('button')) return
-          void window.小M.系统.窗口控制.开始拖动().catch(() => undefined)
+          void window.神识.系统.窗口控制.开始拖动().catch(() => undefined)
         }}
       >
         <span className="x-页浮窗题">{标题}</span>
@@ -64,7 +64,7 @@ export function 页浮窗应用() {
           className="x-页浮窗钮"
           aria-label="最小化浮窗"
           title="最小化"
-          onClick={() => void window.小M.系统.窗口控制.最小化().catch(() => undefined)}
+          onClick={() => void window.神识.系统.窗口控制.最小化().catch(() => undefined)}
         >
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
             <path d="M2.5 6h7" />
@@ -85,7 +85,7 @@ export function 页浮窗应用() {
       <div className={`x-页浮窗体${页面 === '浏览器' ? ' x-页浮窗体-满' : ''}`}>
         {页面 === '知识' ? (
           <知识面 on打开会话={回主窗} />
-        ) : 页面 === '炼神' ? (
+        ) : 页面 === '任务域' ? (
           <悬赏面 on打开会话={回主窗} />
         ) : 页面 === '能力' ? (
           <能力面 on打开会话={回主窗} />

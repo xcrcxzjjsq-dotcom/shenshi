@@ -29,7 +29,7 @@ const 显示名: Record<string, string> = {
   move_file: '移动文件',
   run_command: '执行命令',
   web_search: '联网搜索',
-  collect_intelligence: '采集炼神情报',
+  collect_intelligence: '采集任务域情报',
   fetch_url: '抓取网页',
   generate_image: '生成图片',
   generate_video: '生成视频',

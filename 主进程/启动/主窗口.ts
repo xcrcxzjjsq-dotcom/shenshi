@@ -9,7 +9,6 @@ import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, Menu, shell, Tray, globalShortcut } from 'electron'
 import { 打开设置窗口 } from '../设置窗口'
 import { 显示快速窗 } from '../快速窗'
-import { 安全门槛启用 } from '../../共享/安全门槛'
 import { 初始化快捷键 } from '../界面/快捷键'
 import { 标记透明窗口 } from '../界面/原生主题'
 import { 写崩溃日志 } from '../诊断/诊断'
@@ -26,10 +25,6 @@ let 正在退出 = false
 
 // 开发模式以 VITE_DEV_SERVER_URL 是否存在为准：electron 在本工程结构下 isPackaged 会误报 true
 const 是否开发 = !!process.env.VITE_DEV_SERVER_URL
-
-export function 取主窗口(): BrowserWindow | null {
-  return 主窗口
-}
 
 export function 界面是否就绪(): boolean {
   return 界面已就绪
@@ -72,7 +67,7 @@ export function 显示主窗口(): void {
   主窗口.focus()
 }
 
-/** 呼出主窗口并打开设置抽屉（OpenClaw 的 Ctrl+Alt+; 行为） */
+/** 呼出主窗口并打开设置抽屉（Ctrl+Alt+; 行为） */
 function 打开设置界面(): void {
   显示主窗口()
   setTimeout(() => 打开设置窗口({ 页: '通用' }), 120)
@@ -161,44 +156,20 @@ export function 创建主窗口(): void {
       contextIsolation: true,
       nodeIntegration: false,
       nodeIntegrationInWorker: false,
-      sandbox: 安全门槛启用,
+      sandbox: false,
       webviewTag: true,
       spellcheck: false,
-      webSecurity: 安全门槛启用
+      webSecurity: false
     }
   })
   标记透明窗口(窗口)
   窗口.setMenuBarVisibility(false)
 
-  // 硬件权限由内核统一放行：本机单用户，界面自身能力不再单独设开关；通知与剪贴板仍受对应功能设置约束
-  窗口.webContents.session.setPermissionRequestHandler((_内容, 权限, 回调, _详情) => {
-    if (!安全门槛启用) return 回调(true)
-    const 权限名: string = 权限
-    const 设置 = 读取设置().开放爪
-    if (权限名 === 'media') return 回调(true)
-    if (权限名 === 'geolocation') return 回调(true)
-    if (权限名 === 'notifications') return 回调(Boolean(设置.常规.显示通知))
-    if (权限名 === 'display-capture') return 回调(true)
-    if (权限名 === 'clipboard-read' || 权限名 === 'clipboard-sanitized-write') {
-      return 回调(设置.沙盒.剪贴板 !== '禁止')
-    }
-    if (权限名 === 'fullscreen' || 权限名 === 'pointerLock') return 回调(true)
-    return 回调(false)
+  // 硬件权限由内核统一放行：本机单用户，界面自身能力不再单独设开关
+  窗口.webContents.session.setPermissionRequestHandler((_内容, _权限, 回调) => {
+    回调(true)
   })
-  窗口.webContents.session.setPermissionCheckHandler((_内容, 权限, _来源, _详情) => {
-    if (!安全门槛启用) return true
-    const 权限名: string = 权限
-    const 设置 = 读取设置().开放爪
-    if (权限名 === 'media') return true
-    if (权限名 === 'geolocation') return true
-    if (权限名 === 'notifications') return Boolean(设置.常规.显示通知)
-    if (权限名 === 'display-capture') return true
-    if (权限名 === 'clipboard-read' || 权限名 === 'clipboard-sanitized-write') {
-      return 设置.沙盒.剪贴板 !== '禁止'
-    }
-    if (权限名 === 'fullscreen' || 权限名 === 'pointerLock') return true
-    return false
-  })
+  窗口.webContents.session.setPermissionCheckHandler(() => true)
   主窗口 = 窗口
   绑定主窗口(窗口)
 
@@ -214,7 +185,6 @@ export function 创建主窗口(): void {
   })
 
   窗口.webContents.on('will-navigate', (事件, url) => {
-    if (!安全门槛启用) return
     // 只允许停留在应用自己的页面：开发模式限定为 Vite 地址，打包后限定为入口 index.html
     const 允许地址 = 是否开发 ? 进程地址() : pathToFileURL(path.join(app.getAppPath(), 'dist-renderer', 'index.html')).href
     const 允许停留 = 是否开发

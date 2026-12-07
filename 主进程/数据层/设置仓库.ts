@@ -5,8 +5,8 @@ import path from 'node:path'
 import { 获取数据库 } from './数据库'
 import { 默认工作目录, 数据目录 } from '../基础/路径'
 import { 读取密钥, 保存密钥, 解密密钥材料, 删除密钥, 密钥键 } from './密钥仓库'
-import type { 应用设置, 搜索提供方, AI权限, AI操作询问级别, 工具权限开关, 模型运行器, 开放爪设置, 开放爪文件夹权限, 外部市场配置, 超进化设置 } from '../../共享/类型'
-import { 默认工具权限, 默认开放爪设置, 默认超进化设置 } from '../../共享/类型'
+import type { 应用设置, 搜索提供方, AI权限, AI操作询问级别, 工具权限开关, 模型运行器, 自有网关设置, 自有网关文件夹权限, 外部市场配置, 进化设置 } from '../../共享/类型'
+import { 默认工具权限, 默认自有网关设置, 默认进化设置 } from '../../共享/类型'
 
 const 设置键 = 'settings'
 
@@ -157,13 +157,13 @@ export function 默认设置(): 应用设置 {
     网络代理模式: '直连',
     知识库目录: '',
     界面字号: '标准',
-    开放爪: 归一化开放爪设置(默认开放爪设置),
-    超进化: { ...默认超进化设置 }
+    自有网关: 归一化自有网关设置(默认自有网关设置),
+    进化: { ...默认进化设置 }
   }
 }
 
-/** 本机默认文件夹：与 OpenClaw 的“用户配置目录 / 文档 / 桌面 / 下载”一致 */
-function 默认沙盒文件夹(): 开放爪文件夹权限[] {
+/** 本机默认文件夹：与“用户配置目录 / 文档 / 桌面 / 下载”一致 */
+function 默认沙盒文件夹(): 自有网关文件夹权限[] {
   const 根 = os.homedir()
   return [
     { 路径: 根, 访问: '读写' },
@@ -173,31 +173,30 @@ function 默认沙盒文件夹(): 开放爪文件夹权限[] {
   ]
 }
 
-/** 归一化 OpenClaw 同构设置：逐层补默认值、收敛枚举与数值，不丢失用户已有项 */
-export function 归一化开放爪设置(值: unknown): 开放爪设置 {
-  const 源 = (值 && typeof 值 === 'object' ? 值 : {}) as Partial<开放爪设置>
-  const 常规 = (源.常规 && typeof 源.常规 === 'object' ? 源.常规 : {}) as Partial<开放爪设置['常规']>
-  const 网关 = (源.网关 && typeof 源.网关 === 'object' ? 源.网关 : {}) as Partial<开放爪设置['网关']>
-  const 权限 = (源.权限 && typeof 源.权限 === 'object' ? 源.权限 : {}) as Partial<开放爪设置['权限']>
-  const 沙盒 = (源.沙盒 && typeof 源.沙盒 === 'object' ? 源.沙盒 : {}) as Partial<开放爪设置['沙盒']>
-  const 语音 = (源.语音 && typeof 源.语音 === 'object' ? 源.语音 : {}) as Partial<开放爪设置['语音']>
-  const 诊断 = (源.诊断 && typeof 源.诊断 === 'object' ? 源.诊断 : {}) as Partial<开放爪设置['诊断']>
-  const 通知 = (常规.通知分类 && typeof 常规.通知分类 === 'object' ? 常规.通知分类 : {}) as Partial<开放爪设置['常规']['通知分类']>
-  const 能力 = (网关.节点能力 && typeof 网关.节点能力 === 'object' ? 网关.节点能力 : {}) as Partial<开放爪设置['网关']['节点能力']>
-  const 默认 = 默认开放爪设置
+/** 归一化自有网关同构设置：逐层补默认值、收敛枚举与数值，不丢失用户已有项 */
+export function 归一化自有网关设置(值: unknown): 自有网关设置 {
+  const 源 = (值 && typeof 值 === 'object' ? 值 : {}) as Partial<自有网关设置>
+  const 常规 = (源.常规 && typeof 源.常规 === 'object' ? 源.常规 : {}) as Partial<自有网关设置['常规']>
+  const 网关 = (源.网关 && typeof 源.网关 === 'object' ? 源.网关 : {}) as Partial<自有网关设置['网关']>
+  const 权限 = (源.权限 && typeof 源.权限 === 'object' ? 源.权限 : {}) as Partial<自有网关设置['权限']>
+  const 沙盒 = (源.沙盒 && typeof 源.沙盒 === 'object' ? 源.沙盒 : {}) as Partial<自有网关设置['沙盒']>
+  const 语音 = (源.语音 && typeof 源.语音 === 'object' ? 源.语音 : {}) as Partial<自有网关设置['语音']>
+  const 通知 = (常规.通知分类 && typeof 常规.通知分类 === 'object' ? 常规.通知分类 : {}) as Partial<自有网关设置['常规']['通知分类']>
+  const 能力 = (网关.节点能力 && typeof 网关.节点能力 === 'object' ? 网关.节点能力 : {}) as Partial<自有网关设置['网关']['节点能力']>
+  const 默认 = 默认自有网关设置
 
   const 文件夹原始 = Array.isArray(沙盒.文件夹) ? 沙盒.文件夹 : 默认沙盒文件夹()
   const 已见 = new Set<string>()
-  const 文件夹: 开放爪文件夹权限[] = []
+  const 文件夹: 自有网关文件夹权限[] = []
   for (const 项 of 文件夹原始) {
     if (!项 || typeof 项 !== 'object') continue
-    const 原路径 = String((项 as 开放爪文件夹权限).路径 || '').trim()
+    const 原路径 = String((项 as 自有网关文件夹权限).路径 || '').trim()
     if (!原路径) continue
     const 绝对 = path.resolve(原路径)
     const 键 = 绝对.toLowerCase()
     if (已见.has(键)) continue
     已见.add(键)
-    const 访问值 = (项 as 开放爪文件夹权限).访问
+    const 访问值 = (项 as 自有网关文件夹权限).访问
     文件夹.push({
       路径: 绝对,
       访问: 访问值 === '只读' || 访问值 === '禁止' ? 访问值 : '读写'
@@ -271,7 +270,7 @@ export function 归一化开放爪设置(值: unknown): 开放爪设置 {
     },
     语音: {
       模型大小: ['tiny', 'base', 'small', 'medium', 'large'].includes(String(语音.模型大小))
-        ? (语音.模型大小 as 开放爪设置['语音']['模型大小'])
+        ? (语音.模型大小 as 自有网关设置['语音']['模型大小'])
         : 默认.语音.模型大小,
       语言: String(语音.语言 || 默认.语音.语言).trim().slice(0, 20),
       静音超时秒: 数字(语音.静音超时秒, 默认.语音.静音超时秒, 0.5, 10),
@@ -279,7 +278,7 @@ export function 归一化开放爪设置(值: unknown): 开放爪设置 {
       音频反馈: 布尔(语音.音频反馈, 默认.语音.音频反馈),
       使用网关语音: 布尔(语音.使用网关语音, 默认.语音.使用网关语音),
       提供商: ['kokoro', 'piper', 'windows', 'minimax'].includes(String(语音.提供商))
-        ? (语音.提供商 as 开放爪设置['语音']['提供商'])
+        ? (语音.提供商 as 自有网关设置['语音']['提供商'])
         : 默认.语音.提供商,
       朗读音色: String(语音.朗读音色 || 默认.语音.朗读音色).trim().slice(0, 120),
       朗读语速: 数字(语音.朗读语速, 默认.语音.朗读语速, -10, 10),
@@ -288,10 +287,6 @@ export function 归一化开放爪设置(值: unknown): 开放爪设置 {
       MiniMax模型: String(语音.MiniMax模型 || 默认.语音.MiniMax模型).trim().slice(0, 80),
       MiniMax区域: String(语音.MiniMax区域 || 默认.语音.MiniMax区域).trim().slice(0, 40),
       Piper语音: String(语音.Piper语音 || 默认.语音.Piper语音).trim().slice(0, 80)
-    },
-    诊断: {
-      OpenTelemetry协议: 诊断.OpenTelemetry协议 === 'http' ? 'http' : 'grpc',
-      OpenTelemetry端点: String(诊断.OpenTelemetry端点 ?? '').trim().slice(0, 300)
     }
   }
 }
@@ -356,17 +351,17 @@ function 归一化模型(值: unknown): string {
   return 模型迁移[原名] ?? 原名
 }
 
-/** 超进化设置归一化：旧设置没有这个字段时补默认，枚举收敛，避免把坏 JSON 带进主进程 */
-export function 归一化超进化设置(值: unknown): 超进化设置 {
-  const 源 = (值 && typeof 值 === 'object' ? 值 : {}) as Partial<超进化设置>
-  const 预算 = Math.max(1, Math.min(8, Math.trunc(Number(源.候选预算) || 默认超进化设置.候选预算)))
+/** 进化设置归一化：旧设置没有这个字段时补默认，枚举收敛，避免把坏 JSON 带进主进程 */
+export function 归一化进化设置(值: unknown): 进化设置 {
+  const 源 = (值 && typeof 值 === 'object' ? 值 : {}) as Partial<进化设置>
+  const 预算 = Math.max(1, Math.min(8, Math.trunc(Number(源.候选预算) || 默认进化设置.候选预算)))
   return {
-    启用: 布尔(源.启用, 默认超进化设置.启用),
-    自动快照: 布尔(源.自动快照, 默认超进化设置.自动快照),
+    启用: 布尔(源.启用, 默认进化设置.启用),
+    自动快照: 布尔(源.自动快照, 默认进化设置.自动快照),
     验证严格度: 源.验证严格度 === '严格' ? '严格' : '标准',
-    沙箱网络: 布尔(源.沙箱网络, 默认超进化设置.沙箱网络),
+    沙箱网络: 布尔(源.沙箱网络, 默认进化设置.沙箱网络),
     候选预算: 预算,
-    回写源码根: 布尔(源.回写源码根, 默认超进化设置.回写源码根)
+    回写源码根: 布尔(源.回写源码根, 默认进化设置.回写源码根)
   }
 }
 
@@ -374,6 +369,10 @@ export function 归一化超进化设置(值: unknown): 超进化设置 {
 export function 归一化设置(原始: Partial<应用设置> | null | undefined): 应用设置 {
   const 默认 = 默认设置()
   const 合并 = { ...默认, ...(原始 || {}) }
+  // 旧键兜底迁移：历史设置 JSON 仍用「开放爪/超进化」键，读取时提升到新键；下次落库后旧键随写入清除。
+  const 旧 = 原始 as (Partial<应用设置> & { 开放爪?: unknown; 超进化?: unknown }) | null | undefined
+  if (合并.自有网关 === undefined && 旧?.开放爪 !== undefined) 合并.自有网关 = 旧.开放爪 as 自有网关设置
+  if (合并.进化 === undefined && 旧?.超进化 !== undefined) 合并.进化 = 旧.超进化 as 进化设置
   const 旧知识集合 = String(合并.知识库集合 ?? 默认.知识库集合 ?? '全部').trim()
   const 知识库集合列表 = Array.from(
     new Set(
@@ -495,8 +494,8 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     防止系统休眠: 布尔(合并.防止系统休眠, 默认.防止系统休眠 ?? false),
     网络代理: String(合并.网络代理 ?? '').trim().slice(0, 500),
     界面字号: 合并.界面字号 === '小' || 合并.界面字号 === '标准' || 合并.界面字号 === '大' ? 合并.界面字号 : 默认.界面字号,
-    开放爪: 归一化开放爪设置(合并.开放爪),
-    超进化: 归一化超进化设置(合并.超进化)
+    自有网关: 归一化自有网关设置(合并.自有网关),
+    进化: 归一化进化设置(合并.进化)
   }
 }
 
@@ -630,7 +629,8 @@ function 读取设置并落库(): 应用设置 {
     原始.本地常驻保留 === undefined ||
     原始.导出目录 === undefined ||
     原始.备份目录 === undefined ||
-    原始.开放爪 === undefined
+    原始.自有网关 === undefined ||
+    原始.进化 === undefined
   ) {
     // 新增字段首次读取时立即落库，避免网关令牌在重启后悄悄变化
     写入设置(结果)
@@ -699,13 +699,6 @@ export function 确保推理服务令牌(设置: 应用设置): 应用设置 {
   const 合并 = { ...设置, 推理服务令牌: 新令牌 }
   写入设置(合并)
   return 合并
-}
-
-/** 用户在设置页主动更换令牌；旧令牌立即失效 */
-export function 重置推理服务令牌(): string {
-  const 新令牌 = crypto.randomBytes(24).toString('hex')
-  写入设置({ ...读取设置(), 推理服务令牌: 新令牌 })
-  return 新令牌
 }
 
 export function 读取元数据(key: string): string | null {

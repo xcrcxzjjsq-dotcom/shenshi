@@ -5,7 +5,7 @@
  * 运行数据落在主库，步骤仍复用既有任务账本，避免出现两套任务记录。
  */
 
-export type 智能体运行状态 =
+type 智能体运行状态 =
   | '排队中'
   | '运行中'
   | '等待确认'
@@ -37,7 +37,7 @@ export type 智能体权限动作 =
   | 'self_modify'
 
 /** 审批档位；与 共享/类型.ts 的 AI操作询问级别 保持同一组取值 */
-export type 权限询问级别 = '始终' | '按需' | '全部' | 'ROOT'
+type 权限询问级别 = '始终' | '按需' | '全部' | 'ROOT'
 
 /**
  * 把工具名映射成权限动作。账本和入口确认都用这一份映射，避免出现
@@ -121,7 +121,7 @@ export interface 智能体权限沙箱 {
   强制终止: boolean
 }
 
-export interface 智能体预算 {
+interface 智能体预算 {
   /** 工具步数上限，达到后内核必须停止并请求用户追加 */
   maxSteps: number
   /** 输入 + 输出 token 上限 */
@@ -130,7 +130,7 @@ export interface 智能体预算 {
   maxMs: number
 }
 
-export interface 智能体运行合同 {
+interface 智能体运行合同 {
   runId: string
   conversationId: string
   goal: string

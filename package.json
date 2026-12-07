@@ -23,7 +23,7 @@
     "check:signature": "node 脚本/签名检查.mjs",
     "audit:prod": "npm audit --omit=dev --registry=https://registry.npmjs.org --audit-level=high",
     "verify": "npm run typecheck && npm run check:contracts && npm run check:boundaries && npm run check:prefixes && npm run lint:style && npm run version:check && npm run test:unit",
-    "test:unit": "node -e \"require('node:fs').rmSync('.测试输出',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-include=\".测试输出/共享/*.js\" --test-coverage-lines=80 --test-coverage-functions=80 .测试输出/测试/七项功能/交互协议.test.js .测试输出/测试/七项功能/任务通知.test.js .测试输出/测试/七项功能/提示词增强.test.js .测试输出/测试/七项功能/跟进推荐.test.js .测试输出/测试/七项功能/模型指标.test.js .测试输出/测试/七项功能/供应商地址.test.js .测试输出/测试/七项功能/推理服务鉴权.test.js .测试输出/测试/七项功能/命令解析.test.js .测试输出/测试/七项功能/更新签名.test.js .测试输出/测试/七项功能/模型中枢规划.test.js .测试输出/测试/七项功能/对话上下文.test.js .测试输出/测试/七项功能/权限策略.test.js .测试输出/测试/七项功能/脱敏.test.js .测试输出/测试/七项功能/注入检测.test.js .测试输出/测试/七项功能/幂等.test.js .测试输出/测试/七项功能/ipc校验.test.js .测试输出/测试/七项功能/知识向量索引.test.js .测试输出/测试/七项功能/代理预算.test.js .测试输出/测试/七项功能/知识切块.test.js",
+    "test:unit": "node -e \"require('node:fs').rmSync('.测试输出',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-include=\".测试输出/共享/*.js\" --test-coverage-lines=80 --test-coverage-functions=80 .测试输出/测试/七项功能/交互协议.test.js .测试输出/测试/七项功能/任务通知.test.js .测试输出/测试/七项功能/提示词增强.test.js .测试输出/测试/七项功能/跟进推荐.test.js .测试输出/测试/七项功能/模型指标.test.js .测试输出/测试/七项功能/供应商地址.test.js .测试输出/测试/七项功能/推理服务鉴权.test.js .测试输出/测试/七项功能/命令解析.test.js .测试输出/测试/七项功能/更新签名.test.js .测试输出/测试/七项功能/模型中枢规划.test.js .测试输出/测试/七项功能/对话上下文.test.js .测试输出/测试/七项功能/权限策略.test.js .测试输出/测试/七项功能/脱敏.test.js .测试输出/测试/七项功能/注入检测.test.js .测试输出/测试/七项功能/幂等.test.js .测试输出/测试/七项功能/ipc校验.test.js .测试输出/测试/七项功能/知识向量索引.test.js .测试输出/测试/七项功能/代理预算.test.js .测试输出/测试/七项功能/知识切块.test.js .测试输出/测试/七项功能/内核生命周期.test.js",
     "resource:collect": "npm run build:main && node 脚本/资源汇聚.mjs",
     "test:resources": "npm run build:main && tsc -p tsconfig.test.json && node --test .测试输出/测试/七项功能/资源汇聚.test.js .测试输出/测试/七项功能/资源下载.test.js .测试输出/测试/七项功能/资源整合.test.js .测试输出/测试/七项功能/外部市场.test.js .测试输出/测试/七项功能/内库市场.test.js .测试输出/测试/七项功能/SkillHub市场.test.js",
     "version:check": "node 脚本/版本检查.mjs",
@@ -36,7 +36,6 @@
     "dist:zip": "npm run build && electron-builder --win zip"
   },
   "dependencies": {
-    "@grpc/grpc-js": "1.14.7",
     "@pdf-lib/fontkit": "^1.1.1",
     "7zip-bin": "^5.2.0",
     "better-sqlite3": "13.2.0",
@@ -47,7 +46,6 @@
     "mammoth": "1.13.0",
     "pdf-lib": "^1.17.1",
     "pdf-parse": "1.1.1",
-    "pdfjs-dist": "^4.10.38",
     "pptxgenjs": "^4.0.1",
     "typescript": "5.9.3",
     "web-tree-sitter": "0.25.10",
@@ -132,8 +130,6 @@
       "!node_modules/**/__tests__/**/*",
       "!node_modules/**/example/**/*",
       "!node_modules/**/examples/**/*",
-      "!node_modules/@napi-rs/**/*",
-      "!node_modules/pdfjs-dist/**/*",
       "!node_modules/pdf-parse/lib/pdf.js/v1.10.88/**/*",
       "!node_modules/pdf-parse/lib/pdf.js/v1.9.426/**/*",
       "!node_modules/pdf-parse/lib/pdf.js/v2.0.550/**/*",
@@ -214,8 +210,6 @@
       }
     ],
     "asarUnpack": [
-      "node_modules/@grpc/**/*",
-      "node_modules/@js-sdsl/**/*",
       "node_modules/better-sqlite3/**/*",
       "node_modules/web-tree-sitter/**/*",
       "node_modules/7zip-bin/**/*"

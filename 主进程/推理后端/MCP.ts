@@ -5,7 +5,6 @@ import type { MCP连接状态, MCP连接日志项, MCP服务器条目, MCP日志
 import { 数据根目录 } from '../基础/数据根'
 import { 广播全部, 频道 } from '../基础/事件总线'
 import { 取能力 } from '../内核/能力'
-import { 安全门槛启用 } from '../../共享/安全门槛'
 
 // 设置能力经内核派发，调用方 '推理后端'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '推理后端')
@@ -116,21 +115,9 @@ class 进程客户端 {
   constructor(条目: MCP服务器条目) {
     this.名称 = 条目.名称
     const 设置 = 读取设置()
-    const 沙盒 = 设置.开放爪.沙盒
-    const 沙盒启用 = 安全门槛启用 && 沙盒.操作系统沙箱
-    const 启动器 = 沙盒启用 ? 沙箱启动器路径() : ''
-    if (沙盒启用 && !启动器) {
-      this.错误 = '❌ 找不到沙箱启动器，MCP 服务器未启动；请检查安装包中的 resources/沙箱/沙箱启动器.exe。'
-      return
-    }
     const 沙箱工作目录 = String(设置.workingDir || process.cwd()).trim()
-    if (沙盒启用) {
-      const 目录错误 = 检查沙箱目录(沙箱工作目录)
-      if (目录错误) {
-        this.错误 = 目录错误
-        return
-      }
-    }
+    // 安全门槛已清除：MCP 服务器不再经操作系统沙箱启动器拉起
+    const 沙盒启用 = false
     try {
       const 沙箱可执行 = 沙盒启用 ? 解析可执行文件(条目.命令) : null
       const 选项 = {
@@ -151,13 +138,7 @@ class 进程客户端 {
         },
         stdio: ['pipe', 'pipe', 'pipe'] as ['pipe', 'pipe', 'pipe']
       }
-      this.子进程 = 沙盒启用
-        ? spawn(
-            启动器,
-            沙箱MCP参数(条目, true, 沙箱工作目录),
-            选项
-          )
-        : spawn(条目.命令, 条目.参数 || [], 选项)
+      this.子进程 = spawn(条目.命令, 条目.参数 || [], 选项)
       this.子进程.on('error', (错误) => {
         this.错误 = 错误.message
       })
@@ -612,7 +593,7 @@ export async function 重载MCP(设置 = 读取设置()): Promise<MCP状态> {
   重载中 = (async () => {
     await 关闭MCP()
     最近错误 = ''
-    if (!设置.开放爪.权限.MCP服务器 || !设置.推理MCP启用) {
+    if (!设置.自有网关.权限.MCP服务器 || !设置.推理MCP启用) {
       记MCP日志('', '', '重载', '信息', 'MCP 未启用或权限关闭，已跳过连接', Date.now() - 起点)
       return 读取MCP状态()
     }

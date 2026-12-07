@@ -20,7 +20,6 @@ import type { 运行预算快照 } from '../智能体/预算'
 import { 提交对话, 清空对话队列 } from '../任务/对话队列'
 import type { 智能体事件类型 } from '../../共享/智能体'
 import { 判定工具权限动作 } from '../../共享/智能体'
-import { 安全门槛启用 } from '../../共享/安全门槛'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { 聊天事件, 发送请求, 工具调用请求, 消息, 附件内容, 用量快照, 应用设置, 任务执行模式, 知识片段 } from '../../共享/类型'
@@ -908,6 +907,8 @@ export async function 运行对话(
     // 步数保险丝始终存在；用户设置的步数只能更小，不能把工程上限调没
     const 步数硬上限 = 500
     const 实际步数上限 = 最大步数 > 0 ? Math.min(最大步数, 步数硬上限) : 步数硬上限
+    // 步数保险丝与安全门槛无关：它是对模型无限循环的工程兜底，必须无条件生效
+    let 步数用尽 = false
     for (let 步 = 起始步; 步 < 起始步 + 实际步数上限; 步 += 1) {
       if (控制器.signal.aborted) break
       // 先检查预算，再进入步骤 —— 避免"超限时 steps 已经自增一次"的 off-by-one
@@ -965,7 +966,7 @@ export async function 运行对话(
           } else if (事件.type === 'reasoning') {
             思考 += 事件.text
             本步骤.思考 = 思考
-            if (设置.开放爪.常规.聊天显示思考)
+            if (设置.自有网关.常规.聊天显示思考)
               发事件({ type: '思考', conversationId, messageId: 消息id, text: 事件.text })
           } else if (事件.type === 'tool_call') {
             工具调用 = 事件.calls
@@ -1450,10 +1451,11 @@ export async function 运行对话(
           })
         }
       }
+      步数用尽 = 步 + 1 >= 起始步 + 实际步数上限
     }
 
     if (控制器.signal.aborted) throw new Error('已停止生成')
-    if (安全门槛启用 && !预算已中止) {
+    if (步数用尽 && !预算已中止) {
       // 步数达到上限：用户设的 > 0 是用户限制；0 时是工程硬保险丝 500 步
       const 触发步数 = 最大步数 > 0 ? 最大步数 : 步数硬上限
       收任务('失败', `已达到最大工具调用轮次（${触发步数} 步）`)

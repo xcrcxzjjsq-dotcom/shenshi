@@ -54,13 +54,3 @@ export function 注册全部通道域(): 通道注册失败[] {
 
   return [...失败记录]
 }
-
-/** 清单里声明的通道域数量，供健康页与自检比对 */
-export function 通道域总数(): number {
-  return 通道模块清单.length
-}
-
-/** 已发生的注册失败快照 */
-export function 通道域失败(): 通道注册失败[] {
-  return [...失败记录]
-}

@@ -1,7 +1,6 @@
 import path from 'node:path'
 import { app, BrowserWindow, ipcMain, screen, shell } from 'electron'
 import { 处置浏览器宿主, 读取内置浏览器状态, 网页会话 } from './浏览器/内置浏览器'
-import { 注册浮窗浏览器Ipc } from './浏览器/浮窗浏览器'
 import { 注册通道 } from './注册/基础'
 
 /**
@@ -10,7 +9,7 @@ import { 注册通道 } from './注册/基础'
  */
 const 可浮页面: Record<string, { 标题: string; 宽: number; 高: number }> = {
   知识: { 标题: '神识 · 知识', 宽: 1120, 高: 820 },
-  炼神: { 标题: '神识 · 任务', 宽: 1120, 高: 820 },
+  任务域: { 标题: '神识 · 任务', 宽: 1120, 高: 820 },
   能力: { 标题: '神识 · 能力市场', 宽: 1180, 高: 840 },
   工作台: { 标题: '神识 · 运行记录', 宽: 1120, 高: 820 },
   编码: { 标题: '神识 · 编码', 宽: 1180, 高: 840 }
@@ -173,5 +172,4 @@ export function 是页面浮窗窗口(窗口: BrowserWindow): boolean {
 
 export function 注册页面浮窗Ipc(): void {
   注册通道('浮窗:页面', (_事件, 页面: unknown) => 打开页面浮窗(页面))
-  注册浮窗浏览器Ipc()
 }

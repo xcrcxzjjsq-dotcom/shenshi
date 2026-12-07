@@ -60,7 +60,7 @@ export function 转中文错误(输入: unknown): string {
   if (!原文) return '操作失败，请稍后重试'
   if (!/[A-Za-z]/.test(原文)) return 原文
   try {
-    console.warn('[小M错误]', 原文)
+    console.warn('[神识错误]', 原文)
   } catch {
     // 控制台不可用时忽略
   }

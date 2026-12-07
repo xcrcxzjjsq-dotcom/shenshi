@@ -4,7 +4,6 @@ import path from 'node:path'
 import { 数据子目录 } from '../基础/数据根'
 import { 脱敏文本 } from '../../共享/脱敏'
 import type { 审计条目, 审计统计, 审计校验结果, 审计事件类型 } from '../../共享/类型'
-import { 安全门槛启用 } from '../../共享/安全门槛'
 
 /**
  * 软件内核审计区（只追加、哈希链、双锚定）。
@@ -248,39 +247,8 @@ export function 追加审计(input: {
   摘要?: unknown
 }): { ok: boolean; 条目?: 审计条目; 错误?: string } {
   // 安全门槛已清除：不再追加新的审计记录；历史链保留可读。
-  if (!安全门槛启用) return { ok: true }
-  try {
-    // 先判断是否需要换段：换段前的末条信息必须继续沿用，序号不能重置
-    const 换段 = 需要换段()
-    const 当前 = 换段 ?? 取当前()
-    const 序号 = 当前.条数 + 1
-    const 时间 = Date.now()
-    const 字段 = {
-      序号,
-      时间,
-      类型: input.类型,
-      主体: String(input.主体 || '系统').slice(0, 120),
-      动作: String(input.动作 || '未命名动作').slice(0, 200),
-      目标: String(input.目标 || '').slice(0, 600),
-      结果: String(input.结果 || '完成').slice(0, 60),
-      摘要: 规范化摘要(input.摘要),
-      前哈希: 当前.末哈希
-    }
-    const 条目: 审计条目 = { ...字段, 本哈希: 计算哈希(字段) }
-    const 行 = `${JSON.stringify(条目)}\n`
-    const 句柄 = fs.openSync(审计链文件(), 'a')
-    try {
-      fs.writeSync(句柄, 行, undefined, 'utf-8')
-      fs.fsyncSync(句柄)
-    } finally {
-      fs.closeSync(句柄)
-    }
-    缓存 = { 条数: 序号, 末哈希: 条目.本哈希 }
-    写锚({ 条数: 序号, 末哈希: 条目.本哈希, 更新时间: 时间, 文件: 审计链文件(), 数据链文件: 审计链文件() })
-    return { ok: true, 条目 }
-  } catch (错误) {
-    return { ok: false, 错误: 错误 instanceof Error ? 错误.message : String(错误) }
-  }
+  void input
+  return { ok: true }
 }
 
 /** 读最近若干条；分段后按“归档段 + 当前段”拼成一条逻辑链再取尾 */

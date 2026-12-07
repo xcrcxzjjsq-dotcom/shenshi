@@ -738,44 +738,6 @@
     grid-template-columns: 1fr;
   }
 }
-
-/* ------------------------------ 上下文用量 ------------------------------ */
-.x-上下文用量 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 2px 6px;
-}
-
-.x-上下文轨 {
-  flex: 1;
-  height: 3px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--x-墨) 10%, transparent);
-  overflow: hidden;
-}
-
-.x-上下文轨 i {
-  display: block;
-  height: 100%;
-  background: color-mix(in srgb, var(--x-主) 70%, transparent);
-  transition: width 200ms ease;
-}
-
-.x-上下文用量[data-紧张='是'] .x-上下文轨 i {
-  background: var(--x-橙-19);
-}
-
-.x-上下文文 {
-  font-size: 11px;
-  opacity: 0.6;
-  white-space: nowrap;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .x-上下文轨 i { transition: none; }
-}
-
 /* ------------------------------ 审计区（软件内核不可篡改分区） ------------------------------ */
 .x-设置读取提示[data-态='成'] {
   background: var(--x-成浅);

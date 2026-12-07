@@ -223,11 +223,11 @@ test('聊天区块导航默认开启并保留显式关闭设置', () => {
 
   try {
     const 仓库 = require(path.join(process.cwd(), 设置仓库文件))
-    assert.equal(仓库.归一化开放爪设置({}).常规.聊天显示区块导航, true)
-    const 关闭 = 仓库.归一化开放爪设置({ 常规: { 聊天显示区块导航: false, 聊天显示跟进推荐: false } })
+    assert.equal(仓库.归一化自有网关设置({}).常规.聊天显示区块导航, true)
+    const 关闭 = 仓库.归一化自有网关设置({ 常规: { 聊天显示区块导航: false, 聊天显示跟进推荐: false } })
     assert.equal(关闭.常规.聊天显示区块导航, false)
     assert.equal(关闭.常规.聊天显示跟进推荐, false)
-    assert.equal(仓库.归一化开放爪设置({ 常规: { 聊天显示区块导航: '无效' } }).常规.聊天显示区块导航, true)
+    assert.equal(仓库.归一化自有网关设置({ 常规: { 聊天显示区块导航: '无效' } }).常规.聊天显示区块导航, true)
   } finally {
     模块加载器._load = 原始加载
   }

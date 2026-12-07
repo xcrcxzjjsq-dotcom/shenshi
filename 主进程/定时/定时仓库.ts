@@ -1,9 +1,9 @@
 import crypto from 'node:crypto'
 import { 取能力, 取能力模块 } from '../内核/能力'
 import type { 定时任务, 定时能力, 定时重复, 定时运行状态, 定时运行记录 } from '../../共享/类型'
-const 超进化租约 = 取能力模块<typeof import('../超进化/租约')>('超进化.租约', '定时')
-const { 获取租约, 续租, 释放租约, 租约有效 } = 超进化租约
-type 调度租约 = import('../超进化/租约').调度租约
+const 进化租约 = 取能力模块<typeof import('../进化/租约')>('进化.租约', '定时')
+const { 获取租约, 续租, 释放租约, 租约有效 } = 进化租约
+type 调度租约 = import('../进化/租约').调度租约
 
 // 数据库能力经内核派发，调用方 '定时'
 const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '定时')
@@ -201,14 +201,6 @@ export function 取到期任务(参照 = Date.now()): 定时任务[] {
     )
     .all(参照) as Array<Record<string, unknown>>
   return 行.map(映射).filter((任务) => !租约有效(定时租约域(任务.id)))
-}
-
-export function 标记运行中(id: string): void {
-  const lease = 获取租约(定时租约域(id), 本进程运行者, 定时运行失效毫秒)
-  本进程定时租约.set(id, lease)
-  连接()
-    .prepare("UPDATE 定时任务表 SET last_status = '运行中', last_result = '' WHERE id = ?")
-    .run(id)
 }
 
 /** 原子抢占：前台调度与 Windows 后台进程可能同时醒来，只有一方能拿到执行权；租约过期可接管 */

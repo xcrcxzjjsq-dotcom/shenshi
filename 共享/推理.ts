@@ -5,9 +5,9 @@
  * 对话仍走 主进程/模型/客户端 的流式对话，避免出现第二套生成逻辑。
  */
 
-export type 推理后端名 = '内置GGUF' | 'llama.cpp' | 'Ollama' | 'LM Studio'
+type 推理后端名 = '内置GGUF' | 'llama.cpp' | 'Ollama' | 'LM Studio'
 
-export interface 显卡信息 {
+interface 显卡信息 {
   序号: number
   名称: string
   显存GB: number
@@ -17,7 +17,7 @@ export interface 显卡信息 {
   计算后端: 'CUDA' | 'Vulkan' | 'Metal' | '未知'
 }
 
-export interface 后端安装信息 {
+interface 后端安装信息 {
   名称: 推理后端名
   已安装: boolean
   可执行: string
@@ -28,7 +28,7 @@ export interface 后端安装信息 {
   说明: string
 }
 
-export interface 推理硬件档案 {
+interface 推理硬件档案 {
   平台: string
   CPU型号: string
   物理核心: number
@@ -67,7 +67,7 @@ export interface 模型档案 {
   说明: string[]
 }
 
-export interface 推理参数 {
+interface 推理参数 {
   GPU层数: number
   CPU专家层: number
   上下文长度: number
@@ -80,7 +80,7 @@ export interface 推理参数 {
   附加参数: string
 }
 
-export interface 推理预估 {
+interface 推理预估 {
   权重GB: number
   KV每千tokenGB: number
   显存占用GB: number
@@ -190,7 +190,7 @@ export interface MCP连接日志项 {
   耗时ms: number
 }
 
-export interface CDP页面 {
+interface CDP页面 {
   序号: number
   标题: string
   地址: string

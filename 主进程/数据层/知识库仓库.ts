@@ -430,32 +430,6 @@ function 读取元数据(库: 数据库连接, 标题: string): { 内容哈希: 
   }
 }
 
-/* ============================== 写入 ============================== */
-
-/** 同步写入（不生成向量）：用于兼容旧调用与嵌入不可用时的降级入库 */
-export function 添加文档(标题: string, 来源: string, 全文: string, 集合 = '默认'): number {
-  const 库 = 连接()
-  const 规范标题 = 标题.trim() || '未命名文档'
-  const 规范集合 = 集合.trim() || '默认'
-  const 时间 = Date.now()
-  const 块 = 切块(全文)
-  const 事务 = 库.transaction(() => {
-    库.prepare('INSERT OR IGNORE INTO 知识集合表 (name, created_at) VALUES (?, ?)').run(规范集合, 时间)
-    库.prepare('DELETE FROM 知识库表 WHERE title = ?').run(规范标题)
-    const 插入 = 库.prepare(
-      'INSERT INTO 知识库表 (title, source, collection, chunk_index, content, created_at) VALUES (?, ?, ?, ?, ?, ?)'
-    )
-    块.forEach((内容, 索引) => {
-      const 结果 = 插入.run(规范标题, 来源.trim(), 规范集合, 索引, 内容, 时间)
-      const chunkId = Number(结果.lastInsertRowid)
-      写入概念索引(库, chunkId, `${规范标题}\n${内容}`)
-    })
-    写入元数据(库, 规范标题, 来源.trim(), 全文, 摘要(全文), 标签(全文), 文档类型(来源, 规范标题), 内容哈希(全文), '', 时间)
-    return 块.length
-  })
-  return 事务()
-}
-
 /** 异步写入：先算好向量，再在单个事务里替换旧块；单块嵌入失败不阻断整篇入库 */
 export async function 添加文档增强(
   标题: string,

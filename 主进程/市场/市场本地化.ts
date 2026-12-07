@@ -5,6 +5,7 @@
  * 成功结果按原文缓存在当前进程内；模型不可用时原样返回，界面会明确标注未完成，
  * 不编造中文名称冒充翻译结果。
  */
+import { 尝试解析JSON } from '../基础/解析'
 import type { 消息负载 } from '../模型中枢/传输'
 import { 取能力, 取能力模块 } from '../内核/能力'
 
@@ -49,11 +50,9 @@ function 原样(项: 市场本地化输入, 已本地化: boolean): 市场本地
 }
 
 function 提取JSON(原文: string): unknown {
-  const 文本 = 原文.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim()
-  const 左 = 文本.indexOf('{')
-  const 右 = 文本.lastIndexOf('}')
-  if (左 < 0 || 右 <= 左) throw new Error('模型没有返回 JSON 对象')
-  return JSON.parse(文本.slice(左, 右 + 1))
+  const 值 = 尝试解析JSON<unknown>(原文)
+  if (值 === null || typeof 值 !== 'object') throw new Error('模型没有返回 JSON 对象')
+  return 值
 }
 
 async function 请求一批(条目们: 市场本地化输入[]): Promise<市场本地化结果[]> {

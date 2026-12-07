@@ -692,28 +692,28 @@
 .x-境界节[data-今='是'] b { color: var(--x-主); font-weight: 700; }
 .x-境界节[data-今='是'] .x-境界点 { box-shadow: 0 0 0 3px var(--x-主浅); }
 
-.x-炼神盘 {
+.x-任务域盘 {
   width: min(1120px, calc(100% - 72px));
   margin: 0 auto 10px;
   display: grid;
   grid-template-columns: minmax(220px, 1fr) minmax(280px, 1.3fr) minmax(150px, 0.6fr);
   gap: 10px;
 }
-.x-炼神周课,
-.x-炼神七日,
-.x-炼神连 {
+.x-任务域周课,
+.x-任务域七日,
+.x-任务域连 {
   min-width: 0;
   padding: 12px 14px;
   border: 1px solid var(--x-线);
   border-radius: var(--x-圆);
   background: var(--x-面);
 }
-.x-炼神周课 {
+.x-任务域周课 {
   display: flex;
   flex-direction: column;
   gap: 7px;
 }
-.x-炼神周课头 {
+.x-任务域周课头 {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -721,35 +721,35 @@
   font-size: 12px;
   color: var(--x-次);
 }
-.x-炼神周课头 b { color: var(--x-字); font-size: 15px; }
-.x-炼神周课轨 {
+.x-任务域周课头 b { color: var(--x-字); font-size: 15px; }
+.x-任务域周课轨 {
   height: 6px;
   border-radius: 999px;
   background: var(--x-块);
   overflow: hidden;
 }
-.x-炼神周课轨 i {
+.x-任务域周课轨 i {
   display: block;
   height: 100%;
   border-radius: 999px;
   background: var(--x-主);
   transition: width 0.25s ease;
 }
-.x-炼神周课 small,
-.x-炼神连 small { color: var(--x-弱); font-size: 10px; line-height: 1.5; }
-.x-炼神七日 {
+.x-任务域周课 small,
+.x-任务域连 small { color: var(--x-弱); font-size: 10px; line-height: 1.5; }
+.x-任务域七日 {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.x-炼神七日夜 { color: var(--x-弱); font-size: 10px; }
-.x-炼神柱列 {
+.x-任务域七日夜 { color: var(--x-弱); font-size: 10px; }
+.x-任务域柱列 {
   display: flex;
   align-items: stretch;
   gap: 6px;
   min-height: 52px;
 }
-.x-炼神柱 {
+.x-任务域柱 {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -758,24 +758,24 @@
   align-items: center;
   gap: 3px;
 }
-.x-炼神柱 i {
+.x-任务域柱 i {
   width: 70%;
   max-width: 22px;
   min-height: 3px;
   border-radius: 4px 4px 0 0;
   background: color-mix(in srgb, var(--x-主) 35%, transparent);
 }
-.x-炼神柱[data-今='是'] i { background: var(--x-主); }
-.x-炼神柱 span { color: var(--x-弱); font-size: 9px; white-space: nowrap; }
-.x-炼神连 {
+.x-任务域柱[data-今='是'] i { background: var(--x-主); }
+.x-任务域柱 span { color: var(--x-弱); font-size: 9px; white-space: nowrap; }
+.x-任务域连 {
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 4px;
 }
-.x-炼神连数 { color: var(--x-主); font-size: 26px; font-weight: 700; line-height: 1; }
-.x-炼神连数 b { font-size: 11px; font-weight: 600; }
-.x-炼神阶标 { color: var(--x-主); font-size: 10px; letter-spacing: 0.08em; }
+.x-任务域连数 { color: var(--x-主); font-size: 26px; font-weight: 700; line-height: 1; }
+.x-任务域连数 b { font-size: 11px; font-weight: 600; }
+.x-任务域阶标 { color: var(--x-主); font-size: 10px; letter-spacing: 0.08em; }
 
 .x-悬赏工具 {
   display: flex;

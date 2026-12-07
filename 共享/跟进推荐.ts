@@ -2,7 +2,7 @@
 
 import { 解析交互内容 } from './交互协议'
 
-export type 推荐动作 = '点击' | '采纳' | '忽略' | '关闭' | '曝光'
+type 推荐动作 = '点击' | '采纳' | '忽略' | '关闭' | '曝光'
 
 export interface 跟进建议 {
   id: string
@@ -13,7 +13,7 @@ export interface 跟进建议 {
   来源: '上下文' | '规则'
 }
 
-export interface 跟进推荐输入 {
+interface 跟进推荐输入 {
   会话id: string
   最近消息: Array<{ role: string; content: string }>
   刷新轮次?: number

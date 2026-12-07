@@ -1,3 +1,4 @@
+import { 尝试解析JSON } from '../基础/解析'
 import { 取能力 } from '../内核/能力'
 import { 一次性对话 } from './客户端'
 import { 增强提示词, type 提示词增强结果 } from '../../共享/提示词增强'
@@ -22,24 +23,8 @@ const 系统提示 = `你是“神识”的提示词增强器。你的唯一任�
 “缺失信息”最多 4 条，每条不超过 40 字；“变更说明”最多 4 条，每条不超过 30 字。`
 
 function 取对象(输出: string): Record<string, unknown> | null {
-  const 清理 = 输出.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/i, '').trim()
-  try {
-    const 值 = JSON.parse(清理) as unknown
-    if (值 && typeof 值 === 'object' && !Array.isArray(值)) return 值 as Record<string, unknown>
-  } catch {
-    // 模型偶尔会带前后缀，继续截取第一个完整对象
-  }
-  const 起 = 清理.indexOf('{')
-  const 止 = 清理.lastIndexOf('}')
-  if (起 >= 0 && 止 > 起) {
-    try {
-      const 值 = JSON.parse(清理.slice(起, 止 + 1)) as unknown
-      if (值 && typeof 值 === 'object' && !Array.isArray(值)) return 值 as Record<string, unknown>
-    } catch {
-      return null
-    }
-  }
-  return null
+  const 值 = 尝试解析JSON<unknown>(输出)
+  return 值 && typeof 值 === 'object' && !Array.isArray(值) ? (值 as Record<string, unknown>) : null
 }
 
 function 取文本(对象: Record<string, unknown>, 键: string[], 上限: number): string {

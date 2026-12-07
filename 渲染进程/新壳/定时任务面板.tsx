@@ -128,14 +128,14 @@ export function 定时任务面板(属性: 定时任务面板属性) {
       return
     }
     try {
-      设运行记录(await window.小M.定时.运行记录(任务id, 8))
+      设运行记录(await window.神识.定时.运行记录(任务id, 8))
     } catch {
       设运行记录([])
     }
   }
 
   const 刷新 = async (选中?: string, 保留草稿 = false) => {
-    const 概览 = await window.小M.定时.概览()
+    const 概览 = await window.神识.定时.概览()
     设任务们(概览.列表)
     const 目标 =
       概览.列表.find((项) => 项.id === 选中) ||
@@ -158,7 +158,7 @@ export function 定时任务面板(属性: 定时任务面板属性) {
     设待删除('')
     void (async () => {
       try {
-        const 概览 = await window.小M.定时.概览()
+        const 概览 = await window.神识.定时.概览()
         if (!有效) return
         设任务们(概览.列表)
         if (概览.列表[0]) {
@@ -201,7 +201,7 @@ export function 定时任务面板(属性: 定时任务面板属性) {
     设保存中(true)
     设提示('正在保存…')
     try {
-      const 新任务 = await window.小M.定时.保存({
+      const 新任务 = await window.神识.定时.保存({
         ...(草稿.id ? { id: 草稿.id } : {}),
         标题,
         提示词,
@@ -216,7 +216,7 @@ export function 定时任务面板(属性: 定时任务面板属性) {
       })
       设草稿(来自任务(新任务))
       设提示('已保存，正在同步后台执行…')
-      const 同步 = await window.小M.定时.同步(新任务.id)
+      const 同步 = await window.神识.定时.同步(新任务.id)
       const 消息 = 同步.ok ? `已保存：${同步.message}` : `已保存；后台登记结果：${同步.message}`
       await 刷新(新任务.id)
       设提示(消息)
@@ -232,8 +232,8 @@ export function 定时任务面板(属性: 定时任务面板属性) {
     设提示('正在更新启用状态…')
     try {
       // 只提交启用状态，避免用列表快照覆盖用户正在编辑的标题/提示词等字段
-      const 新任务 = await window.小M.定时.保存({ id: 任务.id, 启用: !任务.启用 })
-      const 同步 = await window.小M.定时.同步(新任务.id)
+      const 新任务 = await window.神识.定时.保存({ id: 任务.id, 启用: !任务.启用 })
+      const 同步 = await window.神识.定时.同步(新任务.id)
       if (草稿.id === 任务.id) 设草稿((当前) => ({ ...当前, 启用: 新任务.启用 }))
       const 消息 =
         同步.ok
@@ -256,7 +256,7 @@ export function 定时任务面板(属性: 定时任务面板属性) {
     设操作中(任务id)
     设提示('正在运行；这会真实调用当前模型，可能需要一会儿…')
     try {
-      const 结果 = (await window.小M.定时.立即运行(任务id)) as {
+      const 结果 = (await window.神识.定时.立即运行(任务id)) as {
         ok: boolean
         message: string
         会话id?: string
@@ -281,7 +281,7 @@ export function 定时任务面板(属性: 定时任务面板属性) {
     设保存中(true)
     设提示('正在删除…')
     try {
-      const 结果 = await window.小M.定时.删除(草稿.id)
+      const 结果 = await window.神识.定时.删除(草稿.id)
       设待删除('')
       await 刷新()
       设提示(结果.message)

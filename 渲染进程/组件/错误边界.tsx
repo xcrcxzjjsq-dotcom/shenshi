@@ -24,11 +24,7 @@ export class 错误边界 extends React.Component<属性, 状态> {
   componentDidCatch(错误: Error, 信息: React.ErrorInfo): void {
     console.error('神识 界面渲染异常', 错误, 信息.componentStack)
     try {
-      void window.小M?.开放爪?.导出诊断事件('ui.render.error', {
-        消息: 错误.message,
-        栈: String(错误.stack ?? '').slice(0, 3000),
-        组件栈: String(信息.componentStack ?? '').slice(0, 3000)
-      })
+      console.error('[诊断] ui.render.error', { 消息: 错误.message, 栈: String(错误.stack ?? '').slice(0, 3000) })
     } catch {
       // 诊断不可用时只保留本地控制台记录
     }

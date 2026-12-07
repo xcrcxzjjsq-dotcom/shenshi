@@ -69,14 +69,6 @@ export function 记录技能版本(输入: {
   return Number(结果.lastInsertRowid)
 }
 
-/** 列出某技能的历史版本，按时间倒序（最新在前），限 30 条 */
-export function 列出技能版本(文件: string, 限制 = 30): 技能版本[] {
-  const 行 = 获取数据库()
-    .prepare('SELECT * FROM 技能版本表 WHERE file = ? ORDER BY created_at DESC, id DESC LIMIT ?')
-    .all(文件, 限制) as 版本行[]
-  return 行.map(映射)
-}
-
 /** 按 id 取一个历史版本 */
 export function 取技能版本(id: number): 技能版本 | null {
   const 行 = 获取数据库()

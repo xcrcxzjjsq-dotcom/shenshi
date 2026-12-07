@@ -65,11 +65,6 @@ export function 取工作区图标(id?: string): { id: string; 名: string; 路�
   return 工作区图标们.find((项) => 项.id === id) || 工作区图标们[0]
 }
 
-export function 取工作区颜色(id?: string): string {
-  const 项 = 工作区颜色们.find((值) => 值.id === id) || 工作区颜色们[0]
-  return `var(${项.变量})`
-}
-
 /** 取路径最后一段，界面上只显示文件夹名字，完整路径留给 title */
 export function 取末段(路径: string): string {
   const 净 = String(路径 || '').replace(/[\\/]+$/, '')
@@ -164,19 +159,6 @@ export function 字节大小(字节: number): string {
   if (值 < 1024) return `${值} B`
   if (值 < 1024 * 1024) return `${(值 / 1024).toFixed(1)} KB`
   return `${(值 / 1024 / 1024).toFixed(1)} MB`
-}
-
-/** 粗估上下文 token：中日韩字符约 1.6 字/token，其余约 4 字符/token */
-export function 估算上下文用量(消息们: 消息[]): number {
-  let 汉字 = 0
-  let 其他 = 0
-  for (const 项 of 消息们) {
-    for (const 字 of 项.content || '') {
-      if (字.charCodeAt(0) > 0x2e80) 汉字 += 1
-      else 其他 += 1
-    }
-  }
-  return Math.round(汉字 / 1.6 + 其他 / 4)
 }
 
 export async function 复制到剪贴板(文本: string): Promise<boolean> {

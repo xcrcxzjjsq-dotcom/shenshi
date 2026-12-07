@@ -256,10 +256,10 @@ export interface 任务模板 {
   工具: string[]
 }
 
-/** 炼神任务：侧栏「炼神」里的训练悬赏，按计划自动发布 */
-export type 炼神任务状态 = '待发布' | '已发布' | '已领取' | '已完成'
+/** 任务域任务：侧栏「任务域」里的训练悬赏，按计划自动发布 */
+export type 任务域任务状态 = '待发布' | '已发布' | '已领取' | '已完成'
 
-export interface 炼神任务 {
+export interface 任务域任务 {
   id: string
   标题: string
   说明: string
@@ -269,7 +269,7 @@ export interface 炼神任务 {
   /** 这单主要训练哪一类能力，例如 推理 / 工具 / 编排 */
   方向: string
   预计分钟: number
-  状态: 炼神任务状态
+  状态: 任务域任务状态
   计划发布: number
   发布时间: number
   领取时间: number
@@ -279,10 +279,10 @@ export interface 炼神任务 {
   创建时间: number
 }
 
-/** 炼神情报：从网络收集、经模型提炼后转成训练任务的素材 */
-export type 炼神情报状态 = '新' | '已用' | '忽略'
+/** 任务域情报：从网络收集、经模型提炼后转成训练任务的素材 */
+export type 任务域情报状态 = '新' | '已用' | '忽略'
 
-export interface 炼神情报 {
+export interface 任务域情报 {
   id: string
   标题: string
   摘要: string
@@ -290,13 +290,13 @@ export interface 炼神情报 {
   链接: string
   标签: string[]
   分数: number
-  状态: 炼神情报状态
+  状态: 任务域情报状态
   采集时间: number
   引用任务数: number
 }
 
-export interface 炼神情报概览 {
-  列表: 炼神情报[]
+export interface 任务域情报概览 {
+  列表: 任务域情报[]
   最后采集: number
   最后状态: '成功' | '失败' | '进行中' | ''
   最后说明: string
@@ -743,16 +743,6 @@ export interface 浏览器权限询问 {
 }
 
 /** 内置浏览器当前页面状态 */
-/** 浮窗浏览器的页面状态 */
-export interface 浮窗网页状态 {
-  地址: string
-  标题: string
-  可后退: boolean
-  可前进: boolean
-  加载中: boolean
-  错误: string
-}
-
 export interface 内置网页状态 {
   地址: string
   标题: string
@@ -1017,19 +1007,19 @@ export type 思考强度 = '低' | '中' | '高'
 /**
  * 模型运行器：一次请求由谁来执行。
  * - 内置GGUF：主进程内 node-llama-cpp 直接加载 GGUF，不经过任何 HTTP 服务
- * - llama.cpp：外部 llama-server HTTP 服务，小M 负责按目录登记与自动起停
+ * - llama.cpp：外部 llama-server HTTP 服务，神识 负责按目录登记与自动起停
  * - openai：OpenAI 兼容接口（云端或其他 HTTP 服务）
  */
 export type 模型运行器 = '内置GGUF' | 'llama.cpp' | 'openai'
 
 /** 运行器概览条目（设置界面展示与就绪判断用） */
-export interface 运行器信息 {
+interface 运行器信息 {
   键: 模型运行器
   名称: string
   说明: string
   /** 该类运行器的文件目录（自动创建在 本地模型/运行器 下） */
   目录: string
-  /** 是否需要小M 托管一个本地进程 */
+  /** 是否需要神识 托管一个本地进程 */
   托管进程: boolean
   /** 是否就绪：内置 GGUF 需要 node-llama-cpp 可用；llama.cpp 需要目录里有 llama-server 可执行文件 */
   就绪: boolean
@@ -1039,7 +1029,7 @@ export interface 运行器信息 {
 }
 
 /** 运行器总览 */
-export interface 运行器概览 {
+interface 运行器概览 {
   根目录: string
   列表: 运行器信息[]
 }
@@ -1056,12 +1046,12 @@ export interface 目录通道条目 {
 }
 
 /** 目录通道总览 */
-export interface 目录通道概览 {
+interface 目录通道概览 {
   条目: 目录通道条目[]
 }
 
 /** 数据根目录下的一类落点 */
-export interface 数据根分类 {
+interface 数据根分类 {
   名称: string
   路径: string
   说明: string
@@ -1078,8 +1068,8 @@ export interface 数据根信息 {
   分类: 数据根分类[]
 }
 
-/** OpenClaw 同构设置：通知订阅分类 */
-export interface 开放爪通知分类 {
+/** 自有网关同构设置：通知订阅分类 */
+interface 自有网关通知分类 {
   健康: boolean
   紧急: boolean
   提醒: boolean
@@ -1091,8 +1081,8 @@ export interface 开放爪通知分类 {
   聊天回复: boolean
 }
 
-/** OpenClaw 同构设置：本机可提供给代理的节点能力 */
-export interface 开放爪节点能力 {
+/** 自有网关同构设置：本机可提供给代理的节点能力 */
+interface 自有网关节点能力 {
   画布: boolean
   屏幕: boolean
   摄像头: boolean
@@ -1106,19 +1096,19 @@ export interface 开放爪节点能力 {
 }
 
 /** 沙盒文件夹授权 */
-export interface 开放爪文件夹权限 {
+export interface 自有网关文件夹权限 {
   路径: string
   访问: '只读' | '读写' | '禁止'
 }
 
-/** 与 OpenClaw Companion 设置页同构的扩展设置；全部落在设置库同一个 JSON 内 */
-export interface 开放爪设置 {
+/** 与自有网关设置页同构的扩展设置；全部落在设置库同一个 JSON 内 */
+export interface 自有网关设置 {
   常规: {
     自动启动: boolean
     全局热键: boolean
     显示通知: boolean
     通知声音: '默认' | '清脆' | '沉稳' | '柔和' | '关闭'
-    通知分类: 开放爪通知分类
+    通知分类: 自有网关通知分类
     桌面伙伴: boolean
     桌面伙伴缩放: number
     /** 桌面伙伴形象：'默认' 为内置「识」字球，其余对应 资源/桌宠/<形象>.png */
@@ -1145,7 +1135,7 @@ export interface 开放爪设置 {
     地址: string
     令牌: string
     节点模式: boolean
-    节点能力: 开放爪节点能力
+    节点能力: 自有网关节点能力
     捕获同意超时秒: number
   }
   权限: {
@@ -1153,7 +1143,7 @@ export interface 开放爪设置 {
   }
   沙盒: {
     操作系统沙箱: boolean
-    文件夹: 开放爪文件夹权限[]
+    文件夹: 自有网关文件夹权限[]
     剪贴板: '禁止' | '只读' | '读写'
     命令超时毫秒: number
     最大输出字节: number
@@ -1178,14 +1168,10 @@ export interface 开放爪设置 {
     MiniMax区域: string
     Piper语音: string
   }
-  诊断: {
-    OpenTelemetry协议: 'grpc' | 'http'
-    OpenTelemetry端点: string
-  }
 }
 
-/** 默认 OpenClaw 同构设置；文件夹由设置仓库按本机用户目录补齐 */
-export const 默认开放爪设置: 开放爪设置 = {
+/** 默认自有网关同构设置；文件夹由设置仓库按本机用户目录补齐 */
+export const 默认自有网关设置: 自有网关设置 = {
   常规: {
     自动启动: false,
     全局热键: true,
@@ -1262,20 +1248,16 @@ export const 默认开放爪设置: 开放爪设置 = {
     MiniMax模型: 'speech-2.8-hd',
     MiniMax区域: 'global_en',
     Piper语音: 'zh_CN-huayan-medium'
-  },
-  诊断: {
-    OpenTelemetry协议: 'grpc',
-    OpenTelemetry端点: ''
   }
 }
 
-/** OpenClaw 网关连接状态；由主进程真实握手后回填，不做界面假数据 */
-export interface 开放爪网关状态 {
+/** 自有网关网关连接状态；由主进程真实握手后回填，不做界面假数据 */
+interface 自有网关网关状态 {
   已连接: boolean
   连接中: boolean
   地址: string
   名称: string
-  令牌来源: '设置' | 'OpenClaw 配置' | '无'
+  令牌来源: '设置' | '自有网关 配置' | '无'
   错误: string
   错误代码: string
   服务器版本: string
@@ -1289,7 +1271,7 @@ export interface 开放爪网关状态 {
 }
 
 /** 网关代理、会话、模型等运行数据的轻量投影 */
-export interface 开放爪代理摘要 {
+interface 自有网关代理摘要 {
   id: string
   名称: string
   默认: boolean
@@ -1297,7 +1279,7 @@ export interface 开放爪代理摘要 {
   工作区: string
 }
 
-export interface 开放爪会话摘要 {
+interface 自有网关会话摘要 {
   key: string
   sessionId: string
   名称: string
@@ -1307,14 +1289,14 @@ export interface 开放爪会话摘要 {
   归档: boolean
 }
 
-export interface 开放爪模型摘要 {
+interface 自有网关模型摘要 {
   id: string
   名称: string
   提供商: string
   可用: boolean
 }
 
-export interface 开放爪节点摘要 {
+interface 自有网关节点摘要 {
   id: string
   名称: string
   平台: string
@@ -1324,7 +1306,7 @@ export interface 开放爪节点摘要 {
 }
 
 /** 网关聊天一步的流式回调；与本地聊天事件共用同一套界面事件 */
-export interface 开放爪聊天回调 {
+interface 自有网关聊天回调 {
   增量(文本: string): void
   思考(文本: string): void
   工具开始(名称: string, 参数: string): void
@@ -1457,7 +1439,7 @@ export interface 应用设置 {
   推理MCP启用: boolean
   /** 模型运行器根目录：下面按 内置GGUF / llama.cpp / 云端接口 分类存放运行器文件；默认 D:\AI模型\运行器 */
   运行器根目录: string
-  /** 小M 自有网关：所有云端模型统一经 Rust 网关调度 */
+  /** 神识 自有网关：所有云端模型统一经 Rust 网关调度 */
   自有网关端口: number
   searchProvider: 搜索提供方
   searchEndpoint: string
@@ -1559,10 +1541,10 @@ export interface 应用设置 {
   知识库目录?: string
   /** 界面字号偏好：小 / 标准 / 大 */
   界面字号?: '小' | '标准' | '大'
-  /** OpenClaw Companion 同构设置集合（常规 / 网关 / 权限 / 沙盒 / 语音 / 诊断） */
-  开放爪: 开放爪设置
-  /** 超进化内嵌域：开关、自动快照、验证严格度与沙箱网络授权 */
-  超进化: 超进化设置
+  /** 自有网关同构设置集合（常规 / 网关 / 权限 / 沙盒 / 语音 / 诊断） */
+  自有网关: 自有网关设置
+  /** 进化内嵌域：开关、自动快照、验证严格度与沙箱网络授权 */
+  进化: 进化设置
 }
 
 /** 技能元信息 */
@@ -1883,7 +1865,7 @@ export interface 市场接入测试结果 {
 
 export type 汇聚资源类型 = '技能' | '插件' | '专家' | '专家团' | '连接器'
 export type 资源采集协议 = 市场接入协议 | '网页采集'
-export type 资源任务状态 = '等待' | '运行中' | '完成' | '失败' | '已取消'
+type 资源任务状态 = '等待' | '运行中' | '完成' | '失败' | '已取消'
 
 export interface 资源版本信息 {
   版本: string
@@ -1944,7 +1926,7 @@ export interface 资源站点信息 {
   更新时间: number
 }
 
-export interface 资源站点任务 {
+interface 资源站点任务 {
   网址: string
   状态: 资源任务状态
   说明: string
@@ -2262,7 +2244,7 @@ export interface 专家团累计用量 {
 }
 
 /** 专家团运行记录导出结果；路径是数据根“导出”目录下的 Markdown 文件 */
-export interface 专家团导出结果 {
+interface 专家团导出结果 {
   ok: boolean
   message: string
   条数: number
@@ -2339,15 +2321,15 @@ export interface 自改造状态 {
   unavailableReason: string
 }
 
-/** 超进化域设置：本机单用户需要的开关与进化场预算 */
-export interface 超进化设置 {
-  /** 域总开关；关闭后所有超进化通道直接拒绝 */
+/** 进化域设置：本机单用户需要的开关与进化场预算 */
+export interface 进化设置 {
+  /** 域总开关；关闭后所有进化通道直接拒绝 */
   启用: boolean
   /** 每次闭环前强制创建源码快照 */
   自动快照: boolean
   /** 标准 = 六段确定性门；严格 = 额外调用自改造版本库做类型/构建/测试 */
   验证严格度: '标准' | '严格'
-  /** 沙箱网络授权；默认 false，超进化域不直接发网络请求 */
+  /** 沙箱网络授权；默认 false，进化域不直接发网络请求 */
   沙箱网络: boolean
   /** 一次进化场最多生成多少个候选；预算越小越省算力 */
   候选预算: number
@@ -2355,7 +2337,7 @@ export interface 超进化设置 {
   回写源码根: boolean
 }
 
-export const 默认超进化设置: 超进化设置 = {
+export const 默认进化设置: 进化设置 = {
   启用: true,
   自动快照: true,
   验证严格度: '标准',
@@ -2364,46 +2346,46 @@ export const 默认超进化设置: 超进化设置 = {
   回写源码根: false
 }
 
-/** 超进化候选允许落地的层级；L0/L1 永远不在候选范围 */
-export type 超进化层级 = 'L2' | 'L3' | 'L4' | 'L5' | 'L6'
+/** 进化候选允许落地的层级；L0/L1 永远不在候选范围 */
+type 进化层级 = 'L2' | 'L3' | 'L4' | 'L5' | 'L6'
 
 /** 候选自带的最小单测：实际值与期望值相等才算通过 */
-export interface 超进化单测 {
+export interface 进化单测 {
   名称: string
   实际: unknown
   期望: unknown
 }
 
 /** L2 候选：只描述要改什么，不直接写源码根 */
-export interface 超进化候选 {
+export interface 进化候选 {
   id: string
   标题: string
   描述: string
-  层级: 超进化层级
+  层级: 进化层级
   来源: string
   目标路径: string
   源码: string
-  最小单测: 超进化单测[]
+  最小单测: 进化单测[]
   创建时间: number
   /** 同一轮进化场里的候选组 id；单条闭环为空 */
   候选组?: string
   /** 候选在种群里的变异序号，从 1 开始 */
   变异序号?: number
   /** 候选声明的行为变化；差分门会与同路径上一版比较 */
-  行为差分?: 超进化行为差分声明
+  行为差分?: 进化行为差分声明
   /** 候选归档状态；只有进化场落选者会写 archived */
   状态?: '活跃' | '归档'
 }
 
 /** 候选对“改前/改后行为”的显式声明，防止只改测试不改行为 */
-export interface 超进化行为差分声明 {
+interface 进化行为差分声明 {
   改前: string
   改后: string
   变化: string[]
 }
 
 /** 世界模型多步前瞻中的一个节点 */
-export interface 超进化世界模型节点 {
+export interface 进化世界模型节点 {
   深度: number
   节点: string
   风险: number
@@ -2412,14 +2394,14 @@ export interface 超进化世界模型节点 {
 }
 
 /** 世界模型反事实三问 */
-export interface 超进化反事实 {
+export interface 进化反事实 {
   改前: string
   改后: string
   不改: string
 }
 
 /** L4 世界模型的风险评分与副作用清单 */
-export interface 超进化风险 {
+export interface 进化风险 {
   分数: number
   等级: '低' | '中' | '高' | '禁止'
   原因: string[]
@@ -2438,37 +2420,37 @@ export interface 超进化风险 {
 }
 
 /** 世界模型读取的只读经验库：已发布基因 + 最近候选 + 蒸馏策略片段 */
-export interface 超进化世界模型经验 {
+export interface 进化世界模型经验 {
   已发布: Array<{ 标题: string; 摘要: string; 创建时间: number }>
   最近候选: Array<{ 标题: string; 目标路径: string; 层级: string }>
-  策略片段?: 超进化策略片段[]
+  策略片段?: 进化策略片段[]
 }
 
 /** 世界模型一次确定性推演的输出 */
-export interface 超进化世界模型推演 {
-  风险: 超进化风险
+export interface 进化世界模型推演 {
+  风险: 进化风险
   价值分: number
   建议: '改' | '不改'
   理由: string[]
   经验依据: string[]
   /** beam 前瞻路径，深度 0 是改动本身，深度 2/3 是最深后果 */
-  前瞻: 超进化世界模型节点[]
+  前瞻: 进化世界模型节点[]
   /** 反事实三问 */
-  反事实: 超进化反事实
+  反事实: 进化反事实
 }
 
 /** L1 六段验证门中的单门 */
-export interface 超进化验证门 {
+export interface 进化验证门 {
   名称: string
   通过: boolean
   说明: string
 }
 
-export interface 超进化验证结果 {
+export interface 进化验证结果 {
   通过: boolean
   通过数: number
   总数: number
-  门: 超进化验证门[]
+  门: 进化验证门[]
   严格: boolean
   报告路径?: string
   /** 改前/改后行为差分摘要；首次改动时说明没有基线 */
@@ -2482,7 +2464,7 @@ export interface 超进化验证结果 {
 }
 
 /** L6 基因：带 Ed25519 签名，可跨实例导出/导入 */
-export interface 超进化基因 {
+export interface 进化基因 {
   id: string
   标题: string
   摘要: string
@@ -2503,7 +2485,7 @@ export interface 超进化基因 {
 }
 
 /** L6 哈希记忆链中的一块 */
-export interface 超进化记忆块 {
+export interface 进化记忆块 {
   序号: number
   前哈希: string
   本哈希: string
@@ -2514,7 +2496,7 @@ export interface 超进化记忆块 {
   签名: string
 }
 
-export interface 超进化基因校验 {
+export interface 进化基因校验 {
   通过: boolean
   基因数: number
   记忆链长度: number
@@ -2523,7 +2505,7 @@ export interface 超进化基因校验 {
 }
 
 /** 基因适应度：单独记账，不写进已签名基因，避免破坏 Ed25519 数据哈希 */
-export interface 超进化基因适应度 {
+export interface 进化基因适应度 {
   基因id: string
   采纳次数: number
   回滚次数: number
@@ -2535,7 +2517,7 @@ export interface 超进化基因适应度 {
 }
 
 /** 从成功轨迹蒸馏出的可复用策略片段 */
-export interface 超进化策略片段 {
+export interface 进化策略片段 {
   id: string
   /** 与候选标题/目标路径做相似检索的键 */
   标题: string
@@ -2550,7 +2532,7 @@ export interface 超进化策略片段 {
 }
 
 /** 自博弈内部排行榜的一项 */
-export interface 超进化Elo项 {
+export interface 进化Elo项 {
   角色: '甲' | '乙'
   分数: number
   对局数: number
@@ -2562,14 +2544,14 @@ export interface 超进化Elo项 {
 }
 
 /** 自博弈内部排行榜 */
-export interface 超进化排行榜 {
-  甲: 超进化Elo项
-  乙: 超进化Elo项
+export interface 进化排行榜 {
+  甲: 进化Elo项
+  乙: 进化Elo项
   更新时间: number
 }
 
 /** 自博弈记录中的 Elo 与课程难度 */
-export interface 超进化自博弈Elo {
+export interface 进化自博弈Elo {
   难度: '基础' | '进阶' | '对抗'
   甲Elo前: number
   甲Elo后: number
@@ -2580,7 +2562,7 @@ export interface 超进化自博弈Elo {
 }
 
 /** 进化场里的一个候选排名 */
-export interface 超进化候选排名 {
+export interface 进化候选排名 {
   候选id: string
   标题: string
   风险分: number
@@ -2592,19 +2574,19 @@ export interface 超进化候选排名 {
 }
 
 /** 一次并行进化场的结果 */
-export interface 超进化进化场结果 {
+export interface 进化进化场结果 {
   id: string
   候选数: number
   预算: number
-  排名: 超进化候选排名[]
+  排名: 进化候选排名[]
   胜者id: string
-  结果?: 超进化闭环结果
+  结果?: 进化闭环结果
   耗时毫秒: number
   说明: string
 }
 
 /** 目标驱动的一轮进化记录 */
-export interface 超进化目标记录 {
+export interface 进化目标记录 {
   id: string
   目标: string
   状态: '已接受' | '已拒绝' | '失败'
@@ -2618,7 +2600,7 @@ export interface 超进化目标记录 {
 }
 
 /** 源码副本状态：安装态闭环的可写工作区 */
-export interface 超进化源码副本状态 {
+export interface 进化源码副本状态 {
   路径: string
   源根: string
   存在: boolean
@@ -2631,17 +2613,17 @@ export interface 超进化源码副本状态 {
 }
 
 /** 基因库看板摘要 */
-export interface 超进化基因看板 {
+export interface 进化基因看板 {
   总数: number
   活跃: number
   淘汰: number
   平均适应度: number
-  最佳?: 超进化基因适应度
+  最佳?: 进化基因适应度
   策略片段数: number
 }
 
 /** L3 工具锻造产物 */
-export interface 超进化工具 {
+export interface 进化工具 {
   id: string
   名称: string
   描述: string
@@ -2654,7 +2636,7 @@ export interface 超进化工具 {
 }
 
 /** L5 自博弈记录 */
-export interface 超进化自博弈记录 {
+export interface 进化自博弈记录 {
   id: string
   课程: string
   甲方案: string
@@ -2667,28 +2649,28 @@ export interface 超进化自博弈记录 {
   /** 本地策略、模型对抗或单侧模型参与的混合模式 */
   模式?: '模型对抗' | '混合' | '本地策略'
   /** 本局课程难度与 Elo 变化 */
-  Elo?: 超进化自博弈Elo
+  Elo?: 进化自博弈Elo
   /** 记录生成时的内部排行榜快照 */
-  排行榜?: 超进化排行榜
+  排行榜?: 进化排行榜
 }
 
 /** 一次完整闭环的返回；失败也必须带阶段和说明 */
-export interface 超进化闭环结果 {
+export interface 进化闭环结果 {
   ok: boolean
   阶段: '已提交' | '已回滚' | '已拒绝' | '失败'
   说明: string
   快照id: string
-  风险?: 超进化风险
-  候选?: 超进化候选
-  验证?: 超进化验证结果
+  风险?: 进化风险
+  候选?: 进化候选
+  验证?: 进化验证结果
   基因id?: string
   记忆哈希?: string
   审计哈希?: string
   /** 本次闭环后工作区与快照的差异统计；仅开发态 git 可用时返回 */
   差异?: { 文件: number; 新增行: number; 删除行: number }
   /** 世界模型多步前瞻与反事实链；单条闭环也会带 */
-  前瞻?: 超进化世界模型节点[]
-  反事实?: 超进化反事实
+  前瞻?: 进化世界模型节点[]
+  反事实?: 进化反事实
   /** 本次来自哪个进化场 */
   进化场id?: string
   /** 是否已把源码副本回写到原始源码根 */
@@ -2697,10 +2679,10 @@ export interface 超进化闭环结果 {
   耗时毫秒: number
 }
 
-export interface 超进化状态 {
+export interface 进化状态 {
   启用: boolean
   数据目录: string
-  /** 界面与主程序共用的版本号，避免超进化页出现第二套版本 */
+  /** 界面与主程序共用的版本号，避免进化页出现第二套版本 */
   版本: string
   快照数: number
   候选数: number
@@ -2709,12 +2691,12 @@ export interface 超进化状态 {
   记忆链长度: number
   自博弈数: number
   策略片段数: number
-  最近闭环?: 超进化闭环结果
-  源码副本?: 超进化源码副本状态
-  基因看板?: 超进化基因看板
-  排行榜?: 超进化排行榜
-  最近进化场?: 超进化进化场结果
-  最近目标?: 超进化目标记录
+  最近闭环?: 进化闭环结果
+  源码副本?: 进化源码副本状态
+  基因看板?: 进化基因看板
+  排行榜?: 进化排行榜
+  最近进化场?: 进化进化场结果
+  最近目标?: 进化目标记录
 }
 
 /** 用户附加的文件内容 */
@@ -2876,7 +2858,7 @@ export interface 发送结果 extends 操作结果 {
 }
 
 /** 全局对话队列条目；文本只保留摘要，不把整段提示词暴露给列表 */
-export interface 对话队列条目 {
+interface 对话队列条目 {
   conversationId: string
   文本: string
   入队时间: number
@@ -2910,7 +2892,7 @@ export interface 连接测试结果 {
 }
 
 /** 多模型并排对比中单个模型的回答 */
-export interface 对比回答条目 {
+interface 对比回答条目 {
   id: string
   名称: string
   model: string
@@ -2944,7 +2926,7 @@ export interface 模型列表结果 {
 }
 
 /** 从指定供应商读取 /models；baseUrl 已有模型时，apiKey 留空会复用该供应商已保存的 Key */
-export interface 供应商拉取输入 {
+interface 供应商拉取输入 {
   服务商?: string
   baseUrl: string
   apiKey?: string
@@ -3047,7 +3029,7 @@ export interface 启动状态 {
   更新时间: number
 }
 
-/** 小M 自有网关（Rust 内核 + Python 插件宿主）运行状态 */
+/** 神识 自有网关（Rust 内核 + Python 插件宿主）运行状态 */
 export interface 自有网关状态 {
   运行中: boolean
   启动中: boolean
@@ -3067,7 +3049,7 @@ export interface 自有网关状态 {
   最近退出: string
 }
 
-/** 小M 自有网关控制面返回的通用结构；各页面按业务字段读取 */
+/** 神识 自有网关控制面返回的通用结构；各页面按业务字段读取 */
 export interface 自有网关控制结果 {
   路径: string
   数据: unknown
@@ -3113,7 +3095,7 @@ export interface 文件预览结果 {
 }
 
 /** 任务级工作目录设置结果 */
-export interface 任务工作区结果 {
+interface 任务工作区结果 {
   ok: boolean
   目录: string
   message: string
@@ -3129,7 +3111,7 @@ export interface 任务模式结果 {
 }
 
 /** 任务工作区文件：只返回展示所需元信息，不返回文件内容 */
-export interface 任务工作区文件项 {
+interface 任务工作区文件项 {
   相对路径: string
   名称: string
   目录: boolean
@@ -3248,7 +3230,7 @@ export interface 版本事件 {
   审计序号: number
 }
 
-export interface 版本回退结果 {
+interface 版本回退结果 {
   ok: boolean
   恢复数: number
   跳过数: number
@@ -3300,7 +3282,7 @@ export interface 总线调用记录 {
 }
 
 /** 内核健康快照的渲染层视图；字段与 主进程/内核/健康.ts 保持一致 */
-export interface 内核健康模块 {
+interface 内核健康模块 {
   名称: string
   状态: string
   用时毫秒: number
@@ -3308,7 +3290,7 @@ export interface 内核健康模块 {
   能力数: number
 }
 
-export interface 内核健康能力 {
+interface 内核健康能力 {
   名: string
   模块: string
   风险: string
@@ -3332,7 +3314,7 @@ export interface 内核健康快照 {
   }
 }
 
-export interface 小M接口 {
+export interface 神识接口 {
   版本: {
     最近(条数?: number): Promise<版本事件[]>
     /** 单文件回到这条改动之前 */
@@ -3559,13 +3541,13 @@ export interface 小M接口 {
   沙箱: {
     状态(): Promise<沙箱可观测>
   }
-  炼神: {
-    列表(): Promise<炼神任务[]>
+  任务域: {
+    列表(): Promise<任务域任务[]>
     /** 领取训练任务并绑定新开的对话 */
-    领取(id: string, 会话id: string): Promise<炼神任务 | null>
+    领取(id: string, 会话id: string): Promise<任务域任务 | null>
     /** 用户确认这单训练完成后标记 */
-    完成(id: string): Promise<炼神任务 | null>
-    情报(): Promise<炼神情报概览>
+    完成(id: string): Promise<任务域任务 | null>
+    情报(): Promise<任务域情报概览>
     /** 联网采集 → 模型提炼 → 生成训练任务；返回本次摘要 */
     采集情报(): Promise<操作结果>
     忽略情报(id: string): Promise<void>
@@ -3640,14 +3622,6 @@ export interface 小M接口 {
     打开下载位置(id: string): Promise<void>
     打开下载文件(id: string): Promise<void>
     清空下载(): Promise<void>
-  }
-  /** 页面浮窗里那份独立的浏览器视图（不和主窗共用，避免原生层泄漏） */
-  浮窗浏览器: {
-    操作(参数: {
-      边界?: { x: number; y: number; width: number; height: number }
-      动作?: '去' | '后退' | '前进' | '刷新' | '停止'
-      地址?: string
-    }): Promise<浮窗网页状态>
   }
   办公: {
     打开窗口(路径: string): Promise<void>
@@ -3856,19 +3830,19 @@ export interface 小M接口 {
     回滚(id: string): Promise<操作结果>
     校验(id?: string): Promise<操作结果>
   }
-  超进化: {
-    状态(): Promise<超进化状态>
-    跑闭环(选项?: { 严格?: boolean; 失败轨迹?: string; 回写?: boolean }): Promise<超进化闭环结果>
-    跑进化场(选项?: { 失败轨迹?: string; 候选数?: number; 严格?: boolean; 回写?: boolean }): Promise<超进化进化场结果>
-    按目标进化(目标: string, 选项?: { 候选数?: number; 严格?: boolean; 回写?: boolean }): Promise<超进化目标记录>
+  进化: {
+    状态(): Promise<进化状态>
+    跑闭环(选项?: { 严格?: boolean; 失败轨迹?: string; 回写?: boolean }): Promise<进化闭环结果>
+    跑进化场(选项?: { 失败轨迹?: string; 候选数?: number; 严格?: boolean; 回写?: boolean }): Promise<进化进化场结果>
+    按目标进化(目标: string, 选项?: { 候选数?: number; 严格?: boolean; 回写?: boolean }): Promise<进化目标记录>
     快照(): Promise<改造版本[]>
     回滚(id: string): Promise<操作结果>
-    工具库(): Promise<超进化工具[]>
-    生成工具(名称: string, 描述: string, 类型?: '文本统计' | '哈希' | 'JSON校验'): Promise<超进化工具>
-    基因校验(): Promise<超进化基因校验>
-    基因看板(): Promise<超进化基因看板>
+    工具库(): Promise<进化工具[]>
+    生成工具(名称: string, 描述: string, 类型?: '文本统计' | '哈希' | 'JSON校验'): Promise<进化工具>
+    基因校验(): Promise<进化基因校验>
+    基因看板(): Promise<进化基因看板>
     清零(): Promise<操作结果>
-    自博弈(课程?: string): Promise<超进化自博弈记录>
+    自博弈(课程?: string): Promise<进化自博弈记录>
   }
   系统: {
     总线统计(): Promise<总线通道统计[]>
@@ -3935,54 +3909,12 @@ export interface 小M接口 {
       停止拖动(): Promise<void>
     }
   }
-  /** OpenClaw 网关：真实握手、运行数据和执行层 */
-  开放爪: {
-    状态(): Promise<开放爪网关状态>
-    导入本机设置(): Promise<{
-      ok: boolean
-      message: string
-      设置?: 应用设置
-      说明: string[]
-      设置路径: string
-      网关路径: string
-    }>
-    发现(): Promise<{ 地址: string; 令牌来源: string; 有令牌: boolean; 名称: string }>
-    连接(): Promise<开放爪网关状态>
-    断开(): Promise<开放爪网关状态>
-    会话列表(): Promise<开放爪会话摘要[]>
-    代理列表(): Promise<开放爪代理摘要[]>
-    模型列表(): Promise<开放爪模型摘要[]>
-    节点列表(): Promise<开放爪节点摘要[]>
-    系统信息(): Promise<Record<string, unknown>>
-    自动化(): Promise<Record<string, unknown>>
-    自动化创建(输入: { 名称: string; 间隔分钟: number; 指令: string }): Promise<{ ok: boolean; message: string; 结果?: unknown }>
-    自动化运行(id: string): Promise<{ ok: boolean; message: string; 结果?: unknown }>
-    自动化删除(id: string): Promise<{ ok: boolean; message: string; 结果?: unknown }>
-    技能状态(): Promise<Record<string, unknown>>
-    用量(): Promise<Record<string, unknown>>
-    配置读取(): Promise<Record<string, unknown>>
-    配置保存(原始: string, 基准: string, 替换路径?: string[]): Promise<{ ok: boolean; message: string; 结果?: unknown }>
-    节点调用(命令: string, 参数?: Record<string, unknown>): Promise<unknown>
-    语音状态(): Promise<Record<string, unknown>>
-    语音合成(文本: string, 提供商?: string): Promise<语音合成结果>
-    /** Windows 系统语音的可用状态与音色清单 */
-    语音合成状态(强制刷新?: boolean): Promise<语音合成状态>
-    语音识别(音频: string, mimeType?: string, 语言?: string, 时长毫秒?: number): Promise<Record<string, unknown>>
-    语音听写(超时毫秒?: number, 语言?: string): Promise<Record<string, unknown>>
-    语音模型状态(): Promise<{ ok: boolean; 已下载: boolean; 路径: string; 字节: number; 说明: string }>
-    下载语音模型(型号?: string): Promise<{ ok: boolean; message: string; 已下载?: boolean; 路径?: string }>
-    /** 当前本地 Whisper 组件（二进制 + 模型）的真实状态 */
-    语音转写状态(): Promise<语音转写状态>
-    /** 一键安装：复制内置 whisper-cli，并按档位下载 ggml 模型 */
-    安装语音转写(档位?: 'tiny' | 'base' | 'small' | 'medium' | 'large'): Promise<操作结果>
-    /** 把录音转成文本；音频是 base64 的 WAV/其他浏览器录音格式 */
-    识别语音(音频: string, mimeType?: string, 语言?: string, 时长毫秒?: number): Promise<操作结果 & { 文本?: string }>
-    打开画布(): Promise<{ ok: boolean; message: string }>
-    打开控制台(): Promise<{ ok: boolean; message: string }>
-    本机Ollama(): Promise<{ ok: boolean; 地址: string; 模型: string[]; 错误: string }>
-    测试通知分类(分类: string): Promise<{ ok: boolean; message: string }>
-    导出诊断事件(名称: string, 属性?: Record<string, unknown>): Promise<{ ok: boolean; message: string }>
-    诊断导出状态(): Promise<{ 启用: boolean; 协议: string; 端点: string; 说明: string }>
+  语音: {
+    合成(文本: string, 提供商?: string): Promise<语音合成结果>
+    合成状态(强制刷新?: boolean): Promise<语音合成状态>
+    转写状态(): Promise<语音转写状态>
+    安装转写(档位?: 'tiny' | 'base' | 'small' | 'medium' | 'large'): Promise<操作结果>
+    识别(音频: string, mimeType?: string, 语言?: string, 时长毫秒?: number): Promise<操作结果 & { 文本?: string }>
   }
   数据: {
     导出会话(会话id: string, 格式?: 导出格式): Promise<操作结果>
@@ -4022,7 +3954,7 @@ export interface 小M接口 {
     提醒(回调: (条目: 提醒条目) => void): () => void
     会话更新(回调: (数据: { conversationId: string }) => void): () => void
     对话队列(回调: (状态: 对话队列状态) => void): () => void
-    炼神(回调: (数据: { 新发布: number }) => void): () => void
+    任务域(回调: (数据: { 新发布: number }) => void): () => void
     /** 任务成功/失败/停止/中断的终态事件，同一任务同一终态只触发一次 */
     任务状态(回调: (数据: 任务状态事件) => void): () => void
     /** 专家团运行记录落盘后广播；团队 id 与本轮记录 id，用于设置页实时刷新 */

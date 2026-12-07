@@ -32,7 +32,7 @@ import './新壳/新壳-色值令牌.css'
 import './新壳/新壳-语义令牌.css'
 import './新壳/新壳-设置重排.css'
 import './新壳/新壳-皮肤.css'
-import './新壳/新壳-超进化.css'
+import './新壳/新壳-进化.css'
 import './新壳/新壳-知识库.css'
 
 const 容器 = document.getElementById('root')

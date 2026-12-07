@@ -68,29 +68,3 @@ export function 记录响应额度(baseUrl: string, model: string, 响应头: He
     // 额度快照失败不能影响对话
   }
 }
-
-export function 读取模型额度(baseUrl: string, model: string): 模型额度快照 | null {
-  try {
-    const 原文 = 读取元数据(键(baseUrl, model))
-    if (!原文) return null
-    const 解析 = JSON.parse(原文) as Partial<模型额度快照>
-    if (!解析 || typeof 解析 !== 'object') return null
-    if (
-      解析.剩余tokens == null &&
-      解析.总tokens == null &&
-      解析.剩余请求 == null &&
-      解析.总请求 == null
-    ) return null
-    return {
-      剩余tokens: typeof 解析.剩余tokens === 'number' ? 解析.剩余tokens : null,
-      总tokens: typeof 解析.总tokens === 'number' ? 解析.总tokens : null,
-      剩余请求: typeof 解析.剩余请求 === 'number' ? 解析.剩余请求 : null,
-      总请求: typeof 解析.总请求 === 'number' ? 解析.总请求 : null,
-      重置时间: typeof 解析.重置时间 === 'number' ? 解析.重置时间 : 0,
-      查询时间: typeof 解析.查询时间 === 'number' ? 解析.查询时间 : 0,
-      来源: String(解析.来源 || '响应头')
-    }
-  } catch {
-    return null
-  }
-}

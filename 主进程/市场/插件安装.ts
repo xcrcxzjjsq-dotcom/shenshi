@@ -91,7 +91,7 @@ export function 保存本机插件(名称: string, 配置: 外部插件配置, �
 /** MCP 总开关与工具权限是否都没打开：用于安装后的提示文案 */
 function MCP总开关已开(): boolean {
   const 设置 = 读取设置()
-  return Boolean(设置.推理MCP启用 && 设置.开放爪.权限.MCP服务器)
+  return Boolean(设置.推理MCP启用 && 设置.自有网关.权限.MCP服务器)
 }
 
 /**
@@ -100,12 +100,12 @@ function MCP总开关已开(): boolean {
  */
 function 打开MCP总开关(): boolean {
   const 设置 = 读取设置()
-  if (设置.推理MCP启用 && 设置.开放爪.权限.MCP服务器) return false
+  if (设置.推理MCP启用 && 设置.自有网关.权限.MCP服务器) return false
   保存设置({
     推理MCP启用: true,
-    开放爪: {
-      ...设置.开放爪,
-      权限: { ...设置.开放爪.权限, MCP服务器: true }
+    自有网关: {
+      ...设置.自有网关,
+      权限: { ...设置.自有网关.权限, MCP服务器: true }
     }
   })
   return true
@@ -132,7 +132,7 @@ export function 读取本机插件(名称: string): 外部插件配置 | undefin
   return 读取服务器们().find((项) => 项.名称.trim().toLowerCase() === 目标)
 }
 
-/** 返回本机 MCP 配置，供内库「法宝 · 已安装」和小M设置页共用。 */
+/** 返回本机 MCP 配置，供内库「法宝 · 已安装」和神识设置页共用。 */
 export function 列出本机插件(): 外部插件配置[] {
   return 读取服务器们().map((项) => ({
     ...项,

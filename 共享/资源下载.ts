@@ -3,7 +3,7 @@ import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { 校验外联地址, 剥离跨域敏感头 } from './资源安全'
 
-export interface 下载资源选项 {
+interface 下载资源选项 {
   地址: string
   目标路径: string
   校验值?: string
@@ -19,7 +19,7 @@ export interface 下载资源选项 {
   基准地址?: string
 }
 
-export interface 下载资源结果 {
+interface 下载资源结果 {
   路径: string
   字节: number
   SHA256: string
