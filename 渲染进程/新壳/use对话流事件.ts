@@ -2,7 +2,7 @@
  * 对话流事件：把聊天事件分发、后台现场累计、收尾刷新从对话面拆出。
  * 页面只提供状态与引用，所有事件仍走同一条桥接事件通道。
  */
-import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
+import { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
 import { 桥 } from '../接口/桥接'
 import type {
   聊天事件,
@@ -116,6 +116,11 @@ export function use对话流事件(属性: {
     刷新任务步,
     拉会话
   } = 属性
+
+  // 订阅只建立一次，取数条数会随“载入更早”变化；用 ref 保持收尾刷新使用最新窗口，
+  // 否则旧闭包会把已展开的长会话重新截回首次渲染的条数。
+  const 消息载入条数最新 = useRef(消息载入条数)
+  消息载入条数最新.current = 消息载入条数
 
   useEffect(() => {
     const 停 = 桥.事件.聊天((事件: 聊天事件) => {
@@ -284,7 +289,7 @@ export function use对话流事件(属性: {
         const 下一条 = 待发队列.current[会话id]?.shift()
         设队列数(Object.values(待发队列.current).reduce((总, 队) => 总 + 队.length, 0))
         if (下一条) window.setTimeout(() => { void 发送引用.current?.(下一条) }, 0)
-        void 桥.消息.列表(会话id, 消息载入条数)
+        void 桥.消息.列表(会话id, 消息载入条数最新.current)
           .then((列表) => {
             if (会话id !== 当前引用.current) return
             设消息们(列表)
