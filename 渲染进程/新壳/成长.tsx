@@ -223,6 +223,7 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
   const [树, 设树] = useState<Record<string, 智能体调用树节点 | '载入' | '错误'>>({})
   const [事件全量, 设事件全量] = useState(false)
   const [事件词, 设事件词] = useState('')
+  const [编译中, 设编译中] = useState('')
   const 刷新锁 = useRef(false)
 
   const 刷新 = async (通知 = true, 显示载入 = false) => {
@@ -332,6 +333,19 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
     }
   }
 
+  const 编译技能 = async (任务: 任务运行记录) => {
+    if (编译中) return
+    设编译中(任务.id)
+    try {
+      const 技能 = await window.神识.认知.编译技能(任务.id)
+      设提示(`已编译为候选技能「${技能.名称}」；请到「技能」页评估后生效`)
+    } catch (错误) {
+      设提示(`编译技能失败：${错误文本(错误)}`)
+    } finally {
+      设编译中('')
+    }
+  }
+
   return (
     <div className="x-成长页">
       <div className="x-成长工具条">
@@ -382,6 +396,13 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
         </div>
       ) : null}
 
+      <div className="x-台账头" aria-hidden="true">
+        <span>状态</span>
+        <span>任务 / 记录</span>
+        <span>开始</span>
+        <span>操作</span>
+      </div>
+
       <div className="x-成长列">
         {!载入 && !载入错误 && 显示.length === 0 ? <div className="x-成长空">这个筛选下没有任务。对话里触发工具调用后，任务会记录在这里。</div> : null}
         {显示.map((任务) => {
@@ -407,6 +428,61 @@ export function 任务运行页(属性: { on变更?: () => void; 刷新键?: num
               {开 ? (
                 <div className="x-成长详情">
                   {任务.summary ? <div className="x-成长说明">{任务.summary}</div> : null}
+                  {任务.contract ? (
+                    <div className="x-成长分区 x-认知合同">
+                      <div className="x-成长分区题">
+                        任务合同 · 风险 {任务.contract.风险} · {任务.contract.自主}
+                      </div>
+                      <div className="x-认知合同行">
+                        <span className="x-小字">目标</span>
+                        <span>{任务.contract.目标}</span>
+                      </div>
+                      <div className="x-认知合同行">
+                        <span className="x-小字">验收</span>
+                        <span>{任务.contract.验收标准.map((项) => `${项.类型}：${项.内容}`).join('；')}</span>
+                      </div>
+                      <div className="x-认知合同行">
+                        <span className="x-小字">预算</span>
+                        <span>{任务.contract.预算.token} tokens · {任务.contract.预算.分钟} 分钟 · {任务.contract.预算.步数} 步</span>
+                      </div>
+                      {任务.contract.假设.length ? (
+                        <div className="x-认知合同行">
+                          <span className="x-小字">假设</span>
+                          <span>{任务.contract.假设.join('；')}</span>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {任务.preflight ? (
+                    <div className="x-成长分区 x-认知预演">
+                      <div className="x-成长分区题">
+                        执行预演 · 风险 {任务.preflight.风险分}/100 · 预计 {任务.preflight.预计步数} 步 · 约 {任务.preflight.预计token} tokens
+                      </div>
+                      <div className="x-认知合同行">
+                        <span className="x-小字">建议</span>
+                        <span>{任务.preflight.建议}</span>
+                      </div>
+                      {任务.preflight.影响范围.length ? (
+                        <div className="x-认知合同行">
+                          <span className="x-小字">影响</span>
+                          <span>{任务.preflight.影响范围.join('；')}</span>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {任务.status === '成功' && (任务.steps?.length || 0) >= 2 ? (
+                    <div className="x-认知编译行">
+                      <span className="x-小字">这次任务可以固化成技能；编译后先评估，再决定是否生效。</span>
+                      <button
+                        type="button"
+                        className="x-按钮 x-小钮"
+                        disabled={编译中 === 任务.id}
+                        onClick={() => void 编译技能(任务)}
+                      >
+                        {编译中 === 任务.id ? '编译中…' : '编译为技能'}
+                      </button>
+                    </div>
+                  ) : null}
                   {任务.plan?.length ? (
                     <div className="x-成长计划">
                       {任务.plan.map((步骤, 序号) => (

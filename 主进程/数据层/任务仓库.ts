@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { 获取数据库 } from './数据库'
+import { 解析工具产物, type 产物解析输入 } from './产物登记'
 import { 读取智能体事件, 读取智能体权限, 读取智能体检查点 } from './智能体仓库'
 import { 取能力, 取能力模块 } from '../内核/能力'
 const 进化租约 = 取能力模块<typeof import('../进化/租约')>('进化.租约', '数据层')
@@ -10,6 +11,7 @@ type 调度租约 = import('../进化/租约').调度租约
 const 通知任务终态 = (...参数: Parameters<typeof import('../通知/任务通知').通知任务终态>) =>
   取能力<typeof import('../通知/任务通知').通知任务终态>('系统通知.任务终态', '数据层')(...参数)
 import type { 智能体事件, 智能体权限决策记录, 智能体检查点 } from '../../共享/智能体'
+import type { 任务合同, 任务预演, 认知证据, 认知验证结果, 上下文收据, 认知阶段记录, 认知记忆 } from '../../共享/认知'
 
 const 本进程任务者 = `pid-${process.pid}`
 export const 任务运行失效毫秒 = 2 * 60_000
@@ -59,6 +61,13 @@ export interface 任务运行记录 {
   plan: 任务计划项[]
   summary: string
   model: string
+  /** 任务来源：对话 / 技能 / 定时 / 系统 */
+  source: string
+  /** 由哪个编排定义触发；普通对话为空 */
+  orchestrationId: string
+  /** 执行前冻结的合同与预演；旧任务为空 */
+  contract?: 任务合同 | null
+  preflight?: 任务预演 | null
   startedAt: number
   endedAt: number
   stepsCount: number
@@ -69,6 +78,11 @@ export interface 任务运行记录 {
   permissions?: 智能体权限决策记录[]
   agentEvents?: 智能体事件[]
   checkpoint?: 智能体检查点 | null
+  verification?: 认知验证结果 | null
+  evidence?: 认知证据[]
+  contextReceipts?: 上下文收据[]
+  memories?: 认知记忆[]
+  phases?: 认知阶段记录[]
 }
 
 export interface 任务产物总览项 {
@@ -119,7 +133,36 @@ function 解析计划(文本: string): 任务计划项[] {
   }
 }
 
-export function 开始任务(输入: { id?: string; conversationId: string; goal: string; model?: string }): 任务运行记录 {
+function 解析合同(文本: string): 任务合同 | null {
+  try {
+    const 原值 = JSON.parse(文本 || '{}') as Record<string, unknown>
+    if (!原值 || typeof 原值 !== 'object' || Array.isArray(原值)) return null
+    const 合同 = 原值 as unknown as 任务合同
+    return 合同.目标 ? 合同 : null
+  } catch {
+    return null
+  }
+}
+
+function 解析预演(文本: string): 任务预演 | null {
+  try {
+    const 原值 = JSON.parse(文本 || '{}') as Record<string, unknown>
+    if (!原值 || typeof 原值 !== 'object' || Array.isArray(原值)) return null
+    const 预演 = 原值 as unknown as 任务预演
+    return typeof 预演.风险分 === 'number' ? 预演 : null
+  } catch {
+    return null
+  }
+}
+
+export function 开始任务(输入: {
+  id?: string
+  conversationId: string
+  goal: string
+  model?: string
+  source?: string
+  orchestrationId?: string
+}): 任务运行记录 {
   const id = 输入.id || crypto.randomUUID()
   const 现在 = Date.now()
   const lease = 获取租约(任务租约域(id), 本进程任务者, 任务运行失效毫秒)
@@ -128,17 +171,39 @@ export function 开始任务(输入: { id?: string; conversationId: string; goal
     连接()
       .prepare(
         `INSERT INTO 任务运行表
-         (id, conversation_id, goal, status, plan_json, summary, model, started_at, ended_at,
-          steps_count, failed_steps, artifacts_count)
-         VALUES (?, ?, ?, '运行中', '[]', '', ?, ?, 0, 0, 0, 0)`
+         (id, conversation_id, goal, status, plan_json, summary, model, source, orchestration_id,
+          contract_json, preflight_json, started_at, ended_at, steps_count, failed_steps, artifacts_count)
+         VALUES (?, ?, ?, '运行中', '[]', '', ?, ?, ?, '{}', '{}', ?, 0, 0, 0, 0)`
       )
-      .run(id, 输入.conversationId, 输入.goal.slice(0, 4000), 输入.model || '', 现在)
+      .run(
+        id,
+        输入.conversationId,
+        输入.goal.slice(0, 4000),
+        输入.model || '',
+        (输入.source || '对话').slice(0, 40),
+        (输入.orchestrationId || '').slice(0, 120),
+        现在
+      )
   } catch (错误) {
     释放租约(lease)
     本进程任务租约.delete(id)
     throw 错误
   }
   return 取任务(id)!
+}
+
+export function 更新任务合同(runId: string, 合同: 任务合同 | null): void {
+  if (!runId) return
+  连接()
+    .prepare('UPDATE 任务运行表 SET contract_json = ? WHERE id = ?')
+    .run(合同 ? JSON.stringify(合同) : '{}', runId)
+}
+
+export function 更新任务预演(runId: string, 预演: 任务预演 | null): void {
+  if (!runId) return
+  连接()
+    .prepare('UPDATE 任务运行表 SET preflight_json = ? WHERE id = ?')
+    .run(预演 ? JSON.stringify(预演) : '{}', runId)
 }
 
 export function 更新任务计划(runId: string, 计划: 任务计划项[]): void {
@@ -241,12 +306,48 @@ export function 记录任务产物(input: {
   const id = crypto.randomUUID()
   const 现在 = Date.now()
   const 连接值 = 连接()
+  // 同一任务同一路径只保留一条：工具重试或补丁多次写同一文件时不重复刷产物数
+  const 已有 = 连接值
+    .prepare('SELECT id FROM 任务产物表 WHERE run_id = ? AND path = ? LIMIT 1')
+    .get(input.runId, 路径) as { id: string } | undefined
+  if (已有) {
+    连接值
+      .prepare('UPDATE 任务产物表 SET step_id = ?, kind = ?, size = ?, created_at = ? WHERE id = ?')
+      .run(input.stepId || '', input.kind || '文件', Math.max(0, input.size || 0), 现在, 已有.id)
+    return {
+      id: 已有.id,
+      runId: input.runId,
+      stepId: input.stepId || '',
+      kind: input.kind || '文件',
+      path: 路径,
+      size: Math.max(0, input.size || 0),
+      createdAt: 现在
+    }
+  }
   const 结果 = 连接值
     .prepare('INSERT INTO 任务产物表 (id, run_id, step_id, kind, path, size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(id, input.runId, input.stepId || '', input.kind || '文件', 路径, Math.max(0, input.size || 0), 现在)
   if (!结果.changes) return null
   连接值.prepare('UPDATE 任务运行表 SET artifacts_count = artifacts_count + 1 WHERE id = ?').run(input.runId)
   return { id, runId: input.runId, stepId: input.stepId || '', kind: input.kind || '文件', path: 路径, size: input.size || 0, createdAt: 现在 }
+}
+
+export interface 工具产物登记输入 extends 产物解析输入 {
+  runId: string
+  stepId?: string
+}
+
+/** 工具调用成功后统一登记产物；解析与兼容推断在产物登记模块，这里只负责落库 */
+export function 记录工具产物(input: 工具产物登记输入): void {
+  for (const 项 of 解析工具产物(input)) {
+    记录任务产物({
+      runId: input.runId,
+      stepId: input.stepId,
+      kind: 项.kind,
+      path: 项.path,
+      size: 项.size
+    })
+  }
 }
 
 export function 删除任务(id: string): void {
@@ -515,6 +616,10 @@ function 映射任务(项: Record<string, unknown>): 任务运行记录 {
     plan: 解析计划(String(项.plan_json || '[]')),
     summary: String(项.summary || ''),
     model: String(项.model || ''),
+    source: String(项.source || '对话'),
+    orchestrationId: String(项.orchestration_id || ''),
+    contract: 解析合同(String(项.contract_json || '{}')),
+    preflight: 解析预演(String(项.preflight_json || '{}')),
     startedAt: Number(项.started_at) || 0,
     endedAt: Number(项.ended_at) || 0,
     stepsCount: Number(项.steps_count) || 0,

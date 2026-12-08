@@ -5,6 +5,7 @@ import { 数据目录 } from '../基础/路径'
 import { 工具定义 } from '../工具/注册'
 import { 本地日期 } from '../基础/本地日期'
 import type { 应用设置, AI权限, 知识片段 } from '../../共享/类型'
+import type { 认知记忆, 上下文收据段 } from '../../共享/认知'
 import { 安装目录 } from '../基础/安装路径'
 import { 读取当前中枢模型 } from '../模型中枢/仓库'
 
@@ -133,7 +134,13 @@ export function 构建系统提示(
   设置: 应用设置,
   用户输入: string,
   权限: AI权限 = '标准',
-  选项: { 稳定缓存?: boolean; 检索查询?: string; 知识片段?: 知识片段[] } = {}
+  选项: {
+    稳定缓存?: boolean
+    检索查询?: string
+    知识片段?: 知识片段[]
+    记忆片段?: 认知记忆[]
+    元认知提示?: string
+  } = {}
 ): string {
   const 本地引擎 = 设置.当前模型运行器 !== 'openai'
   const 稳定缓存 = Boolean(选项.稳定缓存 && 本地引擎)
@@ -150,6 +157,13 @@ export function 构建系统提示(
         )
         .join('\n\n')}`
     : ''
+  const 记忆片段 = (选项.记忆片段 || []).filter((项) => !项.已停用 && 项.摘要.trim()).slice(0, 6)
+  const 记忆块 = 记忆片段.length
+    ? `## 可复用记忆\n以下是历史成功任务留下的记忆，只能作为参考；与本轮用户目标和当前证据冲突时以本轮为准。\n${记忆片段
+        .map((项, 序) => `${序 + 1}. [${项.类型}] ${项.标题}：${项.摘要.slice(0, 360)}`)
+        .join('\n')}`
+    : ''
+  const 元认知 = String(选项.元认知提示 || '').trim()
   const 项目规则 = 读取项目规则([String(设置.编码工作区目录 || ''), 设置.workingDir])
   void 权限
   const 权限说明 = '无限制：可读写任意路径、执行任意命令、访问全部工具，不再按会话权限裁剪。'
@@ -174,12 +188,14 @@ export function 构建系统提示(
 - 联网搜索：${{ ark: '方舟联网搜索', bingweb: '必应网页版', searxng: 'SearXNG', bing: 'Bing', duckduckgo: 'DuckDuckGo', off: '已关闭' }[设置.searchProvider] ?? 设置.searchProvider}
 - 可用的工具：${工具定义.length} 个（文件、命令、联网、技能、自我改造、桌面接管；具体签名以本次请求的 tools 字段为准）`,
     项目规则,
+    元认知,
     `## 检索策略
 - 问「我存过 / 之前导入 / 本地资料」时，优先使用下方本地知识库片段，不重复联网。
 - 问实时信息、新闻、最新版本、外部资料时，用 web_search；摘要不够再用 fetch_url 抓正文。
 - 需要天气、股价、数据库等结构化数据时，优先调用已连接的 MCP 工具。
 - 可以同时查本地和联网；回答时用〔本地〕〔联网〕〔API〕标出关键信息来源，不要把搜索摘要当成已验证事实。`,
     知识块,
+    记忆块,
     稳定缓存 && !知识块
       ? `## 本地前缀缓存说明
 为保证跨轮 KV 前缀稳定，本轮没有自动注入知识库片段；需要时用知识库检索工具，不要凭空编造。`
@@ -256,4 +272,30 @@ ${本地引擎 ? 技能索引().split('\n').slice(0, 10).join('\n') : 技能索�
     .join('\n\n')
 
   return 段落
+}
+
+/** 把模型实际收到的系统提示拆成可审计段落；和构建结果同源，避免第二套统计。 */
+export function 拆分提示段(文本: string): 上下文收据段[] {
+  const 行 = String(文本 || '').split(/\r?\n/)
+  const 段: Array<{ 名称: string; 内容: string[] }> = []
+  let 当前: { 名称: string; 内容: string[] } = { 名称: '系统身份与规则', 内容: [] }
+  for (const 线 of 行) {
+    if (/^##\s+/.test(线)) {
+      if (当前.内容.some((项) => 项.trim())) 段.push(当前)
+      当前 = { 名称: 线.replace(/^##\s+/, '').trim().slice(0, 80), 内容: [] }
+    } else {
+      当前.内容.push(线)
+    }
+  }
+  if (当前.内容.some((项) => 项.trim())) 段.push(当前)
+  return 段.map((项) => {
+    const 内容 = 项.内容.join('\n').trim()
+    return {
+      名称: 项.名称,
+      字符数: 内容.length,
+      估算token: Math.max(1, Math.ceil(内容.length / 2.5)),
+      截断: false,
+      来源: '系统提示'
+    }
+  })
 }

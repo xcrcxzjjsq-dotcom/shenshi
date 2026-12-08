@@ -3,10 +3,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { 获取数据库 } from './数据库'
-import { 默认工作目录, 数据目录 } from '../基础/路径'
+import { 默认工作目录, 旧默认工作目录, 数据目录 } from '../基础/路径'
+import { 安装目录 } from '../基础/数据根'
 import { 读取密钥, 保存密钥, 解密密钥材料, 删除密钥, 密钥键 } from './密钥仓库'
-import type { 应用设置, 搜索提供方, AI权限, AI操作询问级别, 工具权限开关, 模型运行器, 自有网关设置, 自有网关文件夹权限, 外部市场配置, 进化设置 } from '../../共享/类型'
-import { 默认工具权限, 默认自有网关设置, 默认进化设置 } from '../../共享/类型'
+import type { 应用设置, 搜索提供方, AI权限, AI操作询问级别, 工具权限开关, 模型运行器, 自有网关设置, 自有网关文件夹权限, 外部市场配置, 进化设置, 认知设置 } from '../../共享/类型'
+import { 默认工具权限, 默认自有网关设置, 默认进化设置, 默认认知设置 } from '../../共享/类型'
 
 const 设置键 = 'settings'
 
@@ -42,19 +43,30 @@ const 默认外部市场: 外部市场配置[] = [
   }
 ]
 
+/**
+ * 默认知识库目录：软件安装目录\知识库。
+ * 安装目录不可写（如 Program Files）时回退到数据根目录\知识库，保证打包后开箱可用。
+ */
+function 默认知识库目录(): string {
+  const 首选 = path.join(安装目录(), '知识库')
+  try {
+    fs.mkdirSync(首选, { recursive: true })
+    return 首选
+  } catch {
+    const 回退 = path.join(数据目录(), '知识库')
+    fs.mkdirSync(回退, { recursive: true })
+    return 回退
+  }
+}
+
 /** 默认设置：火山方舟（豆包）兼容接口，用户可改成 DeepSeek / 通义 / Ollama */
 export function 默认设置(): 应用设置 {
   return {
     baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
     apiKey: '',
     model: 'doubao-seed-2-1-pro-260915',
-    modelPath: '',
     modelHeaders: '',
-    modelsPath: '',
     temperature: 0.6,
-    maxAgentSteps: 8,
-    智能体最大Token: 500_000,
-    智能体最大分钟: 120,
     contextMessages: 24,
     workingDir: 默认工作目录(),
     编码工作区目录: '',
@@ -71,18 +83,9 @@ export function 默认设置(): 应用设置 {
     运行模式: '混合',
     思考强度: '中',
     当前模型运行器: 'openai',
-    当前本地模型路径: '',
-    本地批大小: 128,
     本地上下文长度: 16384,
-    本地GPU层数: 0,
-    本地线程数: 0,
-    本地FlashAttention: false,
-    本地内存映射: true,
-    本地常驻保留: false,
     导出目录: '',
     备份目录: '',
-    本地模型目录: '',
-    推理后端: '内置GGUF',
     推理服务令牌: '',
     推理排队上限: 16,
     对话并发上限: 3,
@@ -90,7 +93,6 @@ export function 默认设置(): 应用设置 {
     推理MCP配置: '{"servers":[]}',
     外部市场配置: JSON.stringify(默认外部市场),
     推理MCP启用: false,
-    运行器根目录: '',
     自有网关端口: 18790,
     searchProvider: 'bingweb',
     searchEndpoint: '',
@@ -112,7 +114,6 @@ export function 默认设置(): 应用设置 {
     视频尺寸: '1280x720',
     视频秒数: 5,
     视频等待分钟: 15,
-    manifestUrl: '',
     程序更新源: '',
     systemPromptExtra: '',
     selfModifyRequireApproval: true,
@@ -150,15 +151,22 @@ export function 默认设置(): 应用设置 {
     搜索自动抓正文条数: 3,
     知识库集合: '全部',
     知识库集合列表: [],
-    主题: '跟随系统',
+    主题: '浅色',
+    界面圆角: true,
+    界面动画: true,
+    界面阴影: false,
+    Mica效果: false,
     锁屏运行: false,
     防止系统休眠: false,
     网络代理: '',
     网络代理模式: '直连',
-    知识库目录: '',
+    网络代理绕过: 'localhost,127.0.0.1,::1,10.*,172.16.*,192.168.*',
+    网络代理超时毫秒: 8000,
+    知识库目录: 默认知识库目录(),
     界面字号: '标准',
     自有网关: 归一化自有网关设置(默认自有网关设置),
-    进化: { ...默认进化设置 }
+    进化: { ...默认进化设置 },
+    认知: { ...默认认知设置 }
   }
 }
 
@@ -234,6 +242,9 @@ export function 归一化自有网关设置(值: unknown): 自有网关设置 {
       聊天显示区块导航: 布尔(常规.聊天显示区块导航, 默认.常规.聊天显示区块导航),
       多条消息跟进: 常规.多条消息跟进 === '引导' ? '引导' : '队列',
       AI划词工具栏: 布尔(常规.AI划词工具栏, 默认.常规.AI划词工具栏),
+      AI划词动作: 归一化划词动作(常规.AI划词动作, 默认.常规.AI划词动作),
+      AI划词处理: 常规.AI划词处理 === '直接发送' ? '直接发送' : '填输入框',
+      AI划词字数上限: 数字(常规.AI划词字数上限, 默认.常规.AI划词字数上限 || 4000, 200, 20000),
       启用诊断: 布尔(常规.启用诊断, 默认.常规.启用诊断)
     },
     网关: {
@@ -341,6 +352,21 @@ function 布尔(值: unknown, 默认值: boolean): boolean {
   return 默认值
 }
 
+/** 划词动作白名单与顺序：只保留已知动作，去重，空则回到默认 */
+export const 划词动作全集 = ['解释', '翻译', '总结', '改写', '追问', '复制'] as const
+
+function 归一化划词动作(值: unknown, 默认值: string[]): string[] {
+  const 源 = Array.isArray(值) ? 值 : []
+  const 结果: string[] = []
+  for (const 项 of 源) {
+    const 名 = String(项 || '').trim()
+    if (!(划词动作全集 as readonly string[]).includes(名)) continue
+    if (结果.includes(名)) continue
+    结果.push(名)
+  }
+  return 结果.length ? 结果 : [...默认值]
+}
+
 /** 已下线/不可用的旧模型名 → 当前账号可用的替代模型 */
 const 模型迁移: Record<string, string> = {
   'doubao-seed-1-6-250615': 'doubao-seed-2-1-pro-260915'
@@ -365,6 +391,18 @@ export function 归一化进化设置(值: unknown): 进化设置 {
   }
 }
 
+/** 认知设置归一化：旧设置没有该字段时补默认，容量收敛到可审计范围 */
+export function 归一化认知设置(值: unknown): 认知设置 {
+  const 源 = (值 && typeof 值 === 'object' ? 值 : {}) as Partial<认知设置>
+  return {
+    记忆启用: 布尔(源.记忆启用, 默认认知设置.记忆启用),
+    自动摘要: 布尔(源.自动摘要, 默认认知设置.自动摘要),
+    自动验证: 布尔(源.自动验证, 默认认知设置.自动验证),
+    上下文收据: 布尔(源.上下文收据, 默认认知设置.上下文收据),
+    最大记忆条数: 数字(源.最大记忆条数, 默认认知设置.最大记忆条数, 20, 200)
+  }
+}
+
 /** 归一化：补齐缺省字段并做取值范围收敛 */
 export function 归一化设置(原始: Partial<应用设置> | null | undefined): 应用设置 {
   const 默认 = 默认设置()
@@ -385,15 +423,16 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     baseUrl: String(合并.baseUrl || 默认.baseUrl).trim(),
     apiKey: String(合并.apiKey ?? '').trim(),
     model: 归一化模型(合并.model),
-    modelPath: String(合并.modelPath ?? '').trim(),
     modelHeaders: String(合并.modelHeaders ?? '').trim(),
-    modelsPath: String(合并.modelsPath ?? '').trim(),
     temperature: 数字(合并.temperature, 默认.temperature, 0, 2),
-    maxAgentSteps: 数字(合并.maxAgentSteps, 默认.maxAgentSteps, 0, 500),
-    智能体最大Token: 数字(合并.智能体最大Token, 默认.智能体最大Token || 500_000, 0, 500_000) || 500_000,
-    智能体最大分钟: 数字(合并.智能体最大分钟, 默认.智能体最大分钟 || 120, 0, 120) || 120,
     contextMessages: 数字(合并.contextMessages, 默认.contextMessages, 4, 120),
-    workingDir: String(合并.workingDir || 默认.workingDir).trim(),
+    workingDir: (() => {
+      const 值 = String(合并.workingDir ?? '').trim()
+      if (!值) return 默认.workingDir
+      const 规范 = (目录: string) => process.platform === 'win32' ? path.resolve(目录).toLowerCase() : path.resolve(目录)
+      // 旧版默认落在「我的文档/神识工作区」，未改过的旧默认迁移到软件数据目录；用户自定义目录保持不动
+      return 规范(值) === 规范(旧默认工作目录()) ? 默认.workingDir : 值
+    })(),
     编码工作区目录: String(合并.编码工作区目录 ?? '').trim()
       ? path.resolve(String(合并.编码工作区目录).trim())
       : '',
@@ -410,23 +449,9 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     运行模式: 合并.运行模式 === '云端' || 合并.运行模式 === '本地' || 合并.运行模式 === '混合' ? 合并.运行模式 : 默认.运行模式,
     思考强度: 合并.思考强度 === '低' || 合并.思考强度 === '中' || 合并.思考强度 === '高' ? 合并.思考强度 : 默认.思考强度,
     当前模型运行器: 合法运行器(合并.当前模型运行器),
-    当前本地模型路径: String(合并.当前本地模型路径 ?? '').trim(),
-    本地批大小: 数字(合并.本地批大小, 默认.本地批大小, 1, 1024),
     本地上下文长度: 数字(合并.本地上下文长度, 默认.本地上下文长度, 2048, 131072),
-    本地GPU层数: 数字(合并.本地GPU层数, 默认.本地GPU层数, 0, 999),
-    本地线程数: 数字(合并.本地线程数, 默认.本地线程数, 0, 256),
-    本地FlashAttention: 布尔(合并.本地FlashAttention, 默认.本地FlashAttention),
-    本地内存映射: 布尔(合并.本地内存映射, 默认.本地内存映射),
-    本地常驻保留: 布尔(合并.本地常驻保留, 默认.本地常驻保留),
     导出目录: String(合并.导出目录 ?? '').trim() ? path.resolve(String(合并.导出目录).trim()) : '',
     备份目录: String(合并.备份目录 ?? '').trim() ? path.resolve(String(合并.备份目录).trim()) : '',
-    本地模型目录: String(合并.本地模型目录 ?? '').trim()
-      ? path.resolve(String(合并.本地模型目录).trim())
-      : '',
-    运行器根目录: String(合并.运行器根目录 ?? '').trim()
-      ? path.resolve(String(合并.运行器根目录).trim())
-      : 默认.运行器根目录,
-    推理后端: '内置GGUF',
     推理服务令牌: String(合并.推理服务令牌 ?? '').trim().slice(0, 128),
     推理排队上限: 数字(合并.推理排队上限, 默认.推理排队上限, 0, 64),
     对话并发上限: 数字(合并.对话并发上限, 默认.对话并发上限, 1, 8),
@@ -456,7 +481,6 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     视频尺寸: /^\d+x\d+$/.test(String(合并.视频尺寸 ?? '')) ? String(合并.视频尺寸).trim() : 默认.视频尺寸,
     视频秒数: Math.max(1, Math.min(30, Math.round(Number(合并.视频秒数) || 默认.视频秒数))),
     视频等待分钟: Math.max(1, Math.min(60, Math.round(Number(合并.视频等待分钟) || 默认.视频等待分钟))),
-    manifestUrl: String(合并.manifestUrl ?? '').trim(),
     程序更新源: String(合并.程序更新源 ?? '').trim(),
     systemPromptExtra: String(合并.systemPromptExtra ?? ''),
     selfModifyRequireApproval: 布尔(合并.selfModifyRequireApproval, 默认.selfModifyRequireApproval),
@@ -487,15 +511,22 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     搜索自动抓正文条数: 数字(合并.搜索自动抓正文条数, 默认.搜索自动抓正文条数 || 3, 1, 5),
     知识库集合: 知识库集合列表.length === 1 ? 知识库集合列表[0] : '全部',
     知识库集合列表,
-    主题: ['浅色', '深色', '跟随系统', '动态', '数码风', '漫画风', '极简风', '青竹', '暖砂', '雾蓝', '墨玉', '夜昙'].includes(String(合并.主题)) ? 合并.主题 : 默认.主题,
+    主题: ['浅色', '深色', '跟随系统'].includes(String(合并.主题)) ? 合并.主题 : 默认.主题,
+    界面圆角: 布尔(合并.界面圆角, 默认.界面圆角 ?? true),
+    界面动画: 布尔(合并.界面动画, 默认.界面动画 ?? true),
+    界面阴影: 布尔(合并.界面阴影, 默认.界面阴影 ?? false),
+    Mica效果: 布尔(合并.Mica效果, 默认.Mica效果 ?? false),
     网络代理模式: 合并.网络代理模式 === '跟随系统' || 合并.网络代理模式 === '手动' ? 合并.网络代理模式 : 默认.网络代理模式,
-    知识库目录: String(合并.知识库目录 ?? 默认.知识库目录 ?? '').trim().slice(0, 4096),
+    网络代理绕过: String(合并.网络代理绕过 ?? 默认.网络代理绕过 ?? '').trim().slice(0, 1000),
+    网络代理超时毫秒: 数字(合并.网络代理超时毫秒, 默认.网络代理超时毫秒 || 8000, 1000, 120000),
+    知识库目录: String(合并.知识库目录 ?? '').trim().slice(0, 4096) || 默认知识库目录(),
     锁屏运行: 布尔(合并.锁屏运行, 默认.锁屏运行 ?? false),
     防止系统休眠: 布尔(合并.防止系统休眠, 默认.防止系统休眠 ?? false),
     网络代理: String(合并.网络代理 ?? '').trim().slice(0, 500),
     界面字号: 合并.界面字号 === '小' || 合并.界面字号 === '标准' || 合并.界面字号 === '大' ? 合并.界面字号 : 默认.界面字号,
     自有网关: 归一化自有网关设置(合并.自有网关),
-    进化: 归一化进化设置(合并.进化)
+    进化: 归一化进化设置(合并.进化),
+    认知: 归一化认知设置(合并.认知)
   }
 }
 
@@ -614,19 +645,10 @@ function 读取设置并落库(): 应用设置 {
     原始.操作询问级别 === undefined ||
     原始.工具权限 === undefined ||
     原始.当前模型配置id === undefined ||
-    原始.本地模型目录 === undefined ||
     原始.当前模型运行器 === undefined ||
-    原始.运行器根目录 === undefined ||
-    原始.当前本地模型路径 === undefined ||
     原始.运行模式 === undefined ||
     原始.思考强度 === undefined ||
-    原始.本地批大小 === undefined ||
     原始.本地上下文长度 === undefined ||
-    原始.本地GPU层数 === undefined ||
-    原始.本地线程数 === undefined ||
-    原始.本地FlashAttention === undefined ||
-    原始.本地内存映射 === undefined ||
-    原始.本地常驻保留 === undefined ||
     原始.导出目录 === undefined ||
     原始.备份目录 === undefined ||
     原始.自有网关 === undefined ||

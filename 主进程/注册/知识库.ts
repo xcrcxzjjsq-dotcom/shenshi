@@ -34,7 +34,8 @@ import {
   生成文档摘要
 } from '../知识/服务'
 import { 取能力, 取能力模块 } from '../内核/能力'
-import { BrowserWindow, dialog } from 'electron'
+import { BrowserWindow } from 'electron'
+import fs from 'node:fs'
 import type { 知识连接器, 知识连接器配置, 知识连接器类型, 知识同步状态 } from '../../共享/类型'
 import type { 注册器 } from './基础'
 
@@ -164,15 +165,8 @@ export function 注册知识库通道(注册通道: 注册器): void {
   注册通道('知识库:索引文件夹', async (事件, 路径?: string) => {
     if (知识索引控制器) throw new Error('已有索引任务正在运行；请先取消再开始新的索引')
     let 目录 = String(路径 || 读取设置().知识库目录 || '').trim()
-    if (!目录) {
-      const 选择 = await dialog.showOpenDialog({
-        title: '选择要索引的文件夹',
-        properties: ['openDirectory', 'createDirectory'],
-        buttonLabel: '索引这个文件夹'
-      })
-      if (选择.canceled || !选择.filePaths.length) throw new Error('没有选择文件夹')
-      目录 = 选择.filePaths[0]
-    }
+    if (!目录) throw new Error('知识库默认目录不可用，请先在「设置 → 知识库」中选择目录')
+    fs.mkdirSync(目录, { recursive: true })
     const 控制器 = new AbortController()
     知识索引控制器 = 控制器
     try {

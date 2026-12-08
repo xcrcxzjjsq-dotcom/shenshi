@@ -7,11 +7,13 @@ import {
   type ClipboardEvent,
   type DragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type CSSProperties,
   type ReactNode,
   type MutableRefObject
 } from 'react'
+import { createPortal } from 'react-dom'
 import { 桥 } from '../接口/桥接'
-import { 输入快捷条 } from './输入快捷条'
 import type {
   AI权限,
   附件内容,
@@ -23,7 +25,7 @@ import type {
 } from '../../共享/类型'
 import type { 中枢概览 } from '../../共享/模型中枢'
 import { 模型快速选择 } from './模型快速选择'
-import { 字节大小, 取末段 } from './壳工具'
+import { 字节大小, 取末段, 复制到剪贴板 } from './壳工具'
 
 type 浮层类型 = '' | '添加' | '工作台' | '专家' | '触发'
 type 触发符 = '#' | '@' | '/'
@@ -336,13 +338,19 @@ export function Composer(属性: {
   技能: 技能信息[]
   连接器: 连接器信息[]
   on团队: (id: string) => void
+  任务队列数?: number
+  任务队列开?: boolean
+  on打开任务队列?: () => void
   状态区?: ReactNode
   辅助信息?: ReactNode
 }) {
   const [状态, 派发] = useReducer(输入归约, 属性.草稿, 初始状态)
   const [拖拽中, 设拖拽中] = useState(false)
   const [优化中, 设优化中] = useState(false)
+  const [右键菜单, 设右键菜单] = useState<{ x: number; y: number; 有选区: boolean } | null>(null)
+  const [尺寸, 设尺寸] = useState<{ 宽: number; 高: number } | null>(null)
   const 根 = useRef<HTMLDivElement | null>(null)
+  const 缩放 = useRef<{ x: number; y: number; 宽: number; 高: number } | null>(null)
 
   useEffect(() => {
     if (状态.草稿 !== 属性.草稿) 派发({ type: '草稿', 值: 属性.草稿 })
@@ -355,10 +363,10 @@ export function Composer(属性: {
     const 框 = 属性.输入引用.current
     if (!框) return
     框.style.height = '0px'
-    const 高 = Math.min(220, Math.max(92, 框.scrollHeight))
+    const 高 = 尺寸?.高 ?? Math.min(200, Math.max(72, 框.scrollHeight))
     框.style.height = `${高}px`
-    框.style.overflowY = 框.scrollHeight > 220 ? 'auto' : 'hidden'
-  }, [状态.草稿, 属性.输入引用])
+    框.style.overflowY = 框.scrollHeight > 高 ? 'auto' : 'hidden'
+  }, [状态.草稿, 属性.输入引用, 尺寸?.高])
 
   useEffect(() => {
     if (!状态.浮层) return
@@ -389,6 +397,116 @@ export function Composer(属性: {
   const 写草稿 = (值: string) => {
     派发({ type: '草稿', 值 })
     属性.on草稿(值)
+  }
+
+  const 开始缩放 = (事件: ReactPointerEvent<HTMLButtonElement>) => {
+    事件.preventDefault()
+    事件.stopPropagation()
+    const 器 = 根.current
+    const 框 = 属性.输入引用.current
+    if (!器 || !框) return
+    const 器框 = 器.getBoundingClientRect()
+    const 文本框 = 框.getBoundingClientRect()
+    缩放.current = { x: 事件.clientX, y: 事件.clientY, 宽: 器框.width, 高: 文本框.height }
+    设尺寸({ 宽: 器框.width, 高: 文本框.height })
+    事件.currentTarget.setPointerCapture(事件.pointerId)
+  }
+
+  const 缩放移动 = (事件: ReactPointerEvent<HTMLButtonElement>) => {
+    const 起 = 缩放.current
+    if (!起) return
+    const 父宽 = 根.current?.parentElement?.clientWidth ?? (window.innerWidth - 24)
+    const 最大高 = Math.max(160, Math.min(520, window.innerHeight - 260))
+    const 宽 = Math.max(360, Math.min(Math.max(360, 父宽 - 4), 起.宽 + 事件.clientX - 起.x))
+    const 高 = Math.max(72, Math.min(最大高, 起.高 - (事件.clientY - 起.y)))
+    设尺寸({ 宽, 高 })
+  }
+
+  const 结束缩放 = (事件: ReactPointerEvent<HTMLButtonElement>) => {
+    if (事件.currentTarget.hasPointerCapture(事件.pointerId)) {
+      事件.currentTarget.releasePointerCapture(事件.pointerId)
+    }
+    缩放.current = null
+  }
+
+  /** 输入框右键只保留文字菜单：复制、剪切、粘贴、全选，和划词菜单一样不塞图标 */
+  useEffect(() => {
+    if (!右键菜单) return
+    const 关 = () => 设右键菜单(null)
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key === 'Escape') 关()
+    }
+    window.addEventListener('pointerdown', 关)
+    window.addEventListener('keydown', 按键)
+    return () => {
+      window.removeEventListener('pointerdown', 关)
+      window.removeEventListener('keydown', 按键)
+    }
+  }, [右键菜单])
+
+  const 选中文本 = () => {
+    const 框 = 属性.输入引用.current
+    if (!框) return ''
+    return 框.value.slice(框.selectionStart ?? 0, 框.selectionEnd ?? 0)
+  }
+
+  const 复制选区 = async () => {
+    const 文本 = 选中文本()
+    if (!文本) return
+    const 成 = await 复制到剪贴板(文本)
+    设右键菜单(null)
+    if (!成) 派发({ type: '提示', 值: '复制失败：剪贴板不可用' })
+  }
+
+  const 剪切选区 = async () => {
+    const 框 = 属性.输入引用.current
+    if (!框) return
+    const 起 = 框.selectionStart ?? 0
+    const 终 = 框.selectionEnd ?? 起
+    const 文本 = 框.value.slice(起, 终)
+    if (!文本) return
+    const 成 = await 复制到剪贴板(文本)
+    设右键菜单(null)
+    if (!成) {
+      派发({ type: '提示', 值: '剪切失败：剪贴板不可用' })
+      return
+    }
+    const 新 = `${框.value.slice(0, 起)}${框.value.slice(终)}`
+    写草稿(新)
+    window.setTimeout(() => {
+      框.focus()
+      框.setSelectionRange(起, 起)
+    }, 0)
+  }
+
+  const 粘贴到选区 = async () => {
+    const 框 = 属性.输入引用.current
+    if (!框) return
+    try {
+      const 文本 = await navigator.clipboard.readText()
+      设右键菜单(null)
+      if (!文本) return
+      const 起 = 框.selectionStart ?? 框.value.length
+      const 终 = 框.selectionEnd ?? 起
+      const 新 = `${框.value.slice(0, 起)}${文本}${框.value.slice(终)}`
+      写草稿(新)
+      window.setTimeout(() => {
+        const 位 = 起 + 文本.length
+        框.focus()
+        框.setSelectionRange(位, 位)
+        检测触发(新, 位)
+      }, 0)
+    } catch {
+      派发({ type: '提示', 值: '无法读取剪贴板，请用 Ctrl+V 粘贴' })
+    }
+  }
+
+  const 全选输入 = () => {
+    const 框 = 属性.输入引用.current
+    if (!框) return
+    设右键菜单(null)
+    框.focus()
+    框.select()
   }
   const 检测触发 = (值: string, 光标: number) => {
     const 匹配 = 值.slice(0, 光标).match(/(?:^|\s)([#@/])([^\s#@/]*)$/)
@@ -598,17 +716,8 @@ export function Composer(属性: {
     if (事件.key === 'Tab' && 事件.defaultPrevented) 派发({ type: '清空上下文' })
   }
 
-  const 当前模型 = 属性.模型库?.模型列表.find((项) => 项.id === 属性.模型库?.当前模型id)
-  const 当前来源 = 当前模型 ? (当前模型.来源 === '本地' ? '本地运行时' : 当前模型.供应商名称 || '云端供应商') : ''
-  const 打开模型选择 = () => {
-    属性.输入引用.current?.blur()
-    window.setTimeout(() => {
-      document.querySelector<HTMLButtonElement>('.x-模型快选钮')?.click()
-    }, 0)
-  }
-
   return (
-    <div className="x-作曲器" ref={根}>
+    <div className="x-作曲器" ref={根} style={尺寸 ? ({ '--x-作曲宽': `${尺寸.宽}px` } as CSSProperties) : undefined}>
       {属性.状态区}
       <div
         className="x-作曲卡"
@@ -640,14 +749,6 @@ export function Composer(属性: {
           on删除附件={属性.on删除附件}
           on排序={(从, 到) => 派发({ type: '排序', 从, 到 })}
         />
-        <div className="x-作曲路由">
-          <span className="x-路由标">路由</span>
-          <button type="button" className="x-路由模型" data-空={当前模型 ? '否' : '是'} title="切换本轮模型" onClick={打开模型选择}>
-            <strong>{当前模型?.名称 || '未选择模型'}</strong>
-            {当前来源 ? <small>{当前来源}</small> : <small>点此选择</small>}
-          </button>
-          {当前模型?.来源 === '本地' ? <span className="x-路由徽">本机</span> : null}
-        </div>
         <div className="x-作曲输入包">
           <textarea
             ref={(节点) => {
@@ -666,6 +767,16 @@ export function Composer(属性: {
             }}
             onKeyDown={键盘}
             onPaste={属性.on粘贴}
+            onContextMenu={(事件) => {
+              事件.preventDefault()
+              const 框 = 事件.currentTarget
+              const 有选区 = (框.selectionEnd ?? 0) > (框.selectionStart ?? 0)
+              设右键菜单({
+                x: Math.min(window.innerWidth - 132, Math.max(12, 事件.clientX)),
+                y: Math.min(window.innerHeight - 140, Math.max(54, 事件.clientY)),
+                有选区
+              })
+            }}
           />
           <button
             type="button"
@@ -684,6 +795,34 @@ export function Composer(属性: {
         <div className="x-作曲工具条">
           <div className="x-作曲工具左">
             <button type="button" className="x-作曲图标" aria-label="添加及更多" aria-expanded={状态.浮层 === '添加'} title="添加及更多" onClick={() => 派发({ type: '浮层', 值: 状态.浮层 === '添加' ? '' : '添加' })}>＋</button>
+            <button
+              type="button"
+              className="x-作曲目录"
+              data-空={属性.工作目录 ? '否' : '是'}
+              title={属性.工作目录 || '选择工作目录，把任务绑定到本地文件夹'}
+              onClick={属性.on选择目录}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              <span>{属性.工作目录 ? 取末段(属性.工作目录) : '选择工作目录'}</span>
+            </button>
+            {(属性.任务队列数 ?? 0) > 0 || 属性.任务队列开 ? (
+              <button
+                type="button"
+                className="x-作曲队列"
+                data-开={属性.任务队列开 ? '是' : '否'}
+                aria-expanded={属性.任务队列开 ? 'true' : 'false'}
+                aria-label={`任务队列，共 ${属性.任务队列数 ?? 0} 个任务`}
+                title={`任务队列：${属性.任务队列数 ?? 0} 个任务，点击查看`}
+                onClick={属性.on打开任务队列}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 6h9M4 12h7M4 18h5" />
+                  <path d="M18 10v8M14 14h8" />
+                </svg>
+                <span className="x-作曲队列文">任务队列</span>
+                <span className="x-作曲队列数">{(属性.任务队列数 ?? 0) > 99 ? '99+' : 属性.任务队列数 ?? 0}</span>
+              </button>
+            ) : null}
           </div>
           <div className="x-作曲工具右">
             <button
@@ -717,10 +856,18 @@ export function Composer(属性: {
               {属性.录音中 ? <span className="x-作曲停止点" /> : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3M8 22h8"/></svg>}
             </button>
             {属性.忙 ? (
-              <button type="button" className="x-作曲发送" data-停止="是" aria-label="停止生成" onClick={属性.on停止}><span className="x-作曲停止点" /></button>
+              <button type="button" className="x-作曲发送 x-发送多态" data-态="发送中" aria-label="停止生成" title="正在处理，点击停止" onClick={属性.on停止}>
+                <span className="x-发送转" aria-hidden="true" />
+                <span className="x-发送文">发送中…</span>
+                <span className="x-发送止">
+                  <span className="x-发送停" aria-hidden="true"><i /><i /></span>
+                  <span>停止</span>
+                </span>
+              </button>
             ) : (
-              <button type="button" className="x-作曲发送" disabled={!属性.可发送} aria-label="发送消息" title="发送 · Enter" onClick={提交}>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg>
+              <button type="button" className="x-作曲发送 x-发送多态" data-态="待发送" disabled={!属性.可发送} aria-label="发送消息" title="发送 · Enter" onClick={提交}>
+                <span className="x-发送文">发送</span>
+                <svg className="x-发送图" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z" /></svg>
               </button>
             )}
           </div>
@@ -796,20 +943,44 @@ export function Composer(属性: {
           />
         ) : null}
       </div>
-      <div className="x-作曲工具行">
-        <button type="button" className="x-作曲目录" data-空={属性.工作目录 ? '否' : '是'} title={属性.工作目录 || '选择工作目录，把任务绑定到本地文件夹'} onClick={属性.on选择目录}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-          <span>{属性.工作目录 ? 取末段(属性.工作目录) : '选择工作目录'}</span>
-          {/* 绑定完成后只留文件夹名，那串「任务已绑定此文件夹」是废话 */}
-          {属性.工作目录 ? null : <small>把任务绑定到本地文件夹</small>}
-        </button>
-        <span className="x-作曲分隔" aria-hidden="true" />
-        <输入快捷条 on插入={(文本) => { 插入文本(文本); 根.current?.querySelector('textarea')?.focus() }} />
-      </div>
+      <button
+        type="button"
+        className="x-作曲缩放"
+        aria-label="调整输入框大小"
+        title="拖动调整输入框大小；双击恢复默认"
+        onPointerDown={开始缩放}
+        onPointerMove={缩放移动}
+        onPointerUp={结束缩放}
+        onPointerCancel={结束缩放}
+        onDoubleClick={() => 设尺寸(null)}
+      >
+        <svg width="6" height="6" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+          <path d="M1 11 11 1M5 11 11 5" />
+        </svg>
+      </button>
       {属性.辅助信息 ? (
         <div className="x-作曲目录行">
           <div className="x-作曲辅助">{属性.辅助信息}</div>
         </div>
+      ) : null}
+      {右键菜单 ? createPortal(
+        <div
+          className="x-输入右键"
+          role="menu"
+          aria-label="输入框操作"
+          style={{ left: 右键菜单.x, top: 右键菜单.y }}
+          onPointerDown={(事件) => 事件.stopPropagation()}
+        >
+          {右键菜单.有选区 ? (
+            <>
+              <button type="button" role="menuitem" onClick={() => void 复制选区()}>复制</button>
+              <button type="button" role="menuitem" onClick={() => void 剪切选区()}>剪切</button>
+            </>
+          ) : null}
+          <button type="button" role="menuitem" onClick={() => void 粘贴到选区()}>粘贴</button>
+          <button type="button" role="menuitem" onClick={全选输入}>全选</button>
+        </div>,
+        document.body
       ) : null}
     </div>
   )

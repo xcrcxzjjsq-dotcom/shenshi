@@ -19,6 +19,7 @@ import { 加载失败 } from './状态块'
 import { 交互内容 } from './交互内容'
 import { 跟进推荐条 } from './跟进推荐'
 import { 对话面空态 } from './对话面-空态'
+import { 神识标识 } from './神识标识'
 
 export interface 工具项 {
   id: string
@@ -158,6 +159,8 @@ export interface ChatPanelProps extends 消息操作属性 {
   on划词变化: (值: { x: number; y: number; 文本: string } | null) => void
   跟随底: MutableRefObject<boolean>
   恢复锁: MutableRefObject<boolean>
+  /** 四卡模式：主聊天只保留最终对话，思考与工具过程交给独立卡片 */
+  精简流程?: boolean
 }
 
 function 消息时刻(时间?: number | null): string {
@@ -388,32 +391,50 @@ export function MessageItem(属性: MessageItemProps) {
         <div className="x-用户操作">
           {属性.编辑消息?.id === 消息.id ? null : (
             <>
-              <button type="button" className="x-用户操作钮" title="复制这条提问" onClick={() => 属性.on复制消息(项.id, String(消息.content || ''))}>
-                {属性.复制了 === 项.id ? '已复制' : '复制'}
+              <button
+                type="button"
+                className="x-用户操作钮 x-消息操作"
+                title="复制这条提问"
+                aria-label={属性.复制了 === 项.id ? '已复制' : '复制这条提问'}
+                onClick={() => 属性.on复制消息(项.id, String(消息.content || ''))}
+              >
+                {属性.复制了 === 项.id ? (
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
+                ) : (
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+                )}
               </button>
               {!属性.忙 ? (
                 <button
                   type="button"
-                  className="x-用户操作钮"
+                  className="x-用户操作钮 x-消息操作"
                   title="编辑这条提问并重新发送"
+                  aria-label="编辑这条提问"
                   onClick={() => 属性.on编辑消息({ id: 消息.id, 值: String(消息.content || '') })}
                 >
-                  编辑
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                 </button>
               ) : null}
               {!属性.忙 ? (
                 <button
                   type="button"
-                  className="x-用户操作钮"
+                  className="x-用户操作钮 x-消息操作"
                   title="从这条提问分叉出一个新会话"
+                  aria-label="从这条提问分叉"
                   onClick={() => 属性.on从这里分叉(消息.id)}
                 >
-                  分叉
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7"/><path d="M18 10.5c0 4-4 3.5-6.5 5.5"/></svg>
                 </button>
               ) : null}
               {!属性.忙 && 属性.可撤回 ? (
-                <button type="button" className="x-用户操作钮" title="撤回最后一轮提问" onClick={() => 属性.on撤回提问(消息.id)}>
-                  撤回
+                <button
+                  type="button"
+                  className="x-用户操作钮 x-消息操作"
+                  title="撤回最后一轮提问"
+                  aria-label="撤回最后一轮提问"
+                  onClick={() => 属性.on撤回提问(消息.id)}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>
                 </button>
               ) : null}
             </>
@@ -427,7 +448,7 @@ export function MessageItem(属性: MessageItemProps) {
   return (
     <div className="x-消息" data-角色="assistant" data-status={属性.status || 'done'} data-区块id={项.id}>
       <div className="x-消息签">
-        <span className="x-消息徽" aria-hidden="true">识</span>
+        <span className="x-消息徽" aria-hidden="true"><神识标识 尺寸={18} /></span>
         <span className="x-消息名">神识</span>
         <time className="x-消息时">{消息时刻(消息.createdAt)}</time>
       </div>
@@ -442,7 +463,7 @@ export function MessageItem(属性: MessageItemProps) {
           <div className="x-气泡脚" aria-label="回复操作">
             <button
               type="button"
-              className="x-气泡朗读 x-消息动作"
+              className="x-气泡朗读 x-消息动作 x-消息操作"
               title={属性.朗读中 ? '停止朗读' : '朗读'}
               aria-label={属性.朗读中 ? '停止朗读' : '朗读'}
               onClick={() => {
@@ -458,7 +479,7 @@ export function MessageItem(属性: MessageItemProps) {
             </button>
             <button
               type="button"
-              className="x-气泡复制 x-消息动作"
+              className="x-气泡复制 x-消息动作 x-消息操作"
               title="复制全部"
               aria-label={属性.复制了 === 项.id ? '已复制' : '复制全部'}
               onClick={() => 属性.on复制消息(项.id, String(消息.content || ''))}
@@ -471,7 +492,7 @@ export function MessageItem(属性: MessageItemProps) {
             </button>
             <button
               type="button"
-              className="x-气泡分叉 x-消息动作"
+              className="x-气泡分叉 x-消息动作 x-消息操作"
               title="从这里分叉出一个新会话"
               aria-label="从这里分叉"
               onClick={() => 属性.on从这里分叉(消息.id)}
@@ -480,30 +501,29 @@ export function MessageItem(属性: MessageItemProps) {
             </button>
             <button
               type="button"
-              className="x-气泡导出"
+              className="x-气泡导出 x-消息动作 x-消息操作"
               title="导出整个会话为 Markdown"
               aria-label="导出会话"
               onClick={属性.on导出会话}
             >
-              导出
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
             </button>
             {属性.可重新生成 ? (
-              <button type="button" className="x-气泡重生成 x-消息动作" title="重试" aria-label="重试" disabled={属性.忙} onClick={属性.on重新生成}>
+              <button type="button" className="x-气泡重生成 x-消息动作 x-消息操作" title="重试" aria-label="重试" disabled={属性.忙} onClick={属性.on重新生成}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>
               </button>
             ) : null}
             {属性.回退提问id ? (
-              <button type="button" className="x-气泡回退 x-消息动作" title="回退" aria-label="回退" disabled={属性.忙} onClick={() => 属性.on撤回提问(属性.回退提问id)}>
+              <button type="button" className="x-气泡回退 x-消息动作 x-消息操作" title="回退" aria-label="回退" disabled={属性.忙} onClick={() => 属性.on撤回提问(属性.回退提问id)}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/></svg>
               </button>
             ) : null}
-            <button type="button" className="x-气泡删除 x-消息动作" title="删除" aria-label="删除" disabled={属性.忙} onClick={() => 属性.on删除回复(消息.id)}>
+            <button type="button" className="x-气泡删除 x-消息动作 x-消息操作" title="删除" aria-label="删除" disabled={属性.忙} onClick={() => 属性.on删除回复(消息.id)}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"/></svg>
             </button>
             {String(消息.content).includes('4100') ? (
-              <button type="button" className="x-气泡配置" title="前往模型配置" aria-label="前往配置" onClick={属性.on去设置模型}>
+              <button type="button" className="x-气泡配置 x-消息动作 x-消息操作" title="前往模型配置" aria-label="前往配置" onClick={属性.on去设置模型}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                前往配置
               </button>
             ) : null}
             <span className="x-气泡时刻">{消息时刻(消息.createdAt)}</span>
@@ -532,6 +552,9 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     设回底(false)
   }, [属性.当前])
 
+  const 显示思考 = 属性.显示思考过程 && !属性.精简流程
+  const 显示工具 = 属性.显示工具调用 && !属性.精简流程
+
   const 渲染项们 = useMemo<历史渲染项[]>(() => {
     const 结果索引 = new Map<string, 消息>()
     for (const 项 of 属性.消息们) {
@@ -557,8 +580,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   }, [属性.消息们, 可见条数])
 
   const 可见渲染项们 = useMemo(
-    () => 渲染项们.filter((项) => 属性.显示工具调用 || 项.类型 !== '工具组'),
-    [渲染项们, 属性.显示工具调用]
+    () => 渲染项们.filter((项) => 显示工具 || 项.类型 !== '工具组'),
+    [渲染项们, 显示工具]
   )
   const 有实时文本 = Boolean(属性.流.文本)
   const 有实时区块 = 属性.忙 || 有实时文本
@@ -574,12 +597,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         名: `${项.消息.role === 'user' ? '提问' : '回复'}${摘要 ? ` · ${摘要}` : ''}`
       }
     })
-    if (属性.显示工具调用) {
+    if (显示工具) {
       for (const 项 of 属性.工具记录) 列表.push({ id: 项.id, 名: `工具调用 · ${项.名}` })
     }
     if (有实时区块) 列表.push({ id: 'live-assistant', 名: 有实时文本 ? '实时回复 · 正在生成' : '实时回复 · 正在思考' })
     return 列表
-  }, [可见渲染项们, 属性.显示工具调用, 属性.工具记录, 有实时区块, 有实时文本])
+  }, [可见渲染项们, 显示工具, 属性.工具记录, 有实时区块, 有实时文本])
 
   const 最后用户消息id = useMemo(() => {
     for (let 序 = 属性.消息们.length - 1; 序 >= 0; 序 -= 1) {
@@ -715,28 +738,22 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
       <div
         className="x-对话体 x-滚动"
         ref={体}
-      onMouseUp={() => {
+      onContextMenu={(事件) => {
         if (!属性.划词开) return
-        window.setTimeout(() => {
-          const 选 = window.getSelection()
-          const 文本 = String(选?.toString() || '').trim()
-          if (!文本 || 文本.length < 2 || 文本.length > 1200 || !选?.rangeCount) {
-            属性.on划词变化(null)
-            return
-          }
-          const 范围 = 选.getRangeAt(0).getBoundingClientRect()
-          if (!范围.width) {
-            属性.on划词变化(null)
-            return
-          }
-          属性.on划词变化({
-            x: Math.min(window.innerWidth - 190, Math.max(190, 范围.left + 范围.width / 2)),
-            y: Math.max(64, 范围.top - 10),
-            文本
-          })
-        }, 0)
+        const 选 = window.getSelection()
+        const 文本 = String(选?.toString() || '').trim()
+        // 上限交给设置页的「划词字数上限」，这里只挡空选与一两个字的手误
+        if (!文本 || 文本.length < 2 || !选?.rangeCount) return
+        事件.preventDefault()
+        属性.on划词变化({
+          x: Math.min(window.innerWidth - 220, Math.max(12, 事件.clientX)),
+          y: Math.min(window.innerHeight - 52, Math.max(54, 事件.clientY)),
+          文本
+        })
       }}
-      onMouseDown={() => 属性.on划词变化(null)}
+      onMouseDown={(事件) => {
+        if (事件.button === 0) 属性.on划词变化(null)
+      }}
       onScroll={(事件) => {
         const 元素 = 事件.currentTarget
         const 范围 = Math.max(1, 元素.scrollHeight - 元素.clientHeight)
@@ -786,7 +803,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                     : 'done'
                 : 'done'}
               忙={属性.忙}
-              显示思考过程={属性.显示思考过程}
+              显示思考过程={显示思考}
               编辑消息={属性.编辑消息}
               on编辑消息={属性.on编辑消息}
               on提交编辑={属性.on提交编辑}
@@ -817,13 +834,13 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               {...工具操作}
             />
           ))}
-          {(属性.显示工具调用 ? 属性.工具记录 : []).map((项) => (
+          {(显示工具 ? 属性.工具记录 : []).map((项) => (
             <MessageItem
               key={项.id}
               项={{ 类型: '工具', id: 项.id, 工具: 项 }}
               status={项.状态 === '运行' ? 'streaming' : 项.状态 === '失败' ? 'error' : 'done'}
               忙={属性.忙}
-              显示思考过程={属性.显示思考过程}
+              显示思考过程={显示思考}
               编辑消息={属性.编辑消息}
               on编辑消息={属性.on编辑消息}
               on提交编辑={属性.on提交编辑}
@@ -850,7 +867,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               {...工具操作}
             />
           ))}
-          {属性.流.推理.length > 0 ? (
+          {!属性.精简流程 && 属性.流.推理.length > 0 ? (
             <div className="x-推理卡" aria-label="推理过程">
               {属性.流.推理.map((行, 序) => (
                 <div key={`${序}_${行.标签}_${行.说明.slice(0, 18)}`} className="x-推理行" data-类型={行.标签}>
@@ -871,17 +888,17 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               data-区块id="live-assistant"
             >
               <div className="x-消息签">
-                <span className="x-消息徽" aria-hidden="true">识</span>
+                <span className="x-消息徽" aria-hidden="true"><神识标识 尺寸={18} /></span>
                 <span className="x-消息名">神识</span>
                 <span className="x-流态" role="status">{属性.流.文本 ? '正在生成' : '正在思考'}</span>
                 <span className="x-流点" aria-hidden="true" />
               </div>
               {属性.流.文本 ? (
                 <div className="x-气泡"><富文本 文本={补齐流式围栏(属性.流.文本)} on引用={属性.on填入} /></div>
-              ) : 属性.流.思考 ? (
+              ) : !属性.精简流程 && 属性.流.思考 ? (
                 <div className="x-思考直播" role="status" aria-live="polite" title={属性.流.思考}>{属性.流.思考.slice(-200)}</div>
               ) : (
-                <div className="x-思考占位">正在准备回复…</div>
+                <div className="x-思考占位">{属性.精简流程 ? '正在组织回复…' : '正在准备回复…'}</div>
               )}
             </div>
           ) : null}
@@ -904,18 +921,24 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         </div>
       )}
         {回底 && 属性.消息们.length ? (
-          <button
-            type="button"
-            className="x-回底"
-            onClick={() => {
-              属性.跟随底.current = true
-              设回底(false)
-              const 元素 = 体.current
-              元素?.scrollTo({ top: 元素.scrollHeight, behavior: 'smooth' })
-            }}
-          >
-            回到最新 <span aria-hidden="true">↓</span>
-          </button>
+          <div className="x-回底条">
+            <button
+              type="button"
+              className="x-回底"
+              aria-label="回到最新"
+              title="回到最新"
+              onClick={() => {
+                属性.跟随底.current = true
+                设回底(false)
+                const 元素 = 体.current
+                元素?.scrollTo({ top: 元素.scrollHeight, behavior: 'smooth' })
+              }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 4v14M6 12l6 6 6-6" />
+              </svg>
+            </button>
+          </div>
         ) : null}
       </div>
       {显示圆点 ? (

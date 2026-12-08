@@ -15,7 +15,7 @@ import { app, powerSaveBlocker, session } from 'electron'
 import type { 应用设置 } from '../../共享/类型'
 import { 应用桌宠窗口 } from '../桌宠/状态'
 
-/** 让自有网关同构的常规设置真正生效：开机启动与桌面伙伴 */
+/** 让自有网关同构的常规设置真正生效：开机启动与灵宠 */
 let 阻止挂起id: number | null = null
 let 阻止休眠id: number | null = null
 
@@ -40,14 +40,20 @@ function 应用电源与代理(设置: 应用设置): void {
 
   const 代理 = String(设置.网络代理 || '').trim()
   const 模式 = 设置.网络代理模式 || (代理 ? '手动' : '直连')
+  const 绕过 = String(设置.网络代理绕过 || 'localhost,127.0.0.1,::1')
+    .split(/[,;\s]+/)
+    .map((项) => 项.trim())
+    .filter(Boolean)
+    .join(',')
   const 代理配置 =
     模式 === '跟随系统'
-      ? ({ mode: 'system' } as const)
+      ? ({ mode: 'system', proxyBypassRules: 绕过 } as const)
       : 模式 === '手动' && 代理
-        ? ({ proxyRules: 代理 } as const)
+        ? ({ proxyRules: 代理, proxyBypassRules: 绕过 } as const)
         : ({ mode: 'direct' } as const)
   void session.defaultSession
     .setProxy(代理配置)
+    .then(() => session.defaultSession.closeAllConnections())
     .catch(() => {
       // 代理不可用时保持原网络配置，设置页会在下次保存时再试
     })

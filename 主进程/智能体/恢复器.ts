@@ -40,7 +40,6 @@ export interface 恢复视图 {
   待重试: string[]
   计划: unknown
   已完成步骤标题: string[]
-  预算余额: unknown
   工作区指纹: unknown
   /** 供调用方落日志的说明行（验收要求「日志里能看到读到账本游标」） */
   日志: string[]
@@ -137,7 +136,6 @@ export function 建立恢复视图(runId: string, 事件上限 = 2000): 恢复�
     待重试,
     计划: 检查点状态.计划 ?? null,
     已完成步骤标题: Array.isArray(检查点状态.已完成步骤) ? (检查点状态.已完成步骤 as string[]) : [],
-    预算余额: 检查点状态.预算余额 ?? null,
     工作区指纹: 检查点状态.工作区指纹 ?? null,
     日志
   }

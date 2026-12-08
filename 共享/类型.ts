@@ -5,6 +5,60 @@
 export type 会话角色 = 'system' | 'user' | 'assistant' | 'tool'
 
 import type {
+  任务合同,
+  任务预演,
+  认知技能,
+  认知评估结果,
+  认知概览,
+  认知技能运行结果,
+  认知技能状态,
+  认知教训,
+  认知阶段,
+  认知阶段状态,
+  认知阶段记录,
+  认知证据,
+  认知证据类型,
+  认知验证检查,
+  认知验证结果,
+  上下文收据,
+  上下文收据段,
+  认知记忆,
+  认知记忆作用域,
+  认知记忆类型,
+  手动记忆输入
+} from './认知'
+
+export type {
+  任务合同,
+  任务预演,
+  任务验收标准,
+  任务预算,
+  任务风险等级,
+  任务自主等级,
+  认知技能,
+  认知技能步骤,
+  认知技能状态,
+  认知评估结果,
+  认知评估检查项,
+  认知概览,
+  认知教训,
+  认知技能运行结果,
+  认知阶段,
+  认知阶段状态,
+  认知阶段记录,
+  认知证据,
+  认知证据类型,
+  认知验证检查,
+  认知验证结果,
+  上下文收据,
+  上下文收据段,
+  认知记忆,
+  认知记忆作用域,
+  认知记忆类型,
+  手动记忆输入
+} from './认知'
+
+import type {
   中枢概览,
   中枢供应商保存输入,
   中枢凭据输入,
@@ -213,6 +267,14 @@ export interface 任务运行记录 {
   plan: 任务计划项[]
   summary: string
   model: string
+  /** 任务来源：对话 / 技能 / 定时 / 系统 */
+  source: string
+  /** 任务由哪个编排定义触发；普通对话为空 */
+  orchestrationId: string
+  /** 执行前冻结的成功标准与边界 */
+  contract?: 任务合同 | null
+  /** 执行前对影响范围、成本与风险的预演 */
+  preflight?: 任务预演 | null
   startedAt: number
   endedAt: number
   stepsCount: number
@@ -224,6 +286,12 @@ export interface 任务运行记录 {
   permissions?: 智能体权限决策记录[]
   agentEvents?: 智能体事件[]
   checkpoint?: 智能体检查点 | null
+  /** 认知 OS：最近一次验证、证据链、上下文收据、阶段轨迹与命中记忆 */
+  verification?: 认知验证结果 | null
+  evidence?: 认知证据[]
+  contextReceipts?: 上下文收据[]
+  memories?: 认知记忆[]
+  phases?: 认知阶段记录[]
 }
 
 export interface 任务统计 {
@@ -991,8 +1059,8 @@ export interface 编码Git提交结果 extends 操作结果 {
 /** 联网搜索提供方 */
 export type 搜索提供方 = 'ark' | 'bingweb' | 'duckduckgo' | 'searxng' | 'bing' | 'off'
 
-/** 界面主题 */
-export type 界面主题 = '跟随系统' | '浅色' | '深色' | '动态' | '数码风' | '漫画风' | '极简风' | '青竹' | '暖砂' | '雾蓝' | '墨玉' | '夜昙'
+/** 界面主题：只保留浅色与深色两套，跟随系统按 Windows 明暗折算 */
+export type 界面主题 = '跟随系统' | '浅色' | '深色'
 
 /**
  * 模型运行模式：
@@ -1069,6 +1137,31 @@ export interface 数据根信息 {
   分类: 数据根分类[]
 }
 
+/** 一类可清理缓存；只包含可重建数据，不含对话、知识库文档、设置与密钥 */
+export interface 缓存分类信息 {
+  键: string
+  名称: string
+  路径: string
+  大小: number
+  文件数: number
+  说明: string
+}
+
+export interface 缓存信息 {
+  总大小: number
+  总文件数: number
+  分类: 缓存分类信息[]
+  计算时间: number
+}
+
+export interface 清除缓存结果 {
+  ok: boolean
+  message: string
+  释放字节: number
+  删除文件数: number
+  分类: 缓存分类信息[]
+}
+
 /** 自有网关同构设置：通知订阅分类 */
 interface 自有网关通知分类 {
   健康: boolean
@@ -1112,7 +1205,7 @@ export interface 自有网关设置 {
     通知分类: 自有网关通知分类
     桌面伙伴: boolean
     桌面伙伴缩放: number
-    /** 桌面伙伴形象：'默认' 为内置「识」字球，其余对应 资源/桌宠/<形象>.png */
+    /** 灵宠形象：'默认' 为内置「识」字球，其余对应 资源/桌宠/<形象>.png */
     桌面伙伴形象: '默认' | '脑波团子' | '鹿角持灯' | '御剑萌娘' | '画符萌娘'
     使用网关聊天: boolean
   /** 开启后由网关按信号自动选模型；关闭后固定使用当前模型 */
@@ -1127,6 +1220,12 @@ export interface 自有网关设置 {
     多条消息跟进: '引导' | '队列'
     /** 在聊天正文里选中文字后，显示轻量的 AI 操作条 */
     AI划词工具栏: boolean
+    /** 划词菜单里显示的动作与顺序；默认解释、翻译、总结、改写、追问、复制 */
+    AI划词动作: string[]
+    /** 划词动作的结果处理：填输入框=先给可编辑草稿；直接发送=立即发起一轮 */
+    AI划词处理: '填输入框' | '直接发送'
+    /** 划词最多送入多少字，超出截断，避免把整篇文档塞进一轮 */
+    AI划词字数上限: number
     启用诊断: boolean
   }
   网关: {
@@ -1200,6 +1299,9 @@ export const 默认自有网关设置: 自有网关设置 = {
     聊天显示区块导航: true,
     多条消息跟进: '队列',
     AI划词工具栏: true,
+    AI划词动作: ['解释', '翻译', '总结', '改写', '追问', '复制'],
+    AI划词处理: '填输入框',
+    AI划词字数上限: 4000,
     启用诊断: true
   },
   网关: {
@@ -1369,18 +1471,9 @@ export interface 应用设置 {
   baseUrl: string
   apiKey: string
   model: string
-  /** 自定义对话接口路径；可填 chat/completions 或完整 URL，留空用默认 */
-  modelPath: string
   /** 自定义请求头 JSON，例如 {"x-api-key":"..."}；键值必须是字符串 */
   modelHeaders: string
-  /** 自定义模型列表路径；可填 models 或完整 URL，留空用默认 */
-  modelsPath: string
   temperature: number
-  maxAgentSteps: number
-  /** 单轮运行 token 硬上限；0 表示按上下文预算自动计算 */
-  智能体最大Token?: number
-  /** 单轮运行墙钟分钟上限；0 表示使用 30 分钟兜底 */
-  智能体最大分钟?: number
   contextMessages: number
   workingDir: string
   /** 「编码工作区」当前打开的本地文件夹；空串表示尚未选择 */
@@ -1403,30 +1496,13 @@ export interface 应用设置 {
   思考强度: 思考强度
   /** 本次请求由哪个运行器执行；由当前模型的来源与显式运行器决定 */
   当前模型运行器: 模型运行器
-  /** 内置 GGUF 运行器当前使用的模型文件绝对路径 */
-  当前本地模型路径: string
-  /** 本地模型推理批大小，越大吞吐越高但更吃内存 */
-  本地批大小: number
   /** 本地模型上下文长度，同时决定 KV 缓存占用 */
   本地上下文长度: number
-  /** 卸载到 GPU 的层数；0 表示纯 CPU，99 表示尽量全部卸载 */
-  本地GPU层数: number
-  /** CPU 推理线程数；0 表示由运行时自动选择 */
-  本地线程数: number
-  /** 是否启用 Flash Attention；自动由运行时按后端能力决定 */
-  本地FlashAttention: boolean
-  /** 是否使用 mmap 加载权重，降低启动内存峰值 */
-  本地内存映射: boolean
-  /** 常驻保留：开启后不主动空闲回收已加载模型，首问不再等待加载 */
-  本地常驻保留: boolean
   /** 导出（会话导出、诊断包）默认目录；留空用数据目录下的导出文件夹 */
   导出目录: string
   /** 数据备份默认目录；留空用数据目录下的备份文件夹 */
   备份目录: string
-  /** 本地模型唯一仓库目录；默认在安装目录下的“本地模型” */
-  本地模型目录: string
-  /** 推理后端层：当前选中的后端引擎（内置GGUF / llama.cpp / Ollama / LM Studio） */
-  推理后端: string
+  /** 推理服务令牌 */
   推理服务令牌: string
   推理排队上限: number
   /** 整轮并发上限：同时推进的会话任务数量（只统计用户手动发起的会话） */
@@ -1438,8 +1514,6 @@ export interface 应用设置 {
   /** 外部市场接入配置（JSON 数组，包含内置与用户添加的市场） */
   外部市场配置: string
   推理MCP启用: boolean
-  /** 模型运行器根目录：下面按 内置GGUF / llama.cpp / 云端接口 分类存放运行器文件；默认 D:\AI模型\运行器 */
-  运行器根目录: string
   /** 神识 自有网关：所有云端模型统一经 Rust 网关调度 */
   自有网关端口: number
   searchProvider: 搜索提供方
@@ -1479,7 +1553,6 @@ export interface 应用设置 {
   视频秒数: number
   /** 轮询任务最长等待分钟 */
   视频等待分钟: number
-  manifestUrl: string
   /** 程序（安装包）更新清单地址，例如 https://example.com/xiaom/latest.json；留空则不检查 */
   程序更新源: string
   systemPromptExtra: string
@@ -1530,6 +1603,14 @@ export interface 应用设置 {
   /** 多集合召回范围；空数组表示全部集合；与旧字段同时保存以兼容旧数据 */
   知识库集合列表?: string[]
   主题: 界面主题
+  /** 界面圆角：关闭后所有面板、卡片与输入框改为直角 */
+  界面圆角?: boolean
+  /** 界面动画：关闭后停止全部过渡与微动效 */
+  界面动画?: boolean
+  /** 界面阴影：关闭后去掉卡片与浮层投影，只保留分隔线 */
+  界面阴影?: boolean
+  /** Mica 背景效果（Windows 11）；需要非透明窗口，切换后重启生效 */
+  Mica效果?: boolean
   /** 锁屏后仍保持后台运行（阻止应用被系统挂起） */
   锁屏运行?: boolean
   /** 运行时阻止系统与显示器休眠 */
@@ -1538,6 +1619,10 @@ export interface 应用设置 {
   网络代理?: string
   /** 代理连接方式：直连 / 跟随系统 / 手动；手动时读取「网络代理」 */
   网络代理模式?: '直连' | '跟随系统' | '手动'
+  /** 代理绕过列表，逗号分隔；默认绕过本机与内网地址 */
+  网络代理绕过?: string
+  /** 代理连接超时（毫秒），超时后按直连重试 */
+  网络代理超时毫秒?: number
   /** 知识库默认索引根目录；留空时每次索引弹目录选择 */
   知识库目录?: string
   /** 界面字号偏好：小 / 标准 / 大 */
@@ -1546,6 +1631,8 @@ export interface 应用设置 {
   自有网关: 自有网关设置
   /** 进化内嵌域：开关、自动快照、验证严格度与沙箱网络授权 */
   进化: 进化设置
+  /** 认知 OS：记忆、自动验证、上下文收据与记忆容量 */
+  认知: 认知设置
 }
 
 /** 技能元信息 */
@@ -2347,6 +2434,26 @@ export const 默认进化设置: 进化设置 = {
   回写源码根: false
 }
 
+/** 认知 OS 开关：偏保守，默认开启记忆与验证，但所有写入都可停用、可审计 */
+export interface 认知设置 {
+  记忆启用: boolean
+  /** 用当前模型生成记忆摘要；失败时自动退回确定性摘要 */
+  自动摘要: boolean
+  /** 每次任务完成前做确定性验证；只提示，不伪造成功 */
+  自动验证: boolean
+  /** 记录模型实际看到的系统提示段落与 token 估算 */
+  上下文收据: boolean
+  最大记忆条数: number
+}
+
+export const 默认认知设置: 认知设置 = {
+  记忆启用: true,
+  自动摘要: true,
+  自动验证: true,
+  上下文收据: true,
+  最大记忆条数: 80
+}
+
 /** 进化候选允许落地的层级；L0/L1 永远不在候选范围 */
 type 进化层级 = 'L2' | 'L3' | 'L4' | 'L5' | 'L6'
 
@@ -3065,9 +3172,33 @@ export interface 自有网关同步结果 {
 }
 
 /** 预加载脚本暴露给渲染进程的完整接口 */
-/** 跨任务产物总览：工作台产物库使用，避免为了产物去逐条拉任务详情 */
-export interface 任务产物总览项 {
+/** 认知驾驶舱的单任务投影；只放列表需要的摘要，避免把大片正文送进渲染进程 */
+export interface 认知任务卡片 {
   id: string
+  conversationId: string
+  conversationTitle: string
+  goal: string
+  status: string
+  startedAt: number
+  endedAt: number
+  complexity: '轻' | '标准' | '复杂'
+  verification: { 通过: boolean; 分数: number; 说明: string } | null
+  evidenceCount: number
+  receiptCount: number
+  memoryCount: number
+  phases: 认知阶段记录[]
+}
+
+/** 认知驾驶舱：概览 + 最近任务 + 记忆库，前端一次请求完成首屏 */
+export interface 认知驾驶舱 {
+  概览: 认知概览
+  最近任务: 认知任务卡片[]
+  记忆: 认知记忆[]
+  schema: { 版本: number; 证据表: boolean; 验证表: boolean; 记忆表: boolean }
+}
+
+/** 跨任务产物总览：工作台产物库使用，避免为了产物去逐条拉任务详情 */
+export interface 任务产物总览项 {  id: string
   runId: string
   conversationId: string
   conversationTitle: string
@@ -3126,6 +3257,49 @@ export interface 任务工作区文件结果 {
   文件: 任务工作区文件项[]
   截断: boolean
   message: string
+}
+
+/** 右侧工作空间的文件树节点：只列一层，展开时再取下一层 */
+export interface 工作区树节点 {
+  名称: string
+  相对路径: string
+  目录: boolean
+  大小: number
+  修改时间: number
+  /** 目录里是否还有可见子项；文件恒为 false */
+  有子项: boolean
+}
+
+export interface 工作区树结果 {
+  ok: boolean
+  根目录: string
+  相对路径: string
+  节点: 工作区树节点[]
+  截断: boolean
+  message: string
+}
+
+export interface 工作区条目结果 {
+  ok: boolean
+  路径: string
+  相对路径: string
+  目录: boolean
+  message: string
+}
+
+/** 任务工作区终端会话的可观察状态，供终端页与后台进程列表使用 */
+export interface 工作区终端会话 {
+  id: string
+  根目录: string
+  程序: string
+  启动时间: number
+  忙碌: boolean
+  当前命令: string
+}
+
+export interface 工作区终端输出事件 {
+  id: string
+  文本: string
 }
 
 /** 任务工作区的文件变更；前/后内容仅文本文件提供，二进制文件只记变化 */
@@ -3505,6 +3679,36 @@ export interface 神识接口 {
     完成(id: number): Promise<void>
     删除(id: number): Promise<void>
   }
+  /** 认知运行时：任务合同、预演、技能编译与评估闭环。 */
+  认知: {
+    合同(runId: string): Promise<任务合同 | null>
+    /** 只生成合同不落库，用于输入前预检或设置页示例 */
+    生成合同(目标: string, 说明?: string): Promise<任务合同>
+    概览(): Promise<认知概览>
+    /** 认知驾驶舱：概览、最近任务证据/验证摘要与记忆库 */
+    驾驶舱(上限?: number): Promise<认知驾驶舱>
+    /** 认知域组装的任务详情；包含验证、证据、收据、记忆与阶段账本 */
+    任务详情(runId: string): Promise<任务运行记录 | null>
+    /** 用确定性验证器重新核验一次任务；回答省略时用任务摘要 */
+    重新验证(runId: string, 回答?: string): Promise<认知验证结果 | null>
+    技能列表(): Promise<认知技能[]>
+    技能(id: string): Promise<认知技能 | null>
+    教训列表(): Promise<认知教训[]>
+    编译技能(runId: string): Promise<认知技能>
+    评估技能(id: string): Promise<认知评估结果>
+    影子验证(id: string): Promise<认知技能运行结果>
+    /** 给已编译技能追加一个模型总结节点，形成工具 + 模型的 DAG */
+    加模型总结(id: string): Promise<认知技能>
+    /** 在目标步骤前插入分支节点；条件命中才执行目标及其下游 */
+    加分支(id: string, 条件: import('./认知').认知技能分支条件, 目标步骤?: string): Promise<认知技能>
+    设技能状态(id: string, 状态: 认知技能状态, 人工放行?: boolean): Promise<认知技能>
+    删除技能(id: string): Promise<void>
+    运行技能(id: string, 输入?: string): Promise<认知技能运行结果>
+    记忆列表(上限?: number): Promise<认知记忆[]>
+    新增记忆(输入: 手动记忆输入): Promise<认知记忆>
+    停用记忆(id: string, 停用?: boolean): Promise<boolean>
+    删除记忆(id: string): Promise<boolean>
+  }
   任务: {
     列表(上限?: number): Promise<任务运行记录[]>
     /** 跨任务产物总览，工作台产物库直接使用 */
@@ -3520,6 +3724,18 @@ export interface 神识接口 {
     设执行模式(会话id: string, 模式: 任务执行模式): Promise<任务模式结果>
     /** 列出当前会话工作区中的文件（最多 300 条，供右侧文件页使用） */
     工作区文件(会话id: string): Promise<任务工作区文件结果>
+    /** 右侧工作空间：按层读取目录树；相对路径为空表示根目录 */
+    工作区树(会话id: string, 根目录: string, 相对路径?: string): Promise<工作区树结果>
+    /** 在工作区内新建空文件或文件夹，不做删除与覆盖 */
+    新建工作区条目(会话id: string, 根目录: string, 相对路径: string, 目录: boolean): Promise<工作区条目结果>
+    /** 为当前任务工作区启动持久终端；同一根目录可复用已有会话 */
+    终端启动(会话id: string, 根目录: string): Promise<编码Shell会话>
+    终端执行(id: string, 命令: string, 超时毫秒?: number): Promise<编码Shell执行结果>
+    终端关闭(id: string): Promise<操作结果>
+    /** 列出所有仍然存活的终端会话与忙碌状态 */
+    终端会话(): Promise<工作区终端会话[]>
+    /** 订阅终端实时输出；返回取消订阅函数 */
+    终端输出(回调: (事件: 工作区终端输出事件) => void): () => void
     /** 与本轮发送前记录的工作区基线对比；没有基线时返回空变更 */
     工作区变更(会话id: string): Promise<任务工作区变更结果>
     /** 把当前工作区恢复到本轮发送前的基线；二进制文件会跳过并计数 */
@@ -3889,7 +4105,9 @@ export interface 神识接口 {
     读取日志(行数?: number): Promise<string>
     /** 发送一条系统通知，验证通知开关与声音设置 */
     测试通知(): Promise<操作结果>
-    /** 开关桌面伙伴悬浮窗 */
+    /** 用当前代理配置做一次真实连通性自检，返回可读结论 */
+    网络自检(): Promise<操作结果>
+    /** 开关灵宠悬浮窗 */
     设置桌宠(开启: boolean, 缩放?: number, 形象?: string): Promise<操作结果>
     /** 取桌宠形象图片（data URL，空串表示仅默认「识」字球） */
     伙伴形象(形象: string): Promise<{ 图: string }>
@@ -3945,6 +4163,10 @@ export interface 神识接口 {
     备份数据(): Promise<操作结果>
     生成诊断包(): Promise<操作结果>
     恢复备份(): Promise<操作结果>
+    /** 统计可清理缓存；只统计可重建数据，不包含对话、知识库文档、设置与密钥 */
+    缓存信息(): Promise<缓存信息>
+    /** 清理缓存；返回实际释放空间与删除文件数。传入分类键时只清理该分类 */
+    清除缓存(键?: string): Promise<清除缓存结果>
   }
   /** 主窗口设置抽屉：打开/定位由主进程转发，设置变更跨窗口广播 */
   设置窗口: {

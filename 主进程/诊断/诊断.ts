@@ -160,6 +160,7 @@ export async function 生成诊断包(目标文件: string): Promise<string> {
     `Electron：${process.versions.electron}  Chromium：${process.versions.chrome}  Node：${process.versions.node}`,
     `系统：${os.type()} ${os.release()} ${os.arch()}，${os.cpus().length} 核，内存 ${(os.totalmem() / 1024 / 1024 / 1024).toFixed(1)} GB`,
     `用户数据目录：${app.getPath('userData')}`,
+    `会话缓存目录：${app.getPath('sessionData')}`,
     `数据目录：${数据目录()}`,
     '',
     '—— 当前设置（密钥已脱敏）——',

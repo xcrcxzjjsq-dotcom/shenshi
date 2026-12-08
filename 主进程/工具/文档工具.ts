@@ -35,7 +35,8 @@ function 完成(相对: string, 路径: string, 字节: number, 类型: string):
   fs.mkdirSync(path.dirname(路径), { recursive: true })
   return {
     ok: true,
-    content: `✅ 已生成${类型}：${相对}（${Math.round(字节 / 1024)} KB）。产物路径：${路径}`
+    content: `✅ 已生成${类型}：${相对}（${Math.round(字节 / 1024)} KB）。产物路径：${路径}`,
+    artifacts: [{ path: 路径, kind: '文件' }]
   }
 }
 

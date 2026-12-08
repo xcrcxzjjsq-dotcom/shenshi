@@ -3,11 +3,14 @@ import { 桥 } from '../接口/桥接'
 import type { 任务运行记录, 提醒条目 } from '../../共享/类型'
 import { 任务运行页 } from './成长'
 import { 画布 } from './画布'
+import { 认知技能页 } from './认知技能页'
+import { 认知驾驶舱页 } from './认知驾驶舱'
 import { 错误文本 } from './反馈'
 import { 加载失败, 载入占位 } from './状态块'
 
-export type 任务页 = '运行记录' | '定时' | '消息' | '编排'
-type 顶页 = '运行记录' | '传音' | '编排'
+export type 任务页 = '运行记录' | '定时' | '消息' | '编排' | '技能' | '认知'
+type 顶页 = '运行记录' | '收件箱' | '编排' | '技能' | '认知'
+const 常驻顶页: 顶页[] = ['运行记录', '编排', '技能', '认知']
 
 function 时间(值: number): string {
   if (!值) return '—'
@@ -120,92 +123,133 @@ export function 工作台面(属性: {
     return 列表.sort((甲, 乙) => 乙.时间 - 甲.时间).slice(0, 60)
   }, [任务们, 提醒])
 
-  const 顶页: 顶页 = 页 === '消息' ? '传音' : 页 === '编排' ? '编排' : '运行记录'
+  const 顶页: 顶页 = 页 === '消息' ? '收件箱' : 页 === '编排' ? '编排' : 页 === '技能' ? '技能' : 页 === '认知' ? '认知' : '运行记录'
+
+  const 页说明: Record<顶页, string> = {
+    运行记录: '每次工具调用的步骤、产物与耗时，按时间留在同一本台账上。',
+    编排: '把复杂任务拆成有依赖关系的多步流程，再逐步执行。',
+    技能: '从已完成任务里沉淀可复用的能力，评估后再启用。',
+    认知: '记忆、验证、预算与收据的运行时状态。',
+    收件箱: '最近 7 天的完成、失败、停止任务与到期提醒。'
+  }
+
+  const 页计数 = 顶页 === '收件箱' ? 消息们.length : 顶页 === '运行记录' ? 任务们.length : 0
 
   return (
-    <section className="x-工作台">
-      <nav className="x-工作台页签" role="tablist" aria-label="工作台页签">
-        {(['运行记录', '编排', '传音'] as 顶页[]).map((项) => (
-          <button
-            key={项}
-            type="button"
-            role="tab"
-            aria-selected={顶页 === 项}
-            data-选={顶页 === 项 ? '是' : '否'}
-            onClick={() => {
-              if (项 === '运行记录') 设页('运行记录')
-              else if (项 === '编排') 设页('编排')
-              else 设页('消息')
-            }}
-          >
-            {项}
-            {项 === '传音' ? ` · ${消息们.length}` : ''}
-          </button>
-        ))}
-        <button type="button" className="x-工作台刷新" disabled={刷新中} aria-busy={刷新中} onClick={() => void 刷新()}>
-          {刷新中 ? '刷新中…' : '刷新'}
-        </button>
-      </nav>
-      {提示 ? <div className="x-工作台提示" data-态={提示态} role="status">{提示}</div> : null}
+    <section className="x-工作台" data-页={顶页} data-收件={顶页 === '收件箱' ? '是' : '否'}>
+      {顶页 === '收件箱' ? null : (
+        <aside className="x-台栏">
+          <div className="x-台栏头">
+            <span className="x-台栏名">工作台</span>
+            <span className="x-台栏副">本机运行台</span>
+          </div>
+          <nav className="x-台栏签" role="tablist" aria-label="工作台页签">
+            {常驻顶页.map((项, 序) => (
+              <button
+                key={项}
+                type="button"
+                role="tab"
+                title={项}
+                data-短={项.slice(0, 1)}
+                aria-selected={顶页 === 项}
+                data-选={顶页 === 项 ? '是' : '否'}
+                onClick={() => {
+                  if (项 === '运行记录') 设页('运行记录')
+                  else if (项 === '编排') 设页('编排')
+                  else if (项 === '技能') 设页('技能')
+                  else if (项 === '认知') 设页('认知')
+                }}
+              >
+                <span className="x-台栏号">{String(序 + 1).padStart(2, '0')}</span>
+                <span className="x-台栏文">{项}</span>
+                {项 === '运行记录' && 任务们.length ? <span className="x-台栏计数">{任务们.length}</span> : null}
+              </button>
+            ))}
+          </nav>
+          <div className="x-台栏脚">
+            <button type="button" className="x-台刷新" disabled={刷新中} aria-busy={刷新中} onClick={() => void 刷新()}>
+              {刷新中 ? '刷新中…' : '刷新台账'}
+            </button>
+            <span className="x-台栏注">本机 · 单用户</span>
+          </div>
+        </aside>
+      )}
 
-      {页 === '运行记录' ? <任务运行页 刷新键={定位键} on变更={() => void 刷新()} /> : null}
-      {页 === '编排' ? <画布 嵌入 on关闭={() => 设页('运行记录')} /> : null}
+      <div className="x-台面">
+        <header className="x-台面头">
+          <div className="x-台面题行">
+            <h1>{顶页}</h1>
+            {页计数 > 0 ? <span className="x-台面计数">{页计数}</span> : null}
+            {顶页 === '收件箱' ? (
+              <button type="button" className="x-收件箱刷新" disabled={刷新中} aria-busy={刷新中} onClick={() => void 刷新()}>
+                {刷新中 ? '刷新中…' : '刷新'}
+              </button>
+            ) : null}
+          </div>
+          <p>{页说明[顶页]}</p>
+        </header>
+        {提示 ? <div className="x-工作台提示" data-态={提示态} role="status">{提示}</div> : null}
 
-      {页 === '消息' ? (
-        <>
-          <div className="x-工作台筛选"><span className="x-小字">最近 7 天的完成、失败、已停止任务与到期提醒；个人本机单用户，不做团队消息。</span></div>
-          {读取错误 ? (            <加载失败
-              标题="传音读取失败"
-              详情={读取错误}
-              重试={() => void 刷新()}
-              重试中={刷新中}
-            />
-          ) : null}
-          {载入 && !读取错误 && 消息们.length === 0 ? (
-            <载入占位 标题="正在读取传音…" 说明="汇总最近 7 天的任务结果与到期提醒。" />
-          ) : null}
-          {刷新中 && !读取错误 && 消息们.length === 0 && !载入 ? (
-            <载入占位 标题="正在重新读取传音…" 说明="正在同步最近的任务结果与提醒。" />
-          ) : null}
-          {!载入 && !读取错误 && !刷新中 && 消息们.length === 0 ? (
-            <div className="x-工作台空">没有待处理传音。任务完成、失败、停止与到期提醒会汇总在这里。</div>
-          ) : null}
-          {消息们.length > 0 ? (
-            <div className="x-工作台消息列">
-              {消息们.map((项) => (
-                <div key={项.id} className="x-工作台消息" data-类型={项.类型}>
-                  <span className="x-工作台态" data-态={项.类型}>{项.类型}</span>
-                  <div className="x-工作台产物文">
-                    <span className="x-工作台产物名">{项.标题}</span>
-                    <span className="x-小字">{项.说明}</span>
-                    <span className="x-小字">{时间(项.时间)}</span>
+        {页 === '运行记录' ? <任务运行页 刷新键={定位键} on变更={() => void 刷新()} /> : null}
+        {页 === '编排' ? <画布 嵌入 on关闭={() => 设页('运行记录')} /> : null}
+        {页 === '技能' ? <认知技能页 /> : null}
+        {页 === '认知' ? <认知驾驶舱页 /> : null}
+
+        {页 === '消息' ? (
+          <>
+            {读取错误 ? (            <加载失败
+                标题="收件箱读取失败"
+                详情={读取错误}
+                重试={() => void 刷新()}
+                重试中={刷新中}
+              />
+            ) : null}
+            {载入 && !读取错误 && 消息们.length === 0 ? (
+              <载入占位 标题="正在读取收件箱…" 说明="汇总最近 7 天的任务结果与到期提醒。" />
+            ) : null}
+            {刷新中 && !读取错误 && 消息们.length === 0 && !载入 ? (
+              <载入占位 标题="正在重新读取收件箱…" 说明="正在同步最近的任务结果与提醒。" />
+            ) : null}
+            {!载入 && !读取错误 && !刷新中 && 消息们.length === 0 ? (
+              <div className="x-工作台空">收件箱是空的。任务完成、失败、停止与到期提醒会汇总在这里。</div>
+            ) : null}
+            {消息们.length > 0 ? (
+              <div className="x-工作台消息列">
+                {消息们.map((项) => (
+                  <div key={项.id} className="x-工作台消息" data-类型={项.类型}>
+                    <span className="x-工作台态" data-态={项.类型}>{项.类型}</span>
+                    <div className="x-工作台产物文">
+                      <span className="x-工作台产物名">{项.标题}</span>
+                      <span className="x-小字">{项.说明}</span>
+                      <span className="x-小字">{时间(项.时间)}</span>
+                    </div>
+                    {项.会话id ? (
+                      <button type="button" className="x-按钮 x-小钮" onClick={() => 属性.on打开会话(项.会话id!)}>打开会话</button>
+                    ) : null}
+                    {项.任务id ? (
+                      <button type="button" className="x-按钮 x-小钮" disabled={Boolean(重试中)} onClick={async () => {
+                        if (重试中) return
+                        设重试中(项.任务id!)
+                        try {
+                          const 结果 = await 桥.任务.重试(项.任务id!)
+                          设提示(结果.message || (结果.ok ? '已重新发送' : '重试失败'))
+                          设提示态(结果.ok ? '成' : '错')
+                          await 刷新()
+                        } catch (错误) {
+                          设提示(`重试失败：${错误文本(错误)}`)
+                          设提示态('错')
+                        } finally {
+                          设重试中('')
+                        }
+                      }}>{重试中 === 项.任务id ? '重试中…' : '重试'}</button>
+                    ) : null}
                   </div>
-                  {项.会话id ? (
-                    <button type="button" className="x-按钮 x-小钮" onClick={() => 属性.on打开会话(项.会话id!)}>打开会话</button>
-                  ) : null}
-                  {项.任务id ? (
-                    <button type="button" className="x-按钮 x-小钮" disabled={Boolean(重试中)} onClick={async () => {
-                      if (重试中) return
-                      设重试中(项.任务id!)
-                      try {
-                        const 结果 = await 桥.任务.重试(项.任务id!)
-                        设提示(结果.message || (结果.ok ? '已重新发送' : '重试失败'))
-                        设提示态(结果.ok ? '成' : '错')
-                        await 刷新()
-                      } catch (错误) {
-                        设提示(`重试失败：${错误文本(错误)}`)
-                        设提示态('错')
-                      } finally {
-                        设重试中('')
-                      }
-                    }}>{重试中 === 项.任务id ? '重试中…' : '重试'}</button>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          ) : null}
-        </>
-      ) : null}
+                ))}
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </div>
     </section>
   )
 }

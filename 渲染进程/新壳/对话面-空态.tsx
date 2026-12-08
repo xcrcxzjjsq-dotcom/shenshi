@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { 任务模板 } from '../../共享/类型'
+import { 神识标识 } from './神识标识'
 
 /**
  * 空会话起步区：只保留场景与模板，任务统一在底部 Composer 中编辑和发送。
@@ -113,6 +114,23 @@ const fallback模板: 任务模板[] = [
   }
 ]
 
+/** 起步模板的线稿图标：按标题语义取一个，避免一排空心方块 */
+function 起步图标({ 题 }: { 题: string }) {
+  const 图形 =
+    题.includes('下载') || 题.includes('文件') ? <><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></> :
+    题.includes('会议') || 题.includes('录音') ? <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" /></> :
+    题.includes('图片') || 题.includes('照片') ? <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="9" r="1.5" /><path d="m21 15-5-5L5 20" /></> :
+    题.includes('项目') || 题.includes('测试') || 题.includes('代码') ? <><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" /></> :
+    题.includes('调研') || 题.includes('提纲') ? <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></> :
+    题.includes('周报') || 题.includes('纪要') ? <><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></> :
+    <><path d="m12 3 1.5 5L18 9.5 13.5 11 12 16l-1.5-5L6 9.5 10.5 8 12 3Z" /></>
+  return (
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {图形}
+    </svg>
+  )
+}
+
 export function 对话面空态(props: 对话面空态Props) {
   const { on写草稿, 模板们 } = props
 
@@ -180,11 +198,11 @@ export function 对话面空态(props: 对话面空态Props) {
   return (
     <div className="x-起步">
       <div className="x-起步头">
-        <span className="x-起步徽">神识 · 起步</span>
-        <h1 className="x-起步题">{问候语()}，今天想交付什么？</h1>
-        <p className="x-起步副">
-          选一个方向会先填进输入框，确认后再发送；也可以用数字键 1–{显示模板.length} 直选。
-        </p>
+        <div className="x-起步题行">
+          <span className="x-起步徽"><神识标识 尺寸={17} /> 神识 · 本地智能体</span>
+          <h1 className="x-起步题">{问候语()}，今天想做什么？</h1>
+        </div>
+        <p className="x-起步副">说清目标，我来拆解、执行，并把结果留在这台机器上。</p>
       </div>
 
       <div className="x-起步签行" role="tablist" aria-label="场景分类">
@@ -204,55 +222,45 @@ export function 对话面空态(props: 对话面空态Props) {
             {项}
           </button>
         ))}
-      </div>
-
-      <div className="x-起步网格">
-        {显示模板.map((项, 位) => {
-          const 次 = 使用[项.id]?.次 || 0
-          return (
-            <button
-              key={项.id}
-              type="button"
-              className="x-起步卡"
-              onClick={() => {
-                记使用(项)
-                on写草稿(项.提示词)
-              }}
-            >
-              <span className="x-起步卡头">
-                <span className="x-起步图标">{项.标签[0]?.slice(0, 1) || '任'}</span>
-                <span className="x-起步标签">{项.标签[0] || '任务'}</span>
-                <kbd className="x-起步键">{位 + 1}</kbd>
-              </span>
-              <span className="x-起步卡题">{项.标题}</span>
-              <span className="x-起步卡文">{项.说明}</span>
-              <span className="x-起步卡脚">
-                <span>{项.建议权限}权限</span>
-                {次 > 0 ? <span>用过 {次} 次</span> : <span>未使用</span>}
-                <span className="x-起步箭头">→</span>
-              </span>
-            </button>
-          )
-        })}
-        {显示模板.length === 0 ? (
-          <div className="x-起步空">
-            这个场景还没有模板，换个标签，或者直接在下方输入你的需求。
-          </div>
-        ) : null}
-      </div>
-
-      {可换批 ? (
-        <div className="x-起步尾">
+        {可换批 ? (
           <button
             type="button"
             className="x-起步换"
             title="再换一批模板"
             onClick={() => 设批次((旧) => 旧 + 1)}
           >
-            换一批 ↻
+            换一批
           </button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
+
+      <div className="x-起步网格">
+        {显示模板.map((项) => (
+          <button
+            key={项.id}
+            type="button"
+            className="x-起步卡"
+            title={项.说明}
+            onClick={() => {
+              记使用(项)
+              on写草稿(项.提示词)
+            }}
+          >
+            <span className="x-起步图标"><起步图标 题={项.标题} /></span>
+            <span className="x-起步卡文">
+              <span className="x-起步卡题">{项.标题}</span>
+              <span className="x-起步卡说明">{项.说明}</span>
+            </span>
+            <span className="x-起步标签">{项.标签[0] || '任务'}</span>
+            <span className="x-起步箭头" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+            </span>
+          </button>
+        ))}
+        {显示模板.length === 0 ? (
+          <div className="x-起步空">这个场景还没有模板，换个标签，或直接在下方输入需求。</div>
+        ) : null}
+      </div>
     </div>
   )
 }

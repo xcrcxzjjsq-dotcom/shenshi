@@ -1,8 +1,8 @@
 /**
- * 知识库独立首页。
+ * 知识库统一首页。
  *
- * 与「知识」页分开：这里只处理本地资料的导入、索引、语义状态、文档预览和召回测试；
- * 产物与待办仍留在「知识」页，避免一个页面同时承担资料库和任务归档。
+ * 本地资料、任务产物与待办都收在这一页：资料页负责导入、索引、语义状态、
+ * 文档预览和召回测试；产物与待办作为同页签切换，不再保留独立「知识」入口。
  */
 import { useEffect, useMemo, useState } from 'react'
 import type {
@@ -20,8 +20,19 @@ import type {
 import { 桥 } from '../接口/桥接'
 import { 确认 } from '../组件/确认框'
 import { 反馈提示 } from '../组件/提示框'
+import { 搜索框 } from '../组件/搜索框'
+import { 资料库面 } from './资源页'
+import { 成长面 } from './成长'
 import { 错误文本 } from './反馈'
 import { 加载失败, 载入占位 } from './状态块'
+
+export type 知识库页签 = '文档' | '产物' | '待办'
+
+const 知识库签名: Record<知识库页签, string> = {
+  文档: '知识文档',
+  产物: '任务产物',
+  待办: '待办'
+}
 
 type 文档类型 = 'markdown' | 'pdf' | 'docx' | 'xlsx' | 'code' | 'text' | 'other'
 
@@ -111,9 +122,14 @@ function 连接器摘要(连接器: 知识连接器): string {
 
 export function 知识库面(属性: {
   on去设置页?: (页: string) => void
+  on打开会话?: (会话id: string) => void
   初始搜索?: string
   搜索键?: number
+  初始页签?: 知识库页签
+  页签键?: number
 }) {
+  const [页签, 设页签] = useState<知识库页签>(属性.初始页签 || '文档')
+  const [产物词, 设产物词] = useState('')
   const [统计, 设统计] = useState<知识库统计 | null>(null)
   const [文档们, 设文档们] = useState<知识文档摘要[]>([])
   const [集合们, 设集合们] = useState<知识集合摘要[]>([])
@@ -142,7 +158,13 @@ export function 知识库面(属性: {
   const [召回果, 设召回果] = useState<知识片段[] | null>(null)
   const [召回中, 设召回中] = useState(false)
 
+  useEffect(() => {
+    const 页 = document.querySelector('.x-知识库页')
+    if (页 instanceof HTMLElement) 页.scrollTop = 0
+  }, [页签])
+
   const 提示 = (文本: string) => 反馈提示(文本)
+  const 打开任务会话 = 属性.on打开会话 || (() => undefined)
 
   const 读取 = async (显示载入 = false) => {
     if (显示载入) 设载入(true)
@@ -178,6 +200,10 @@ export function 知识库面(属性: {
   }, [])
 
   useEffect(() => {
+    if (属性.初始页签) 设页签(属性.初始页签)
+  }, [属性.页签键, 属性.初始页签])
+
+  useEffect(() => {
     return 桥.知识库.进度((状态) => {
       设进度(状态)
       if (状态.阶段 === '完成') {
@@ -188,8 +214,10 @@ export function 知识库面(属性: {
 
   useEffect(() => {
     const 值 = String(属性.初始搜索 || '').trim()
-    if (值) 设词(值)
-  }, [属性.搜索键])
+    if (!值) return
+    if (属性.初始页签 === '产物') 设产物词(值)
+    else 设词(值)
+  }, [属性.搜索键, 属性.初始页签])
 
   useEffect(() => {
     return 桥.知识库.订阅同步((状态) => {
@@ -456,30 +484,14 @@ export function 知识库面(属性: {
     return 标签
   }
 
-  if (载入 && !统计) {
-    return (
-      <section className="x-知识库页">
-        <载入占位 标题="正在读取本地知识库…" 说明="文档、集合、向量状态与召回配置会一起回来。" />
-      </section>
-    )
-  }
-
-  if (载入错误 && !统计) {
-    return (
-      <section className="x-知识库页">
-        <加载失败 标题="知识库读取失败" 详情={载入错误} 重试={() => void 读取(true)} 重试中={载入} />
-      </section>
-    )
-  }
-
-  return (
-    <section className="x-知识库页">
-      <header className="x-知识库头">
-        <div className="x-知识库头文">
-          <span className="x-知识库眉">知识库</span>
-          <h1>本地知识，先查这里</h1>
-          <p>导入自己的文档，在本机做语义检索；查不到再联网。原文只保存在本机，不会上传。</p>
-        </div>
+  const 页头 = (
+    <header className="x-知识库头">
+      <div className="x-知识库头文">
+        <span className="x-知识库眉">本机知识</span>
+        <h1>知识库</h1>
+        <p>本地资料、任务产物与待办都在这里；文档只在本机索引，不会上传。</p>
+      </div>
+      {页签 === '文档' ? (
         <div className="x-知识库头钮">
           <button type="button" className="x-资源次钮" disabled={刷新中} onClick={() => void 读取()}>
             {刷新中 ? '刷新中…' : '刷新'}
@@ -494,24 +506,96 @@ export function 知识库面(属性: {
             {导入中 ? '导入中…' : '导入资料'}
           </button>
         </div>
-      </header>
+      ) : null}
+    </header>
+  )
 
-      <div className="x-知识库统计" aria-label="知识库统计">
-        {[
-          ['文档', 统计?.文档数 || 0],
-          ['片段', 统计?.块数 || 0],
-          ['集合', 统计?.集合数 || 0],
-          ['标签', 统计?.标签数 || 0],
-          ['已向量化', 统计?.已向量化 || 0],
-          ['外部连接', 统计?.外部连接器数 || 0]
-        ].map(([名, 值]) => (
-          <div key={String(名)} className="x-知识库统计项">
-            <strong>{值}</strong>
-            <span>{名}</span>
-          </div>
+  const 签条 = (
+    <div className="x-知识库签条">
+      <nav className="x-资源签" role="tablist" aria-label="知识库内容">
+        {(Object.keys(知识库签名) as 知识库页签[]).map((项) => (
+          <button
+            key={项}
+            type="button"
+            role="tab"
+            aria-selected={页签 === 项}
+            data-知识库签={项}
+            data-选={页签 === 项 ? '是' : '否'}
+            onClick={() => 设页签(项)}
+          >
+            {知识库签名[项]}
+          </button>
         ))}
-      </div>
+      </nav>
+    </div>
+  )
 
+  if (页签 === '文档' && 载入 && !统计) {
+    return (
+      <section className="x-知识库页 x-知识库Win11">
+        {页头}
+        {签条}
+        <载入占位 标题="正在读取本地知识库…" 说明="文档、集合、向量状态与召回配置会一起回来。" />
+      </section>
+    )
+  }
+
+  if (页签 === '文档' && 载入错误 && !统计) {
+    return (
+      <section className="x-知识库页 x-知识库Win11">
+        {页头}
+        {签条}
+        <加载失败 标题="知识库读取失败" 详情={载入错误} 重试={() => void 读取(true)} 重试中={载入} />
+      </section>
+    )
+  }
+
+  return (
+    <section className="x-知识库页 x-知识库Win11">
+      {页头}
+      {签条}
+
+      {页签 === '产物' ? (
+        <div className="x-知识库工条">
+          <搜索框
+            类名="x-资源搜 x-知识搜"
+            值={产物词}
+            改值={设产物词}
+            占位="搜任务目标或文件名"
+            标签="搜索任务产物"
+          />
+        </div>
+      ) : null}
+
+      {页签 === '文档' ? (
+        <>
+      <section className="x-知识库概览卡" aria-label="知识概览">
+        <div className="x-知识库概览头">
+          <strong>知识概览</strong>
+          <span>本机索引状态</span>
+        </div>
+        <div className="x-知识库统计">
+          {[
+            ['文档', 统计?.文档数 || 0],
+            ['片段', 统计?.块数 || 0],
+            ['集合', 统计?.集合数 || 0],
+            ['标签', 统计?.标签数 || 0],
+            ['已向量化', 统计?.已向量化 || 0],
+            ['外部连接', 统计?.外部连接器数 || 0]
+          ].map(([名, 值]) => (
+            <div key={String(名)} className="x-知识库统计项">
+              <strong>{值}</strong>
+              <span>{名}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="x-知识库能力卡" aria-label="检索能力">
+        <div className="x-知识库能力头">
+          <strong>检索能力</strong>
+          <span>本地嵌入与精排</span>
+        </div>
       <div className="x-知识库嵌入" data-可用={嵌入?.可用 ? '是' : '否'} data-运行={嵌入?.运行中 ? '是' : '否'}>
         <span className="x-知识库嵌入标" aria-hidden="true">{嵌入?.可用 ? '✓' : '○'}</span>
         <div className="x-知识库嵌入文">
@@ -553,6 +637,7 @@ export function 知识库面(属性: {
           )}
         </div>
       </div>
+      </section>
 
       {进度 ? (
         <div className="x-知识库进度" role="status">
@@ -565,7 +650,15 @@ export function 知识库面(属性: {
 
       <div className="x-知识库布局">
         <div className="x-知识库主列">
-          <div className="x-知识库工具条">
+          <section className="x-知识库文档区" aria-label="知识文档">
+            <div className="x-知识库文档区头">
+              <div>
+                <strong>知识文档</strong>
+                <span>{文档们.length} 篇 · {统计?.块数 || 0} 块</span>
+              </div>
+              <span className="x-知识库文档区标">本机索引</span>
+            </div>
+            <div className="x-知识库工具条">
             <div className="x-知识库筛选" role="group" aria-label="按集合筛选文档">
               <button type="button" data-选={集合筛选 === '全部' ? '是' : '否'} onClick={() => 设集合筛选('全部')}>
                 全部 <span>{文档们.length}</span>
@@ -581,16 +674,31 @@ export function 知识库面(属性: {
                 </button>
               ))}
             </div>
-            <input
-              className="x-输入小 x-知识库搜索"
-              value={词}
-              placeholder="搜标题、摘要、标签或来源"
-              onChange={(事件) => 设词(事件.target.value)}
-            />
+            <label className="x-知识库搜索壳">
+              <span className="x-知识库搜索图标" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+                  <circle cx="10.5" cy="10.5" r="6.5" />
+                  <path d="m15.5 15.5 4.5 4.5" />
+                </svg>
+              </span>
+              <input
+                className="x-知识库搜索"
+                value={词}
+                placeholder="搜标题、摘要、标签或来源"
+                aria-label="搜索知识文档"
+                onChange={(事件) => 设词(事件.target.value)}
+              />
+            </label>
           </div>
 
           {过滤文档.length === 0 ? (
             <div className="x-知识库空">
+              <span className="x-知识库空图" aria-hidden="true">
+                <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 19h17l4 5h25v26a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4Z" />
+                  <path d="M9 24h46M23 35h18M23 42h12" />
+                </svg>
+              </span>
               <strong>{文档们.length === 0 ? '还没有知识文档' : '没有匹配的文档'}</strong>
               <span>{文档们.length === 0 ? '导入一个文件夹，Markdown、TXT、PDF、Word、Excel 都可以。' : '换一个关键词或集合筛选。'}</span>
               {文档们.length === 0 ? (
@@ -679,6 +787,7 @@ export function 知识库面(属性: {
               })}
             </div>
           )}
+          </section>
         </div>
 
         <aside className="x-知识库侧列">
@@ -807,8 +916,19 @@ export function 知识库面(属性: {
           </section>
         </aside>
       </div>
+        </>
+      ) : 页签 === '产物' ? (
+        <资料库面
+          嵌入
+          搜索词={产物词}
+          on搜索词={设产物词}
+          on打开会话={打开任务会话}
+        />
+      ) : (
+        <成长面 嵌入 固定页="待办" />
+      )}
 
-      {标签编辑 ? (
+      {页签 === '文档' && 标签编辑 ? (
         <div className="x-知识库遮罩" role="presentation" onMouseDown={(事件) => { if (事件.target === 事件.currentTarget) 设标签编辑(null) }}>
           <div className="x-知识库弹" role="dialog" aria-modal="true" aria-label="编辑文档标签">
             <div className="x-知识库弹头">
@@ -837,7 +957,7 @@ export function 知识库面(属性: {
         </div>
       ) : null}
 
-      {连接器开 ? (
+      {页签 === '文档' && 连接器开 ? (
         <div className="x-知识库遮罩" role="presentation" onMouseDown={(事件) => { if (事件.target === 事件.currentTarget) 设连接器开(false) }}>
           <div className="x-知识库弹 x-知识库连接器弹" role="dialog" aria-modal="true" aria-label={连接器草稿.id ? '编辑连接器' : '添加连接器'}>
             <div className="x-知识库弹头">

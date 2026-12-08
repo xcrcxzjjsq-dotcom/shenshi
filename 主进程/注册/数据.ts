@@ -5,26 +5,27 @@
  */
 
 import { 注册通道 } from './基础'
-import { 备份数据, 导出会话, 导出全部会话, 导出知识库, 默认导出文件名 } from '../数据层/导出'
+import { 备份数据, 导出会话, 导出全部会话, 导出知识库, 默认导出文件名, 默认备份目录, 默认导出目录 } from '../数据层/导出'
 import type { 导出格式 } from '../../共享/类型'
 import { 列出会话 } from '../数据层/会话仓库'
-import { app, dialog } from 'electron'
+import { dialog } from 'electron'
 import path from 'node:path'
-import { 取能力 } from '../内核/能力'
+import { 取能力, 取能力模块 } from '../内核/能力'
 import { 恢复备份, 生成诊断包 } from '../诊断/诊断'
 import { 读取架构版本 } from '../数据层/数据库'
 import { 安排重启 } from '../重启'
 import type { 注册器 } from './基础'
 
-// 设置能力经内核派发，调用方 '注册'
+// 设置与缓存清理经内核派发，调用方 '注册'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '注册')
+const 缓存清理 = 取能力模块<typeof import('../数据层/缓存清理')>('数据层.缓存清理', '注册')
 
 export function 注册数据通道(注册通道: 注册器): void {
 注册通道('数据:导出会话', async (_事件, 会话id: string, 格式: 导出格式 = 'md') => {
     const 会话 = 列出会话().find((项) => 项.id === 会话id)
     const 结果 = await dialog.showSaveDialog({
       title: '导出这个对话',
-      defaultPath: path.join(app.getPath('documents'), 默认导出文件名(会话?.title || '神识对话', 格式)),
+      defaultPath: path.join(默认导出目录(), 默认导出文件名(会话?.title || '神识对话', 格式)),
       filters: [
         { name: 'Markdown', extensions: ['md'] },
         { name: 'Word 文档', extensions: ['docx'] },
@@ -40,7 +41,7 @@ export function 注册数据通道(注册通道: 注册器): void {
     const 设 = 读取设置()
     const 结果 = await dialog.showSaveDialog({
       title: '导出全部对话',
-      defaultPath: path.join(设.导出目录 || app.getPath('documents'), 默认导出文件名('神识全部对话', 格式)),
+      defaultPath: path.join(设.导出目录 || 默认导出目录(), 默认导出文件名('神识全部对话', 格式)),
       filters: [
         { name: 'Markdown', extensions: ['md'] },
         { name: 'Word 文档', extensions: ['docx'] },
@@ -59,7 +60,7 @@ export function 注册数据通道(注册通道: 注册器): void {
       const 结果 = await dialog.showSaveDialog({
         title: '导出知识库',
         defaultPath: path.join(
-          设.导出目录 || app.getPath('documents'),
+          设.导出目录 || 默认导出目录(),
           默认导出文件名('神识知识库', 格式 === 'json' ? 'md' : 'md').replace(/\.md$/i, 格式 === 'json' ? '.json' : '.md')
         ),
         filters: 格式 === 'json'
@@ -79,7 +80,7 @@ export function 注册数据通道(注册通道: 注册器): void {
     const 设 = 读取设置()
     const 结果 = await dialog.showOpenDialog({
       title: '选择备份存放位置',
-      defaultPath: 设.备份目录 || app.getPath('documents'),
+      defaultPath: 设.备份目录 || 默认备份目录(),
       properties: ['openDirectory', 'createDirectory']
     })
     if (结果.canceled || 结果.filePaths.length === 0) return { ok: false, message: '已取消备份' }
@@ -91,7 +92,7 @@ export function 注册数据通道(注册通道: 注册器): void {
     const 设 = 读取设置()
     const 结果 = await dialog.showSaveDialog({
       title: '生成诊断包',
-      defaultPath: path.join(设.导出目录 || app.getPath('documents'), `神识诊断-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(new Date().getDate()).padStart(2, '0')}.zip`),
+      defaultPath: path.join(设.导出目录 || 默认导出目录(), `神识诊断-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(new Date().getDate()).padStart(2, '0')}.zip`),
       filters: [{ name: 'ZIP 压缩包', extensions: ['zip'] }]
     })
     if (结果.canceled || !结果.filePath) return { ok: false, message: '已取消生成诊断包' }
@@ -124,5 +125,9 @@ export function 注册数据通道(注册通道: 注册器): void {
     }
     return { ok: 结果.ok, message: 结果.message }
   })
+
+  注册通道('数据:缓存信息', () => 缓存清理.读取缓存信息())
+
+  注册通道('数据:清除缓存', async (_事件, 键?: string) => 缓存清理.清除缓存(typeof 键 === 'string' ? 键 : undefined))
 }
 

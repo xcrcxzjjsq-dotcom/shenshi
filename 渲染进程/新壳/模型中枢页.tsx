@@ -75,7 +75,10 @@ function 健康色(健康: 中枢模型['健康']): string {
   return '灰'
 }
 
-export function 模型中枢页() {
+export function 模型中枢页(属性: { 视图?: '全部' | '云' | '本地' } = {}) {
+  const 视图 = 属性.视图 || '全部'
+  const 看云 = 视图 !== '本地'
+  const 看本地 = 视图 !== '云'
   const [概览, 设概览] = useState<中枢概览 | null>(null)
   const [诊断, 设诊断] = useState<中枢诊断 | null>(null)
   const [候选, 设候选] = useState<中枢发现候选[]>([])
@@ -274,6 +277,7 @@ export function 模型中枢页() {
   }
 
   const 当前 = 概览?.当前模型 || null
+  const 英雄当前 = 视图 === '本地' ? (当前?.来源 === '本地' ? 当前 : null) : 视图 === '云' ? (当前?.来源 === '云端' ? 当前 : null) : 当前
   const 运行时 = 概览?.本地运行时
   const 硬件 = 概览?.硬件
   const 比例 = (总量: number, 可用: number) =>
@@ -304,7 +308,7 @@ export function 模型中枢页() {
   )
 
   return (
-    <div className="x-中枢">
+    <div className="x-中枢" data-视图={视图}>
       {错误 ? (
         <div className="x-设置读取提示" data-态="错">
           <span>模型中枢读取失败：{错误}</span>
@@ -314,34 +318,60 @@ export function 模型中枢页() {
         </div>
       ) : null}
 
+      {视图 !== '全部' ? (
+        <div className="x-中枢视图说明">
+          {视图 === '云'
+            ? '云端供应商、凭据与模型库；密钥只在本机加密保存，界面只显示掩码。'
+            : '本机运行时、GGUF 模型与硬件占用；不联网也能对话。'}
+        </div>
+      ) : null}
+
       {/* ---------- 概览 ---------- */}
       <section className="x-中枢英雄">
         <div className="x-中枢英雄主">
-          <div className="x-中枢英雄标">当前对话模型</div>
-          {当前 ? (
+          <div className="x-中枢英雄标">{视图 === '本地' ? '当前本地模型' : '当前对话模型'}</div>
+          {英雄当前 ? (
             <>
-              <div className="x-中枢英雄名">{当前.名称}</div>
+              <div className="x-中枢英雄名">{英雄当前.名称}</div>
               <div className="x-中枢英雄副">
-                <span className="x-中枢徽章" data-色={当前.来源 === '本地' ? '蓝' : '紫'}>
-                  {当前.来源 === '本地' ? '本地运行' : '云端'}
+                <span className="x-中枢徽章" data-色={英雄当前.来源 === '本地' ? '蓝' : '紫'}>
+                  {英雄当前.来源 === '本地' ? '本地运行' : '云端'}
                 </span>
-                {当前.来源 === '云端' && (当前.供应商名称 || 当前.接口名) ? (
-                  <span>{当前.供应商名称 || 当前.接口名}</span>
+                {英雄当前.来源 === '云端' && (英雄当前.供应商名称 || 英雄当前.接口名) ? (
+                  <span>{英雄当前.供应商名称 || 英雄当前.接口名}</span>
                 ) : null}
-                <span className="x-中枢徽章" data-色={适配色(当前.适配)}>{当前.适配}</span>
-                <span>{当前.上下文输入 ? `上下文 ${Math.round(当前.上下文输入 / 1024)}k` : '上下文自动'}</span>
-                {当前.今日tokens ? (
+                <span className="x-中枢徽章" data-色={适配色(英雄当前.适配)}>{英雄当前.适配}</span>
+                <span>{英雄当前.上下文输入 ? `上下文 ${Math.round(英雄当前.上下文输入 / 1024)}k` : '上下文自动'}</span>
+                {英雄当前.今日tokens ? (
                   <>
                     <span className="x-中枢点">·</span>
-                    <span>今日 {当前.今日tokens.toLocaleString()} tokens</span>
+                    <span>今日 {英雄当前.今日tokens.toLocaleString()} tokens</span>
                   </>
                 ) : null}
               </div>
-              <div className="x-中枢英雄说明">{当前.适配说明}</div>
+              <div className="x-中枢英雄说明">{英雄当前.适配说明}</div>
             </>
+          ) : 视图 === '本地' ? (
+            <div className="x-中枢引导">
+              <div className="x-中枢英雄名">还没有本地模型</div>
+              <div className="x-中枢英雄副">导入一个 GGUF 文件，或扫描本机已有的模型目录；接入后对话自动走本机，不联网也能用。</div>
+              <div className="x-中枢英雄组">
+                <button type="button" className="x-按钮" data-主="是" disabled={Boolean(忙)} onClick={() => void 导入本地()}>
+                  {忙 === '导入' ? '导入中…' : '导入本地模型'}
+                </button>
+                <button type="button" className="x-按钮" disabled={Boolean(忙)} onClick={() => void 登记目录()}>
+                  {忙 === '登记' ? '扫描中…' : '扫描模型目录'}
+                </button>
+              </div>
+            </div>
           ) : (
             <div className="x-中枢引导">
-              <div className="x-中枢空态图" aria-hidden="true">📋</div>
+              <div className="x-中枢空态图" aria-hidden="true">
+                <svg width="42" height="42" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="9" y="9" width="30" height="30" rx="2" />
+                  <path d="M18 18h12v12H18zM6 18h3M6 30h3M39 18h3M39 30h3M18 6v3M30 6v3M18 39v3M30 39v3" />
+                </svg>
+              </div>
               <div className="x-中枢英雄名">还没有可用模型</div>
               <div className="x-中枢英雄副">下面两条路任选其一，通常两分钟内可用；接入成功后这里会显示当前模型。</div>
               <div className="x-中枢引导步">
@@ -393,13 +423,18 @@ export function 模型中枢页() {
             </div>
           )}
         </div>
+        {视图 === '本地' && !英雄当前 ? null : (
         <div className="x-中枢英雄组">
-          <button type="button" className="x-按钮" data-主="是" disabled={Boolean(忙)} onClick={() => 设供应商弹窗(true)}>
-            添加供应商
-          </button>
-          <button type="button" className="x-按钮" disabled={Boolean(忙)} onClick={() => void 导入本地()}>
-            {忙 === '导入' ? '导入中…' : '导入本地模型'}
-          </button>
+          {看云 ? (
+            <button type="button" className="x-按钮" data-主="是" disabled={Boolean(忙)} onClick={() => 设供应商弹窗(true)}>
+              添加供应商
+            </button>
+          ) : null}
+          {看本地 ? (
+            <button type="button" className="x-按钮" disabled={Boolean(忙)} onClick={() => void 导入本地()}>
+              {忙 === '导入' ? '导入中…' : '导入本地模型'}
+            </button>
+          ) : null}
           <button type="button" className="x-按钮" disabled={Boolean(忙)} onClick={() => void 自动发现()}>
             {忙 === '发现' ? '发现中…' : '自动发现'}
           </button>
@@ -407,9 +442,11 @@ export function 模型中枢页() {
             {忙 === '体检' ? '体检中…' : '一键体检'}
           </button>
         </div>
+        )}
       </section>
 
-      {/* ---------- 一键设置 ---------- */}
+      {/* ---------- 一键设置（只在本地 AI 视图） ---------- */}
+      {看本地 ? (
       <section className="x-设置卡">
         <div className="x-设置卡头">
           <div className="x-设置折叠文">
@@ -480,8 +517,10 @@ export function 模型中枢页() {
         </div>
         ) : null}
       </section>
+      ) : null}
 
       {/* ---------- 硬件与运行时 ---------- */}
+      {看本地 ? (
       <section className="x-中枢双栏">
         <div className="x-设置卡">
           <div className="x-设置卡头">
@@ -585,6 +624,7 @@ export function 模型中枢页() {
           </div>
         </div>
       </section>
+      ) : null}
 
       {/* ---------- 体检结果 ---------- */}
       {诊断 ? (
@@ -627,9 +667,11 @@ export function 模型中枢页() {
             <span className="x-设置卡说">按供应商分组；点开供应商查看它的模型，「设为当前」决定对话默认模型。</span>
           </div>
           <div className="x-设置卡右">
-            <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={() => 设供应商弹窗(true)}>
-              添加供应商
-            </button>
+            {看云 ? (
+              <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={() => 设供应商弹窗(true)}>
+                添加供应商
+              </button>
+            ) : null}
             <button type="button" className="x-按钮 x-小钮" disabled={Boolean(忙)} onClick={() => void 登记目录()}>
               {忙 === '登记' ? '扫描中…' : '扫描模型目录'}
             </button>
@@ -640,7 +682,7 @@ export function 模型中枢页() {
             <div className="x-设置空">还没有模型。添加云端供应商，或把 GGUF 文件导入/扫描进来。</div>
           ) : (
             <div className="x-中枢列表">
-              {本地模型.length ? (
+              {看本地 && 本地模型.length ? (
                 <模型分组
                   名称="本地模型"
                   数量={本地模型.length}
@@ -651,7 +693,7 @@ export function 模型中枢页() {
                   {本地模型.map(渲染模型)}
                 </模型分组>
               ) : null}
-              {云端分组.map((组) => (
+              {看云 ? 云端分组.map((组) => (
                 <模型分组
                   key={组.id}
                   名称={组.名称}
@@ -664,13 +706,14 @@ export function 模型中枢页() {
                 >
                   {组.列表.map(渲染模型)}
                 </模型分组>
-              ))}
+              )) : null}
             </div>
           )}
         </div>
       </section>
 
-      {/* ---------- 供应商与凭据 ---------- */}
+      {/* ---------- 供应商与凭据（只在云模型视图） ---------- */}
+      {看云 ? (
       <section className="x-设置卡">
         <div className="x-设置卡头">
           <div className="x-设置折叠文">
@@ -735,6 +778,7 @@ export function 模型中枢页() {
           )}
         </div>
       </section>
+      ) : null}
 
       {/* ---------- 自动发现候选 ---------- */}
       {候选.length ? (
@@ -947,7 +991,7 @@ export function 模型中枢页() {
         ) : null}
       </section>
 
-      <section className="x-设置卡">
+      <section className="x-设置卡" hidden={视图 === '本地'}>
         <div className="x-设置卡头">
           <div className="x-设置折叠文">
             <span className="x-设置卡题">图像与视频生成</span>

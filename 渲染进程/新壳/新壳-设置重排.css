@@ -783,7 +783,7 @@
 :root[data-最大化='是'] .x-设置窗 {
   border-radius: 0;
 }
-/* ---- 外观页：桌面伙伴形象挑选 ---- */
+/* ---- 灵宠形象挑选（设置页与内核工具共用） ---- */
 .x-伙伴挑选 {
   display: flex;
   align-items: center;

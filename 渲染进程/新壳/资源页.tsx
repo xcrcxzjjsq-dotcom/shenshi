@@ -12,10 +12,8 @@ import type {
 import { 桥 } from '../接口/桥接'
 import { 确认 } from '../组件/确认框'
 import { 反馈提示 } from '../组件/提示框'
-import { 搜索框 } from '../组件/搜索框'
 import { 定时任务面板 } from './定时任务面板'
 import { 预览面板 } from './预览面板'
-import { 成长面 } from './成长'
 import { 能力面 } from './能力面'
 import { 错误文本 } from './反馈'
 import { 加载失败, 载入占位 } from './状态块'
@@ -124,9 +122,14 @@ export function 资料库面(属性: {
           <div className="x-资源段题">最近产物</div>
           {产物过滤.length === 0 ? (
             <div className="x-资源空">
-              <span className="x-资源空标" aria-hidden="true">🗂️</span>
+              <span className="x-资源空标" aria-hidden="true">
+                <svg width="40" height="40" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M8 15h32v22H8z" />
+                  <path d="M6 10h36v5H6zM19 22h10" />
+                </svg>
+              </span>
               <strong>还没有产物</strong>
-              <span>这里没有输入框：回到左侧「神识」对话页描述任务，生成的文档、表格或图片会自动归档到这里，并保留来源任务。</span>
+              <span>这里只归档任务产物；回到左侧「神识」对话页描述任务，生成的文档、表格或图片会自动归档到这里，并保留来源任务。</span>
             </div>
           ) : (
             <div className="x-资料产物列">
@@ -159,53 +162,6 @@ export function 资料库面(属性: {
   )
 }
 
-
-/* ============================== 知识 ============================== */
-
-export type 知识页签 = '产物' | '待办'
-
-export function 知识面(属性: {
-  on打开会话: (会话id: string) => void
-  定位?: { 页签: 知识页签; 词?: string; 键: number }
-}) {
-  const [页, 设页] = useState<知识页签>(属性.定位?.页签 || '产物')
-
-  useEffect(() => {
-    if (属性.定位) 设页(属性.定位.页签)
-  }, [属性.定位?.键, 属性.定位?.页签])
-
-  const 定位键 = 属性.定位?.键 || 0
-  const [词, 设词] = useState('')
-  useEffect(() => {
-    if (属性.定位?.页签 === 页) 设词(属性.定位.词 || '')
-  }, [定位键])
-  const 可搜 = 页 === '产物'
-
-  return (
-    <section className="x-资源页 x-知识页">
-      <div className="x-资源工具条 x-知识签行">
-        <nav className="x-资源签">
-          {(['产物', '待办'] as 知识页签[]).map((项) => (
-            <button key={项} type="button" data-知识签={项} data-选={页 === 项 ? '是' : '否'} onClick={() => 设页(项)}>
-              {项}
-            </button>
-          ))}
-        </nav>
-        {可搜 ? (
-          <搜索框
-            类名="x-资源搜 x-知识搜"
-            值={词}
-            改值={设词}
-            占位="搜任务目标或文件名"
-            标签="搜索任务产物"
-          />
-        ) : null}
-      </div>
-      {页 === '产物' ? <资料库面 key={`产物_${定位键}`} 嵌入 搜索词={词} on搜索词={设词} on打开会话={属性.on打开会话} /> : null}
-      {页 === '待办' ? <成长面 嵌入 固定页="待办" /> : null}
-    </section>
-  )
-}
 
 /* ============================== 自动化 ============================== */
 

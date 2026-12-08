@@ -6,7 +6,7 @@ import { 页浮窗应用 } from './新壳/页浮窗应用'
 import { 当前动效偏好, 应用动效偏好, type 动效偏好 } from './新壳/设置窗口-共享'
 import { 错误边界 } from './组件/错误边界'
 import { 确认框宿主 } from './组件/确认框'
-import { 提示宿主 } from './组件/提示框'
+import { 提示宿主, 提示 } from './组件/提示框'
 import './新壳/新壳-外壳.css'
 import './新壳/新壳-工作区.css'
 import './新壳/新壳-编码与能力.css'
@@ -31,9 +31,23 @@ import './新壳/新壳-调色板.css'
 import './新壳/新壳-色值令牌.css'
 import './新壳/新壳-语义令牌.css'
 import './新壳/新壳-设置重排.css'
-import './新壳/新壳-皮肤.css'
 import './新壳/新壳-进化.css'
 import './新壳/新壳-知识库.css'
+import './新壳/新壳-重构界面.css'
+import './新壳/新壳-高级调色板.css'
+import './新壳/新壳-高级界面.css'
+import './新壳/新壳-十一重做.css'
+import './新壳/新壳-自适应.css'
+import './新壳/新壳-能力重排.css'
+import './新壳/新壳-侧栏重排.css'
+import './新壳/新壳-个性化.css'
+import './新壳/新壳-结果区.css'
+import './新壳/新壳-工作台稳定.css'
+import './新壳/新壳-侧栏收件箱.css'
+import './新壳/新壳-窗口控制.css'
+import './新壳/新壳-设置Win11-调色板.css'
+import './新壳/新壳-设置Win11.css'
+import './新壳/新壳-知识库Win11.css'
 
 const 容器 = document.getElementById('root')
 const 参数 = new URLSearchParams(window.location.search)
@@ -58,6 +72,36 @@ function 接上动效偏好(): void {
 }
 
 接上动效偏好()
+
+/**
+ * 全局异步异常兜底：错误边界只接渲染期异常，接不住没写 catch 的 Promise。
+ * 这里统一记诊断、限频提示，避免一个后台轮询失败就刷满一屏 Toast。
+ */
+function 接上全局错误兜底(): void {
+  let 上次提示 = 0
+  const 报 = (前缀: string, 文: string): void => {
+    const 净 = String(文 || '').replace(/\s+/g, ' ').trim()
+    if (!净) return
+    console.error(`[诊断] ${前缀}`, 净)
+    const 现在 = Date.now()
+    if (现在 - 上次提示 < 1600) return
+    上次提示 = 现在
+    提示(`${前缀}：${净.slice(0, 120)}`, '错')
+  }
+  window.addEventListener('unhandledrejection', (事件) => {
+    const 原因 = 事件.reason as { message?: string; name?: string } | string | undefined
+    if (typeof 原因 === 'object' && 原因?.name === 'AbortError') return
+    报('操作失败', String((原因 as { message?: string })?.message || 原因 || '未知错误'))
+  })
+  window.addEventListener('error', (事件) => {
+    if (!(事件 instanceof ErrorEvent)) return
+    const 信息 = String(事件.message || '')
+    if (!信息 || /ResizeObserver|Script error/i.test(信息)) return
+    报('界面异常', 信息)
+  })
+}
+
+接上全局错误兜底()
 
 if (容器) {
   createRoot(容器).render(

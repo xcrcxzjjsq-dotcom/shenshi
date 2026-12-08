@@ -6,6 +6,7 @@ import { 列出消息 } from './消息仓库'
 import { 导出数据库快照 } from './数据库'
 import { 列文档, 读取文档正文 } from './知识库仓库'
 import { 数据目录 } from '../基础/路径'
+import { 数据子目录 } from '../基础/数据根'
 import type { 导出格式, 消息 } from '../../共享/类型'
 
 function 补零(值: number): string {
@@ -234,9 +235,19 @@ export function 导出知识库(目标文件: string, 格式: 'md' | 'json' = 'm
   return 目标文件
 }
 
-/** 自动备份的固定落点：放在系统用户数据目录，避免覆盖安装或清理安装目录时被一起删掉 */
+/** 默认导出目录：软件数据目录/导出 */
+export function 默认导出目录(): string {
+  return 数据子目录('导出')
+}
+
+/** 默认备份目录：软件数据目录/备份 */
+export function 默认备份目录(): string {
+  return 数据子目录('备份')
+}
+
+/** 自动备份的固定落点：软件数据目录/备份，随数据根一起保留 */
 export function 自动备份目录(): string {
-  return path.join(app.getPath('userData'), '自动备份')
+  return 默认备份目录()
 }
 
 /** 备份数据库、技能与提示词到目标目录，返回备份目录 */

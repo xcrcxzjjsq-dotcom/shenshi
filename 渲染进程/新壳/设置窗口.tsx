@@ -37,30 +37,34 @@ import type {
   审计校验结果,
   版本事件,
 } from '../../共享/类型'
-import { 模型中枢页 } from './模型中枢页'
 import { 对话流设置 } from './对话流页'
 import type { MCP连接日志项 } from '../../共享/推理'
 
 
-import { 通用页, 外观页, 快捷键页 } from './设置窗口-基础'
+import { 通用页, 个性化页, 快捷键页 } from './设置窗口-基础'
 import { 智能体页 } from './设置窗口-智能'
 import { 模型页, 数据页, 应用页 } from './设置窗口-数据'
 import { 知识库设置页 } from './设置窗口-知识库'
 import { 运行环境页, 安全页 } from './设置窗口-安全环境'
 import { 路由页 } from './设置窗口-路由'
+import { 设置主页 } from './设置窗口-主页'
+import { 模型中枢页 } from './模型中枢页'
+import { 神识标识 } from './神识标识'
 import { 设置页, 解析设置页, 导航项们, 组顺序, 应用字号, 当前字号, 实际主题, 取皮肤, 页面默认键, 行默认键, 取路径值 } from './设置窗口-共享'
 export { 设置索引 } from './设置窗口-安全环境'
 
 /** 左侧导航图标：与页面语义一一对应，取不到名字时退回圆点 */
 const 导航图标: Record<string, 设置图标名> = {
+  主页: '主页',
   通用: '通用',
-  外观: '外观',
+  个性化: '个性化',
   快捷键: '快捷键',
-  对话流: '对话',
+  对话: '对话',
   智能体: '智能体',
   权限: '运行环境',
-  模型: '模型',
-  路由: '模型',
+  云模型: '模型',
+  本地AI: '模型',
+  网关: '模型',
   知识库: '数据',
   运行环境: '运行环境',
   数据: '数据'
@@ -72,9 +76,10 @@ export function 设置窗口(属性: {
   on关闭?: () => void
 }) {
   const 抽屉引用 = useRef<HTMLDivElement>(null)
+  const 设置滚动引用 = useRef<HTMLDivElement>(null)
   const 前焦点 = useRef<HTMLElement | null>(null)
-  const 缓存页 = 解析设置页(读设置缓存('x-设置页', ''))
-  const 初始页 = 解析设置页(属性.初始页) || 缓存页 || '通用'
+  const 缓存页 = 解析设置页(读设置缓存('x-设置页-W11', ''))
+  const 初始页 = 解析设置页(属性.初始页) || 缓存页 || '主页'
   const [页, 设页] = useState<设置页>(初始页)
   const [设置值, 设设置值] = useState<应用设置 | null>(null)
   const [默认设置值, 设默认设置值] = useState<应用设置 | null>(null)
@@ -92,6 +97,25 @@ export function 设置窗口(属性: {
   const [系统深色, 设系统深色] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
   const [提示, 设提示] = useState<{ 类型: '成功' | '错误'; 文本: string } | null>(null)
   const [搜索, 设搜索] = useState('')
+
+  /** 把主题与四项外观开关写到根节点，所有窗口共用同一套 data 属性 */
+  const 应用界面外观 = (设置值: 应用设置, 深色: boolean) => {
+    const 根 = document.documentElement
+    const 实际 = 实际主题(String(设置值.主题), 深色)
+    根.dataset.主题 = 实际
+    const 皮肤 = 取皮肤(String(设置值.主题))
+    if (皮肤) 根.dataset.皮肤 = 皮肤
+    else delete 根.dataset.皮肤
+    delete 根.dataset.动态主题
+    根.dataset.圆角 = 设置值.界面圆角 === false ? '关' : '开'
+    根.dataset.动画 = 设置值.界面动画 === false ? '关' : '开'
+    根.dataset.阴影 = 设置值.界面阴影 ? '开' : '关'
+    根.dataset.mica = 设置值.Mica效果 ? '开' : '关'
+    根.style.colorScheme = 实际 === '深色' ? 'dark' : 'light'
+    // 浅色主题的窗口底色必须是纯白，避免透明窗口露出桌面造成四角发灰
+    根.style.setProperty('--x-窗体底', 实际 === '深色' ? '#16181d' : '#ffffff')
+    void 桥.系统.设置标题栏主题(实际 === '深色').catch(() => {})
+  }
 
   const 刷新设置 = async () => {
     if (!设置值) 设设置读取中(true)
@@ -165,16 +189,8 @@ export function 设置窗口(属性: {
 
   useEffect(() => {
     if (!设置值) return
-    const 主题名 = String(设置值.主题)
-    const 实际 = 实际主题(主题名, 系统深色)
-    document.documentElement.dataset.主题 = 实际
-    const 皮肤 = 取皮肤(主题名)
-    if (皮肤) document.documentElement.dataset.皮肤 = 皮肤
-    else delete document.documentElement.dataset.皮肤
-    document.documentElement.dataset.动态主题 = 主题名 === '动态' ? '是' : '否'
-    document.documentElement.style.colorScheme = 实际 === '深色' ? 'dark' : 'light'
-    void 桥.系统.设置标题栏主题(实际 === '深色').catch(() => {})
-  }, [设置值?.主题, 系统深色])
+    应用界面外观(设置值, 系统深色)
+  }, [设置值?.主题, 设置值?.界面圆角, 设置值?.界面动画, 设置值?.界面阴影, 设置值?.Mica效果, 系统深色])
 
   useEffect(() => {
     前焦点.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -332,7 +348,8 @@ export function 设置窗口(属性: {
   }
 
   useEffect(() => {
-    写设置缓存('x-设置页', 页)
+    写设置缓存('x-设置页-W11', 页)
+    if (设置滚动引用.current) 设置滚动引用.current.scrollTop = 0
   }, [页])
 
   const 渲染页 = () => {
@@ -349,13 +366,22 @@ export function 设置窗口(属性: {
       提示: 提示信息
     }
     switch (页) {
+      case '主页':
+        return (
+          <设置主页
+            {...公共}
+            应用={应用信息值}
+            数据根={数据根值}
+            去页={(目标) => 跳页(目标)}
+          />
+        )
       case '通用':
         return <通用页 {...公共} />
-      case '外观':
-        return <外观页 {...公共} 系统深色={系统深色} />
+      case '个性化':
+        return <个性化页 {...公共} 系统深色={系统深色} />
       case '快捷键':
         return <快捷键页 {...公共} />
-      case '对话流':
+      case '对话':
         return <对话流设置 {...公共} 朗读状态={朗读状态} 刷新朗读={刷新朗读} />
       case '知识库':
         return <知识库设置页 {...公共} />
@@ -370,14 +396,11 @@ export function 设置窗口(属性: {
         return <安全页 {...公共} 权限项={权限项} />
       case '运行环境':
         return <运行环境页 {...公共} />
-      case '模型':
-        return (
-          <>
-            <模型页 {...公共} />
-            <路由页 {...公共} />
-          </>
-        )
-      case '路由':
+      case '云模型':
+        return <模型中枢页 视图="云" />
+      case '本地AI':
+        return <模型中枢页 视图="本地" />
+      case '网关':
         return <路由页 {...公共} />
       case '数据':
         return (
@@ -401,12 +424,17 @@ export function 设置窗口(属性: {
         <div className="x-设置窗">
           <div className="x-设置窗体">
             <aside className="x-设置侧">
-              <button type="button" className="x-侧返回" onClick={() => 属性.on关闭?.()}>
-                <span className="x-侧返回箭" aria-hidden="true">←</span>
-                <span>返回应用</span>
-              </button>
+              <div className="x-设置账户" aria-label="当前应用">
+                <span className="x-设置账户徽" aria-hidden="true">
+                  <神识标识 尺寸={34} />
+                </span>
+                <span className="x-设置账户文">
+                  <b>神识</b>
+                  <span>本机 · 单用户</span>
+                </span>
+              </div>
               <label className="x-侧搜索">
-                <span className="x-侧搜索图标" aria-hidden="true"><设置图标 名="选择" 尺寸={14} /></span>
+                <span className="x-侧搜索图标" aria-hidden="true"><设置图标 名="搜索" 尺寸={14} /></span>
                 <input
                   type="search"
                   value={搜索}
@@ -430,7 +458,7 @@ export function 设置窗口(属性: {
                     })
                   if (!项们.length) return null
                   return (
-                    <div key={组} className="x-设置组">
+                    <div key={组} className="x-设置组" data-组={组}>
                       <span className="x-设置组名">{组}</span>
                       {项们.map((项) => (
                         <button
@@ -438,6 +466,8 @@ export function 设置窗口(属性: {
                           type="button"
                           className="x-设置导航项"
                           data-选={页 === 项.id ? '是' : '否'}
+                          data-图标={项.id}
+                          aria-current={页 === 项.id ? 'page' : undefined}
                           onClick={() => 跳页(项.id)}
                         >
                           <span className="x-设置导航点" aria-hidden="true">
@@ -456,6 +486,10 @@ export function 设置窗口(属性: {
                   <p className="x-侧空">没有匹配「{搜索.trim()}」的设置</p>
                 ) : null}
               </div>
+              <button type="button" className="x-侧返回" onClick={() => 属性.on关闭?.()}>
+                <span className="x-侧返回箭" aria-hidden="true">←</span>
+                <span>返回应用</span>
+              </button>
             </aside>
 
             <main className="x-设置主">
@@ -489,7 +523,7 @@ export function 设置窗口(属性: {
                   <button type="button" className="x-窗口钮" aria-label="关闭设置" onClick={() => 属性.on关闭?.()}>✕</button>
                 </div>
               </div>
-              <div className="x-设置主滚动">
+              <div ref={设置滚动引用} className="x-设置主滚动">
                 <div className="x-设置页身">
                   <逐项默认上下文.Provider
                     value={{

@@ -1,0 +1,259 @@
+/**
+ * 对话侧栏收件箱与扁平按钮。
+ *
+ * 这一层最后加载，只处理本轮明确要求的侧栏动作：
+ * - 新建任务 / 新建工作 / 计划任务、归档 / 收件箱 / 批量、聊天对话 / 工作项目
+ * - 去掉胶囊边框、彩色底和胶囊形计数，选中只保留中性文字与一条细线
+ * - 把收件箱入口放到批量旁边；收件箱本身沿用工作台消息视图，独立时不再显示工作台栏目轨
+ */
+
+/* ---------- 顶部动作：文字按钮，不再包胶囊 ---------- */
+:root:root:root:root body .x-神识动作区 {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 2px 10px !important;
+  padding: 8px 10px 8px !important;
+}
+
+:root:root:root:root body .x-神识动作 {
+  justify-content: flex-start !important;
+  height: 32px !important;
+  padding: 0 2px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ui-ink-3) !important;
+  font-weight: 400 !important;
+  gap: 7px !important;
+}
+
+:root:root:root:root body .x-神识动作:first-child {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink) !important;
+  font-weight: 600;
+}
+
+:root:root:root:root body .x-神识动作:hover,
+:root:root:root:root body .x-神识动作:focus-visible {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink) !important;
+  box-shadow: none !important;
+  outline: none;
+}
+
+:root:root:root:root body .x-神识动作符 {
+  width: 18px !important;
+  height: 18px !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: currentColor !important;
+}
+
+/* ---------- 聊天对话 / 工作项目：平面页签，选中不带色块 ---------- */
+:root:root:root:root body .x-神识视图切换 {
+  gap: 8px !important;
+  padding: 7px 10px 0 !important;
+  border-bottom: 1px solid var(--ui-line) !important;
+}
+
+:root:root:root:root body .x-神识视图切换 > button {
+  height: 32px !important;
+  padding: 0 0 1px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ui-ink-3) !important;
+  font-weight: 400 !important;
+}
+
+:root:root:root:root body .x-神识视图切换 > button:hover {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink-2) !important;
+}
+
+:root:root:root:root body .x-神识视图切换 > button[data-选='是'] {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: inset 0 -1px 0 var(--ui-line-strong) !important;
+  color: var(--ui-ink) !important;
+  font-weight: 600;
+}
+
+:root:root:root:root body .x-神识视图切换 > button[data-选='是']::after {
+  display: none !important;
+}
+
+:root:root:root:root body .x-神识页签数,
+:root:root:root:root body .x-侧栏脚数 {
+  min-width: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink-3) !important;
+  line-height: inherit !important;
+}
+
+/* ---------- 底部：归档 / 收件箱 / 批量，三个扁平入口 ---------- */
+:root:root:root:root body .x-归档入口壳 {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px !important;
+}
+
+:root:root:root:root body .x-归档入口,
+:root:root:root:root body .x-批量入口,
+:root:root:root:root body .x-收件箱入口 {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: 0;
+  height: 30px !important;
+  padding: 0 3px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ui-ink-3) !important;
+  font-size: 11px !important;
+  line-height: 28px !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-归档入口壳 > button,
+:root:root:root:root body .x-神识列表 .x-归档入口,
+:root:root:root:root body .x-神识列表 .x-批量入口,
+:root:root:root:root body .x-神识列表 .x-收件箱入口 {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-归档入口 {
+  justify-content: flex-start;
+  margin-right: auto !important;
+}
+
+:root:root:root:root body .x-归档入口 span,
+:root:root:root:root body .x-批量入口 span,
+:root:root:root:root body .x-收件箱入口 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:root:root:root:root body .x-归档入口 svg,
+:root:root:root:root body .x-批量入口 svg,
+:root:root:root:root body .x-收件箱入口 svg {
+  flex: 0 0 auto;
+  opacity: 0.8;
+}
+
+:root:root:root:root body .x-归档入口:hover,
+:root:root:root:root body .x-批量入口:hover,
+:root:root:root:root body .x-收件箱入口:hover,
+:root:root:root:root body .x-归档入口:focus-visible,
+:root:root:root:root body .x-批量入口:focus-visible,
+:root:root:root:root body .x-收件箱入口:focus-visible {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink) !important;
+  box-shadow: none !important;
+  outline: none;
+}
+
+:root:root:root:root body .x-归档入口[data-开='是'] {
+  background: transparent !important;
+  color: var(--ui-ink) !important;
+}
+
+:root:root:root:root body .x-归档入口:disabled,
+:root:root:root:root body .x-批量入口:disabled {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink-3) !important;
+  opacity: 0.42;
+}
+
+/* ---------- 批量条：同样不画胶囊 ---------- */
+:root:root:root:root body .x-批量头 button,
+:root:root:root:root body .x-批量钮 button {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-批量头 button:hover,
+:root:root:root:root body .x-批量钮 button:hover:not(:disabled) {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink) !important;
+}
+
+:root:root:root:root body .x-批量钮 button {
+  height: 28px !important;
+  color: var(--ui-ink-3) !important;
+}
+
+:root:root:root:root body .x-批量钮 button[data-危='是'] {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-vermilion) !important;
+}
+
+/* ---------- 空态里的「新建工作 / 新建任务」也不做胶囊 ---------- */
+:root:root:root:root body .x-侧栏空态 > button {
+  height: 26px !important;
+  margin-top: 2px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink-2) !important;
+  font-weight: 600;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-侧栏空态 > button:hover {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink) !important;
+}
+
+/* ---------- 收件箱独立页：不显示工作台栏目轨 ---------- */
+:root:root:root:root body .x-工作台[data-收件='是'] .x-台面 {
+  padding-left: clamp(24px, 4vw, 56px) !important;
+  padding-right: clamp(24px, 4vw, 56px) !important;
+}
+
+:root:root:root:root body .x-收件箱刷新 {
+  margin-left: auto;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink-3) !important;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-收件箱刷新:hover {
+  color: var(--ui-ink) !important;
+}
+
+:root:root:root:root body .x-收件箱刷新:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

@@ -1,0 +1,167 @@
+/* ============================================================
+   全窗自适应层（最后加载）
+   目标：窗口拉伸、侧栏开合、结果区展开时，壳层、卡片、输入区、
+   底部工作区栏都按真实可用空间收敛，不溢出、不互相压住。
+   ============================================================ */
+
+:root {
+  --x-坞高: 64px;
+  --x-面边: clamp(6px, 0.9vw, 10px);
+}
+
+/* 顶部不再为假标题栏预留高度；空白区拖窗由整窗拖拽层接管 */
+.x-壳 {
+  padding-top: 0 !important;
+}
+.x-拖拽带 {
+  height: 8px !important;
+}
+
+/* 页面底部按工作区栏的实际高度避让，而不是写死 84px */
+.x-壳[data-页面坞='是'][data-页面坞开='是'] .x-面页 > * {
+  padding-bottom: calc(var(--x-坞高) + 20px);
+}
+.x-壳[data-页面坞='是'][data-页面坞开='是'] .x-对话 {
+  padding-bottom: calc(var(--x-坞高) + 20px) !important;
+}
+.x-壳[data-页面坞='是'][data-页面坞开='是'] .x-结果外侧 {
+  padding-bottom: 12px;
+}
+
+/* 主工作区：左右边距随窗口收敛 */
+.x-主区.x-四卡主区 {
+  padding-left: var(--x-面边) !important;
+  padding-right: var(--x-面边) !important;
+  gap: clamp(4px, 0.7vh, 6px);
+}
+/* 结果区已经通过扩窗 / 壳宽让位，不再重复吃一遍主区宽度 */
+.x-壳[data-外右='是'] .x-主区.x-四卡主区 {
+  padding-right: var(--x-面边) !important;
+}
+
+/* ---------- 底部工作区栏 ---------- */
+.x-页面坞 {
+  right: var(--x-外侧右, 0px);
+  bottom: clamp(7px, 1.1vh, 12px);
+  padding-left: clamp(6px, 0.9vw, 12px);
+  padding-right: clamp(6px, 0.9vw, 12px);
+  transition: left 180ms ease, right 180ms ease;
+}
+.x-页面坞内 {
+  width: min(1040px, 100%);
+  height: clamp(52px, 7.4vh, 64px);
+  gap: clamp(1px, 0.55vw, 6px);
+  padding: clamp(3px, 0.5vw, 5px) clamp(4px, 0.9vw, 8px);
+  container: dock / inline-size;
+}
+.x-页面坞钮 {
+  width: auto;
+  min-width: 0;
+  max-width: 76px;
+  height: 100%;
+  flex: 1 1 0;
+  gap: clamp(1px, 0.35cqi, 3px);
+  padding: clamp(2px, 0.45cqi, 4px) 1px;
+  border-radius: clamp(9px, 1.1cqi, 13px);
+}
+.x-页面坞钮 .x-导航图形 {
+  width: clamp(15px, 2.05cqi, 20px);
+  height: clamp(15px, 2.05cqi, 20px);
+  flex-basis: clamp(15px, 2.05cqi, 20px);
+}
+.x-页面坞名 {
+  font-size: clamp(9px, 0.98cqi, 10px);
+}
+.x-页面坞设置 {
+  margin-left: clamp(0px, 0.5cqi, 5px);
+}
+.x-页面坞队列 .x-页面坞数 {
+  top: 2px;
+  right: 4px;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  font-size: 8px;
+  line-height: 13px;
+}
+
+/* 栏窄到放不下文字时自动切成纯图标，避免挤压和省略号 */
+@container dock (max-width: 640px) {
+  .x-页面坞名,
+  .x-灵宠工具名 {
+    display: none;
+  }
+  .x-页面坞钮,
+  .x-灵宠工具钮 {
+    gap: 0;
+  }
+  .x-页面坞设置 {
+    margin-left: 0;
+  }
+}
+
+/* 灵宠工具作为底栏普通项，宽度由底栏等分 */
+.x-内核工具组 {
+  flex: 1 1 0;
+  max-width: 76px;
+  height: 100%;
+}
+.x-灵宠面板 {
+  width: min(300px, calc(100vw - 24px));
+}
+
+/* ---------- 输入区 ---------- */
+.x-输入区 {
+  padding-bottom: clamp(4px, 1vh, 12px);
+}
+.x-未配模型条 {
+  margin-top: clamp(6px, 1.4vh, 16px);
+  margin-bottom: clamp(4px, 0.9vh, 8px);
+  padding-top: clamp(5px, 0.9vh, 8px);
+  padding-bottom: clamp(5px, 0.9vh, 8px);
+}
+:root:root:root:root body .x-主区.x-四卡主区 .x-作曲器 {
+  width: min(var(--x-作曲宽, 860px), calc(100% - clamp(16px, 8vw, 124px))) !important;
+  max-width: 100% !important;
+  margin-inline: auto;
+}
+
+/* 输入工具条同步收口，窄主区不再硬挤 */
+.x-作曲工具条 {
+  gap: clamp(2px, 0.55vw, 8px);
+}
+.x-作曲工具左,
+.x-作曲工具右 {
+  gap: clamp(2px, 0.5vw, 8px);
+  min-width: 0;
+}
+.x-作曲工具左 .x-作曲目录 span {
+  max-width: clamp(60px, 18vw, 140px);
+}
+.x-作曲工具右 .x-模型快选名 {
+  max-width: clamp(48px, 13vw, 120px);
+}
+
+/* 结果区宽度必须等于主进程真正让出的宽度，避免固定 380 与扩窗量打架 */
+.x-结果外侧 {
+  width: var(--x-外侧右) !important;
+  min-width: var(--x-外侧右) !important;
+}
+.x-结果外侧挂载,
+.x-结果外侧挂载 > .x-结果区 {
+  height: 100%;
+  min-height: 0;
+}
+.x-结果抽屉 {
+  bottom: calc(var(--x-坞高) + 14px);
+}
+
+/* 低高度：优先把空间还给内容 */
+@media (max-height: 700px) {
+  .x-未配模型条 {
+    margin-top: 4px;
+    margin-bottom: 3px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+}

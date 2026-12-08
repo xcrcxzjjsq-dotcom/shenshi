@@ -159,6 +159,7 @@ function 图标块({ 值, 名称, 大 = false }: { 值?: string; 名称: string;
   const 原值 = String(值 || '').trim()
   const 字 = 名称.trim().slice(0, 1) || '·'
   const [数据, 设数据] = useState(() => /^data:image\//i.test(原值) ? 原值 : 图标数据缓存.get(原值) || '')
+  const [图坏, 设图坏] = useState(false)
   const 图Ref = useRef<HTMLSpanElement | null>(null)
   const [可见, 设可见] = useState(() => Boolean(数据) || typeof IntersectionObserver === 'undefined')
   useEffect(() => {
@@ -189,7 +190,7 @@ function 图标块({ 值, 名称, 大 = false }: { 值?: string; 名称: string;
   }, [可见, 原值, 数据])
   return (
     <span ref={图Ref} className={`x-内库图${大 ? ' x-内库图大' : ''}`} data-色={图标色(名称)}>
-      {数据 ? <img src={数据} alt="" /> : null}
+      {数据 && !图坏 ? <img src={数据} alt="" onError={() => { 图标数据缓存.delete(原值); 设图坏(true) }} /> : null}
       <b>{原值 && !是图标地址(原值) ? 原值 : 字}</b>
     </span>
   )
@@ -1415,6 +1416,13 @@ export function 能力面(属性: {
 
   return (
     <section className="x-资源页 x-能力页 x-内库页">
+      <header className="x-能力页头">
+        <span className="x-能力眉">CAPABILITIES · 能力库</span>
+        <div className="x-能力题行">
+          <h1>能力</h1>
+          <p>技能、插件、专家与连接器；装进来的每一项都能被调用、评估和回看。</p>
+        </div>
+      </header>
       <div className="x-资源工具条 x-内库工具条">
         <nav className="x-资源签 x-内库签" role="tablist" aria-label="能力页签">
           {页签们.map((项) => (
@@ -1425,14 +1433,12 @@ export function 能力面(属性: {
               aria-selected={页签 === 项}
               data-能力签={项}
               data-选={页签 === 项 ? '是' : '否'}
+              title={`${页签文案[项].条目}（原名${页签文案[项].原名}）`}
               onClick={() => 切换页签(项)}
             >
               <图形 名={项} />
-              <span>
-                {页签文案[项].条目}
-                <em className="x-内库原名">{页签文案[项].原名}</em>
-              </span>
-              <i>{计数[项]}</i>
+              <span className="x-内库签名">{页签文案[项].条目}</span>
+              <i className="x-内库签数">{计数[项]}</i>
             </button>
           ))}
         </nav>
@@ -1449,12 +1455,27 @@ export function 能力面(属性: {
                 if (看已安装) 设看已安装(false)
               }}
             />
+            {查询 ? (
+              <button
+                type="button"
+                className="x-内库清"
+                aria-label="清空搜索"
+                title="清空搜索"
+                onClick={(事件) => {
+                  事件.stopPropagation()
+                  设查询('')
+                }}
+              >
+                <图形 名="关闭" />
+              </button>
+            ) : null}
           </label>
           <button
             type="button"
             className="x-内库已装"
             data-选={看已安装 ? '是' : '否'}
             aria-label={页签文案[页签].装}
+            aria-pressed={看已安装}
             title={页签文案[页签].装}
             onClick={() => {
               设看已安装((旧) => !旧)
@@ -1462,6 +1483,7 @@ export function 能力面(属性: {
             }}
           >
             <图形 名="目录" />
+            <span className="x-内库钮文">已安装</span>
             <b>{已装数}</b>
           </button>
           {页签 === '客卿' && 客卿子 === '客卿团' ? (
@@ -1473,6 +1495,7 @@ export function 能力面(属性: {
               onClick={() => 设网站市场类型('专家团')}
             >
               <图形 名="添加" />
+              <span className="x-内库钮文">添加</span>
             </button>
           ) : (
             <button
@@ -1483,6 +1506,7 @@ export function 能力面(属性: {
               onClick={() => { 设添加错误(''); 设添加描述(''); 设法宝原文(''); 设插件预览([]); 设添加选择开(true) }}
             >
               <图形 名="添加" />
+              <span className="x-内库钮文">添加</span>
             </button>
           )}
         </div>
@@ -1498,6 +1522,7 @@ export function 能力面(属性: {
               key={项}
               type="button"
               data-选={客卿子 === 项 ? '是' : '否'}
+              title={`原名${原名}`}
               onClick={() => {
                 设客卿子(项)
                 设看已安装(false)
@@ -1508,7 +1533,6 @@ export function 能力面(属性: {
               }}
             >
               {项}
-              <em>{原名}</em>
             </button>
           ))}
         </nav>
@@ -1523,48 +1547,51 @@ export function 能力面(属性: {
 
       {就绪 && !看已安装 && !(页签 === '客卿' && 客卿子 === '客卿团') ? (
         <>
-          <div className="x-内库市场条">
-            <div className="x-内库市场签">
-              {页签市场们.map((项) => (
-                <button key={项.id} type="button" data-选={选市场 === 项.id ? '是' : '否'} onClick={() => 设选市场(项.id)}>
-                  {项.名称}
+          {页签市场们.length > 0 ? (
+            <>
+              <div className="x-内库市场条">
+                <span className="x-内库市场标">市场</span>
+                <div className="x-内库市场签">
+                  {页签市场们.map((项) => (
+                    <button key={项.id} type="button" data-选={选市场 === 项.id ? '是' : '否'} onClick={() => 设选市场(项.id)}>
+                      {项.名称}
+                    </button>
+                  ))}
+                  <button type="button" className="x-内库加市场" onClick={打开市场选择}><图形 名="加" />添加市场</button>
+                </div>
+                <button type="button" className="x-内库管市场" onClick={() => 设市场管理开(true)} title="管理市场" aria-label="管理市场">
+                  <图形 名="管理" />
                 </button>
-              ))}
-              <button type="button" className="x-内库加市场" onClick={打开市场选择}><图形 名="加" />添加市场</button>
-            </div>
-            {页签市场们.length ? (
-              <button type="button" className="x-内库管市场" onClick={() => 设市场管理开(true)} title="管理市场" aria-label="管理市场">
-                <图形 名="管理" />
-              </button>
-            ) : null}
-          </div>
+              </div>
 
-          <div className="x-内库筛选行">
-            <div className="x-内库排序" role="tablist" aria-label="排序">
-              {(['综合', '下载量', '最新', '收藏'] as 排序[]).map((项) => (
-                <button key={项} type="button" role="tab" aria-selected={排序 === 项} data-选={排序 === 项 ? '是' : '否'} onClick={() => 设排序(项)}>
-                  {项}
-                </button>
-              ))}
-            </div>
-            <span className="x-内库共">{市场载入 ? (市场等待秒 > 0 ? `读取中… ${市场等待秒}s` : '读取中…') : 市场总数 > 市场筛后.length ? `已加载 ${市场筛后.length} / ${市场总数} 条` : `共 ${市场筛后.length} 条`}</span>
-          </div>
+              <div className="x-内库筛选行">
+                <div className="x-内库排序" role="tablist" aria-label="排序">
+                  {(['综合', '下载量', '最新', '收藏'] as 排序[]).map((项) => (
+                    <button key={项} type="button" role="tab" aria-selected={排序 === 项} data-选={排序 === 项 ? '是' : '否'} onClick={() => 设排序(项)}>
+                      {项}
+                    </button>
+                  ))}
+                </div>
+                <span className="x-内库共">{市场载入 ? (市场等待秒 > 0 ? `读取中… ${市场等待秒}s` : '读取中…') : 市场总数 > 市场筛后.length ? `已加载 ${市场筛后.length} / ${市场总数} 条` : `共 ${市场筛后.length} 条`}</span>
+              </div>
 
-          {全部分类.length > 1 ? (
-            <div className="x-内库分类" role="list" aria-label="分类">
-              <button type="button" data-选={分类 === '' ? '是' : '否'} onClick={() => 设分类('')}>全部</button>
-              {全部分类.map((项) => (
-                <button key={项} type="button" data-选={分类 === 项 ? '是' : '否'} onClick={() => 设分类(项)}>
-                  {中文分类(项)}
-                </button>
-              ))}
-            </div>
+              {全部分类.length > 1 ? (
+                <div className="x-内库分类" role="list" aria-label="分类">
+                  <button type="button" data-选={分类 === '' ? '是' : '否'} onClick={() => 设分类('')}>全部</button>
+                  {全部分类.map((项) => (
+                    <button key={项} type="button" data-选={分类 === 项 ? '是' : '否'} onClick={() => 设分类(项)}>
+                      {中文分类(项)}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              <div className="x-资源提示" data-态="信">
+                {市场中文提示 ||
+                  '条目来自第三方技能市场，名称与简介保留作者原文（多为英文），不影响安装与使用；分类已转成中文。'}
+              </div>
+            </>
           ) : null}
-
-          <div className="x-资源提示" data-态="信">
-            {市场中文提示 ||
-              '条目来自第三方技能市场，名称与简介保留作者原文（多为英文），不影响安装与使用；分类已转成中文。'}
-          </div>
 
           {市场错误 ? (
             <加载失败 标题={`${页签文案[页签].市场}读取失败`} 详情={市场错误} 重试={() => void 执行市场搜索()} 重试中={市场载入} 紧凑 />
@@ -1643,7 +1670,9 @@ export function 能力面(属性: {
                             {星序数 > 0 ? <span>★ {星序数}</span> : null}
                           </>
                         ) : (
-                          <span className="x-内库来源">数据来源：市场</span>
+                          <span className="x-内库可装" data-可={已装 ? '已装' : 项.可安装 ? '是' : '否'}>
+                            {已装 ? '已安装' : 项.可安装 ? '可安装' : '不可安装'}
+                          </span>
                         )}
                       </div>
                     </article>
@@ -1754,14 +1783,11 @@ export function 能力面(属性: {
 
       {就绪 && 页签 === '客卿' && 客卿子 === '客卿团' ? (
         <div className="x-内阁团区">
-          <header className="x-能力分区头">
+          <header className="x-能力分区头 x-内库团头">
             <div>
               <strong>客卿团</strong>
-              <span>把多位客卿编成一支队伍，按角色分工并共享工具；原名专家团。</span>
+              <span>把多位客卿编成一支队伍，按角色分工并共享工具。</span>
             </div>
-            <button type="button" className="x-资源次钮" onClick={() => 设网站市场类型('专家团')}>
-              添加客卿团市场
-            </button>
           </header>
           <专家团面 嵌入 刷新信号={刷新信号} on打开会话={属性.on打开会话} />
         </div>
@@ -1927,8 +1953,8 @@ export function 能力面(属性: {
                   <span>已安装的 MCP 工具和自建数据连接都集中在这里。</span>
                 </div>
                 <div className="x-内库已装筛">
-                  <button type="button" className="x-图标钮" aria-label="MCP 设置" title="MCP 设置" onClick={打开设置MCP}><图形 名="设置" /></button>
-                  <button type="button" className="x-图标钮" aria-label="刷新" title="刷新" onClick={() => void 刷新()}><图形 名="刷新" /></button>
+                  <button type="button" className="x-资源次钮 x-内库带字钮" aria-label="MCP 设置" title="MCP 设置" onClick={打开设置MCP}><图形 名="设置" /><span>MCP 设置</span></button>
+                  <button type="button" className="x-资源次钮 x-内库带字钮" aria-label="刷新" title="刷新" onClick={() => void 刷新()}><图形 名="刷新" /><span>刷新</span></button>
                 </div>
               </div>
               {插件们.length ? (

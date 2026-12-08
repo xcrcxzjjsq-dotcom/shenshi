@@ -1,4 +1,4 @@
-import { BrowserWindow, shell } from 'electron'
+import { BrowserWindow, screen, shell } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import JSZip from 'jszip'
@@ -170,9 +170,12 @@ export async function 打开办公窗口(文件: string): Promise<void> {
   }
   const 标题 = path.basename(绝对)
   const 正文 = await 生成正文(绝对, 类型)
+  const 工作区 = screen.getPrimaryDisplay().workAreaSize
+  const 宽 = Math.min(1240, Math.max(720, 工作区.width - 80))
+  const 高 = Math.min(860, Math.max(520, 工作区.height - 80))
   const 窗口 = new BrowserWindow({
-    width: 1240,
-    height: 860,
+    width: 宽,
+    height: 高,
     minWidth: 720,
     minHeight: 520,
     show: false,

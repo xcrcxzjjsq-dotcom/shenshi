@@ -32,7 +32,7 @@ export function 任务通知提示({ on查看 }: 任务通知提示属性) {
 
   if (!项们.length) return null
   return (
-    <div className="x-任务通知组" aria-live="polite" aria-label="任务状态传音">
+    <div className="x-任务通知组" aria-live="polite" aria-label="任务状态通知">
       {项们.map((项) => (
         <div key={项.id} className="x-任务通知" data-分类={项.分类} role="status">
           <span className="x-任务通知点" aria-hidden="true" />
@@ -53,7 +53,7 @@ export function 任务通知提示({ on查看 }: 任务通知提示属性) {
           <button
             type="button"
             className="x-任务通知关"
-            aria-label="关闭任务传音"
+            aria-label="关闭任务通知"
             onClick={() => 设项们((旧) => 旧.filter((旧项) => 旧项.id !== 项.id))}
           >
             ×

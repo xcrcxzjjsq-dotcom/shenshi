@@ -6,7 +6,7 @@
  */
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, dialog, Menu, shell, Tray, globalShortcut } from 'electron'
+import { app, BrowserWindow, dialog, Menu, screen, shell, Tray, globalShortcut } from 'electron'
 import { 打开设置窗口 } from '../设置窗口'
 import { 显示快速窗 } from '../快速窗'
 import { 初始化快捷键 } from '../界面/快捷键'
@@ -138,16 +138,27 @@ export function 创建托盘(): void {
 
 export function 创建主窗口(): void {
   界面已就绪 = false
+  const 工作区 = screen.getPrimaryDisplay().workAreaSize
+  const 默认宽 = Math.min(1280, Math.max(1000, 工作区.width - 60))
+  const 默认高 = Math.min(860, Math.max(640, 工作区.height - 60))
+  let 用Mica = false
+  try {
+    用Mica = Boolean(读取设置().Mica效果) && process.platform === 'win32'
+  } catch {
+    用Mica = false
+  }
   const 窗口 = new BrowserWindow({
-    width: 1280,
-    height: 860,
+    width: 默认宽,
+    height: 默认高,
     minWidth: 1000,
     minHeight: 640,
     show: false,
     title: '神识',
     frame: false,
-    transparent: true,
-    backgroundColor: '#00000000',
+    // Mica 要求不透明窗口；普通模式继续用透明窗口做圆角
+    transparent: !用Mica,
+    backgroundColor: 用Mica ? (读取设置().主题 === '深色' ? '#16181d' : '#ffffff') : '#00000000',
+    backgroundMaterial: 用Mica ? 'mica' : 'none',
     hasShadow: false,
     autoHideMenuBar: true,
     icon: 图标路径(),
@@ -156,20 +167,24 @@ export function 创建主窗口(): void {
       contextIsolation: true,
       nodeIntegration: false,
       nodeIntegrationInWorker: false,
-      sandbox: false,
+      sandbox: true,
       webviewTag: true,
       spellcheck: false,
-      webSecurity: false
+      webSecurity: true,
+      // 传音由渲染层用 WebAudio 播放，不能等用户手势才允许启动
+      autoplayPolicy: 'no-user-gesture-required'
     }
   })
-  标记透明窗口(窗口)
+  if (!用Mica) 标记透明窗口(窗口)
   窗口.setMenuBarVisibility(false)
 
-  // 硬件权限由内核统一放行：本机单用户，界面自身能力不再单独设开关
-  窗口.webContents.session.setPermissionRequestHandler((_内容, _权限, 回调) => {
-    回调(true)
+  // 只放行界面确实需要的权限：语音输入、剪贴板读写。
+  // 其他权限（通知、定位、摄像头外设、串流等）默认拒绝，避免主界面被网页内容借用。
+  const 允许界面权限 = new Set(['media', 'clipboard-read', 'clipboard-sanitized-write'])
+  窗口.webContents.session.setPermissionRequestHandler((_内容, 权限, 回调) => {
+    回调(允许界面权限.has(权限))
   })
-  窗口.webContents.session.setPermissionCheckHandler(() => true)
+  窗口.webContents.session.setPermissionCheckHandler((_内容, 权限) => 允许界面权限.has(权限))
   主窗口 = 窗口
   绑定主窗口(窗口)
 
@@ -241,3 +256,5 @@ export function 释放界面资源(): void {
   globalShortcut.unregisterAll()
   销毁托盘()
 }
+
+export { 准备会话缓存目录 } from './会话缓存'

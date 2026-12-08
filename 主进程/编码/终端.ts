@@ -11,12 +11,38 @@ import path from 'node:path'
 import iconv from 'iconv-lite'
 import { app } from 'electron'
 import { 读取编码概览 } from './工作区'
-import type { 编码Shell会话, 编码Shell执行结果, 操作结果 } from '../../共享/类型'
+import type { 编码Shell会话, 编码Shell执行结果, 操作结果, 工作区终端会话 } from '../../共享/类型'
 
-const 最多会话 = 4
+const 最多会话 = 8
 const 空闲毫秒 = 30 * 60 * 1000
 const 默认超时毫秒 = 120 * 1000
+const 最长超时毫秒 = 30 * 60 * 1000
 const 输出上限 = 200 * 1024
+
+/** 终端实时输出监听：UI 用它边跑边看，最终结果仍以执行返回值为准 */
+type 输出监听 = (id: string, 文本: string) => void
+const 输出监听们 = new Set<输出监听>()
+
+export function 订阅Shell输出(监听: 输出监听): () => void {
+  输出监听们.add(监听)
+  return () => 输出监听们.delete(监听)
+}
+
+function 发输出(id: string, 文本: string): void {
+  if (!文本) return
+  for (const 监听 of 输出监听们) {
+    try {
+      监听(id, 文本)
+    } catch {
+      // 单个订阅者异常不能打断终端读取
+    }
+  }
+}
+
+/** 标记只用于对齐结束位置，不展示给用户 */
+function 清标记(文本: string): string {
+  return 文本.replace(/__XM_SHELL_[a-f0-9]+__-?\d*/g, '')
+}
 
 interface 待执行 {
   标记: string
@@ -147,17 +173,23 @@ function 取会话(id: string): 会话 {
 
 /** 读取当前编码工作区并启动一个持久终端会话；根覆盖仅用于自检 */
 export function 启动编码Shell(根覆盖?: string): 编码Shell会话 {
-  挂退出钩子()
-  清理空闲()
   const 概览 = 读取编码概览(根覆盖)
   if (!概览.已选择 || !概览.根目录) throw new Error('请先选择编码工作区')
+  return 启动目录Shell(概览.根目录)
+}
+
+/** 启动一个绑定到指定目录的持久终端；根目录必须已经校验存在 */
+export function 启动目录Shell(根目录: string): 编码Shell会话 {
+  const 根 = String(根目录 || '').trim()
+  if (!根) throw new Error('缺少终端工作目录')
+  if (!fs.existsSync(根) || !fs.statSync(根).isDirectory()) {
+    throw new Error('终端工作目录不可用')
+  }
+  挂退出钩子()
+  清理空闲()
   if (会话表.size >= 最多会话) {
     const 最旧 = [...会话表.values()].sort((甲, 乙) => 甲.启动时间 - 乙.启动时间)[0]
     if (最旧) 关闭会话(最旧)
-  }
-  const 根目录 = 概览.根目录
-  if (!fs.existsSync(根目录) || !fs.statSync(根目录).isDirectory()) {
-    throw new Error('编码工作区目录不可用')
   }
   const Windows = process.platform === 'win32'
   const 程序 = Windows ? 'powershell.exe' : 'bash'
@@ -165,7 +197,7 @@ export function 启动编码Shell(根覆盖?: string): 编码Shell会话 {
     ? ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '-']
     : ['--noprofile', '--norc']
   const 子进程 = spawn(程序, 参数, {
-    cwd: 根目录,
+    cwd: 根,
     windowsHide: true,
     detached: process.platform !== 'win32',
     stdio: ['pipe', 'pipe', 'pipe']
@@ -173,7 +205,7 @@ export function 启动编码Shell(根覆盖?: string): 编码Shell会话 {
   const id = randomUUID()
   const 会话: 会话 = {
     id,
-    根目录,
+    根目录: 根,
     程序,
     启动时间: Date.now(),
     子进程,
@@ -185,9 +217,11 @@ export function 启动编码Shell(根覆盖?: string): 编码Shell会话 {
   会话表.set(id, 会话)
 
   子进程.stdout?.on('data', (块: Buffer) => {
-    会话.标准输出 += 解码(块)
+    const 文本 = 解码(块)
+    会话.标准输出 += 文本
     const 待 = 会话.待执行
     if (!待) return
+    发输出(会话.id, 清标记(文本))
     const 标记位置 = 会话.标准输出.indexOf(待.标记)
     if (标记位置 < 0) {
       if (会话.标准输出.length > 输出上限 * 2) {
@@ -217,7 +251,10 @@ export function 启动编码Shell(根覆盖?: string): 编码Shell会话 {
     const 文本 = 解码(块)
     会话.标准错误 += 文本
     const 待 = 会话.待执行
-    if (待) 待.错误 += 文本
+    if (待) {
+      待.错误 += 文本
+      发输出(会话.id, 清标记(文本))
+    }
     if (会话.标准错误.length > 输出上限 * 2) 会话.标准错误 = 会话.标准错误.slice(-输出上限)
   })
 
@@ -239,7 +276,7 @@ export function 启动编码Shell(根覆盖?: string): 编码Shell会话 {
 }
 
 /** 在持久终端里执行一条命令；同一会话同时只允许一条命令 */
-export function 执行编码Shell(id: string, 命令: string): Promise<编码Shell执行结果> {
+export function 执行编码Shell(id: string, 命令: string, 超时毫秒?: number): Promise<编码Shell执行结果> {
   const 会话 = 取会话(id)
   const 文本 = String(命令 ?? '').trim()
   if (!文本) throw new Error('命令不能为空')
@@ -248,14 +285,17 @@ export function 执行编码Shell(id: string, 命令: string): Promise<编码She
   const 输入 = 会话.子进程.stdin
   if (!输入 || 输入.destroyed) throw new Error('终端输入不可用，请重新打开终端')
 
+  const 限时 = Math.min(最长超时毫秒, Math.max(5000, Number(超时毫秒) || 默认超时毫秒))
   const 标记 = `__XM_SHELL_${randomUUID().replace(/-/g, '')}__`
   const 开始 = Date.now()
   const 脚本 =
-    '$global:LASTEXITCODE = 0\n' +
-    `${文本}\n` +
-    '$__xm_code = 0\n' +
-    'if ($LASTEXITCODE -ne $null -and $LASTEXITCODE -ne 0) { $__xm_code = $LASTEXITCODE } elseif (-not $?) { $__xm_code = 1 }\n' +
-    `Write-Output ("${标记}" + $__xm_code)\n`
+    process.platform === 'win32'
+      ? '$global:LASTEXITCODE = 0\n' +
+        `${文本}\n` +
+        '$__xm_code = 0\n' +
+        'if ($LASTEXITCODE -ne $null -and $LASTEXITCODE -ne 0) { $__xm_code = $LASTEXITCODE } elseif (-not $?) { $__xm_code = 1 }\n' +
+        `Write-Output ("${标记}" + $__xm_code)\n`
+      : `${文本}\n__xm_code=$?\nprintf "%s%s\\n" "${标记}" "$__xm_code"\n`
 
   return new Promise<编码Shell执行结果>((解决) => {
     const 待: 待执行 = {
@@ -276,10 +316,10 @@ export function 执行编码Shell(id: string, 命令: string): Promise<编码She
           退出码: null,
           是否超时: true,
           耗时毫秒: Date.now() - 待.开始,
-          说明: `命令超过 ${默认超时毫秒 / 1000}s，终端已关闭`
+          说明: `命令超过 ${限时 / 1000}s，终端已关闭`
         })
         关闭会话(会话)
-      }, 默认超时毫秒),
+      }, 限时),
       解决
     }
     会话.待执行 = 待
@@ -310,4 +350,20 @@ export function 关闭编码Shell(id: string): 操作结果 {
   if (!会话) return { ok: true, message: '终端已关闭' }
   关闭会话(会话)
   return { ok: true, message: '终端已关闭' }
+}
+
+/** 列出仍存活的终端会话；忙碌与当前命令用于右侧“后台进程” */
+export function 列出Shell会话(): 工作区终端会话[] {
+  清理空闲()
+  return [...会话表.values()]
+    .filter((会话) => !会话.已结束)
+    .sort((甲, 乙) => 乙.启动时间 - 甲.启动时间)
+    .map((会话) => ({
+      id: 会话.id,
+      根目录: 会话.根目录,
+      程序: 会话.程序,
+      启动时间: 会话.启动时间,
+      忙碌: Boolean(会话.待执行),
+      当前命令: 会话.待执行?.命令 || ''
+    }))
 }

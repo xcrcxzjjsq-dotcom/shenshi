@@ -825,7 +825,12 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
 
       {!概览加载 && !概览?.已选择 && !概览错误 ? (
         <div className="x-编码空">
-          <span className="x-编码空标" aria-hidden="true">📁</span>
+          <span className="x-编码空标" aria-hidden="true">
+            <svg width="44" height="44" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 13.5A2.5 2.5 0 0 1 7.5 11h10l4 4h19a2.5 2.5 0 0 1 2.5 2.5v17A2.5 2.5 0 0 1 40.5 37h-33A2.5 2.5 0 0 1 5 34.5z" />
+              <path d="M14 26h20M14 31h12" />
+            </svg>
+          </span>
           <div className="x-编码空题">选择一个本地文件夹开始</div>
           <p className="x-小字">不会自动修改工作区外的文件；全文查找用左上角全局搜索。</p>
           <button type="button" className="x-资源主钮" onClick={() => void 选择目录()}>

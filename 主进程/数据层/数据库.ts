@@ -190,6 +190,10 @@ function 建主表(连接: 数据库连接): void {
       plan_json TEXT NOT NULL DEFAULT '[]',
       summary TEXT NOT NULL DEFAULT '',
       model TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT '对话',
+      orchestration_id TEXT NOT NULL DEFAULT '',
+      contract_json TEXT NOT NULL DEFAULT '{}',
+      preflight_json TEXT NOT NULL DEFAULT '{}',
       started_at INTEGER NOT NULL,
       ended_at INTEGER NOT NULL DEFAULT 0,
       steps_count INTEGER NOT NULL DEFAULT 0,
@@ -444,6 +448,70 @@ function 建主表(连接: 数据库连接): void {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL DEFAULT ''
     );
+    -- 认知 OS：证据、验证、上下文收据、长期记忆。全部走 schema_version 版本迁移。
+    CREATE TABLE IF NOT EXISTS 认知证据表 (
+      id TEXT PRIMARY KEY,
+      run_id TEXT NOT NULL,
+      step_id TEXT NOT NULL DEFAULT '',
+      call_id TEXT NOT NULL DEFAULT '',
+      kind TEXT NOT NULL DEFAULT '工具',
+      source TEXT NOT NULL DEFAULT '',
+      summary TEXT NOT NULL DEFAULT '',
+      ref TEXT NOT NULL DEFAULT '',
+      hash TEXT NOT NULL DEFAULT '',
+      ok INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS 认知证据运行索引 ON 认知证据表(run_id, created_at);
+    CREATE INDEX IF NOT EXISTS 认知证据步骤索引 ON 认知证据表(step_id);
+
+    CREATE TABLE IF NOT EXISTS 认知验证表 (
+      run_id TEXT PRIMARY KEY,
+      passed INTEGER NOT NULL DEFAULT 0,
+      score INTEGER NOT NULL DEFAULT 0,
+      checks_json TEXT NOT NULL DEFAULT '[]',
+      evidence_count INTEGER NOT NULL DEFAULT 0,
+      note TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS 认知验证时间索引 ON 认知验证表(created_at);
+
+    CREATE TABLE IF NOT EXISTS 上下文收据表 (
+      id TEXT PRIMARY KEY,
+      run_id TEXT NOT NULL,
+      step INTEGER NOT NULL DEFAULT 0,
+      step_id TEXT NOT NULL DEFAULT '',
+      segments_json TEXT NOT NULL DEFAULT '[]',
+      message_count INTEGER NOT NULL DEFAULT 0,
+      omitted_count INTEGER NOT NULL DEFAULT 0,
+      chars INTEGER NOT NULL DEFAULT 0,
+      tokens INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS 上下文收据运行索引 ON 上下文收据表(run_id, step, created_at);
+
+    CREATE TABLE IF NOT EXISTS 认知记忆表 (
+      id TEXT PRIMARY KEY,
+      scope TEXT NOT NULL DEFAULT '项目',
+      kind TEXT NOT NULL DEFAULT '事实',
+      title TEXT NOT NULL DEFAULT '',
+      summary TEXT NOT NULL DEFAULT '',
+      source_run_id TEXT NOT NULL DEFAULT '',
+      source_message_id TEXT NOT NULL DEFAULT '',
+      evidence_id TEXT NOT NULL DEFAULT '',
+      confidence REAL NOT NULL DEFAULT 0.5,
+      importance INTEGER NOT NULL DEFAULT 50,
+      tags_json TEXT NOT NULL DEFAULT '[]',
+      hash TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      last_used INTEGER NOT NULL DEFAULT 0,
+      expires_at INTEGER NOT NULL DEFAULT 0,
+      disabled INTEGER NOT NULL DEFAULT 0,
+      hits INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS 认知记忆哈希索引 ON 认知记忆表(hash);
+    CREATE INDEX IF NOT EXISTS 认知记忆检索索引 ON 认知记忆表(disabled, scope, importance, updated_at);
   `)
 
   建知识库索引(连接)
@@ -493,6 +561,8 @@ function 建对话表(连接: 数据库连接): void {
     CREATE INDEX IF NOT EXISTS duihua.消息会话索引 ON 消息表(conversation_id, created_at);
     CREATE INDEX IF NOT EXISTS duihua.消息时间索引 ON 消息表(created_at);
     CREATE INDEX IF NOT EXISTS duihua.会话更新时间索引 ON 会话表(archived, pinned, updated_at DESC);
+
+
   `)
   // 定时任务表：新增任务级权限档，旧库需要补列
   补列(连接, 'main', '定时任务表', 'ai_tier', "TEXT NOT NULL DEFAULT ''")
@@ -550,6 +620,11 @@ function 升级旧列(连接: 数据库连接): void {
   补列(连接, 'main', '消息表', 'sources', "TEXT NOT NULL DEFAULT '[]'")
 
   补列(连接, 'main', '智能体权限表', 'sandbox_json', "TEXT NOT NULL DEFAULT '{}'")
+
+  补列(连接, 'main', '任务运行表', 'source', "TEXT NOT NULL DEFAULT '对话'")
+  补列(连接, 'main', '任务运行表', 'orchestration_id', "TEXT NOT NULL DEFAULT ''")
+  补列(连接, 'main', '任务运行表', 'contract_json', "TEXT NOT NULL DEFAULT '{}'")
+  补列(连接, 'main', '任务运行表', 'preflight_json', "TEXT NOT NULL DEFAULT '{}'")
 
   补列(连接, 'main', '知识库表', 'collection', "TEXT NOT NULL DEFAULT '默认'")
   连接.exec('CREATE INDEX IF NOT EXISTS main."知识库集合索引" ON "知识库表"(collection)')
@@ -843,7 +918,7 @@ function 附加分类库(连接: 数据库连接): void {
 }
 
 /** 当前代码期望的数据库架构版本；升级时先读旧版本，再执行幂等迁移并写回新版本 */
-export const 当前架构版本 = 2
+export const 当前架构版本 = 3
 
 function 写架构版本(连接: 数据库连接, 库: string, 版本: number): void {
   连接

@@ -244,7 +244,8 @@ export function 触碰会话(id: string, 自动命名?: string): void {
   if (!会话行) return
   let 标题 = 会话行.title
   if (自动命名) {
-    const 仍为默认名 = /^新对话\s*\d*$/.test(标题)
+    // 侧栏新建用「新会话」，数据层兜底用「新对话 N」；两种默认名都允许被首条问题改写
+    const 仍为默认名 = /^(新对话|新会话)\s*\d*$/.test(标题)
     if (仍为默认名) {
       标题 = 自动命名.replace(/\s+/g, ' ').trim().slice(0, 28) || 标题
     }

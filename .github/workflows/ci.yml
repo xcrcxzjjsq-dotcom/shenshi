@@ -19,6 +19,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: 类型检查 / 契约检查 / 样式令牌 / 单元测试
         run: npm run verify
+      - name: 资源任务测试
+        run: npm run test:resources
       - name: 生产依赖漏洞门禁
         run: npm run audit:prod
       - name: 生产构建

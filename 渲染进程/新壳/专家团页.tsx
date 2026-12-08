@@ -592,10 +592,12 @@ export function 专家团面(属性: {
       {属性.嵌入 ? (
         <header className="x-能力分区头 x-客卿嵌头">
           <div>
-            <strong>客卿团</strong>
-            <span>{统计.团队数} 个团队 · {统计.运行数} 次运行</span>
+            <strong>{统计.团队数} 个团队</strong>
+            <span>{统计.运行数} 次运行 · {统计.失败数} 次失败 · {统计.专家数} 位专家</span>
           </div>
-          <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建</button>
+          {团队们.length > 0 ? (
+            <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建客卿团</button>
+          ) : null}
         </header>
       ) : (
         <header className="x-ExpertHubHead">

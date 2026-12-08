@@ -1,5 +1,5 @@
 /**
- * 桌面伙伴的状态与窗口。
+ * 灵宠的状态与窗口。
  *
  * 窗口引用、状态值、形象资源都在这里，注册层只读；改状态走 设桌宠状态。
  */
@@ -10,7 +10,7 @@ import path from 'node:path'
 
 export let 桌宠窗口: BrowserWindow | null = null
 
-/** 桌面伙伴：可拖动、可点击进入聊天、显示任务状态与提示的悬浮伙伴 */
+/** 灵宠：可拖动、可点击进入聊天、显示任务状态与提示的悬浮伙伴 */
 let 桌宠状态值 = '空闲'
 
 let 桌宠提示值 = ''
@@ -48,7 +48,7 @@ export function 应用桌宠窗口(开启: boolean, 缩放 = 100, 形象 = '默�
   桌宠缩放值 = Number(缩放) || 100
   桌宠形象值 = 形象 || '默认'
   const 尺寸 = 桌宠窗口尺寸(桌宠缩放值)
-  const 形象已变 = 桌宠窗口 && !桌宠窗口.isDestroyed() && 桌宠窗口.getTitle() !== `桌宠-${桌宠形象值}`
+  const 形象已变 = 桌宠窗口 && !桌宠窗口.isDestroyed() && 桌宠窗口.getTitle() !== `灵宠-${桌宠形象值}`
   if (形象已变) {
     桌宠窗口?.close()
     桌宠窗口 = null
@@ -136,7 +136,7 @@ export function 应用桌宠窗口(开启: boolean, 缩放 = 100, 形象 = '默�
     }
   })
   桌宠窗口.setAlwaysOnTop(true, 'floating')
-  桌宠窗口.setTitle(`桌宠-${桌宠形象值}`)
+  桌宠窗口.setTitle(`灵宠-${桌宠形象值}`)
   桌宠窗口.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(页面)}`).catch(() => {})
   桌宠窗口.once('ready-to-show', () => 桌宠窗口?.showInactive())
   桌宠窗口.on('closed', () => { 桌宠窗口 = null })

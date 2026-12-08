@@ -79,44 +79,74 @@ if (typeof window !== 'undefined') {
 }
 
 
+/** 全局共用一个 AudioContext：频繁新建会被浏览器限制，且首次 resume 需要用户手势 */
+let 提示音上下文: AudioContext | null = null
+
+function 取提示音上下文(): AudioContext | null {
+  try {
+    if (!提示音上下文) 提示音上下文 = new AudioContext()
+    if (提示音上下文.state === 'suspended') void 提示音上下文.resume().catch(() => {})
+    return 提示音上下文
+  } catch {
+    return null
+  }
+}
+
+/** 首次点击/按键时预热音频上下文，之后即使窗口失焦也能出声 */
+if (typeof window !== 'undefined') {
+  const 预热 = () => {
+    取提示音上下文()
+    window.removeEventListener('pointerdown', 预热)
+    window.removeEventListener('keydown', 预热)
+  }
+  window.addEventListener('pointerdown', 预热, { once: true })
+  window.addEventListener('keydown', 预热, { once: true })
+}
+
 export function 播放提示音(声音: string): void {
   if (声音 === '关闭') return
+  const 上下文 = 取提示音上下文()
+  if (!上下文) return
   try {
-    const 上下文 = new AudioContext()
-    const 序列: { 频率: number; 时长: number; 增益: number }[] =
+    // 默认沿用 Windows 通知的双音上行，保证不开自定义音色时也能听见
+    const 序列: { 频率: number; 时长: number; 增益: number; 型?: OscillatorType }[] =
       声音 === '清脆'
         ? [
-            { 频率: 880, 时长: 0.09, 增益: 0.16 },
-            { 频率: 1320, 时长: 0.12, 增益: 0.13 },
-            { 频率: 1760, 时长: 0.16, 增益: 0.1 }
+            { 频率: 1046, 时长: 0.1, 增益: 0.22, 型: 'sine' },
+            { 频率: 1568, 时长: 0.12, 增益: 0.18, 型: 'sine' },
+            { 频率: 2093, 时长: 0.18, 增益: 0.14, 型: 'sine' }
           ]
         : 声音 === '沉稳'
           ? [
-              { 频率: 330, 时长: 0.18, 增益: 0.2 },
-              { 频率: 247, 时长: 0.26, 增益: 0.16 }
+              { 频率: 294, 时长: 0.2, 增益: 0.26, 型: 'triangle' },
+              { 频率: 220, 时长: 0.28, 增益: 0.2, 型: 'triangle' }
             ]
-          : [
-              { 频率: 523, 时长: 0.12, 增益: 0.14 },
-              { 频率: 659, 时长: 0.12, 增益: 0.12 },
-              { 频率: 784, 时长: 0.2, 增益: 0.1 }
-            ]
+          : 声音 === '柔和'
+            ? [
+                { 频率: 523, 时长: 0.14, 增益: 0.16, 型: 'sine' },
+                { 频率: 659, 时长: 0.14, 增益: 0.14, 型: 'sine' },
+                { 频率: 784, 时长: 0.24, 增益: 0.12, 型: 'sine' }
+              ]
+            : [
+                { 频率: 880, 时长: 0.1, 增益: 0.2, 型: 'sine' },
+                { 频率: 1174, 时长: 0.22, 增益: 0.16, 型: 'sine' }
+              ]
     void 上下文.resume().catch(() => {})
     let 起 = 上下文.currentTime + 0.02
     for (const 音 of 序列) {
       const 振荡 = 上下文.createOscillator()
       const 增益 = 上下文.createGain()
-      振荡.type = 'sine'
+      振荡.type = 音.型 || 'sine'
       振荡.frequency.setValueAtTime(音.频率, 起)
       增益.gain.setValueAtTime(0.0001, 起)
-      增益.gain.exponentialRampToValueAtTime(音.增益, 起 + 0.02)
+      增益.gain.exponentialRampToValueAtTime(音.增益, 起 + 0.015)
       增益.gain.exponentialRampToValueAtTime(0.0001, 起 + 音.时长)
       振荡.connect(增益)
       增益.connect(上下文.destination)
       振荡.start(起)
       振荡.stop(起 + 音.时长 + 0.02)
-      起 += 音.时长 * 0.82
+      起 += 音.时长 * 0.8
     }
-    window.setTimeout(() => void 上下文.close().catch(() => {}), 900)
   } catch {
     // 音频设备不可用时保持静默，不阻断通知
   }

@@ -36,6 +36,8 @@ import type {
   语音转写状态,
   语音合成结果,
   语音合成状态,
+  缓存信息,
+  清除缓存结果,
   任务状态事件,
   市场本地化输入,
   内置网页状态
@@ -215,6 +217,29 @@ const 接口: 神识接口 = {
     完成: (id: number) => ipcRenderer.invoke('提醒:完成', id),
     删除: (id: number) => ipcRenderer.invoke('提醒:删除', id)
   },
+  认知: {
+    合同: (runId: string) => ipcRenderer.invoke('认知:合同', runId),
+    生成合同: (目标: string, 说明?: string) => ipcRenderer.invoke('认知:生成合同', 目标, 说明),
+    概览: () => ipcRenderer.invoke('认知:概览'),
+    驾驶舱: (上限?: number) => ipcRenderer.invoke('认知:驾驶舱', 上限),
+    任务详情: (runId: string) => ipcRenderer.invoke('认知:任务详情', runId),
+    重新验证: (runId: string, 回答?: string) => ipcRenderer.invoke('认知:重新验证', runId, 回答),
+    技能列表: () => ipcRenderer.invoke('认知:技能列表'),
+    技能: (id: string) => ipcRenderer.invoke('认知:技能', id),
+    教训列表: () => ipcRenderer.invoke('认知:教训列表'),
+    编译技能: (runId: string) => ipcRenderer.invoke('认知:编译技能', runId),
+    评估技能: (id: string) => ipcRenderer.invoke('认知:评估技能', id),
+    影子验证: (id: string) => ipcRenderer.invoke('认知:影子验证', id),
+    加模型总结: (id: string) => ipcRenderer.invoke('认知:加模型总结', id),
+    加分支: (id: string, 条件: unknown, 目标步骤?: string) => ipcRenderer.invoke('认知:加分支', id, 条件, 目标步骤),
+    设技能状态: (id: string, 状态: string, 人工放行?: boolean) => ipcRenderer.invoke('认知:设技能状态', id, 状态, Boolean(人工放行)),
+    删除技能: (id: string) => ipcRenderer.invoke('认知:删除技能', id) as Promise<void>,
+    运行技能: (id: string, 输入?: string) => ipcRenderer.invoke('认知:运行技能', id, 输入),
+    记忆列表: (上限?: number) => ipcRenderer.invoke('认知:记忆列表', 上限),
+    新增记忆: (输入: unknown) => ipcRenderer.invoke('认知:新增记忆', 输入),
+    停用记忆: (id: string, 停用?: boolean) => ipcRenderer.invoke('认知:停用记忆', id, 停用) as Promise<boolean>,
+    删除记忆: (id: string) => ipcRenderer.invoke('认知:删除记忆', id) as Promise<boolean>
+  },
   任务: {
     列表: (上限?: number) => ipcRenderer.invoke('任务:列表', 上限),
     产物总览: (上限?: number) => ipcRenderer.invoke('任务:产物总览', 上限),
@@ -224,6 +249,17 @@ const 接口: 神识接口 = {
     取执行模式: (会话id: string) => ipcRenderer.invoke('任务:取执行模式', 会话id),
     设执行模式: (会话id: string, 模式: string) => ipcRenderer.invoke('任务:设执行模式', 会话id, 模式),
     工作区文件: (会话id: string) => ipcRenderer.invoke('任务:工作区文件', 会话id),
+    工作区树: (会话id: string, 根目录: string, 相对路径?: string) =>
+      ipcRenderer.invoke('任务:工作区树', 会话id, 根目录, 相对路径),
+    新建工作区条目: (会话id: string, 根目录: string, 相对路径: string, 目录: boolean) =>
+      ipcRenderer.invoke('任务:新建工作区条目', 会话id, 根目录, 相对路径, 目录),
+    终端启动: (会话id: string, 根目录: string) => ipcRenderer.invoke('任务:终端启动', 会话id, 根目录),
+    终端执行: (id: string, 命令: string, 超时毫秒?: number) =>
+      ipcRenderer.invoke('任务:终端执行', id, 命令, 超时毫秒),
+    终端关闭: (id: string) => ipcRenderer.invoke('任务:终端关闭', id) as Promise<操作结果>,
+    终端会话: () => ipcRenderer.invoke('任务:终端会话'),
+    终端输出: (回调: (事件: { id: string; 文本: string }) => void) =>
+      订阅<{ id: string; 文本: string }>('任务:终端输出', 回调),
     工作区变更: (会话id: string) => ipcRenderer.invoke('任务:工作区变更', 会话id),
     保存到工作空间: (会话id: string, 目录: string) =>
       ipcRenderer.invoke('任务:保存到工作空间', 会话id, 目录) as Promise<任务保存产物结果>,
@@ -566,6 +602,7 @@ const 接口: 神识接口 = {
     应用信息: () => ipcRenderer.invoke('系统:应用信息') as Promise<应用信息>,
     读取日志: (行数?: number) => ipcRenderer.invoke('系统:读取日志', 行数) as Promise<string>,
     测试通知: () => ipcRenderer.invoke('系统:测试通知'),
+    网络自检: () => ipcRenderer.invoke('系统:网络自检') as Promise<{ ok: boolean; message: string }>,
     设置桌宠: (开启: boolean, 缩放?: number, 形象?: string) => ipcRenderer.invoke('系统:设置桌宠', 开启, 缩放, 形象),
     伙伴形象: (形象: string) => ipcRenderer.invoke('系统:伙伴形象', 形象) as Promise<{ 图: string }>,
     桌宠状态: (状态: string, 提示?: string) => ipcRenderer.invoke('系统:桌宠状态', 状态, 提示),
@@ -614,7 +651,9 @@ const 接口: 神识接口 = {
     架构版本: () => ipcRenderer.invoke('数据:架构版本') as Promise<Array<{ 库: string; 版本: number; 更新时间: number }>>,
     备份数据: () => ipcRenderer.invoke('数据:备份数据'),
     生成诊断包: () => ipcRenderer.invoke('数据:生成诊断包'),
-    恢复备份: () => ipcRenderer.invoke('数据:恢复备份')
+    恢复备份: () => ipcRenderer.invoke('数据:恢复备份'),
+    缓存信息: () => ipcRenderer.invoke('数据:缓存信息') as Promise<缓存信息>,
+    清除缓存: (键?: string) => ipcRenderer.invoke('数据:清除缓存', 键) as Promise<清除缓存结果>
   },
   快速窗: {
     提交: (文本: string) => ipcRenderer.invoke('快速窗:提交', 文本),

@@ -21,11 +21,19 @@ export function 数据目录(): string {
   return 数据根目录()
 }
 
-/** 默认工作目录：我的文档/神识工作区 */
+/** 默认工作目录：软件数据目录/工作区 */
 export function 默认工作目录(): string {
-  const dir = path.join(app.getPath('documents'), '神识工作区')
-  fs.mkdirSync(dir, { recursive: true })
-  return dir
+  return 数据子目录('工作区')
+}
+
+/** 旧版默认工作目录：我的文档/神识工作区，仅用于把未改过的旧默认迁移到软件目录 */
+export function 旧默认工作目录(): string {
+  return path.join(app.getPath('documents'), '神识工作区')
+}
+
+/** 默认下载目录：软件数据目录/下载 */
+export function 默认下载目录(): string {
+  return 数据子目录('下载')
 }
 
 /** 主数据库文件路径：数据根目录/数据/小M.db */

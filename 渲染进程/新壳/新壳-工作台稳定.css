@@ -1,0 +1,135 @@
+/* 工作台页签共用同一条栏目轨：不再因为进入编排/认知把 204px 收成 58px。
+   这样切换页签、打开页面、窗口拉伸时，主内容左右边界保持不动。 */
+.x-壳 .x-工作台[data-页='编排'] .x-台栏,
+.x-壳 .x-工作台[data-页='认知'] .x-台栏 {
+  width: 204px;
+  flex: 0 0 204px;
+  padding: 18px 10px 12px;
+}
+
+.x-壳 .x-工作台[data-页='编排'] .x-台栏头,
+.x-壳 .x-工作台[data-页='认知'] .x-台栏头 {
+  display: block;
+  padding: 0 10px 22px;
+}
+
+.x-壳 .x-工作台[data-页='编排'] .x-台栏号,
+.x-壳 .x-工作台[data-页='认知'] .x-台栏号 {
+  display: inline;
+}
+
+.x-壳 .x-工作台[data-页='编排'] .x-台栏文,
+.x-壳 .x-工作台[data-页='认知'] .x-台栏文 {
+  display: inline;
+}
+
+.x-壳 .x-工作台[data-页='编排'] .x-台栏计数,
+.x-壳 .x-工作台[data-页='认知'] .x-台栏计数 {
+  display: inline-grid;
+}
+
+.x-壳 .x-工作台[data-页='编排'] .x-台栏注,
+.x-壳 .x-工作台[data-页='认知'] .x-台栏注 {
+  display: block;
+}
+
+.x-壳 .x-工作台[data-页='编排'] .x-台栏签,
+.x-壳 .x-工作台[data-页='认知'] .x-台栏签 {
+  gap: 3px;
+}
+
+.x-壳 .x-工作台[data-页='编排'] .x-台栏签 button,
+.x-壳 .x-工作台[data-页='认知'] .x-台栏签 button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  place-items: initial;
+  justify-items: initial;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+}
+
+.x-壳 .x-工作台[data-页='编排'] .x-台栏签 button::after,
+.x-壳 .x-工作台[data-页='认知'] .x-台栏签 button::after {
+  content: none;
+}
+
+.x-壳 .x-工作台[data-页='编排'] .x-台栏脚,
+.x-壳 .x-工作台[data-页='认知'] .x-台栏脚 {
+  padding-top: 16px;
+}
+
+.x-壳 .x-工作台[data-页='编排'] .x-台刷新,
+.x-壳 .x-工作台[data-页='认知'] .x-台刷新 {
+  height: 32px;
+  font-size: 11.5px;
+}
+
+.x-壳 .x-工作台[data-页='编排'] .x-台刷新::before,
+.x-壳 .x-工作台[data-页='认知'] .x-台刷新::before {
+  content: none;
+}
+
+/* 页面滚动条改为稳定槽位：台账有滚动条、画布没有时，主区宽度也不跳。 */
+.x-壳 .x-台面 {
+  scrollbar-gutter: stable;
+}
+
+/* 画布内部两个滚动区同样预留槽位，切换节点、展开配置时右栏不忽宽忽窄。 */
+.x-壳 .x-画布中,
+.x-壳 .x-画布右 {
+  scrollbar-gutter: stable;
+}
+
+/* 画布嵌入框允许在 flex 主列里正常收缩，避免撑出横向滚动。 */
+.x-壳 .x-工作台[data-页='编排'] .x-画布嵌入框 {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 1080px) {
+  .x-壳 .x-工作台[data-页='编排'] .x-台栏,
+  .x-壳 .x-工作台[data-页='认知'] .x-台栏 {
+    width: 168px;
+    flex-basis: 168px;
+  }
+}
+
+@media (max-width: 820px) {
+  .x-壳 .x-工作台 {
+    flex-direction: column;
+  }
+
+  .x-壳 .x-台栏 {
+    width: 100%;
+    flex: 0 0 auto;
+  }
+
+  .x-壳 .x-台栏签 {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .x-壳 .x-台栏头 {
+    padding: 0 10px 8px;
+  }
+
+  .x-壳 .x-台栏脚 {
+    padding-top: 8px;
+  }
+
+  .x-壳 .x-工作台[data-页='编排'] .x-台栏,
+  .x-壳 .x-工作台[data-页='认知'] .x-台栏 {
+    width: 100%;
+    flex-basis: auto;
+    padding: 8px 10px;
+  }
+}

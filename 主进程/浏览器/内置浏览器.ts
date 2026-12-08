@@ -1,8 +1,9 @@
 import { app, BrowserWindow, WebContentsView, dialog, session, shell, type DownloadItem, type NavigationEntry, type Session } from 'electron'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
 import { basename, isAbsolute, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { randomUUID } from 'node:crypto'
+import { 默认下载目录, 数据目录 } from '../基础/路径'
 import type {
   浏览器下载项,
   浏览器权限询问,
@@ -160,9 +161,19 @@ function 权限名称(权限: string): string {
 }
 
 function 数据文件(): string {
-  const 目录 = join(app.getPath('userData'), '浏览器')
+  const 目录 = join(数据目录(), '浏览器')
   if (!existsSync(目录)) mkdirSync(目录, { recursive: true })
-  return join(目录, '数据.json')
+  const 文件 = join(目录, '数据.json')
+  // 旧版浏览器历史/书签在 userData\浏览器；首次启动时复制到软件数据目录，不删旧文件
+  const 旧文件 = join(app.getPath('userData'), '浏览器', '数据.json')
+  if (!existsSync(文件) && existsSync(旧文件)) {
+    try {
+      copyFileSync(旧文件, 文件)
+    } catch {
+      // 复制失败就按空存储启动，不阻断浏览
+    }
+  }
+  return 文件
 }
 
 function 读存储(): 存储结构 {
@@ -199,7 +210,7 @@ function 写存储(): void {
 function 下载目录(): string {
   const 自定义 = 读存储().下载目录
   if (自定义 && isAbsolute(自定义)) return 自定义
-  return join(app.getPath('downloads'), '神识下载')
+  return 默认下载目录()
 }
 
 function 确保目录(目录: string): string {

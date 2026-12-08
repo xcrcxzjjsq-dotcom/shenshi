@@ -1820,3 +1820,668 @@
     max-width: none;
   }}
 
+
+/* ===== 认知运行时：任务合同、预演与技能库 ===== */
+.x-认知输入 {
+  min-width: 240px;
+  max-width: 460px;
+  flex: 1 1 320px;
+}
+
+.x-认知合同,
+.x-认知预演 {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--x-圆小);
+  background: var(--x-面2);
+}
+
+.x-认知合同行 {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.x-认知合同行 > .x-小字 {
+  flex: none;
+  width: 38px;
+  color: var(--x-次文);
+}
+
+.x-认知编译行 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--x-玻璃边);
+}
+
+/* ============================== 认知驾驶舱 ============================== */
+.x-认知 {
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  container-type: inline-size;
+  padding: 18px 20px 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background:
+    radial-gradient(900px 300px at 12% -8%, color-mix(in srgb, var(--x-蓝-01) 55%, transparent), transparent 70%),
+    radial-gradient(700px 260px at 92% 0%, color-mix(in srgb, var(--x-绿-21) 40%, transparent), transparent 72%);
+}
+
+.x-认知头 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px 20px;
+  border: 1px solid var(--x-线);
+  border-radius: var(--x-圆);
+  background: color-mix(in srgb, var(--x-面) 88%, transparent);
+  box-shadow: 0 12px 32px var(--x-墨-03), inset 0 1px 0 var(--x-白-31);
+}
+
+.x-认知头 h2 {
+  margin: 4px 0 6px;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+
+.x-认知头 p {
+  margin: 0;
+  max-width: 680px;
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.x-认知眉 {
+  color: var(--x-主);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.x-认知头右 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.x-认知模式 {
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  padding: 5px 10px;
+  color: var(--x-次);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  background: var(--x-块);
+}
+
+.x-认知模式[data-版本='3'] {
+  color: var(--x-绿);
+  border-color: color-mix(in srgb, var(--x-绿) 40%, var(--x-线));
+  background: color-mix(in srgb, var(--x-绿) 8%, var(--x-面));
+}
+
+.x-认知错误 {
+  border: 1px solid color-mix(in srgb, var(--x-危) 35%, var(--x-线));
+  border-radius: 10px;
+  padding: 9px 12px;
+  color: var(--x-危);
+  background: color-mix(in srgb, var(--x-危) 7%, var(--x-面));
+  font-size: 12px;
+}
+
+.x-认知指标组 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.x-认知指标 {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--x-线);
+  border-radius: 13px;
+  padding: 12px 13px;
+  background: color-mix(in srgb, var(--x-面) 92%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow: hidden;
+}
+
+.x-认知指标::after {
+  content: '';
+  position: absolute;
+  inset: auto 12px 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--x-线强), transparent);
+}
+
+.x-认知指标[data-态='警'] {
+  border-color: color-mix(in srgb, var(--x-橙-01) 35%, var(--x-线));
+}
+
+.x-认知指标名 {
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-认知指标值 {
+  font-size: 24px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.x-认知指标注 {
+  color: var(--x-次);
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.x-认知布局 {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.85fr) minmax(390px, 1.4fr) minmax(230px, 0.8fr);
+  gap: 12px;
+  align-items: start;
+  min-height: 0;
+}
+
+.x-认知任务列,
+.x-认知详情,
+.x-认知侧 {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.x-认知列头,
+.x-认知面板题,
+.x-认知详情头,
+.x-认知收据头 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.x-认知列头 strong,
+.x-认知面板题 strong {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.x-认知列头 span,
+.x-认知面板题 span {
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-认知任务列表,
+.x-认知记忆列,
+.x-认知证据列 {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.x-认知任务 {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--x-线);
+  border-radius: 13px;
+  padding: 11px 12px;
+  background: color-mix(in srgb, var(--x-面) 94%, transparent);
+  color: var(--x-字);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 140ms ease, background 140ms ease;
+}
+
+.x-认知任务:hover {
+  border-color: color-mix(in srgb, var(--x-主) 38%, var(--x-线));
+  transform: translateY(-1px);
+}
+
+.x-认知任务[data-选='是'] {
+  border-color: var(--x-主);
+  background: color-mix(in srgb, var(--x-蓝-01) 38%, var(--x-面));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--x-主) 12%, transparent);
+}
+
+.x-认知任务头 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.x-认知任务头 time {
+  margin-left: auto;
+  color: var(--x-次);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.x-认知状态,
+.x-认知复杂度 {
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 10px;
+  line-height: 1.5;
+  border: 1px solid var(--x-线);
+  color: var(--x-次);
+  white-space: nowrap;
+}
+
+.x-认知状态[data-态='成'] { color: var(--x-绿); border-color: color-mix(in srgb, var(--x-绿) 35%, var(--x-线)); }
+.x-认知状态[data-态='败'] { color: var(--x-危); border-color: color-mix(in srgb, var(--x-危) 35%, var(--x-线)); }
+.x-认知状态[data-态='停'] { color: var(--x-橙-01); border-color: color-mix(in srgb, var(--x-橙-01) 35%, var(--x-线)); }
+.x-认知复杂度[data-级='复杂'] { color: var(--x-橙-01); }
+.x-认知复杂度[data-级='轻'] { color: var(--x-次); }
+
+.x-认知任务题目 {
+  font-size: 12px;
+  line-height: 1.55;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.x-认知任务元 {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-认知任务元 span[data-验='成'] { color: var(--x-绿); }
+.x-认知任务元 span[data-验='败'] { color: var(--x-危); }
+.x-认知任务元 span[data-验='无'] { opacity: 0.7; }
+
+.x-认知轨迹 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.x-认知阶段 {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--x-次);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.x-认知阶段 i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--x-线强);
+}
+
+.x-认知阶段[data-态='完成'] i { background: var(--x-绿); }
+.x-认知阶段[data-态='进行中'] i { background: var(--x-主); box-shadow: 0 0 0 3px color-mix(in srgb, var(--x-主) 14%, transparent); }
+.x-认知阶段[data-态='失败'] i { background: var(--x-危); }
+
+.x-认知详情 {
+  border: 1px solid var(--x-线);
+  border-radius: var(--x-圆);
+  padding: 14px;
+  background: color-mix(in srgb, var(--x-面) 90%, transparent);
+  box-shadow: 0 12px 32px var(--x-墨-03);
+}
+
+.x-认知详情头 h3 {
+  margin: 3px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+.x-认知详情章 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--x-次);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.x-认知详情章 span[data-态='成'] { color: var(--x-绿); }
+.x-认知详情章 span[data-态='败'] { color: var(--x-危); }
+.x-认知详情章 span[data-态='停'] { color: var(--x-橙-01); }
+
+.x-认知详情格 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.x-认知面板 {
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  padding: 11px 12px;
+  background: color-mix(in srgb, var(--x-块) 48%, var(--x-面));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.x-认知阶段列 {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.x-认知阶段列 li {
+  display: grid;
+  grid-template-columns: 42px 8px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-认知阶段列 li > span { color: var(--x-字); }
+.x-认知阶段列 li > i { width: 6px; height: 6px; border-radius: 50%; background: var(--x-线强); }
+.x-认知阶段列 li[data-态='完成'] > i { background: var(--x-绿); }
+.x-认知阶段列 li[data-态='失败'] > i { background: var(--x-危); }
+.x-认知阶段列 li[data-态='进行中'] > i { background: var(--x-主); }
+.x-认知阶段列 small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.x-认知验证 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.x-认知验证头 {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.x-认知分数 {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--x-线);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.x-认知验证[data-通过='是'] .x-认知分数 {
+  color: var(--x-绿);
+  border-color: color-mix(in srgb, var(--x-绿) 45%, var(--x-线));
+  background: color-mix(in srgb, var(--x-绿) 8%, var(--x-面));
+}
+
+.x-认知验证[data-通过='否'] .x-认知分数 {
+  color: var(--x-危);
+  border-color: color-mix(in srgb, var(--x-危) 45%, var(--x-线));
+  background: color-mix(in srgb, var(--x-危) 7%, var(--x-面));
+}
+
+.x-认知验证头 strong { font-size: 12px; }
+.x-认知验证头 p { margin: 2px 0 0; color: var(--x-次); font-size: 10px; line-height: 1.55; }
+.x-认知证据数 { margin-left: auto; color: var(--x-次); font-size: 10px; white-space: nowrap; }
+
+.x-认知检查 {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.x-认知检查 li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 30px;
+  gap: 5px;
+  align-items: center;
+  font-size: 10px;
+  color: var(--x-次);
+}
+
+.x-认知检查 li i { font-style: normal; text-align: center; color: var(--x-绿); }
+.x-认知检查 li[data-通过='否'] i { color: var(--x-危); }
+.x-认知检查 li span { color: var(--x-字); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-认知检查 li em { font-style: normal; font-size: 9px; opacity: 0.7; text-align: right; }
+.x-认知检查 li small { grid-column: 2 / -1; color: var(--x-次); line-height: 1.5; }
+
+.x-认知证据 {
+  border: 1px solid var(--x-线);
+  border-left: 3px solid var(--x-线强);
+  border-radius: 9px;
+  padding: 8px 9px;
+  background: var(--x-面);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.x-认知证据[data-成功='否'] { border-left-color: var(--x-危); }
+.x-认知证据[data-成功='是'] { border-left-color: var(--x-绿); }
+.x-认知证据头 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.x-认知证据型 { border-radius: 4px; padding: 1px 5px; font-size: 9px; color: var(--x-主); background: color-mix(in srgb, var(--x-主) 9%, var(--x-面)); }
+.x-认知证据头 strong { font-size: 11px; }
+.x-认知证据头 time { margin-left: auto; color: var(--x-次); font-size: 9px; }
+.x-认知证据 p { margin: 0; color: var(--x-次); font-size: 10px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.x-认知证据 code { color: var(--x-次); font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.x-认知收据 { display: flex; flex-direction: column; gap: 7px; }
+.x-认知收据头 span { color: var(--x-次); font-size: 10px; }
+.x-认知收据头 strong { font-size: 11px; font-variant-numeric: tabular-nums; }
+.x-认知段列 { display: flex; flex-direction: column; gap: 4px; }
+.x-认知段 { display: grid; grid-template-columns: 92px minmax(0, 1fr) 42px; align-items: center; gap: 6px; font-size: 9px; color: var(--x-次); }
+.x-认知段 > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-认知段条 { height: 4px; border-radius: 99px; background: var(--x-线); overflow: hidden; }
+.x-认知段条 i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--x-主), var(--x-青-02)); }
+.x-认知段 em { font-style: normal; font-variant-numeric: tabular-nums; text-align: right; }
+.x-认知注 { margin: 0; color: var(--x-次); font-size: 9px; line-height: 1.5; }
+
+.x-认知记忆 {
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  padding: 8px 9px;
+  background: var(--x-面);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.x-认知记忆[data-停='是'] { opacity: 0.55; }
+.x-认知记忆头 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.x-认知记忆型 { border-radius: 4px; padding: 1px 5px; font-size: 9px; background: var(--x-块); color: var(--x-次); }
+.x-认知记忆型[data-色='蓝'] { color: var(--x-主); }
+.x-认知记忆型[data-色='绿'] { color: var(--x-绿); }
+.x-认知记忆型[data-色='橙'] { color: var(--x-橙-01); }
+.x-认知记忆型[data-色='紫'] { color: var(--x-紫); }
+.x-认知记忆型[data-色='青'] { color: var(--x-青-02); }
+.x-认知记忆头 strong { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-认知记忆头 em { margin-left: auto; font-style: normal; color: var(--x-次); font-size: 9px; }
+.x-认知记忆 p { margin: 0; color: var(--x-次); font-size: 10px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.x-认知记忆脚 { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; color: var(--x-次); font-size: 9px; }
+.x-认知记忆脚 button { margin-left: auto; }
+.x-认知记忆脚 button + button { margin-left: 0; }
+
+.x-认知空块 {
+  border: 1px dashed var(--x-线强);
+  border-radius: 10px;
+  padding: 14px;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.65;
+  background: color-mix(in srgb, var(--x-块) 35%, transparent);
+}
+
+.x-认知侧 {
+  position: static;
+  max-height: none;
+  overflow: visible;
+  padding-right: 2px;
+}
+
+.x-认知侧 .x-认知列头 {
+  flex-wrap: wrap;
+}
+
+.x-认知侧 .x-认知列头 .x-小钮 {
+  margin-left: auto;
+}
+
+.x-认知新记忆 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面2);
+}
+
+.x-认知新记忆题,
+.x-认知新记忆摘,
+.x-认知新记忆选 {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面);
+  color: var(--x-字);
+  padding: 7px 8px;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.5;
+  outline: none;
+}
+
+.x-认知新记忆摘 {
+  min-height: 66px;
+  resize: vertical;
+}
+
+.x-认知新记忆题:focus,
+.x-认知新记忆摘:focus,
+.x-认知新记忆选:focus {
+  border-color: var(--x-主);
+}
+
+.x-认知新记忆行 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.x-认知新记忆选 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.x-认知新记忆重 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--x-次);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.x-认知新记忆重 input {
+  width: 48px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  background: var(--x-面);
+  color: var(--x-字);
+  padding: 5px 4px;
+  font: inherit;
+  font-size: 11px;
+  text-align: center;
+  outline: none;
+}
+
+.x-认知新记忆脚 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.x-认知新记忆脚 small {
+  color: var(--x-弱);
+  font-size: 9px;
+  flex: 1 1 100px;
+  line-height: 1.4;
+}
+
+.x-认知新记忆脚 .x-小钮 {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 10px;
+}
+
+.x-认知主钮 {
+  border-color: var(--x-主线) !important;
+  background: var(--x-主淡) !important;
+  color: var(--x-主) !important;
+}
+
+.x-认知轨迹空 {
+  color: var(--x-次);
+  font-size: 9px;
+  min-height: 16px;
+}
+
+.x-认知轨迹空 span {
+  opacity: 0.8;
+}
+
+@container (max-width: 1240px) {
+  .x-认知布局 { grid-template-columns: minmax(260px, 0.8fr) minmax(420px, 1.3fr); }
+  .x-认知侧 { grid-column: 1 / -1; position: static; max-height: none; }
+  .x-认知指标组 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 980px) {
+  .x-认知布局 { grid-template-columns: 1fr; }
+  .x-认知详情格 { grid-template-columns: 1fr; }
+  .x-认知指标组 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .x-认知头 { flex-direction: column; }
+}
+

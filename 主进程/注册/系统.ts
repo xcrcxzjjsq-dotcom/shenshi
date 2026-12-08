@@ -4,7 +4,7 @@
  * 从 ipc.ts 整段搬出，业务逻辑原样保留，只把注册入口换成注入的注册器。
  */
 
-import { BrowserWindow, Notification, app, clipboard, desktopCapturer, dialog, ipcMain, screen, shell } from 'electron'
+import { BrowserWindow, Notification, app, clipboard, desktopCapturer, dialog, ipcMain, net, screen, session, shell } from 'electron'
 import { 总线, 注册通道 } from './基础'
 import { 内核宿主 } from '../内核/实例'
 import type { 目录通道条目, 附件内容 } from '../../共享/类型'
@@ -545,20 +545,66 @@ const 进程启动时间 = Date.now()
       new Notification({
         title: '神识 通知测试',
         body: '通知已开启；你会在提醒到期、构建完成或后台任务结束时收到消息。',
-        silent: 设置.自有网关.常规.通知声音 === '关闭'
+        silent: true
       }).show()
-      return { ok: true, message: '测试通知已发送' }
+      // 测试也要走真实提示音链路，否则用户无法判断音色是否生效
+      const 声音 = 设置.自有网关.常规.通知声音
+      if (声音 !== '关闭') {
+        for (const 窗 of BrowserWindow.getAllWindows()) {
+          try { 窗.webContents.send('通知:声音', 声音) } catch { /* 窗口销毁中 */ }
+        }
+      }
+      return { ok: true, message: 声音 === '关闭' ? '测试通知已发送（声音已关闭）' : `测试通知已发送，提示音：${声音}` }
     } catch (错误) {
       return { ok: false, message: `通知发送失败：${错误 instanceof Error ? 错误.message : String(错误)}` }
+    }
+  })
+
+  注册通道('系统:网络自检', async () => {
+    const 设置 = 读取设置()
+    const 模式 = 设置.网络代理模式 || (String(设置.网络代理 || '').trim() ? '手动' : '直连')
+    const 地址 = String(设置.网络代理 || '').trim()
+    const 超时 = Math.max(1000, Number(设置.网络代理超时毫秒) || 8000)
+    const 起点 = Date.now()
+    // 用当前 session 的真实代理配置解析目标地址：manual 时会显示命中的代理链
+    let 代理链 = ''
+    try {
+      代理链 = await session.defaultSession.resolveProxy('https://api.deepseek.com')
+    } catch {
+      代理链 = ''
+    }
+    const 探测 = () =>
+      new Promise<{ ok: boolean; message: string }>((resolve) => {
+        const 请求 = net.request({ method: 'HEAD', url: 'https://www.baidu.com', redirect: 'follow' })
+        const 定时 = setTimeout(() => {
+          try { 请求.abort() } catch { /* 已结束 */ }
+          resolve({ ok: false, message: `连接超时（${超时 / 1000} 秒）` })
+        }, 超时)
+        请求.on('response', (响应) => {
+          clearTimeout(定时)
+          resolve({ ok: true, message: `已连通，HTTP ${响应.statusCode}` })
+        })
+        请求.on('error', (错误) => {
+          clearTimeout(定时)
+          resolve({ ok: false, message: 错误.message || '网络不可达' })
+        })
+        请求.end()
+      })
+    const 结果 = await 探测()
+    const 用时 = Date.now() - 起点
+    const 链文本 = 代理链 && 代理链 !== 'DIRECT' ? `经 ${代理链}` : '直连'
+    return {
+      ok: 结果.ok,
+      message: `${结果.message}（${用时}ms，模式 ${模式}${模式 === '直连' ? '' : `，${链文本}`}${模式 === '手动' && 地址 ? `，代理 ${地址}` : ''}）`
     }
   })
 
   注册通道('系统:设置桌宠', (_事件, 开启: boolean, 缩放?: number, 形象?: string) => {
     try {
       应用桌宠窗口(Boolean(开启), Number(缩放) || 100, String(形象 || 桌宠形象值 || '默认'))
-      return { ok: true, message: 开启 ? '桌面伙伴已显示' : '桌面伙伴已关闭' }
+      return { ok: true, message: 开启 ? '灵宠已显示' : '灵宠已关闭' }
     } catch (错误) {
-      return { ok: false, message: `桌面伙伴启动失败：${错误 instanceof Error ? 错误.message : String(错误)}` }
+      return { ok: false, message: `灵宠启动失败：${错误 instanceof Error ? 错误.message : String(错误)}` }
     }
   })
 
@@ -612,7 +658,7 @@ const 进程启动时间 = Date.now()
     if (窗口) 应用标题栏主题(窗口, Boolean(深色))
   })
 
-  const 外侧窗口状态 = new Map<number, { 基准: ReturnType<BrowserWindow['getBounds']>; 左: number; 右: number }>()
+  const 外侧窗口状态 = new Map<number, { 基准: ReturnType<BrowserWindow['getBounds']>; 左: number; 右: number; 扩: number }>()
   注册通道('系统:设置外侧面板', (事件, 左值: number, 右值: number) => {
     const 窗口 = BrowserWindow.fromWebContents(事件.sender)
     if (!窗口) return { 左: 0, 右: 0 }
@@ -621,8 +667,26 @@ const 进程启动时间 = Date.now()
     const 已有 = 外侧窗口状态.get(窗口.id)
     if (!左请求 && !右请求) {
       if (已有) {
+        const 当前 = 窗口.getBounds()
         if (窗口.isMaximized()) 窗口.unmaximize()
-        窗口.setBounds(已有.基准)
+        if (当前.width === 已有.基准.width + 已有.扩) {
+          // 面板打开期间没有手动改宽度：收回时恢复打开前的基准宽度
+          窗口.setBounds({
+            x: 当前.x,
+            y: 当前.y,
+            width: 已有.基准.width,
+            height: 当前.height
+          })
+        } else {
+          // 面板打开期间用户拉过窗口：收回后保留当前主区宽度，只减掉面板
+          const [最小宽] = 窗口.getMinimumSize()
+          窗口.setBounds({
+            x: 当前.x,
+            y: 当前.y,
+            width: Math.max(最小宽, 当前.width - 已有.右),
+            height: 当前.height
+          })
+        }
         外侧窗口状态.delete(窗口.id)
       }
       return { 左: 0, 右: 0 }
@@ -631,15 +695,16 @@ const 进程启动时间 = Date.now()
     const 基准 = 已有?.基准 ?? 窗口.getNormalBounds()
     const 工作区 = screen.getDisplayMatching(基准).workArea
     // 只向右扩，且左沿与纵向位置固定：面板出现时窗口不得自己跳位置或左移。
+    // 屏幕右侧余量不足时，窗口只扩到屏内上限；面板仍按请求宽度展开，
+    // 差额由主界面壳宽自动让出，避免出现只有几十像素宽的结果区。
     const 右侧余量 = Math.max(0, 工作区.x + 工作区.width - 基准.x - 基准.width)
-    const 请求总宽 = 左请求 + 右请求
-    const 右 = Math.max(0, Math.min(请求总宽, 右侧余量))
-    const 宽 = 基准.width + 右
+    const 扩 = Math.min(右请求, 右侧余量)
+    const 宽 = 基准.width + 扩
     窗口.setBounds({ x: 基准.x, y: 基准.y, width: 宽, height: 基准.height })
-    外侧窗口状态.set(窗口.id, { 基准, 左: 0, 右 })
+    外侧窗口状态.set(窗口.id, { 基准, 左: 0, 右: 右请求, 扩 })
     // 窗口关闭时清理条目，避免 Map 泄漏
     窗口.once('closed', () => 外侧窗口状态.delete(窗口.id))
-    return { 左: 0, 右 }
+    return { 左: 0, 右: 右请求 }
   })
 
   // 拖动神识列表右沿：窗口向左扩展，面板与聊天区此消彼长，分割线跟手。
@@ -686,6 +751,7 @@ const 进程启动时间 = Date.now()
     }
     const 实际右 = Math.max(320, Math.min(请求, 可用))
     已有.右 = 实际右
+    已有.扩 = Math.max(0, 窗口.getBounds().width - 已有.基准.width)
     return { 左: 已有.左, 右: 实际右 }
   })
 

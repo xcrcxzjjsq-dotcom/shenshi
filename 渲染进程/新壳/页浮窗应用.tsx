@@ -1,15 +1,18 @@
-import { useEffect } from 'react'
-import { 悬赏面 } from './悬赏页'
-import { 工作台面 } from './工作台'
-import { 能力面, 知识面 } from './资源页'
-import { 编码面 } from './编码'
+import { lazy, Suspense, useEffect } from 'react'
 import { 浮窗浏览面 } from './浏览器浮窗'
 import { 提示 } from '../组件/提示框'
+import { 载入占位 } from './状态块'
 import './页浮窗.css'
+
+const 悬赏面 = lazy(() => import('./悬赏页').then((模块) => ({ default: 模块.悬赏面 })))
+const 工作台面 = lazy(() => import('./工作台').then((模块) => ({ default: 模块.工作台面 })))
+const 能力面 = lazy(() => import('./资源页').then((模块) => ({ default: 模块.能力面 })))
+const 知识库面 = lazy(() => import('./知识库页').then((模块) => ({ default: 模块.知识库面 })))
+const 编码面 = lazy(() => import('./编码').then((模块) => ({ default: 模块.编码面 })))
 
 /** 能在独立窗口里打开的页面（标题要和主进程 页面浮窗.ts 里的可浮页面一致） */
 const 标题表: Record<string, string> = {
-  知识: '知识',
+  知识库: '知识库',
   任务域: '任务',
   能力: '能力市场',
   工作台: '运行记录',
@@ -83,8 +86,12 @@ export function 页浮窗应用() {
         </button>
       </header>
       <div className={`x-页浮窗体${页面 === '浏览器' ? ' x-页浮窗体-满' : ''}`}>
-        {页面 === '知识' ? (
-          <知识面 on打开会话={回主窗} />
+        <Suspense fallback={<载入占位 标题="正在载入页面…" />}>
+        {页面 === '知识库' ? (
+          <知识库面
+            on打开会话={回主窗}
+            on去设置页={() => 提示('设置请在主窗口里打开')}
+          />
         ) : 页面 === '任务域' ? (
           <悬赏面 on打开会话={回主窗} />
         ) : 页面 === '能力' ? (
@@ -98,6 +105,7 @@ export function 页浮窗应用() {
         ) : (
           <div className="x-页浮窗空">这个页面还不支持独立浮窗</div>
         )}
+        </Suspense>
       </div>
     </div>
   )

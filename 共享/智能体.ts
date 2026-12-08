@@ -16,6 +16,9 @@ type 智能体运行状态 =
 
 export type 智能体事件类型 =
   | 'run_started'
+  | 'contract_created'
+  | 'preflight_created'
+  | 'skill_compiled'
   | 'plan_updated'
   | 'step_started'
   | 'tool_call'
@@ -25,6 +28,8 @@ export type 智能体事件类型 =
   | 'checkpoint'
   | 'run_finished'
   | 'error'
+  /** 认知 OS 阶段投影；不改变任务状态机 */
+  | 'phase'
 
 export type 智能体权限动作 =
   | 'read'
@@ -119,25 +124,6 @@ export interface 智能体权限沙箱 {
   退出码: number | null
   超时: boolean
   强制终止: boolean
-}
-
-interface 智能体预算 {
-  /** 工具步数上限，达到后内核必须停止并请求用户追加 */
-  maxSteps: number
-  /** 输入 + 输出 token 上限 */
-  maxTokens: number
-  /** 墙钟时间上限 */
-  maxMs: number
-}
-
-interface 智能体运行合同 {
-  runId: string
-  conversationId: string
-  goal: string
-  mode: '对话' | '编码' | '桌面' | '资料' | '浏览器'
-  budget: 智能体预算
-  allowedTools: string[]
-  knowledgeScope: string[]
 }
 
 export interface 智能体事件 {

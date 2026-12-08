@@ -3935,3 +3935,44 @@
 }
 .x-标签菜单项:hover:not(:disabled) { background: var(--x-块); }
 .x-标签菜单项:disabled { color: var(--x-弱); cursor: default; }
+
+/* 消息操作按钮统一规格：提问与回复共用 24px 方形按钮，图标 14px，圆角 6px。
+   用户消息、助手消息、错误配置入口不再混用文字按钮或带边框按钮。 */
+.x-气泡脚,
+.x-用户操作 {
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+}
+
+.x-消息 .x-消息操作 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 24px;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--x-次);
+  font: inherit;
+  line-height: 1;
+  box-shadow: none;
+  cursor: pointer;
+  transition: var(--x-控件过渡);
+}
+
+.x-消息 .x-消息操作:hover:not(:disabled) {
+  background: var(--x-块);
+  color: var(--x-字);
+}
+
+.x-消息 .x-气泡删除:hover:not(:disabled) { color: var(--x-危); }
+.x-消息 .x-消息操作:disabled { opacity: 0.35; cursor: not-allowed; }
+.x-消息 .x-消息操作:focus-visible { outline: 2px solid var(--x-主线); outline-offset: 1px; }
+.x-消息 .x-消息操作 svg { width: 14px; height: 14px; flex: 0 0 14px; pointer-events: none; }

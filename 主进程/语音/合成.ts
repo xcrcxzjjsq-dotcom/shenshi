@@ -21,9 +21,9 @@ function 临时目录(): string {
   return 目录
 }
 
-/** 朗读音频留在 userData，返回 file:// 地址；file:// 页面只允许同源文件播放。 */
+/** 朗读音频留在软件缓存目录，返回 file:// 地址；file:// 页面只允许同源文件播放。 */
 function 朗读缓存目录(): string {
-  const 目录 = path.join(app.getPath('userData'), '朗读缓存')
+  const 目录 = path.join(app.getPath('sessionData'), '朗读缓存')
   fs.mkdirSync(目录, { recursive: true })
   return 目录
 }

@@ -8,16 +8,27 @@ import { 注册通道 } from './基础'
 import { 任务产物总览, 任务列表, 任务统计, 会话任务列表, 删除任务, 取任务 } from '../数据层/任务仓库'
 import { 取任务工作区, 取任务执行模式, 设任务工作区, 设任务执行模式 } from '../任务/任务工作区'
 import { BrowserWindow, dialog } from 'electron'
-import { 获取主窗口 } from '../基础/事件总线'
+import { 获取主窗口, 广播 } from '../基础/事件总线'
 import { 取能力 } from '../内核/能力'
 import { 默认工作目录 } from '../基础/路径'
 import { 列出工作区文件, 回滚单个文件, 回滚工作区, 读取工作区变更 } from '../任务/工作区基线'
+import { 列出工作区目录, 新建工作区条目, 解析工作区根 } from '../任务/工作区浏览'
+import { 启动目录Shell, 执行编码Shell, 关闭编码Shell, 列出Shell会话, 订阅Shell输出 } from '../编码/入口'
 import { 保存任务产物到工作空间 } from '../任务/保存到工作空间'
 import { 任务模板清单 } from '../任务/模板'
 import { 建立恢复视图, 构建调用树 } from '../智能体/恢复器'
 import { 重新生成回答 } from '../模型/代理循环'
 import { 提交对话 } from '../任务/对话队列'
 import type { 注册器 } from './基础'
+
+let 终端流已接 = false
+
+/** 终端实测输出转成渲染层事件；只接一次，避免热重载重复订阅 */
+function 接上终端流(): void {
+  if (终端流已接) return
+  终端流已接 = true
+  订阅Shell输出((id, 文本) => 广播('任务:终端输出', { id, 文本 }))
+}
 
 // 设置能力经内核派发，调用方 '注册'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '注册')
@@ -47,6 +58,21 @@ export function 注册任务通道(注册通道: 注册器): void {
   })
   注册通道('任务:按会话', (_事件, 会话id: string, 上限?: number) => 会话任务列表(String(会话id || ''), Number(上限) || 20))
   注册通道('任务:工作区文件', (_事件, 会话id: string) => 列出工作区文件(String(会话id || '')))
+  注册通道('任务:工作区树', (_事件, 会话id: string, 根目录: string, 相对路径?: string) =>
+    列出工作区目录(String(会话id || ''), String(根目录 || ''), String(相对路径 || ''))
+  )
+  注册通道('任务:新建工作区条目', (_事件, 会话id: string, 根目录: string, 相对路径: string, 目录: boolean) =>
+    新建工作区条目(String(会话id || ''), String(根目录 || ''), String(相对路径 || ''), Boolean(目录))
+  )
+  注册通道('任务:终端启动', (_事件, 会话id: string, 根目录: string) => {
+    接上终端流()
+    return 启动目录Shell(解析工作区根(String(会话id || ''), String(根目录 || '')))
+  })
+  注册通道('任务:终端执行', (_事件, id: string, 命令: string, 超时毫秒?: number) =>
+    执行编码Shell(String(id || ''), String(命令 || ''), Number(超时毫秒) || undefined)
+  )
+  注册通道('任务:终端关闭', (_事件, id: string) => 关闭编码Shell(String(id || '')))
+  注册通道('任务:终端会话', () => 列出Shell会话())
   注册通道('任务:工作区变更', (_事件, 会话id: string) => 读取工作区变更(String(会话id || '')))
   注册通道('任务:保存到工作空间', (_事件, 会话id: string, 目录: string) =>
     保存任务产物到工作空间(String(会话id || ''), String(目录 || ''))

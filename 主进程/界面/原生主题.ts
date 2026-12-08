@@ -29,8 +29,8 @@ export function 应用标题栏主题(窗口: BrowserWindow, 深色: boolean): v
 export function 同步原生主题(): void {
   try {
     const 主题 = 读取设置().主题
-    const 固定深色 = 主题 === '深色' || 主题 === '数码风'
-    const 固定浅色 = 主题 === '浅色' || 主题 === '漫画风' || 主题 === '极简风'
+    const 固定深色 = 主题 === '深色'
+    const 固定浅色 = 主题 === '浅色'
     nativeTheme.themeSource = 固定深色 ? 'dark' : 固定浅色 ? 'light' : 'system'
     const 深色 = 固定深色 || (主题 === '跟随系统' && nativeTheme.shouldUseDarkColors)
     for (const 窗口 of BrowserWindow.getAllWindows()) {

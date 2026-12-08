@@ -25,20 +25,23 @@ export function 注册设置窗口通道(注册通道: 注册器): void {
 
   注册通道('设置窗口:去主页面', async (_事件, 页: string) => {
     const 原始 = String(页 || '')
-    const [页名, 子页] = 原始.split(':')
+    const [页名, 子页名] = 原始.split(':')
     const 面映射: Record<string, string> = {
       对话: '对话',
       任务: '工作台',
       工作台: '工作台',
       能力: '能力',
-      知识: '知识',
-      资料库: '知识',
-      成长: '知识',
+      知识: '知识库',
+      知识库: '知识库',
+      资料库: '知识库',
+      成长: '知识库',
       编码: '编码',
       专家团: '专家团',
       浏览器: '浏览器'
     }
     const 目标面 = 面映射[页名] || '对话'
+    const 子页别名: Record<string, string> = { 知识: '文档', 知识库: '文档', 资料库: '产物', 成长: '待办' }
+    const 子页 = 子页别名[子页名] || (页名 === '成长' ? '待办' : 页名 === '资料库' ? '产物' : 页名 === '知识' || 页名 === '知识库' ? '文档' : '')
     const 主 = 获取主窗口()
     if (!主 || 主.isDestroyed()) return false
     if (主.isMinimized()) 主.restore()
@@ -55,9 +58,9 @@ export function 注册设置窗口通道(注册通道: 注册器): void {
           if(!按钮&&面==='浏览器') 按钮=[...document.querySelectorAll('.x-导航按钮')].find((b)=>(b.textContent||'').trim()==='浏览器');
           if(!按钮) return false;
           按钮.click();
-          if(面==='知识'&&子){
+          if(面==='知识库'&&子){
             await new Promise((好)=>setTimeout(好,120));
-            const 签=document.querySelector('[data-知识签="'+子+'"]');
+            const 签=document.querySelector('[data-知识库签="'+子+'"]');
             签?.click();
           }
           if(面==='能力'&&子){

@@ -16,6 +16,7 @@ export interface 视觉验证结果 {
   ok: boolean
   截图: string
   页面: string
+  地址?: string
   标题: string
   选择器存在: boolean
   文本摘要: string
@@ -79,6 +80,7 @@ async function 等选择器(窗口: BrowserWindow, 选择器: string, 超时: nu
 export async function 运行视觉验证(): Promise<视觉验证结果> {
   const 开始 = Date.now()
   const 页面 = String(process.env.XM_VERIFY_PAGE || '进化').trim() || '进化'
+  const 任务页 = String(process.env.XM_VERIFY_TASK_PAGE || '').trim()
   const 选择器 = String(process.env.XM_VERIFY_SELECTOR || '').trim()
   const 输出 = String(process.env.XM_VERIFY_OUT || '').trim()
   const 结果文件 = String(process.env.XM_VERIFY_RESULT || '').trim()
@@ -129,7 +131,9 @@ export async function 运行视觉验证(): Promise<视觉验证结果> {
   const 入口 = path.join(app.getAppPath(), 'dist-renderer', 'index.html')
   try {
     记(`加载 ${入口}`)
-    await 窗口.loadFile(入口, { query: { 页: 页面, 自验证: '1' } })
+    const 查询: Record<string, string> = { 页: 页面, 自验证: '1' }
+    if (任务页) 查询.任务页 = 任务页
+    await 窗口.loadFile(入口, { query: 查询 })
     记('loadFile 返回')
     try {
       await 限时(等就绪(窗口), 1500, '等待页面就绪')
@@ -151,12 +155,13 @@ export async function 运行视觉验证(): Promise<视觉验证结果> {
     // 等一帧布局和字体，避免截到半张空壳
     await new Promise((resolve) => setTimeout(resolve, 800))
     记('取页面信息')
-    let 页面信息: { 标题?: string; 文本?: string; 宽?: number; 高?: number } = {}
+    let 页面信息: { 标题?: string; 地址?: string; 文本?: string; 宽?: number; 高?: number } = {}
     try {
       页面信息 = await 限时(
         窗口.webContents.executeJavaScript(
           `({
             标题: document.title || '',
+            地址: location.href,
             文本: (document.body?.innerText || '').slice(0, 20000),
             宽: window.innerWidth,
             高: window.innerHeight
@@ -180,6 +185,7 @@ export async function 运行视觉验证(): Promise<视觉验证结果> {
       ok: 选择器存在 && 控制台错误.length === 0,
       截图: 输出,
       页面,
+      地址: String(页面信息?.地址 || ''),
       标题: String(页面信息?.标题 || ''),
       选择器存在,
       文本摘要: String(页面信息?.文本 || '').slice(0, 600),
