@@ -117,9 +117,7 @@ h6 {
 }
 
 .x-设置卡头 h3 {
-  font-size: var(--x-字号-标题);
   line-height: 1.4;
-  font-weight: var(--x-字重-强);
   letter-spacing: var(--x-字距);
 }
 
@@ -151,10 +149,7 @@ h6 {
 }
 
 .x-消息名 {
-  font-size: var(--x-字号-辅助);
   line-height: var(--x-行高-标签);
-  font-weight: var(--x-字重-强);
-  letter-spacing: var(--x-字距);
 }
 
 .x-设置窗标,
@@ -204,8 +199,6 @@ h6 {
 }
 
 .x-思考占位 {
-  font-size: var(--x-字号-正文);
-  line-height: var(--x-行高-正文);
   letter-spacing: var(--x-字距);
 }
 
@@ -229,8 +222,6 @@ h6 {
 }
 
 .x-按钮 {
-  font-size: var(--x-字号-正文);
-  line-height: var(--x-行高-正文);
   font-weight: var(--x-字重-中);
   letter-spacing: var(--x-字距);
 }
@@ -257,13 +248,7 @@ h6 {
   letter-spacing: var(--x-字距);
 }
 
-.x-流态 {
-  font-weight: var(--x-字重-中);
-}
-
 .x-聊天错 {
-  font-size: var(--x-字号-辅助);
-  line-height: var(--x-行高-辅助);
   letter-spacing: var(--x-字距);
 }
 
@@ -279,8 +264,6 @@ h6 {
 
 .x-输入框 {
   font-family: var(--x-字族);
-  font-size: var(--x-字号-正文);
-  line-height: 22px;
   font-weight: var(--x-字重-中);
   letter-spacing: var(--x-字距);
 }
@@ -306,11 +289,6 @@ h6 {
   overflow-wrap: anywhere;
 }
 
-.x-富文本 p {
-  margin: var(--x-段距) 0;
-  line-height: var(--x-行高-正文);
-}
-
 .x-富文本 p:first-child {
   margin-top: 0;
 }
@@ -330,10 +308,6 @@ h6 {
 
 .x-富文本 h1 {
   font-size: var(--x-字号-大标题);
-}
-
-.x-富文本 h2 {
-  font-size: var(--x-字号-标题);
 }
 
 .x-富文本 h3 {
@@ -358,25 +332,8 @@ h6 {
   margin-top: 0;
 }
 
-.x-富文本 ul,
-.x-富文本 ol {
-  margin: 6px 0 0;
-  padding-left: 16px;
-  line-height: var(--x-行高-正文);
-}
-
-.x-富文本 li {
-  margin: 0;
-  line-height: var(--x-行高-正文);
-}
-
 .x-富文本 li > p {
   margin: 0;
-}
-
-.x-富文本 li > ul,
-.x-富文本 li > ol {
-  margin: 2px 0 0;
 }
 
 .x-富文本 blockquote {
@@ -400,21 +357,14 @@ h6 {
 }
 
 /* ---------- 6. 代码：块内 12/18、行内 13/16、统一 450 字重 ---------- */
-.x-码块 {
-  margin: var(--x-段距) 0;
-}
 
 .x-码语言 {
-  font-family: var(--x-字族等宽);
-  font-size: var(--x-字号-标签);
   line-height: var(--x-行高-标签);
   font-weight: var(--x-字重-中);
-  letter-spacing: var(--x-字距);
 }
 
 .x-码复制 {
   font-family: var(--x-字族);
-  font-size: var(--x-字号-标签);
   line-height: var(--x-行高-标签);
   font-weight: var(--x-字重-中);
   letter-spacing: var(--x-字距);
@@ -425,11 +375,6 @@ h6 {
   font-family: var(--x-字族等宽);
   font-weight: var(--x-字重-码);
   letter-spacing: var(--x-字距);
-}
-
-.x-码块 pre code {
-  font-size: var(--x-字号-辅助);
-  line-height: var(--x-行高-辅助);
 }
 
 .x-富文本 code {

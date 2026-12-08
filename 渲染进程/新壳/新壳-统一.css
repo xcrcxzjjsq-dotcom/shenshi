@@ -297,37 +297,6 @@ input[type='search']:focus,
   background: var(--x-底);
 }
 
-.x-设置侧 {
-  width: 232px;
-  min-width: 232px;
-  gap: 10px;
-  padding: 14px 10px 16px;
-  background: var(--x-面2);
-}
-
-.x-设置组 {
-  gap: 2px;
-  margin-bottom: 0;
-}
-
-.x-设置组名 {
-  padding: 8px 10px 4px;
-  font-size: 11px;
-  line-height: 16px;
-  letter-spacing: 0.04em;
-}
-
-.x-设置导航项 {
-  gap: 2px;
-  min-height: 42px;
-  padding: 6px 10px;
-  border-radius: 9px;
-}
-
-.x-设置导航项:hover {
-  background: var(--x-块);
-}
-
 .x-设置导航点 {
   display: none;
 }
@@ -360,14 +329,10 @@ input[type='search']:focus,
 
 .x-设置工具栏 {
   display: flex;
-  min-height: 0;
   flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 18px 26px 14px;
-  border-bottom: 1px solid var(--x-线);
-  background: transparent;
 }
 
 .x-设置位置 {
@@ -382,40 +347,23 @@ input[type='search']:focus,
   font-weight: 600;
 }
 
-.x-设置位置 span {
-  color: var(--x-次);
-  font-size: 12px;
-  line-height: 18px;
-}
-
 .x-设置主滚动 {
   height: auto;
   min-height: 0;
   flex: 1;
-  padding: 18px 26px 40px;
   overflow-y: auto;
 }
 
 .x-设置卡 {
   max-width: 860px;
   margin: 0 auto 14px;
-  border: 1px solid var(--x-线);
-  border-radius: 12px;
-  background: var(--x-面);
-  box-shadow: none;
   overflow: hidden;
-}
-
-.x-设置卡 + .x-设置卡 {
-  margin-top: 0;
 }
 
 .x-设置卡头 {
   align-items: center;
   gap: 16px;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--x-线);
-  background: transparent;
 }
 
 .x-设置折叠文 {
@@ -447,7 +395,6 @@ input[type='search']:focus,
   gap: 24px;
   padding: 12px 16px;
   border-top: 1px solid var(--x-线);
-  border-bottom: 0;
 }
 
 .x-设置卡体 > .x-设置行:first-child {
@@ -499,21 +446,8 @@ input[type='search']:focus,
   color: var(--x-主);
 }
 
-.x-设置分段 {
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--x-线);
-  border-radius: 8px;
-  background: var(--x-块);
-}
-
 .x-设置分段 button {
   min-width: 0;
-  min-height: 26px;
-  padding: 0 10px;
-  border-radius: 6px;
-  color: var(--x-次);
-  font-size: 12px;
 }
 
 .x-设置输入,
@@ -883,36 +817,7 @@ select:focus-visible,
   flex: 0 0 auto;
   align-items: center;
   gap: 6px;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--x-块);
-  color: var(--x-弱);
-  font-size: 11px;
   white-space: nowrap;
-}
-
-.x-额度条 {
-  width: 40px;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--x-线);
-}
-
-.x-额度条 i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--x-主);
-}
-
-.x-额度胶囊[data-紧='是'] {
-  color: var(--x-红-01);
-}
-
-.x-额度胶囊[data-紧='是'] .x-额度条 i {
-  background: currentColor;
 }
 
 @media (max-width: 860px) {
@@ -1054,12 +959,9 @@ select:focus-visible,
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
   min-height: 0;
   height: 100%;
-  padding: 10px 16px 12px;
   overflow: hidden;
-  background: var(--x-底);
 }
 
 .x-任务域 .x-页头 {
@@ -1097,7 +999,6 @@ select:focus-visible,
 
 /* 悬赏是主区：宽屏两列，让列表吃满剩余高度 */
 .x-任务域 .x-悬赏列 {
-  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
   gap: 10px;
   align-items: start;
@@ -1113,18 +1014,6 @@ select:focus-visible,
 
 .x-任务域英雄 {
   display: grid;
-  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
-  grid-template-areas:
-    '境界 指标'
-    '七日 七日'
-    '今日 今日';
-  gap: 10px 16px;
-  padding: 12px 16px 10px;
-  border: 1px solid var(--x-线);
-  border-radius: 13px;
-  background:
-    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--x-主) 10%, transparent), transparent 62%),
-    var(--x-面);
 }
 
 .x-任务域境界 {
@@ -1133,7 +1022,6 @@ select:focus-visible,
 
 .x-任务域指标 {
   grid-area: 指标;
-  align-content: center;
 }
 
 .x-任务域境界 {
@@ -1150,10 +1038,6 @@ select:focus-visible,
   justify-content: center;
   width: 50px;
   height: 50px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--x-主) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--x-主) 34%, transparent);
-  color: var(--x-主);
   flex: 0 0 auto;
 }
 
@@ -1196,16 +1080,12 @@ select:focus-visible,
 
 .x-任务域轨 {
   height: 6px;
-  border-radius: 99px;
-  background: color-mix(in srgb, currentColor 9%, transparent);
   overflow: hidden;
 }
 
 .x-任务域轨 i {
   display: block;
   height: 100%;
-  border-radius: inherit;
-  background: var(--x-主);
   transition: width 0.35s ease;
 }
 
@@ -1221,12 +1101,9 @@ select:focus-visible,
   flex-direction: column;
   gap: 1px;
   padding: 6px 10px;
-  border-radius: 9px;
-  background: color-mix(in srgb, currentColor 4%, transparent);
 }
 
 .x-任务域指标项 b {
-  font-size: 17px;
   line-height: 1.1;
 }
 
@@ -1304,34 +1181,10 @@ select:focus-visible,
 }
 
 .x-任务域签 {
-  display: flex;
-  gap: 6px;
-  padding: 3px;
-  border-radius: 11px;
-  background: color-mix(in srgb, currentColor 5%, transparent);
   align-self: flex-start;
 }
 
-.x-任务域签 button {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  padding: 5px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  font-size: 12.5px;
-}
-
-.x-任务域签 button[data-选='是'] {
-  background: var(--x-面);
-  box-shadow: 0 1px 3px var(--x-墨-28);
-}
-
 .x-任务域签 button span {
-  font-size: 11px;
   opacity: 0.55;
 }
 
@@ -1525,8 +1378,6 @@ select:focus-visible,
   flex: 1 1 auto;
   min-height: 560px;
   display: flex;
-  border: 1px solid var(--x-线);
-  border-radius: 14px;
   overflow: hidden;
 }
 
@@ -2062,19 +1913,12 @@ select:focus-visible,
 /* ---------- 任务页：无页头、一行概览、紧凑悬赏卡、去阴影 ---------- */
 .x-任务域 {
   gap: 10px;
-  padding: 12px 14px 10px;
 }
 
 .x-任务域英雄 {
   grid-template-columns: minmax(190px, 236px) minmax(0, 1fr) auto;
   grid-template-areas: '境界 指标 操作';
   gap: 10px 14px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  box-shadow: none;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--x-主) 5%, transparent), transparent 70%),
-    var(--x-面);
 }
 
 .x-任务域操作 {
@@ -2160,29 +2004,9 @@ select:focus-visible,
 }
 
 /* 分区页签：主色实心选中，去阴影 */
-.x-任务域签 {
-  gap: 2px;
-  padding: 2px;
-  border-radius: 10px;
-  border: 1px solid var(--x-线);
-  background: color-mix(in srgb, currentColor 4%, transparent);
-}
-
-.x-任务域签 button {
-  padding: 5px 12px;
-  border-radius: 8px;
-  font-size: 12.5px;
-}
-
-.x-任务域签 button[data-选='是'] {
-  background: var(--x-主);
-  color: var(--x-白-01);
-  box-shadow: none;
-}
 
 .x-任务域签 button[data-选='是'] span {
   opacity: 0.82;
-  color: inherit;
 }
 
 /* 筛选与标签 */
@@ -2236,10 +2060,6 @@ select:focus-visible,
   padding: 10px 12px 9px;
   gap: 6px;
   border-radius: 10px;
-}
-
-.x-任务域 .x-悬赏卡::before {
-  width: 2px;
 }
 
 .x-任务域 .x-悬赏头 {
@@ -2357,9 +2177,6 @@ select:focus-visible,
 }
 
 /* 统一按钮：TRAE 风格——更轻、更紧凑、圆角统一 */
-.x-按钮 {
-  border-radius: 8px;
-}
 
 /* 小按钮统一 26px 高度，chip 风格参考 */
 .x-小钮,
@@ -2368,4 +2185,3 @@ select:focus-visible,
   border-radius: 7px;
   font-size: 11.5px;
 }
-

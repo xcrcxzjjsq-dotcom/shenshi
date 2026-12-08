@@ -1,29 +1,10 @@
 /* V2：全局导航与设置二级导航统一选中态语言——浅蓝填充 + 左侧 3px 品牌竖条 */
-.x-导航按钮[data-选='是'] {
-  border-color: transparent;
-  background: var(--x-主浅);
-  color: var(--x-主);
-  box-shadow: inset 3px 0 0 var(--x-主);
-}
-.x-导航按钮[data-选='是'] .x-导航图形 {
-  color: var(--x-主);
-}
 :root[data-主题='深色'] .x-导航按钮[data-选='是'] {
   background: var(--x-主浅);
   box-shadow: inset 3px 0 0 var(--x-主);
 }
-.x-新建任务主 {
-  height: 36px;
-  border: 1px solid var(--x-线);
-  border-radius: 9px;
-  background: var(--x-面);
-  color: var(--x-字);
-  font-weight: 500;
-  box-shadow: none;
-}
 .x-新建任务主:hover {
   border-color: var(--x-主线);
-  background: var(--x-主浅);
   color: var(--x-主);
   box-shadow: none;
   transform: none;
@@ -110,7 +91,6 @@
   background: var(--x-红-33);
 }
 .x-任务菜单 > button[data-危='是']:hover {
-  background: var(--x-白-62);
   color: var(--x-红-35);
 }
 :root[data-主题='深色'] .x-任务菜单 > button[data-危='是']:hover {
@@ -120,7 +100,6 @@
 .x-任务菜单线 {
   height: 1px;
   margin: 4px 6px;
-  background: var(--x-线);
 }
 @keyframes x-菜单进入 {
   from { opacity: 0; transform: translateY(-3px) scale(.985); }
@@ -146,7 +125,6 @@
   min-height: 30px;
   margin: 0 2px 8px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--x-线);
 }
 .x-导航设置头 strong {
   color: var(--x-字);
@@ -188,17 +166,9 @@
   gap: 7px;
   min-height: 44px;
   padding: 5px 7px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: var(--x-面);
   cursor: grab;
   user-select: none;
   transition: border-color 120ms ease, opacity 120ms ease, box-shadow 120ms ease;
-}
-.x-导航设置行:hover {
-  border-color: var(--x-线);
-  background: var(--x-面);
-  box-shadow: 0 2px 8px var(--x-蓝-76);
 }
 .x-导航设置行[data-拖动='是'] { opacity: .42; }
 .x-导航设置行[data-拖过='是'] { border-color: var(--x-主线); }
@@ -208,7 +178,6 @@
   left: 6px;
   height: 2px;
   border-radius: 2px;
-  background: var(--x-主);
   content: '';
 }
 .x-导航设置行[data-拖过='是'][data-后='是']::after { bottom: -4px; }
@@ -299,42 +268,16 @@
    ============================================================ */
 .x-设置卡 {
   margin-bottom: 12px;
-  border: 1px solid var(--x-线);
-  border-radius: 12px;
-  background: var(--x-面);
   scroll-margin-top: 12px;
-}
-
-.x-设置卡[data-折叠='关'] {
-  background: var(--x-面2);
-}
-
-.x-设置卡[data-折叠='关'] .x-设置卡头 {
-  border-bottom: 0;
 }
 
 .x-设置卡头 {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 0;
-  border-bottom: 1px solid var(--x-线);
 }
 
 .x-设置折叠钮 {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  padding: 13px 18px;
-  border: 0;
   border-radius: 12px 12px 0 0;
-  background: transparent;
-  color: var(--x-字);
-  text-align: left;
-  cursor: pointer;
 }
 
 .x-设置卡[data-折叠='关'] .x-设置折叠钮 {
@@ -350,26 +293,13 @@
   outline-offset: -2px;
 }
 
-.x-设置折叠文 {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-}
-
 .x-设置卡题 {
   color: var(--x-字);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.35;
   letter-spacing: var(--x-字距);
 }
 
 .x-设置卡说 {
   max-width: 74ch;
-  color: var(--x-次);
-  font-size: 12px;
-  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
@@ -393,12 +323,7 @@
 
 .x-设置行 {
   display: flex;
-  min-height: 60px;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px 22px;
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--x-线);
 }
 
 .x-设置行文案 {
@@ -411,16 +336,10 @@
 
 .x-设置行标题 {
   color: var(--x-字);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
 .x-设置行说明 {
-  color: var(--x-次);
-  font-size: 12px;
-  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
@@ -430,9 +349,7 @@
   max-width: 56%;
   flex: 0 1 auto;
   align-items: center;
-  justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 7px;
 }
 
 .x-设置行控件 > * {
@@ -468,14 +385,9 @@
 .x-设置分段 {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 8px;
 }
 
 .x-设置分段 button {
-  min-height: 28px;
-  padding: 0 9px;
   white-space: nowrap;
 }
 
@@ -483,34 +395,13 @@
   margin: 1px 0;
 }
 
-.x-设置工具栏 {
-  display: flex;
-  min-height: 46px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex: 0 0 auto;
-  padding: 8px 30px;
-  border-bottom: 1px solid var(--x-线);
-  background: var(--x-面);
-}
-
 .x-设置位置 {
   display: flex;
   min-width: 0;
-  align-items: baseline;
-  gap: 8px;
 }
 
 .x-设置位置 b {
   color: var(--x-字);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.x-设置位置 span {
-  color: var(--x-弱);
-  font-size: 11px;
 }
 
 .x-设置工具钮组 {
@@ -537,35 +428,13 @@
   color: var(--x-主);
 }
 
-.x-设置主 {
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
-}
-
-.x-设置主滚动 {
-  height: auto;
-  min-height: 0;
-  flex: 1;
-  padding: 18px 30px 64px;
-}
-
 @media (max-width: 980px) {
   .x-设置抽屉 {
     width: min(940px, 94vw);
   }
 
-  .x-设置侧 {
-    width: 210px;
-    min-width: 210px;
-  }
-
   .x-设置工具栏 {
     padding: 8px 20px;
-  }
-
-  .x-设置主滚动 {
-    padding: 14px 20px 48px;
   }}
 
 @media (max-width: 760px) {
@@ -581,38 +450,14 @@
     padding: 0 8px 0 14px;
   }
 
-  .x-设置窗体 {
-    flex-direction: column;
-  }
-
   .x-设置侧 {
-    width: 100%;
-    min-width: 0;
-    flex: 0 0 auto;
     flex-direction: row;
-    gap: 4px;
-    padding: 8px 10px;
-    border-right: 0;
-    border-bottom: 1px solid var(--x-线);
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: thin;
   }
 
-  .x-设置组 {
-    flex-direction: row;
-    gap: 2px;
-    margin: 0;
-  }
-
-  .x-设置组名 {
-    display: none;
-  }
-
   .x-设置导航项 {
-    width: auto;
-    min-width: max-content;
-    min-height: 36px;
     padding: 5px 10px;
   }
 
@@ -631,10 +476,6 @@
   .x-设置工具栏 {
     min-height: 44px;
     padding: 6px 12px;
-  }
-
-  .x-设置主滚动 {
-    padding: 12px 12px 48px;
   }
 
   .x-设置合并页 {
@@ -677,13 +518,7 @@
     padding: 11px 13px;
   }
 
-  .x-设置行文案 {
-    flex: 1 1 auto;
-  }
-
   .x-设置行控件 {
-    width: 100%;
-    max-width: 100%;
     justify-content: flex-start;
   }
 
@@ -748,7 +583,6 @@
 .x-设置卡体 > .x-主题网格 {
   max-width: none;
   margin: 0;
-  padding: 14px 18px 10px;
 }
 
 .x-设置卡体 > .x-设置注释 {
@@ -1147,4 +981,3 @@ html[data-会话抽屉='开'] {
   padding-top: 10px;
   border: 1px solid var(--x-线);
 }
-

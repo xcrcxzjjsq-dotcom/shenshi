@@ -21,32 +21,12 @@
   margin: 0 auto 22px;
 }
 
-.x-组题 {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 0 4px 8px;
-}
-
 .x-组题文 {
   min-width: 0;
   flex: 1;
 }
 
-.x-组题名 {
-  margin: 0;
-  color: var(--x-字);
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 22px;
-  letter-spacing: var(--x-字距);
-}
-
 .x-组题说 {
-  margin: 2px 0 0;
-  color: var(--x-次);
-  font-size: 12px;
-  line-height: 18px;
   overflow-wrap: anywhere;
 }
 
@@ -87,9 +67,7 @@
 /* ---------- 卡片本体 ---------- */
 .x-组卡 {
   overflow: hidden;
-  border: 1px solid var(--x-线);
   border-radius: 12px;
-  background: var(--x-面);
   box-shadow: none;
 }
 
@@ -102,8 +80,6 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 64px;
-  padding: 14px 16px;
 }
 
 /* 行间虚线：颜色用强线，1px 也能看清 */
@@ -120,11 +96,6 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--x-块);
-  color: var(--x-次);
 }
 
 .x-行图标 svg {
@@ -140,17 +111,11 @@
 }
 
 .x-行标题 {
-  color: var(--x-字);
-  font-size: 14px;
-  font-weight: 400;
   line-height: 20px;
   overflow-wrap: anywhere;
 }
 
 .x-行说明 {
-  color: var(--x-次);
-  font-size: 12px;
-  line-height: 18px;
   overflow-wrap: anywhere;
 }
 
@@ -434,14 +399,11 @@
 
 .x-设置侧 {
   display: flex;
-  width: 232px;
   min-width: 232px;
   flex: 0 0 auto;
   flex-direction: column;
   gap: 6px;
   padding: 14px 10px 12px;
-  border-right: 1px solid var(--x-线);
-  background: var(--x-面2);
   backdrop-filter: none;
 }
 
@@ -554,11 +516,8 @@
 
 .x-设置组名 {
   padding: 10px 10px 5px;
-  color: var(--x-弱);
-  font-size: 11px;
   font-weight: 500;
   line-height: 16px;
-  letter-spacing: 0.02em;
 }
 
 .x-设置导航项 {
@@ -577,7 +536,6 @@
 }
 
 .x-设置导航项:hover {
-  background: var(--x-块);
   color: var(--x-字);
   transform: none;
 }
@@ -614,10 +572,6 @@
   background: var(--x-底);
 }
 
-.x-设置侧 {
-  background: var(--x-块);
-}
-
 .x-设置导航名 {
   min-width: 0;
   flex: 1;
@@ -636,18 +590,6 @@
 /* 右侧内容区：去掉点阵底纹与工具栏分割线 */
 .x-设置主滚动 {
   background-image: none;
-}
-
-.x-设置工具栏 {
-  border-bottom: 0;
-  padding: 16px 26px 10px;
-}
-
-.x-设置工具栏 .x-设置位置 b {
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 28px;
-  letter-spacing: -0.01em;
 }
 
 .x-设置工具栏 .x-设置位置 span {
@@ -767,10 +709,6 @@
 :root {
   /* 窗口四角半径的唯一事实源：壳、焦点外框、左右外侧面板都读它 */
   --x-窗圆角: 10px;
-}
-
-.x-壳 {
-  border-radius: var(--x-窗圆角, 10px);
 }
 
 .x-设置窗,

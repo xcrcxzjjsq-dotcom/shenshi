@@ -10,13 +10,8 @@
 
 :root {
   /* 正文与次级文字：浅色主题 */
-  --x-字: #0e1015;
-  --x-次: #596170;
   /* 原 #89909c 在白底仅 3.21:1、在浅灰底 2.81:1；加深到 5.0:1 / 4.6:1 */
-  --x-弱: #656c79;
   /* 审计链校验：通过用绿，不通过沿用 --x-危 / --x-危浅 */
-  --x-成: #147a4a;
-  --x-成浅: #e8f6ee;
 
   /* 工作区图标可选色（新建工作区弹窗与分组图标共用） */
   --x-ws-绿: #2fa36b;  --x-ws-青: #1fa8b3;
@@ -31,17 +26,9 @@
   --x-ws-靛: #5b6cff;
   --x-ws-薄荷: #56b89b;
 }
-
-:root[data-主题='深色'] {
-  --x-字: #f2f4f7;
-  --x-次: #9ca4b2;
   /* 深色主题原值 #9aa5ba 在 #191e26 上为 6.7:1，本身达标；统一到一处，避免被更早的块覆盖成 #7d857f */
-  --x-弱: #9aa5ba;
 
   /* 审计链校验：通过用绿，不通过沿用 --x-危 / --x-危浅 */
-  --x-成: #4ade80;
-  --x-成浅: #17342a;
-}
 
 /* ============================================================
    Z-index 层级表（避免散落在各文件里写 1/20/60/1100 导致冲突）
@@ -72,75 +59,6 @@
    重构界面：墨绿纸张体系
    仅作为令牌来源，不在业务样式里写裸色值。
    ============================================================ */
-:root {
-  --ui-paper: #f0eee7;
-  --ui-paper-deep: #e7e3d9;
-  --ui-paper-soft: #f7f5ef;
-  --ui-surface: #fbfaf5;
-  --ui-surface-raised: #fffdf7;
-  --ui-surface-sunken: #eae7de;
-  --ui-ink: #1b211d;
-  --ui-ink-2: #536057;
-  --ui-ink-3: #667169;
-  --ui-line: rgba(34, 48, 40, 0.12);
-  --ui-line-strong: rgba(34, 48, 40, 0.23);
-  --ui-pine: #285446;
-  --ui-pine-deep: #193a30;
-  --ui-pine-soft: rgba(40, 84, 70, 0.1);
-  --ui-pine-mist: rgba(40, 84, 70, 0.05);
-  --ui-vermilion: #b64d35;
-  --ui-vermilion-soft: rgba(182, 77, 53, 0.1);
-  --ui-gold: #896628;
-  --ui-gold-soft: rgba(137, 102, 40, 0.1);
-  --ui-blue: #3e5f83;
-  --ui-danger: #b03d33;
-  --ui-danger-soft: rgba(176, 61, 51, 0.1);
-  --ui-success: #2d694e;
-  --ui-success-soft: rgba(45, 105, 78, 0.1);
-  --ui-warning: #986b22;
-  --ui-warning-soft: rgba(152, 107, 34, 0.1);
-  --ui-white: #fffdf7;
-  --ui-shadow: 0 22px 48px rgba(26, 38, 31, 0.08);
-  --ui-shadow-small: 0 1px 2px rgba(26, 38, 31, 0.05);
-  --ui-ring: 0 0 0 3px rgba(40, 84, 70, 0.18);
-  --ui-grain: rgba(42, 52, 45, 0.035);
-  --ui-serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", STSong, SimSun, serif;
-  --ui-sans: "Inter", "Source Han Sans SC", "Noto Sans SC", "Microsoft YaHei UI", system-ui, sans-serif;
-}
-
-:root[data-主题='深色'] {
-  --ui-paper: #101612;
-  --ui-paper-deep: #0b100d;
-  --ui-paper-soft: #151c17;
-  --ui-surface: #1a211c;
-  --ui-surface-raised: #202821;
-  --ui-surface-sunken: #0d130f;
-  --ui-ink: #e8ede7;
-  --ui-ink-2: #a9b5ac;
-  --ui-ink-3: #94a299;
-  --ui-line: rgba(222, 236, 225, 0.12);
-  --ui-line-strong: rgba(222, 236, 225, 0.23);
-  --ui-pine: #84bda5;
-  --ui-pine-deep: #b2dccb;
-  --ui-pine-soft: rgba(132, 189, 165, 0.13);
-  --ui-pine-mist: rgba(132, 189, 165, 0.06);
-  --ui-vermilion: #e38a70;
-  --ui-vermilion-soft: rgba(227, 138, 112, 0.12);
-  --ui-gold: #d6b477;
-  --ui-gold-soft: rgba(214, 180, 119, 0.12);
-  --ui-blue: #9cb7d7;
-  --ui-danger: #e2847a;
-  --ui-danger-soft: rgba(226, 132, 122, 0.13);
-  --ui-success: #82cba9;
-  --ui-success-soft: rgba(130, 203, 169, 0.12);
-  --ui-warning: #d3ae6c;
-  --ui-warning-soft: rgba(211, 174, 108, 0.12);
-  --ui-white: #f3f7f1;
-  --ui-shadow: 0 26px 56px rgba(0, 0, 0, 0.36);
-  --ui-shadow-small: 0 1px 2px rgba(0, 0, 0, 0.32);
-  --ui-ring: 0 0 0 3px rgba(132, 189, 165, 0.24);
-  --ui-grain: rgba(230, 240, 232, 0.025);
-}
 
 /* 皮肤：保留切换能力，但统一到纸本仪器体系 */
 :root[data-皮肤='青竹'] {

@@ -11,10 +11,10 @@ import type { 索引进度, 索引结果 } from '../../共享/类型'
 
 import { 取能力模块 } from '../内核/能力'
 const 知识库仓库 = 取能力模块<typeof import('../数据层/知识库仓库')>('数据层.知识库仓库', '知识')
+const 附件解析 = 取能力模块<typeof import('../附件/PDF文本')>('附件.PDF文本', '知识')
 const { 添加文档增强, 更新文档摘要 } = 知识库仓库
 
 // 这几个包没有可靠类型声明，统一按 require 取
-const pdfParse = require('pdf-parse') as (缓冲: Buffer) => Promise<{ text: string }>
 const mammoth = require('mammoth') as { extractRawText(输入: { path: string }): Promise<{ value: string }> }
 const ExcelJS = require('exceljs') as {
   Workbook: new () => {
@@ -59,7 +59,7 @@ export async function 抽正文(绝对路径: string): Promise<string> {
     return 后缀 === '.html' || 后缀 === '.htm' ? 去标签(文本) : 文本
   }
   if (后缀 === '.pdf') {
-    const 结果 = await pdfParse(fs.readFileSync(绝对路径))
+    const 结果 = await 附件解析.提取PDF文本(fs.readFileSync(绝对路径))
     return 结果.text || ''
   }
   if (后缀 === '.docx') {

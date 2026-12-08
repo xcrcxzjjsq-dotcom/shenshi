@@ -6,6 +6,7 @@ import WordExtractor from 'word-extractor'
 import * as XLSX from 'xlsx'
 import { path7za } from '7zip-bin'
 import type { 附件内容 } from '../../共享/类型'
+import { 提取PDF文本 } from './PDF文本'
 
 /** 直接按文本读取的扩展名 */
 const 文本扩展名 = new Set([
@@ -85,10 +86,9 @@ async function 解析Word缓冲(名称: string, 缓冲: Buffer, 大小: number):
 async function 解析PDF缓冲(名称: string, 缓冲: Buffer, 大小: number): Promise<附件内容> {
   try {
     // 延迟加载：只有真的附了 PDF 才把解析库读进内存
-    const 解析函数 = require('pdf-parse') as (输入: Buffer) => Promise<{ text: string; numpages: number }>
-    const 结果 = await 解析函数(缓冲)
+    const 结果 = await 提取PDF文本(缓冲)
     const 文本 = String(结果.text || '')
-    const 说明 = 结果.numpages > 0 ? `\n\n（共 ${结果.numpages} 页）` : ''
+    const 说明 = 结果.total > 0 ? `\n\n（共 ${结果.total} 页）` : ''
     const 正文 = 截断文本(文本 + 说明)
     return {
       name: 名称,

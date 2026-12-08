@@ -3,10 +3,8 @@
 .x-进化页 {
   display: flex;
   flex-direction: column;
-  gap: 16px;
   height: 100%;
   min-height: 0;
-  padding: 26px 28px 44px;
   overflow: auto;
   color: var(--x-字);
 }
@@ -27,30 +25,19 @@
 }
 
 .x-进化题 {
-  margin: 6px 0 4px;
   color: var(--x-字);
-  font-size: 30px;
   font-weight: 760;
   letter-spacing: -0.03em;
 }
 
 .x-进化副 {
-  max-width: 760px;
   margin: 0;
-  color: var(--x-次);
-  font-size: 13px;
-  line-height: 1.75;
 }
 
 .x-进化码 {
   margin: 0 3px;
   padding: 1px 5px;
-  border: 1px solid var(--x-线);
-  border-radius: 5px;
-  background: var(--x-面2);
-  color: var(--x-字);
   font-family: var(--x-等宽);
-  font-size: 12px;
 }
 
 .x-进化头钮 {
@@ -79,7 +66,6 @@
 .x-进化小钮 {
   min-height: 28px;
   padding: 0 10px;
-  border-radius: 7px;
 }
 
 .x-进化钮:hover:not(:disabled),
@@ -118,40 +104,25 @@
 
 .x-进化错 {
   border-color: var(--x-危);
-  color: var(--x-危);
 }
 
 .x-进化概况 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
 }
 
 .x-进化概卡 {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 14px 15px;
-  border: 1px solid var(--x-线);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--x-面2) 88%, var(--x-主) 12%);
-}
-
-.x-进化概名 {
-  color: var(--x-次);
-  font-size: 11px;
 }
 
 .x-进化概卡 strong {
-  color: var(--x-字);
-  font-size: 24px;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
 }
 
 .x-进化概注 {
-  color: var(--x-弱);
-  font-size: 10px;
   line-height: 1.45;
 }
 
@@ -166,9 +137,6 @@
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-  border: 1px solid var(--x-线);
-  border-radius: 14px;
-  background: var(--x-面);
 }
 
 .x-进化卡头 {
@@ -194,12 +162,6 @@
 
 .x-进化徽 {
   flex: none;
-  padding: 3px 8px;
-  border: 1px solid var(--x-线);
-  border-radius: 99px;
-  background: var(--x-面2);
-  color: var(--x-次);
-  font-size: 10px;
   white-space: nowrap;
 }
 

@@ -120,11 +120,6 @@
   padding-top: clamp(5px, 0.9vh, 8px);
   padding-bottom: clamp(5px, 0.9vh, 8px);
 }
-:root:root:root:root body .x-主区.x-四卡主区 .x-作曲器 {
-  width: min(var(--x-作曲宽, 860px), calc(100% - clamp(16px, 8vw, 124px))) !important;
-  max-width: 100% !important;
-  margin-inline: auto;
-}
 
 /* 输入工具条同步收口，窄主区不再硬挤 */
 .x-作曲工具条 {

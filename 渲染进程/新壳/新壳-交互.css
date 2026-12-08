@@ -1181,7 +1181,6 @@
    这里只在 :focus-visible（键盘导航或输入框聚焦）时统一补回焦点环；
    鼠标点击按钮不会触发，不影响现有外观。 */
 :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--x-主) 62%, transparent) !important;
   outline-offset: 2px !important;
 }
 

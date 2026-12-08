@@ -5,12 +5,14 @@
  * 每个域导出一个 `注册Xxx通道(注册通道)`，ipc.ts 只负责按顺序调用。
  * 域文件不 new 总线、不碰 ipcMain，只拿注入进来的注册器。
  *
- * 安全门槛已清除：来源可信、参数校验、权限、风险、确认、沙箱、审计、遥测
- * 等中间件都不再挂载；将来要加，往这里 push 即可，不改任何 handler。
+ * 只保留参数校验这一道最薄的入口契约：高风险通道的参数在进 handler 前先过
+ * `ipc校验`，避免把超长路径、非法枚举或错误类型直接送进文件与命令逻辑。
+ * 来源可信、权限、风险、确认、沙箱、审计、遥测等更重的中间件仍不挂载。
  */
 
 import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { 命令总线 } from '../内核/命令总线'
+import { 校验通道参数 } from './校验'
 
 /** 域文件拿到的注册器；第三个参数是可选的额外来源判据 */
 export type 注册器 = (
@@ -28,7 +30,14 @@ export function 注册通道(
   处理: (事件: IpcMainInvokeEvent, ...参数: any[]) => unknown,
   额外可信?: (事件: IpcMainInvokeEvent) => boolean
 ): void {
-  总线.注册(通道, 处理, 额外可信)
+  总线.注册(
+    通道,
+    (事件, ...参数) => {
+      校验通道参数(通道, 参数)
+      return 处理(事件, ...参数)
+    },
+    额外可信
+  )
   ipcMain.handle(通道, (事件, ...参数) => 总线.调用(通道, 事件, ...参数))
 }
 /**

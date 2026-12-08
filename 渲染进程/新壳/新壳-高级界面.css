@@ -9,7 +9,6 @@
 .x-壳 {
   border: 1px solid var(--ui-line);
   border-radius: 16px;
-  background: var(--ui-paper);
   box-shadow: 0 28px 90px color-mix(in srgb, var(--ui-ink) 14%, transparent);
 }
 
@@ -427,10 +426,7 @@
   margin: 0;
   color: var(--ui-ink);
   font-family: var(--ui-sans);
-  font-size: 36px;
-  font-weight: 650;
   line-height: 1.2;
-  letter-spacing: -0.035em;
   text-align: center;
 }
 
@@ -475,10 +471,7 @@
 }
 
 .x-壳 .x-起步签[data-选='是'] {
-  background: var(--ui-surface);
-  color: var(--ui-ink);
   font-weight: 600;
-  box-shadow: var(--ui-shadow-small);
 }
 
 .x-壳 .x-起步换 {
@@ -646,7 +639,6 @@
 
 .x-壳 .x-作曲卡 {
   border: 1px solid var(--ui-line-strong);
-  border-radius: 16px;
   background: var(--ui-surface);
   box-shadow: var(--ui-shadow);
   transition: border-color 160ms ease, box-shadow 160ms ease;
@@ -915,9 +907,7 @@
 }
 
 .x-壳 .x-台面题行 h1 {
-  font-size: 26px;
   font-weight: 650;
-  letter-spacing: -0.025em;
 }
 
 .x-壳 .x-台面计数 {
@@ -1244,7 +1234,6 @@
   }
 
   .x-壳 .x-台栏 {
-    width: 100%;
     flex-basis: auto;
     padding: 8px 10px;
   }
@@ -1263,31 +1252,7 @@
 
 .x-壳 .x-工作台[data-页='编排'] .x-台栏,
 .x-壳 .x-工作台[data-页='认知'] .x-台栏 {
-  width: 64px;
   flex-basis: 64px;
-  padding: 18px 8px 12px;
-}
-
-.x-壳 .x-工作台[data-页='编排'] .x-台栏号,
-.x-壳 .x-工作台[data-页='认知'] .x-台栏号 {
-  display: none;
-}
-
-.x-壳 .x-工作台[data-页='编排'] .x-台栏签,
-.x-壳 .x-工作台[data-页='认知'] .x-台栏签 {
-  gap: 4px;
-}
-
-.x-壳 .x-工作台[data-页='编排'] .x-台栏签 button,
-.x-壳 .x-工作台[data-页='认知'] .x-台栏签 button {
-  display: grid;
-  place-items: center;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  box-shadow: none;
 }
 
 .x-壳 .x-工作台[data-页='编排'] .x-台栏签 button:hover,
@@ -1297,7 +1262,6 @@
 
 .x-壳 .x-工作台[data-页='编排'] .x-台栏签 button::after,
 .x-壳 .x-工作台[data-页='认知'] .x-台栏签 button::after {
-  content: attr(data-短);
   color: var(--ui-ink-3);
   font-family: var(--ui-sans);
   font-size: 12px;
@@ -1448,10 +1412,6 @@
   color: var(--ui-pine) !important;
 }
 
-.x-设置抽屉遮罩 {
-  background: color-mix(in srgb, var(--ui-ink) 16%, transparent) !important;
-}
-
 .x-设置抽屉 .x-设置窗头 button {
   border-radius: 8px !important;
 }
@@ -1496,11 +1456,6 @@
 
 .x-壳 .x-内库卡 img {
   border-radius: 6px;
-}
-
-.x-壳 .x-内库排序 button[data-选='是'] {
-  color: var(--ui-pine-deep) !important;
-  box-shadow: inset 0 -2px 0 var(--ui-pine) !important;
 }
 
 .x-壳 .x-内库排序 button[data-选='是']::after {
@@ -2024,8 +1979,6 @@ body .x-浏览标签[data-活='是']::after {
 body .x-神识抽屉 {
   /* 只压住主壳层；右键菜单 72、遮罩 90、模态 1250 必须能盖在侧栏之上 */
   z-index: 60 !important;
-  border-right: 1px solid var(--ui-line);
-  background: var(--ui-surface) !important;
   box-shadow: 18px 0 48px color-mix(in srgb, var(--ui-ink) 8%, transparent);
 }
 
@@ -2079,54 +2032,14 @@ body .x-神识列表 {
   background: var(--ui-surface) !important;
 }
 
-body .x-神识动作区 {
-  display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  padding: 12px 10px 10px !important;
-}
-
 body .x-神识动作 {
-  display: flex !important;
-  flex-direction: column;
-  gap: 4px;
-  align-items: center;
-  justify-content: center;
-  height: 58px;
-  padding: 4px !important;
-  border: 1px solid var(--ui-line);
-  border-radius: 10px;
-  background: var(--ui-surface-sunken);
-  color: var(--ui-ink-2);
-  font-size: 10.5px;
   transition:
     color 160ms ease,
     border-color 160ms ease,
     background 160ms ease;
 }
 
-body .x-神识动作:hover {
-  border-color: color-mix(in srgb, var(--ui-pine) 36%, var(--ui-line));
-  background: var(--ui-pine-soft);
-  color: var(--ui-pine-deep);
-}
-
-body .x-神识动作符 {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  background: var(--ui-surface);
-  color: var(--ui-pine-deep);
-  place-items: center;
-}
-
 body .x-神识视图切换 button[data-选='是'] {
-  color: var(--ui-pine-deep) !important;
-  box-shadow: inset 0 -2px 0 var(--ui-pine) !important;
-}
-
-:root:root:root:root body .x-神识视图切换 > button[data-选='是'] {
   color: var(--ui-pine-deep) !important;
   box-shadow: inset 0 -2px 0 var(--ui-pine) !important;
 }
@@ -2136,34 +2049,12 @@ body .x-神识视图切换 button[data-选='是']::after {
   background: var(--ui-pine) !important;
 }
 
-body .x-任务态点 {
-  background: var(--ui-ink-3) !important;
-  box-shadow: none !important;
-}
-
 body .x-任务项壳[data-选='是'] .x-任务态点 {
   background: var(--ui-pine) !important;
 }
 
-body .x-归档入口,
-body .x-批量入口 {
-  border-radius: 7px !important;
-}
-
 body .x-任务项壳 {
-  margin: 1px 6px;
-  padding-left: 6px;
-  border-radius: 8px;
   transition: background 140ms ease;
-}
-
-body .x-任务项壳:hover {
-  background: var(--ui-surface-sunken);
-}
-
-body .x-任务项壳[data-选='是'] {
-  background: var(--ui-pine-soft) !important;
-  box-shadow: inset 2px 0 0 var(--ui-pine) !important;
 }
 
 body .x-任务项壳[data-选='是']::before {
@@ -2318,35 +2209,23 @@ body .x-任务项壳[data-选='是']::before {
   display: none !important;
 }
 
-.x-壳 {
-  padding-top: 12px !important;
-}
-
 /* 无边框窗口唯一的拖拽区：顶部 8px 透明带，不显示任何按钮 */
 .x-拖拽带 {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 8px;
   z-index: 95;
   -webkit-app-region: drag;
-}
-
-.x-壳[data-页面坞='是'][data-页面坞开='是'] .x-面页 > * {
-  padding-bottom: 84px;
 }
 
 /* 悬浮工作区栏：参考 Windows 任务栏的玻璃长条，图标居中、无文字 */
 .x-页面坞 {
   position: fixed;
   left: 0;
-  right: 0;
-  bottom: 14px;
   z-index: 60;
   display: flex;
   justify-content: center;
-  padding: 0 14px;
   pointer-events: none;
 }
 
@@ -2363,31 +2242,15 @@ body .x-任务项壳[data-选='是']::before {
 }
 
 /* 底部工作区栏始终横跨整窗，像任务栏一样覆盖在页面之上；页面底部留出避让空间 */
-.x-壳[data-页面坞='是'][data-页面坞开='是'] .x-结果外侧 {
-  padding-bottom: 84px;
-}
 
 .x-壳[data-页面坞='是'][data-页面坞开='是'] .x-结果抽屉 {
   bottom: 80px;
 }
 
 .x-页面坞内 {
-  width: min(980px, calc(100% - 16px));
-  height: 54px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 5px 10px;
   border: 1px solid color-mix(in srgb, var(--ui-white) 62%, transparent);
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--ui-white) 74%, transparent);
-  box-shadow:
-    0 12px 34px color-mix(in srgb, var(--ui-ink) 14%, transparent),
-    0 1px 2px color-mix(in srgb, var(--ui-ink) 6%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--ui-white) 82%, transparent);
-  -webkit-backdrop-filter: blur(26px) saturate(1.35);
-  backdrop-filter: blur(26px) saturate(1.35);
   pointer-events: auto;
 }
 
@@ -2410,15 +2273,10 @@ body .x-任务项壳[data-选='是']::before {
 
 .x-页面坞钮 {
   position: relative;
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
   border: 0;
-  border-radius: 13px;
   background: transparent;
   color: var(--ui-ink-3);
   cursor: pointer;
@@ -2441,38 +2299,14 @@ body .x-任务项壳[data-选='是']::before {
 .x-页面坞钮[data-面='进化'] .x-导航图形 { color: var(--ui-task-evolve); }
 .x-页面坞设置 .x-导航图形 { color: var(--ui-task-setting); }
 
-.x-页面坞钮[data-选='是'] {
-  background: color-mix(in srgb, var(--ui-pine) 12%, transparent);
-  color: var(--ui-pine-deep);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-pine) 22%, transparent);
-}
-
 .x-页面坞钮[data-选='是']::after {
   content: '';
   position: absolute;
-  bottom: 3px;
-  width: 4px;
-  height: 4px;
   border-radius: 50%;
-  background: var(--ui-pine);
-}
-
-.x-页面坞钮 .x-导航图形 {
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
 }
 
 .x-页面坞钮[data-选='是'] .x-导航图形 {
   color: var(--ui-pine);
-}
-
-.x-页面坞名 {
-  display: none;
-}
-
-.x-页面坞设置 {
-  margin-left: 8px;
 }
 
 .x-页面坞队列 .x-导航图形 {
@@ -2510,17 +2344,6 @@ body .x-任务项壳[data-选='是']::before {
 }
 
 @media (max-width: 1080px) {
-  .x-页面坞内 {
-    width: calc(100% - 16px);
-    gap: 5px;
-    padding: 5px 7px;
-  }
-
-  .x-页面坞钮 {
-    width: 40px;
-    height: 40px;
-    flex-basis: 40px;
-  }
 
   .x-页面坞徽 {
     width: 26px;
@@ -2547,4 +2370,3 @@ body .x-任务项壳[data-选='是']::before {
     transition: none;
   }
 }
-

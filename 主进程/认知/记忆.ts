@@ -452,20 +452,6 @@ export function 删除认知记忆(id: string): boolean {
   return 结果.changes > 0
 }
 
-/** 系统提示里的记忆块：只给可追溯短摘要，不带内部 id。 */
-export function 构建记忆提示块(记忆: 认知记忆[]): string {
-  if (记忆.length === 0) return ''
-  const 行 = 记忆.slice(0, 6).map((项, 序) => {
-    const 来源 = 项.来源任务id ? `｜来源任务 ${项.来源任务id.slice(0, 8)}` : ''
-    return `${序 + 1}. [${项.类型}] ${项.标题}：${项.摘要}${来源}`
-  })
-  return [
-    '## 可复用记忆',
-    '以下是历史成功任务留下的记忆，只能作为参考；与本轮用户目标和当前证据冲突时以本轮为准。',
-    ...行
-  ].join('\n')
-}
-
 export interface TaskForMemory extends Pick<
   任务运行记录,
   'id' | 'conversationId' | 'goal' | 'summary' | 'status' | 'contract' | 'steps'

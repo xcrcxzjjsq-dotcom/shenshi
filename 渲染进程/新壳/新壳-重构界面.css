@@ -5,29 +5,10 @@
    ============================================================ */
 
 :root {
-  --x-底: var(--ui-paper);
-  --x-面: var(--ui-surface);
-  --x-面2: var(--ui-paper-soft);
-  --x-块: var(--ui-pine-mist);
-  --x-块2: var(--ui-paper-deep);
-  --x-线: var(--ui-line);
-  --x-线强: var(--ui-line-strong);
-  --x-字: var(--ui-ink);
-  --x-次: var(--ui-ink-2);
-  --x-弱: var(--ui-ink-3);
-  --x-主: var(--ui-pine);
-  --x-主浅: var(--ui-pine-soft);
-  --x-主线: color-mix(in srgb, var(--ui-pine) 42%, var(--ui-line));
   --x-选中: var(--ui-pine-soft);
   --x-选中字: var(--ui-pine-deep);
-  --x-危: var(--ui-danger);
-  --x-危浅: var(--ui-danger-soft);
   --x-成: var(--ui-success);
   --x-成浅: var(--ui-success-soft);
-  --x-圆: 4px;
-  --x-圆小: 3px;
-  --x-影: var(--ui-shadow);
-  --x-影小: var(--ui-shadow-small);
   --x-区-主: var(--ui-surface);
   --x-区-浮: var(--ui-surface-raised);
   --x-弹窗面: var(--ui-surface-raised);
@@ -37,29 +18,8 @@
 }
 
 :root[data-主题='深色'] {
-  --x-底: var(--ui-paper);
-  --x-面: var(--ui-surface);
-  --x-面2: var(--ui-paper-soft);
-  --x-块: var(--ui-pine-mist);
-  --x-块2: var(--ui-paper-deep);
-  --x-线: var(--ui-line);
-  --x-线强: var(--ui-line-strong);
-  --x-字: var(--ui-ink);
-  --x-次: var(--ui-ink-2);
-  --x-弱: var(--ui-ink-3);
-  --x-主: var(--ui-pine);
-  --x-主浅: var(--ui-pine-soft);
-  --x-主线: color-mix(in srgb, var(--ui-pine) 42%, var(--ui-line));
   --x-选中: var(--ui-pine-soft);
   --x-选中字: var(--ui-pine-deep);
-  --x-危: var(--ui-danger);
-  --x-危浅: var(--ui-danger-soft);
-  --x-成: var(--ui-success);
-  --x-成浅: var(--ui-success-soft);
-  --x-影: var(--ui-shadow);
-  --x-影小: var(--ui-shadow-small);
-  --x-区-主: var(--ui-surface);
-  --x-区-浮: var(--ui-surface-raised);
   --x-弹窗面: var(--ui-surface-raised);
   --x-玻璃线: var(--ui-line);
   --x-玻璃模糊: none;
@@ -120,11 +80,6 @@ body {
   outline-offset: 2px;
 }
 
-*::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
 *::-webkit-scrollbar-track {
   background: transparent;
 }
@@ -143,24 +98,9 @@ body {
 
 /* ------------------------------ 壳层 ------------------------------ */
 
-.x-壳 {
-  padding-top: 34px;
-  border: 1px solid var(--ui-line-strong);
-  border-radius: 10px;
-  background: var(--ui-paper);
-  box-shadow: 0 24px 80px color-mix(in srgb, var(--ui-ink) 16%, transparent);
-}
-
-:root[data-最大化='是'] .x-壳 {
-  border: 0;
-  border-radius: 0;
-}
-
 .x-顶栏 {
   height: 34px;
   padding: 0 6px 0 12px;
-  border-bottom: 1px solid var(--ui-line);
-  background: var(--ui-paper-deep);
 }
 
 .x-窗口钮组 {
@@ -203,7 +143,6 @@ body {
   height: 26px;
   padding: 0 11px;
   border-right: 1px solid var(--ui-line);
-  border-radius: 0;
   color: var(--ui-ink-3);
   font-family: var(--ui-sans);
   font-size: 11.5px;
@@ -336,8 +275,6 @@ body {
   padding: 0 10px;
   gap: 10px;
   border: 0;
-  border-radius: 2px;
-  background: transparent;
   color: var(--ui-ink-2);
   font-size: 12.5px;
   font-weight: 450;
@@ -358,7 +295,6 @@ body {
 }
 
 .x-导航按钮[data-选='是'] .x-导航图形 {
-  color: var(--ui-vermilion);
   opacity: 1;
 }
 
@@ -381,7 +317,6 @@ body {
   gap: 6px;
   margin-top: auto;
   padding: 10px 0 0;
-  border-top: 1px solid var(--ui-line);
 }
 
 .x-设置入口 {
@@ -616,16 +551,8 @@ textarea::placeholder {
   background: var(--ui-paper-soft) !important;
 }
 
-:root:root:root:root body .x-神识视图切换 {
-  gap: 0 !important;
-  padding: 0 10px 10px !important;
-  border-bottom: 1px solid var(--ui-line) !important;
-}
-
 :root:root:root:root body .x-神识视图切换 > button {
   border-right: 1px solid var(--ui-line) !important;
-  border-radius: 0 !important;
-  color: var(--ui-ink-3) !important;
   font-size: 12px !important;
 }
 
@@ -633,29 +560,16 @@ textarea::placeholder {
   border-right: 0 !important;
 }
 
-:root:root:root:root body .x-神识视图切换 > button[data-选='是'] {
-  background: var(--ui-surface) !important;
-  color: var(--ui-ink) !important;
-  box-shadow: inset 0 -2px 0 var(--ui-vermilion) !important;
-}
-
 :root:root:root:root body .x-神识动作区 {
-  padding: 8px 10px 10px !important;
   border-bottom: 1px solid var(--ui-line) !important;
 }
 
 :root:root:root:root body .x-神识动作 {
-  border-radius: 0 !important;
-  color: var(--ui-ink) !important;
   font-size: 12.5px !important;
 }
 
 :root:root:root:root body .x-神识动作:hover {
   background: var(--ui-paper-deep) !important;
-}
-
-:root:root:root:root body .x-神识动作符 {
-  color: var(--ui-ink-3) !important;
 }
 
 :root:root:root:root body .x-神识列表 .x-会话抽屉搜索 input {
@@ -783,13 +697,7 @@ textarea::placeholder {
 }
 
 .x-消息徽 {
-  display: inline-grid;
-  width: 18px;
-  height: 18px;
-  place-items: center;
   border: 1px solid var(--ui-pine);
-  border-radius: 1px;
-  background: transparent;
   color: var(--ui-pine);
   font-family: var(--ui-serif);
   font-size: 10px;
@@ -885,8 +793,6 @@ textarea::placeholder {
 .x-作曲文本 {
   color: var(--ui-ink);
   font-family: var(--ui-sans);
-  font-size: 13.5px;
-  line-height: 1.7;
 }
 
 .x-作曲路由 {
@@ -913,93 +819,24 @@ textarea::placeholder {
   letter-spacing: 0.08em;
 }
 
-.x-起步 {
-  padding: 18px 0 8px;
-}
-
-.x-起步头 {
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 0 0 24px;
-  border-bottom: 1px solid var(--ui-line);
-  text-align: left;
-}
-
 .x-起步徽 {
-  display: inline-block;
   margin-bottom: 14px;
   padding-bottom: 5px;
   border-bottom: 1px solid var(--ui-vermilion);
 }
 
-.x-起步题 {
-  max-width: 680px;
-  margin: 0 0 12px;
-  font-size: clamp(30px, 4vw, 46px);
-  line-height: 1.22;
-}
-
-.x-起步副 {
-  max-width: 640px;
-  color: var(--ui-ink-2);
-  font-size: 12.5px;
-  line-height: 1.8;
-}
-
-.x-起步签行 {
-  gap: 0;
-  margin: 18px 0 12px;
-  border-bottom: 1px solid var(--ui-line);
-}
-
-.x-起步签 {
-  height: 34px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ui-ink-3);
-  font-size: 11.5px;
-}
-
-.x-起步签[data-选='是'] {
-  background: transparent;
-  box-shadow: inset 0 -2px 0 var(--ui-pine);
-  color: var(--ui-ink);
-  font-weight: 600;
-}
-
 .x-起步网格 {
-  gap: 0;
-  border-top: 1px solid var(--ui-line);
   border-left: 1px solid var(--ui-line);
 }
 
 .x-起步卡 {
-  padding: 16px 16px 14px;
-  border: 0;
   border-right: 1px solid var(--ui-line);
-  border-bottom: 1px solid var(--ui-line);
-  border-radius: 0;
-  background: var(--ui-surface);
-  box-shadow: none;
-}
-
-.x-起步卡:hover {
-  background: var(--ui-paper-soft);
-  box-shadow: inset 2px 0 0 var(--ui-pine);
 }
 
 .x-起步图标 {
   border-radius: 1px;
   background: var(--ui-pine-soft);
   color: var(--ui-pine);
-}
-
-.x-起步标签 {
-  color: var(--ui-ink-3);
-  font-size: 9px;
-  letter-spacing: 0.12em;
 }
 
 .x-起步键 {
@@ -1009,29 +846,13 @@ textarea::placeholder {
   color: var(--ui-ink-3);
 }
 
-.x-起步卡题 {
-  color: var(--ui-ink);
-  font-family: var(--ui-serif);
-  font-size: 14px;
-  font-weight: 700;
-}
-
 .x-起步卡文 {
   color: var(--ui-ink-2);
   font-size: 11.5px;
   line-height: 1.65;
 }
 
-.x-起步箭头 {
-  color: var(--ui-vermilion);
-}
-
 /* ------------------------------ 工作台 ------------------------------ */
-
-.x-工作台 {
-  padding: 26px 36px 44px;
-  background: var(--ui-paper);
-}
 
 .x-工作台页签 {
   gap: 0;
@@ -1099,8 +920,6 @@ textarea::placeholder {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
   margin: 4px 0 6px;
-  border-top: 1px solid var(--ui-line-strong);
-  border-bottom: 1px solid var(--ui-line-strong);
 }
 
 .x-成长统计卡 {
@@ -1110,15 +929,6 @@ textarea::placeholder {
   justify-content: space-between;
   gap: 10px;
   padding: 18px 18px 14px;
-  border: 0;
-  border-right: 1px solid var(--ui-line);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.x-成长统计卡:last-child {
-  border-right: 0;
 }
 
 .x-成长统计数 {
@@ -1188,15 +998,6 @@ textarea::placeholder {
   background: var(--ui-paper);
 }
 
-.x-任务域英雄 {
-  border: 1px solid var(--ui-line-strong);
-  border-radius: 2px;
-  background:
-    linear-gradient(90deg, var(--ui-pine-soft), transparent 34%),
-    var(--ui-surface);
-  box-shadow: none;
-}
-
 .x-任务域徽 {
   border: 1px solid var(--ui-pine);
   border-radius: 1px;
@@ -1229,12 +1030,6 @@ textarea::placeholder {
   color: var(--ui-ink);
   font-family: var(--ui-serif);
   font-size: 20px;
-}
-
-.x-任务域签 {
-  border: 1px solid var(--ui-line);
-  border-radius: 2px;
-  background: var(--ui-surface);
 }
 
 .x-任务域签 button {
@@ -1273,12 +1068,7 @@ textarea::placeholder {
   background: var(--ui-paper);
 }
 
-.x-资源工具条 {
-  border-bottom: 1px solid var(--ui-line-strong);
-}
-
 .x-资源签 {
-  gap: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -1455,8 +1245,6 @@ textarea::placeholder {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0;
   margin: 18px 0 16px;
-  border-top: 1px solid var(--ui-line-strong);
-  border-bottom: 1px solid var(--ui-line-strong);
 }
 
 .x-知识库统计项 {
@@ -1466,14 +1254,6 @@ textarea::placeholder {
   justify-content: space-between;
   gap: 8px;
   padding: 15px 16px 12px;
-  border: 0;
-  border-right: 1px solid var(--ui-line);
-  border-radius: 0;
-  background: transparent;
-}
-
-.x-知识库统计项:last-child {
-  border-right: 0;
 }
 
 .x-知识库统计项 strong {
@@ -1636,20 +1416,10 @@ textarea::placeholder {
 
 .x-进化概况 {
   gap: 0;
-  border-top: 1px solid var(--ui-line-strong);
-  border-bottom: 1px solid var(--ui-line-strong);
 }
 
 .x-进化概卡 {
   padding: 16px 18px;
-  border: 0;
-  border-right: 1px solid var(--ui-line);
-  border-radius: 0;
-  background: transparent;
-}
-
-.x-进化概卡:last-child {
-  border-right: 0;
 }
 
 .x-进化概卡 strong {
@@ -1734,8 +1504,6 @@ textarea::placeholder {
 
 .x-设置侧 {
   width: 224px;
-  border-right: 1px solid var(--ui-line);
-  background: var(--ui-paper-soft);
 }
 
 .x-设置导航文案 {
@@ -1760,10 +1528,6 @@ textarea::placeholder {
 
 .x-设置卡 {
   padding: 16px 18px;
-  border: 1px solid var(--ui-line);
-  border-radius: 2px;
-  background: var(--ui-surface);
-  box-shadow: none;
 }
 
 .x-设置卡 + .x-设置卡 {
@@ -2320,17 +2084,7 @@ textarea::placeholder {
   background: var(--ui-surface) !important;
 }
 
-.x-任务域英雄 {
-  border-radius: 2px !important;
-}
-
 /* 设置页：组与行 */
-.x-设置抽屉 {
-  border-left: 1px solid var(--ui-line-strong);
-  border-radius: 0 !important;
-  background: var(--ui-paper);
-  box-shadow: none !important;
-}
 
 .x-设置工具栏 .x-设置位置 b {
   color: var(--ui-ink) !important;
@@ -2528,7 +2282,6 @@ textarea::placeholder {
   --p-底: var(--ui-paper);
   --p-字: var(--ui-ink);
   --p-卡: var(--ui-surface);
-  background: radial-gradient(120% 120% at 85% 10%, var(--ui-surface), transparent 62%), var(--p-底);
   color: var(--p-字);
 }
 
@@ -2785,7 +2538,6 @@ textarea::placeholder {
 .x-浏览标签条 {
   min-height: 40px !important;
   height: 40px !important;
-  padding: 6px 12px 0 !important;
 }
 
 .x-浏览标签 {
@@ -2829,13 +2581,7 @@ textarea::placeholder {
 }
 
 .x-中枢英雄 {
-  display: block !important;
-  padding: 4px 0 16px !important;
-  border: 0 !important;
   border-bottom: 1px solid var(--ui-line-strong) !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
 }
 
 .x-中枢英雄标 {
@@ -2845,10 +2591,7 @@ textarea::placeholder {
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
-  color: var(--ui-vermilion) !important;
-  font-size: 9px !important;
   font-weight: 650 !important;
-  letter-spacing: 0.18em;
 }
 
 .x-中枢空态图 {
@@ -2872,7 +2615,6 @@ textarea::placeholder {
 .x-中枢英雄名 {
   color: var(--ui-ink) !important;
   font-family: var(--ui-serif) !important;
-  font-size: 30px !important;
   font-weight: 700 !important;
   letter-spacing: -0.015em;
 }
@@ -2881,12 +2623,7 @@ textarea::placeholder {
   max-width: 600px;
   margin: 4px 0 6px !important;
   color: var(--ui-ink-2) !important;
-  font-size: 11.5px !important;
   line-height: 1.7;
-}
-
-.x-中枢引导 {
-  gap: 0 !important;
 }
 
 .x-中枢引导卡 {
@@ -2928,7 +2665,6 @@ textarea::placeholder {
   display: flex !important;
   gap: 6px !important;
   align-items: center;
-  justify-content: flex-start;
   margin-top: 14px;
 }
 
@@ -2938,7 +2674,6 @@ textarea::placeholder {
 }
 
 .x-设置卡 {
-  border: 1px solid var(--ui-line-strong) !important;
   border-radius: 2px !important;
   background: var(--ui-surface) !important;
   box-shadow: none !important;
@@ -3040,12 +2775,6 @@ textarea::placeholder {
 
 .x-进化概卡:last-child {
   border-right: 0 !important;
-}
-
-.x-进化徽 {
-  border-radius: 2px !important;
-  background: var(--ui-paper-soft) !important;
-  color: var(--ui-ink-2) !important;
 }
 
 /* 全局搜索：从白板改成纸卡命令盘 */
@@ -3315,7 +3044,6 @@ textarea::placeholder {
 
 :root:root:root:root body .x-行 {
   border-top: 0 !important;
-  border-bottom: 1px solid var(--ui-line-strong) !important;
 }
 
 :root:root:root:root body .x-设置行 {
@@ -3853,10 +3581,6 @@ textarea::placeholder {
   box-shadow: none !important;
 }
 
-.x-浏览标签[data-活='是'] {
-  box-shadow: inset 0 -2px 0 var(--ui-vermilion) !important;
-}
-
 /* 进化：区块从悬浮白卡改成纸面台账 */
 .x-进化卡 {
   border: 1px solid var(--ui-line-strong) !important;
@@ -4221,16 +3945,6 @@ textarea::placeholder {
   box-shadow: none !important;
 }
 
-:root:root:root:root body .x-设置导航项[data-选='是'] {
-  background: var(--ui-paper-soft) !important;
-  color: var(--ui-ink) !important;
-  box-shadow: inset 2px 0 0 var(--ui-vermilion) !important;
-}
-
-:root:root:root:root body .x-设置导航项[data-选='是'] .x-设置导航点 {
-  color: var(--ui-vermilion) !important;
-}
-
 /* ------------------------------ 响应式 ------------------------------ */
 
 @media (max-width: 1100px) {
@@ -4491,16 +4205,11 @@ textarea::placeholder {
   min-height: 44px;
   height: 44px;
   padding: 0 10px;
-  border: 1px solid var(--ui-line);
-  border-radius: 2px;
-  background: var(--ui-surface);
   text-align: left;
   box-shadow: none;
 }
 
 .x-起步卡:hover {
-  border-color: var(--ui-line-strong);
-  background: var(--ui-paper-soft);
   box-shadow: none;
 }
 
@@ -4947,7 +4656,6 @@ textarea::placeholder {
 }
 
 .x-工作台 .x-成长空 {
-  padding: 30px 12px;
   border: 0;
   border-bottom: 1px solid var(--ui-line);
   border-radius: 0;
@@ -5148,12 +4856,6 @@ textarea::placeholder {
   padding: 0;
   border-left: 0;
   border-bottom: 2px solid transparent;
-}
-
-.x-工作台[data-页='编排'] .x-台栏签 button[data-选='是'],
-.x-工作台[data-页='认知'] .x-台栏签 button[data-选='是'] {
-  border-bottom-color: var(--ui-pine);
-  background: transparent;
 }
 
 .x-工作台[data-页='编排'] .x-台栏号,

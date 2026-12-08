@@ -1,6 +1,6 @@
 {
   "name": "xiaom-desktop",
-  "version": "1.16.6",
+  "version": "1.16.7",
   "private": true,
   "description": "神识 - 本地桌面 AI 助手（Electron + React + TypeScript + SQLite）",
   "author": {
@@ -19,9 +19,9 @@
     "check:contracts": "node 脚本/契约检查.mjs",
     "check:boundaries": "node 脚本/边界检查.cjs",
     "check:prefixes": "node 脚本/通道前缀检查.cjs",
-    "lint:style": "node 脚本/样式检查.mjs",
+    "lint:style": "node 脚本/样式检查.mjs && node 脚本/样式去重.mjs --check",
     "check:signature": "node 脚本/签名检查.mjs",
-    "audit:prod": "npm audit --omit=dev --registry=https://registry.npmjs.org --audit-level=high",
+    "audit:prod": "npm audit --omit=dev --registry=https://registry.npmjs.org --audit-level=moderate",
     "verify": "npm run typecheck && npm run check:contracts && npm run check:boundaries && npm run check:prefixes && npm run lint:style && npm run version:check && npm run test:unit",
     "test:unit": "node -e \"require('node:fs').rmSync('.测试输出',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-include=\".测试输出/共享/*.js\" --test-coverage-lines=80 --test-coverage-functions=80 .测试输出/测试/七项功能/交互协议.test.js .测试输出/测试/七项功能/任务通知.test.js .测试输出/测试/七项功能/任务认知.test.js .测试输出/测试/七项功能/提示词增强.test.js .测试输出/测试/七项功能/跟进推荐.test.js .测试输出/测试/七项功能/模型指标.test.js .测试输出/测试/七项功能/供应商地址.test.js .测试输出/测试/七项功能/推理服务鉴权.test.js .测试输出/测试/七项功能/命令解析.test.js .测试输出/测试/七项功能/更新签名.test.js .测试输出/测试/七项功能/模型中枢规划.test.js .测试输出/测试/七项功能/对话上下文.test.js .测试输出/测试/七项功能/权限策略.test.js .测试输出/测试/七项功能/脱敏.test.js .测试输出/测试/七项功能/注入检测.test.js .测试输出/测试/七项功能/幂等.test.js .测试输出/测试/七项功能/ipc校验.test.js .测试输出/测试/七项功能/知识向量索引.test.js .测试输出/测试/七项功能/知识切块.test.js .测试输出/测试/七项功能/内核生命周期.test.js .测试输出/测试/七项功能/代理上下文裁剪.test.js .测试输出/测试/七项功能/知识检索评分.test.js .测试输出/测试/七项功能/订阅解析.test.js .测试输出/测试/七项功能/连接器配置.test.js .测试输出/测试/七项功能/自省巡检.test.js .测试输出/测试/七项功能/符号表tsx.test.js .测试输出/测试/七项功能/子工作区.test.js",
     "test:unit:tap": "node -e \"require('node:fs').rmSync('.测试输出',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node 脚本/单元测试TAP.mjs",
@@ -42,14 +42,14 @@
     "better-sqlite3": "13.2.0",
     "docx": "^9.16.2",
     "exceljs": "4.4.0",
-    "iconv-lite": "^0.6.3",
+    "iconv-lite": "^0.7.3",
     "jszip": "^3.10.2",
     "mammoth": "^1.13.1",
     "pdf-lib": "^1.17.1",
-    "pdf-parse": "1.1.1",
+    "pdf-parse": "2.4.5",
     "pptxgenjs": "^4.0.1",
     "typescript": "5.9.3",
-    "web-tree-sitter": "0.25.10",
+    "web-tree-sitter": "0.27.2",
     "word-extractor": "^1.0.4",
     "xlsx": "file:资源/三方/xlsx-0.20.3.tgz"
   },
@@ -62,9 +62,10 @@
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.6.1",
     "electron-builder": "26.18.0",
+    "postcss": "8.5.34",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-markdown": "9.0.1",
+    "react-markdown": "10.1.0",
     "remark-gfm": "^4.0.1",
     "stylelint": "18.2.0",
     "vite": "^8.4.2"
@@ -74,8 +75,10 @@
     "uuid": "^11.1.0",
     "tar": "^8.1.0",
     "unzipper": "0.12.5",
-    "node-gyp": {
-      "tar": "7.5.24"
+    "exceljs": {
+      "archiver": "7.0.1",
+      "archiver-utils": "file:脚本/依赖补丁/archiver-utils-5.0.2-glob15.tgz",
+      "zip-stream": "6.0.1"
     }
   },
   "build": {
@@ -132,9 +135,11 @@
       "!node_modules/**/__tests__/**/*",
       "!node_modules/**/example/**/*",
       "!node_modules/**/examples/**/*",
-      "!node_modules/pdf-parse/lib/pdf.js/v1.10.88/**/*",
-      "!node_modules/pdf-parse/lib/pdf.js/v1.9.426/**/*",
-      "!node_modules/pdf-parse/lib/pdf.js/v2.0.550/**/*",
+      "!node_modules/exceljs/dist/**/*",
+      "!node_modules/pdf-lib/dist/**/*",
+      "!node_modules/pdf-lib/es/**/*",
+      "!node_modules/pdf-lib/src/**/*",
+      "!node_modules/pdf-lib/ts3.4/**/*",
       "!node_modules/**/*.d.cts",
       "!node_modules/**/*.d.mts",
       "!node_modules/docx/dist/*.iife.js",
@@ -156,12 +161,7 @@
       "!node_modules/docx/dist/html.cjs",
       "!node_modules/docx/dist/macros.cjs",
       "!node_modules/docx/dist/embedded-files.cjs",
-      "!node_modules/docx/dist/bibliography.cjs",
-      "!node_modules/exceljs/dist/**/*",
-      "!node_modules/pdf-lib/dist/**/*",
-      "!node_modules/pdf-lib/es/**/*",
-      "!node_modules/pdf-lib/src/**/*",
-      "!node_modules/pdf-lib/ts3.4/**/*"
+      "!node_modules/docx/dist/bibliography.cjs"
     ],
     "extraResources": [
       {
@@ -216,7 +216,11 @@
     "asarUnpack": [
       "node_modules/better-sqlite3/**/*",
       "node_modules/web-tree-sitter/**/*",
-      "node_modules/7zip-bin/**/*"
+      "node_modules/7zip-bin/**/*",
+      "node_modules/pdf-parse/**/*",
+      "node_modules/pdfjs-dist/**/*",
+      "node_modules/@napi-rs/canvas/**/*",
+      "node_modules/@napi-rs/canvas-win32-x64-msvc/**/*"
     ],
     "electronLanguages": [
       "zh-CN",

@@ -970,7 +970,6 @@
 }
 
 :root:root:root:root body .x-设置抽屉 .x-设置主页主题[data-选='是'] {
-  border-color: var(--x-w11-蓝);
   box-shadow: inset 0 0 0 1px var(--x-w11-蓝);
 }
 

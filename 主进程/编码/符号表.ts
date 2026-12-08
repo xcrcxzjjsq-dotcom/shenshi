@@ -7,7 +7,9 @@ import type { 源码符号, 文件符号, 符号索引, 符号引用结果, 测�
  * 阶段 4 遗留 A1/A2：仓库图第二批——符号表与测试映射。
  *
  * 范围与取舍（实测口径）：
- * - 用 web-tree-sitter 0.25.10 + tree-sitter-typescript.wasm / tree-sitter-tsx.wasm（随 extraResources 放 `语法/`）。
+ * - 用 web-tree-sitter 0.27.2 + tree-sitter-typescript 0.23.2 官方包自带 wasm（随 extraResources 放 `语法/`）。
+ * - 0.27 的运行时 wasm 文件名是 `web-tree-sitter.wasm`，旧版的 `tree-sitter.wasm` 已不存在。
+ * - 语法包由官方 tree-sitter-typescript 发布包提供，ABI 15，能被 0.27 运行时直接加载。
  * - 索引 TypeScript 与 TSX/JSX 源文件；tsx 语法包缺失时只跳过 .tsx/.jsx 并明确计数，绝不用 ts 语法假装解析。
  * - 「引用」按导入关系算：谁 import 了这个文件，就是这个文件里的符号的引用者；不做跨文件符号级解析
  *   （那需要 TypeScript 语言服务），避免把近似结果当精确结果。
@@ -58,10 +60,16 @@ async function 取解析器(类型: 解析器类型 = 'ts'): Promise<Parser> {
   const 已有 = 解析器承诺.get(类型)
   if (已有) return 已有
   const 承诺 = (async () => {
-    const ts核心 = require.resolve('web-tree-sitter/tree-sitter.wasm')
+    const 核心原路径 = require.resolve('web-tree-sitter/web-tree-sitter.wasm')
+    // asar 里的路径可读，但 emscripten 的 locateFile 会走 fetch；打包后优先指向
+    // asar.unpacked 的真实文件，避免把虚拟路径交给 wasm 运行时。
+    const 核心解包路径 = 核心原路径.includes('app.asar') && !核心原路径.includes('app.asar.unpacked')
+      ? 核心原路径.replace('app.asar', 'app.asar.unpacked')
+      : 核心原路径
+    const ts核心 = fs.existsSync(核心解包路径) ? 核心解包路径 : 核心原路径
     const 文件名 = 类型 === 'tsx' ? 'tree-sitter-tsx.wasm' : 'tree-sitter-typescript.wasm'
     const 语法 = path.join(语法目录(), 文件名)
-    if (!fs.existsSync(ts核心)) throw new 符号表错误('缺少 tree-sitter 运行时（web-tree-sitter/tree-sitter.wasm），请重新安装依赖')
+    if (!fs.existsSync(ts核心)) throw new 符号表错误('缺少 tree-sitter 运行时（web-tree-sitter/web-tree-sitter.wasm），请重新安装依赖')
     if (!fs.existsSync(语法)) {
       throw new 符号表错误(
         类型 === 'tsx'

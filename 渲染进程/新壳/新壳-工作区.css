@@ -13,7 +13,6 @@
 .x-画布 {
   width: calc(100vw - 48px);
   height: calc(100vh - 48px);
-  background: var(--x-面);
   border-radius: 16px;
   box-shadow: 0 24px 60px var(--x-墨-02);
   display: flex;
@@ -25,8 +24,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--x-线);
 }
 
 .x-画布头 .x-输入小 {
@@ -42,8 +39,6 @@
 }
 
 .x-画布输入 {
-  flex: 1;
-  min-width: 120px;
   max-width: none !important;
 }
 
@@ -78,9 +73,6 @@
 
 .x-定义项 {
   text-align: left;
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: var(--x-圆小);
   padding: 8px 10px;
   display: flex;
   flex-direction: column;
@@ -100,15 +92,12 @@
 
 .x-画布注 {
   margin-top: auto;
-  color: var(--x-次);
   line-height: 1.5;
 }
 
 .x-画布中 {
   position: relative;
   overflow: auto;
-  background-image: radial-gradient(var(--x-线) 1px, transparent 1px);
-  background-size: 18px 18px;
   background-position: 0 0;
   min-height: 0;
 }
@@ -121,10 +110,6 @@
 
 .x-节点 {
   position: absolute;
-  background: var(--x-面);
-  border: 1px solid var(--x-线);
-  border-radius: 12px;
-  box-shadow: 0 1px 2px var(--x-墨-03);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -150,8 +135,6 @@
 }
 
 .x-节点名 {
-  font-size: 13px;
-  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -159,11 +142,8 @@
 
 .x-节点型 {
   margin-left: auto;
-  font-size: 11px;
   padding: 1px 6px;
   border-radius: 6px;
-  background: var(--x-块);
-  color: var(--x-次);
 }
 
 .x-节点型[data-型='工具'] {
@@ -196,10 +176,6 @@
   bottom: 24px;
   height: 32px;
   padding: 0 14px;
-  border: 1px dashed var(--x-线强);
-  border-radius: var(--x-圆小);
-  background: var(--x-面);
-  color: var(--x-次);
   cursor: pointer;
 }
 
@@ -230,10 +206,6 @@
 
 .x-文本域 {
   min-height: 78px;
-  border: 1px solid var(--x-线);
-  border-radius: var(--x-圆小);
-  background: var(--x-面);
-  color: var(--x-字);
   padding: 8px 10px;
   font-size: 12px;
   line-height: 1.5;
@@ -373,12 +345,7 @@
 }
 
 .x-工具卡 {
-  width: min(760px, calc(100% - 96px));
   margin: 0 auto;
-  border: 1px solid var(--x-线);
-  border-left: 3px solid var(--x-线强);
-  border-radius: 12px;
-  background: var(--x-面);
   overflow: hidden;
 }
 
@@ -390,53 +357,35 @@
   border-left-color: var(--x-主);
 }
 
-.x-工具卡[data-状态='失败'] {
-  border-left-color: var(--x-危);
-}
-
 .x-工具卡头 {
   display: flex;
   align-items: center;
-  gap: 8px;
   width: 100%;
-  padding: 9px 12px;
   border: 0;
   background: none;
   color: var(--x-字);
-  font-size: 13px;
   text-align: left;
   cursor: pointer;
 }
 
-.x-工具卡名 {
-  font-weight: 600;
-}
-
 .x-工具卡态 {
-  color: var(--x-次);
-  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
 .x-工具卡箭 {
   margin-left: auto;
-  color: var(--x-次);
-  font-size: 12px;
 }
 
 .x-工具卡体 {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 12px 12px;
   border-top: 1px solid var(--x-线);
 }
 
 .x-代码块 {
   margin: 0;
   padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--x-块);
   color: var(--x-字);
   font-size: 12px;
   line-height: 1.5;
@@ -475,68 +424,12 @@
   color: var(--x-主);
 }
 
-.x-审批 {
-  width: min(760px, calc(100% - 96px));
-  margin: 0 auto 10px;
-  padding: 12px;
-  border: 1px solid var(--x-橙-01);
-  border-radius: 12px;
-  background: var(--x-白-02);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .x-审批头 {
   display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.x-审批标 {
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--x-灰-01);
-  color: var(--x-橙-02);
-  font-size: 11px;
-}
-
-.x-审批题 {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.x-审批细 {
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--x-次);
-}
-
-.x-审批路 {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 .x-审批路项 {
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--x-块);
-  color: var(--x-次);
-  font-size: 11px;
   word-break: break-all;
-}
-
-.x-审批底 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.x-审批钮 {
-  display: flex;
-  gap: 8px;
 }
 
 .x-产物入口 {
@@ -632,8 +525,6 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: min(760px, calc(100% - 96px));
-  margin: 0 auto;
 }
 
 .x-工具组 .x-工具卡 {
@@ -737,11 +628,6 @@
 }
 .x-任务域周课 small,
 .x-任务域连 small { color: var(--x-弱); font-size: 10px; line-height: 1.5; }
-.x-任务域七日 {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 .x-任务域七日夜 { color: var(--x-弱); font-size: 10px; }
 .x-任务域柱列 {
   display: flex;
@@ -789,9 +675,6 @@
   gap: 6px;
   height: 28px;
   padding: 0 9px;
-  border: 1px solid var(--x-线);
-  border-radius: 8px;
-  background: var(--x-面);
 }
 .x-悬赏搜 span { color: var(--x-弱); font-size: 12px; }
 .x-悬赏搜 input {
@@ -806,10 +689,6 @@
 .x-悬赏工具 select {
   height: 28px;
   padding: 0 6px;
-  border: 1px solid var(--x-线);
-  border-radius: 8px;
-  background: var(--x-面);
-  color: var(--x-次);
   font-size: 11px;
 }
 .x-修为左 {
@@ -933,14 +812,9 @@
   margin-bottom: 10px;
 }
 .x-知识召回 {
-  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 9px 10px;
-  border: 1px solid var(--x-线);
-  border-radius: 10px;
-  background: var(--x-面2);
 }
 .x-知识召回说明 {
   display: flex;
@@ -1142,9 +1016,7 @@
   color: var(--x-主);
 }
 .x-徽标[data-态='待'] {
-  color: var(--x-危);
   border-color: var(--x-危浅);
-  background: var(--x-危浅);
 }
 .x-徽标[data-态='具'] {
   font-family: var(--x-字族等宽);
@@ -1202,16 +1074,8 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  margin: 8px 0 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--x-线);
-  border-radius: var(--x-圆小);
-  background: var(--x-面2);
 }
 .x-推理条项 {
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--x-次);
   overflow-wrap: anywhere;
 }
 .x-推理条项::before {
@@ -1521,23 +1385,18 @@
 }
 
 .x-成长页 {
-  width: min(1120px, calc(100% - 72px));
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
 .x-成长工具条 {
   display: flex;
   align-items: center;
-  gap: 8px;
   flex-wrap: wrap;
-  padding: 2px 0 6px;
 }
 
 .x-工作台 .x-成长页 {
-  width: 100%;
   margin: 0;
 }
 
@@ -1574,24 +1433,12 @@
   color: var(--x-白-01);
 }
 
-.x-按钮[data-选='是'] {
-  border-color: var(--x-主);
-  background: var(--x-主);
-  color: var(--x-白-01);
-}
-
 .x-成长列 {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
 .x-成长卡 {
-  padding: 13px 15px;
-  border: 1px solid var(--x-线);
-  border-radius: var(--x-圆);
-  background: var(--x-面);
-  box-shadow: var(--x-影小);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1604,13 +1451,11 @@
 .x-成长卡头 {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
 }
 
 .x-成长题 {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -1637,10 +1482,6 @@
 }
 
 .x-成长空 {
-  padding: 30px 18px;
-  border: 1px dashed var(--x-线强);
-  border-radius: var(--x-圆);
-  color: var(--x-次);
   font-size: 13px;
   line-height: 1.54;
   text-align: center;
@@ -1699,25 +1540,7 @@
   flex: 0 0 190px;
 }
 
-.x-成长统计 {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.x-成长统计卡 {
-  padding: 11px 13px;
-  border: 1px solid var(--x-线);
-  border-radius: var(--x-圆);
-  background: var(--x-面);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .x-成长统计数 {
-  font-size: 20px;
-  font-weight: 600;
   letter-spacing: var(--x-字距);
 }
 
@@ -1798,11 +1621,6 @@
   color: var(--x-危);
 }
 
-.x-徽标[data-态='运行中'] {
-  background: var(--x-灰-02);
-  color: var(--x-主);
-}
-
 .x-徽标[data-态='待'] {
   background: var(--x-块);
   color: var(--x-次);
@@ -1869,13 +1687,9 @@
   overflow-y: auto;
   overflow-x: hidden;
   container-type: inline-size;
-  padding: 18px 20px 34px;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  background:
-    radial-gradient(900px 300px at 12% -8%, color-mix(in srgb, var(--x-蓝-01) 55%, transparent), transparent 70%),
-    radial-gradient(700px 260px at 92% 0%, color-mix(in srgb, var(--x-绿-21) 40%, transparent), transparent 72%);
 }
 
 .x-认知头 {
@@ -1883,11 +1697,6 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 18px;
-  padding: 18px 20px;
-  border: 1px solid var(--x-线);
-  border-radius: var(--x-圆);
-  background: color-mix(in srgb, var(--x-面) 88%, transparent);
-  box-shadow: 0 12px 32px var(--x-墨-03), inset 0 1px 0 var(--x-白-31);
 }
 
 .x-认知头 h2 {
@@ -1905,10 +1714,7 @@
 }
 
 .x-认知眉 {
-  color: var(--x-主);
-  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
@@ -1921,13 +1727,7 @@
 }
 
 .x-认知模式 {
-  border: 1px solid var(--x-线);
-  border-radius: 999px;
-  padding: 5px 10px;
-  color: var(--x-次);
-  font-size: 11px;
   font-variant-numeric: tabular-nums;
-  background: var(--x-块);
 }
 
 .x-认知模式[data-版本='3'] {
@@ -1945,19 +1745,9 @@
   font-size: 12px;
 }
 
-.x-认知指标组 {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px;
-}
-
 .x-认知指标 {
   position: relative;
   min-width: 0;
-  border: 1px solid var(--x-线);
-  border-radius: 13px;
-  padding: 12px 13px;
-  background: color-mix(in srgb, var(--x-面) 92%, transparent);
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -1976,21 +1766,12 @@
   border-color: color-mix(in srgb, var(--x-橙-01) 35%, var(--x-线));
 }
 
-.x-认知指标名 {
-  color: var(--x-次);
-  font-size: 11px;
-}
-
 .x-认知指标值 {
-  font-size: 24px;
-  line-height: 1.15;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
 }
 
 .x-认知指标注 {
-  color: var(--x-次);
-  font-size: 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2148,14 +1929,6 @@
 .x-认知阶段[data-态='完成'] i { background: var(--x-绿); }
 .x-认知阶段[data-态='进行中'] i { background: var(--x-主); box-shadow: 0 0 0 3px color-mix(in srgb, var(--x-主) 14%, transparent); }
 .x-认知阶段[data-态='失败'] i { background: var(--x-危); }
-
-.x-认知详情 {
-  border: 1px solid var(--x-线);
-  border-radius: var(--x-圆);
-  padding: 14px;
-  background: color-mix(in srgb, var(--x-面) 90%, transparent);
-  box-shadow: 0 12px 32px var(--x-墨-03);
-}
 
 .x-认知详情头 h3 {
   margin: 3px 0 0;
@@ -2341,16 +2114,6 @@
 .x-认知记忆脚 button { margin-left: auto; }
 .x-认知记忆脚 button + button { margin-left: 0; }
 
-.x-认知空块 {
-  border: 1px dashed var(--x-线强);
-  border-radius: 10px;
-  padding: 14px;
-  color: var(--x-次);
-  font-size: 11px;
-  line-height: 1.65;
-  background: color-mix(in srgb, var(--x-块) 35%, transparent);
-}
-
 .x-认知侧 {
   position: static;
   max-height: none;
@@ -2484,4 +2247,3 @@
   .x-认知指标组 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .x-认知头 { flex-direction: column; }
 }
-

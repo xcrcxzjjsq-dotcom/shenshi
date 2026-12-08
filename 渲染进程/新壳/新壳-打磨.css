@@ -300,8 +300,6 @@
   gap: 8px;
   min-height: 96px;
   margin: 18px 0;
-  color: var(--x-次);
-  font-size: 12px;
 }
 
 .x-会话载入::before {
@@ -812,4 +810,3 @@
   flex: 0 0 auto;
   gap: 6px;
 }
-

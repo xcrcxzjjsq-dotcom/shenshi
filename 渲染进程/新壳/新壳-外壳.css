@@ -13,17 +13,9 @@ body,
 #root {
   height: 100%;
   margin: 0;
-  background: transparent;
 }
 
 body {
-  background: transparent;
-  color: var(--x-字);
-  font-family: var(--x-字族);
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 400;
-  letter-spacing: var(--x-字距);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -38,52 +30,7 @@ a:focus-visible,
   outline-offset: 2px;
 }
 
-:root {
-  --x-底: #f8f8f7;
-  --x-面: #ffffff;
-  --x-面2: #fbfbfa;
-  --x-块: #f1f1ef;
-  --x-块2: #e9e9e6;
-  --x-线: #e6e6e3;
-  --x-线强: #dcdcd7;
-  --x-字: #1a1c1a;
-  --x-次: #666a65;
-  --x-弱: #9aa09a;
-  --x-主: #3157ff;
-  --x-主浅: #e7f0ed;
-  --x-主线: #c9ddd7;
-  --x-危: #b4453c;
-  --x-危浅: #f7eae8;
-  --x-圆: 14px;
-  --x-圆小: 10px;
-  --x-影: 0 1px 2px rgba(20, 24, 20, 0.04), 0 10px 30px rgba(20, 24, 20, 0.05);
-  --x-影小: 0 1px 2px rgba(20, 24, 20, 0.05);
-  --x-影侧: 12px 0 28px rgba(18, 26, 38, 0.14);
-  --x-遮罩淡: rgba(12, 18, 30, 0.04);
-}
-
 /* 深色主题：只替换颜色令牌，布局与交互不变 */
-:root[data-主题='深色'] {
-  --x-底: #0f1110;
-  --x-面: #171a18;
-  --x-面2: #141715;
-  --x-块: #1d211f;
-  --x-块2: #242825;
-  --x-线: #2a2f2c;
-  --x-线强: #3a413d;
-  --x-字: #e8ece8;
-  --x-次: #a7aea8;
-  --x-弱: #7d857f;
-  --x-主: #7d8dff;
-  --x-主浅: #1c2d29;
-  --x-主线: #335047;
-  --x-危: #e07a70;
-  --x-危浅: #2e1e1c;
-  --x-影: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 30px rgba(0, 0, 0, 0.28);
-  --x-影小: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --x-影侧: 12px 0 28px rgba(0, 0, 0, 0.42);
-  --x-遮罩淡: rgba(255, 255, 255, 0.06);
-}
 
 /* ------------------------------ 外壳 ------------------------------ */
 
@@ -92,15 +39,7 @@ a:focus-visible,
   height: 100%;
   min-height: 0;
   position: relative;
-  padding-top: 38px;
-  background: var(--x-底);
-  border-radius: 18px;
   overflow: hidden;
-}
-
-:root[data-最大化='是'] .x-壳,
-:root[data-最大化='是'] .x-设置窗 {
-  border-radius: 0;
 }
 
 .x-顶栏 {
@@ -108,103 +47,37 @@ a:focus-visible,
   top: 0;
   left: 0;
   right: 0;
-  height: 38px;
-  display: flex;
   align-items: center;
-  justify-content: flex-end;
-  padding: 0 6px 0 14px;
   -webkit-app-region: drag;
-  background: var(--x-面2);
-  border-bottom: 1px solid var(--x-线);
 }
 
 .x-窗口钮组 {
   display: flex;
-  -webkit-app-region: no-drag;
 }
 
 .x-窗口钮 {
-  width: 34px;
-  height: 30px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--x-次);
-  font-size: 12px;
   cursor: pointer;
 }
 
-.x-窗口钮:hover {
-  background: var(--x-块);
-  color: var(--x-字);
-}
-
 .x-轨 {
-  width: 216px;
-  flex: 0 0 216px;
-  display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 18px 12px 12px;
-  background: var(--x-面2);
-  border-right: 1px solid var(--x-线);
 }
 
 .x-导航 {
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
 
 .x-导航按钮 {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 36px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--x-圆小);
-  background: transparent;
-  color: var(--x-次);
-  font-size: 13px;
   text-align: left;
   cursor: pointer;
 }
 
-.x-导航按钮:hover {
-  background: var(--x-块);
-  color: var(--x-字);
-}
-
-.x-导航按钮[data-选='是'] {
-  background: var(--x-块);
-  color: var(--x-字);
-  font-weight: 600;
-}
-
-.x-导航点 {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--x-线强);
-}
-
-.x-导航按钮[data-选='是'] .x-导航点 {
-  background: var(--x-主);
-}
-
 .x-轨脚 {
-  margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-}
-
-.x-小字 {
-  font-size: 12px;
-  color: var(--x-弱);
-  line-height: 1.5;
 }
 
 /* 无人值守会跳过确认的风险说明，必须比普通辅助文字更醒目 */
@@ -214,55 +87,12 @@ a:focus-visible,
 
 /* ------------------------------ 通用件 ------------------------------ */
 
-.x-按钮 {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 14px;
-  border: 1px solid var(--x-线);
-  border-radius: var(--x-圆小);
-  background: var(--x-面);
-  color: var(--x-字);
-  font-size: 13px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.x-按钮:hover {
-  border-color: var(--x-线强);
-  background: var(--x-面2);
-}
-
-.x-按钮[data-主='是'] {
-  background: var(--x-面);
-  border-color: var(--x-线强);
-  color: var(--x-字);
-}
-
-.x-按钮[data-主='是']:hover {
-  opacity: 0.9;
-}
-
-.x-按钮[data-危='是'] {
-  color: var(--x-危);
-  border-color: var(--x-危浅);
-}
-
-.x-按钮:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .x-药 {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   height: 22px;
   padding: 0 9px;
-  border-radius: 999px;
-  background: var(--x-块);
   color: var(--x-次);
   font-size: 12px;
 }
@@ -311,62 +141,36 @@ a:focus-visible,
 .x-对话 {
   display: flex;
   flex-direction: column;
-  min-width: 0;
   flex: 1;
 }
 
 .x-会话栏 {
-  width: 236px;
-  flex: 0 0 236px;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--x-线);
-  background: var(--x-底);
 }
 
 .x-会话头 {
-  display: flex;
   gap: 8px;
-  padding: 14px 12px 10px;
 }
 
 .x-会话列 {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 0 8px 12px;
 }
 
 .x-会话项 {
-  padding: 9px 10px;
-  border: 0;
-  border-radius: var(--x-圆小);
-  background: transparent;
-  color: var(--x-字);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.x-会话项:hover {
-  background: var(--x-块);
 }
 
 .x-会话项[data-选='是'] {
-  background: var(--x-块);
   font-weight: 600;
 }
 
 .x-主区 {
-  flex: 1;
-  min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--x-底);
 }
 
 .x-对话体 {
@@ -375,22 +179,18 @@ a:focus-visible,
   display: flex;
   flex-direction: column;
   overflow: auto;
-  padding: 26px 0 12px;
 }
 
 .x-消息列 {
-  width: min(760px, calc(100% - 96px));
   margin: 0 auto;
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 18px;
 }
 
 .x-消息 {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   max-width: 100%;
 }
 
@@ -406,97 +206,27 @@ a:focus-visible,
 }
 
 .x-气泡 {
-  max-width: 78%;
-  padding: 11px 14px;
-  border-radius: var(--x-圆);
-  background: var(--x-面);
-  border: 1px solid var(--x-线);
-  line-height: 1.54;
-  font-size: 13px;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
-.x-消息[data-角色='user'] .x-气泡 {
-  background: var(--x-字);
-  border-color: var(--x-字);
-  color: var(--x-白-01);
-}
-
-:root[data-主题='深色'] .x-消息[data-角色='user'] .x-气泡 {
-  background: var(--x-主浅);
-  border-color: var(--x-主线);
-  color: var(--x-字);
-}
-
 .x-消息[data-角色='tool'] .x-气泡 {
-  background: var(--x-面2);
-  color: var(--x-次);
   font-family: var(--x-字族等宽);
   font-size: 12px;
-}
-
-.x-思考行 {
-  font-size: 13px;
-  color: var(--x-次);
-  font-style: italic;
 }
 
 @keyframes x-呼吸 {
   0%, 100% { opacity: 0.35; }
   50% { opacity: 1; }}
 
-.x-空态 {
-  margin: auto;
-  text-align: center;
-  color: var(--x-弱);
-  font-size: 13px;
-  line-height: 1.54;
-}
-
 /* 输入区 */
 
-.x-输入区 {
-  flex-shrink: 0;
-  padding: 10px 0 20px;
-  background: linear-gradient(to top, var(--x-底) 62%, transparent);
-}
-
 .x-输入卡 {
-  width: min(760px, calc(100% - 96px));
   margin: 0 auto;
-  border: 1px solid var(--x-线强);
-  border-radius: var(--x-圆);
-  background: var(--x-面);
-  box-shadow: var(--x-影);
-  padding: 12px 12px 10px;
-}
-
-.x-输入卡:focus-within {
-  border-color: var(--x-主线);
-}
-
-.x-输入框 {
-  width: 100%;
-  min-height: 52px;
-  max-height: 200px;
-  border: 0;
-  outline: none;
-  resize: none;
-  background: transparent;
-  color: var(--x-字);
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.54;
 }
 
 .x-输入脚 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   flex-wrap: nowrap;
-  gap: 8px;
-  margin-top: 6px;
 }
 
 .x-输入脚 .x-小字 {
@@ -508,20 +238,6 @@ a:focus-visible,
 .x-输入脚 .x-发送 {
   flex: 0 0 auto;
   white-space: nowrap;
-}
-
-.x-聊天错 {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 8px;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--x-危) 45%, transparent);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--x-危) 8%, transparent);
-  color: var(--x-危);
-  font-size: 12px;
-  line-height: 1.5;
 }
 
 .x-聊天错 span {
@@ -541,9 +257,7 @@ a:focus-visible,
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 6px;
   padding-top: 6px;
-  border-top: 1px dashed var(--x-线);
 }
 
 .x-语音行 .x-小字 {
@@ -558,19 +272,11 @@ a:focus-visible,
 }
 
 .x-发送 {
-  width: 32px;
-  height: 32px;
   border: 0;
-  border-radius: 50%;
-  background: var(--x-字);
-  color: var(--x-面);
   cursor: pointer;
-  font-size: 16px;
 }
 
 .x-发送:disabled {
-  background: var(--x-块2);
-  color: var(--x-弱);
   cursor: not-allowed;
 }
 
@@ -586,12 +292,9 @@ a:focus-visible,
 
 .x-页头 {
   display: flex;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
   width: min(1120px, calc(100% - 72px));
   margin: 0 auto;
-  padding: 26px 0 14px;
 }
 
 .x-页头文 {
@@ -602,16 +305,11 @@ a:focus-visible,
 
 .x-页头标题 {
   margin: 0;
-  font-size: 24px;
   font-weight: 600;
-  letter-spacing: var(--x-字距);
 }
 
 .x-页头副 {
   margin: 0;
-  font-size: 13px;
-  color: var(--x-次);
-  line-height: 1.54;
 }
 
 .x-页头操作 {
@@ -637,10 +335,8 @@ a:focus-visible,
 }
 
 .x-悬赏卡 {
-  padding: 14px 16px 12px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
 }
 
 .x-悬赏头 {
@@ -696,12 +392,7 @@ a:focus-visible,
 }
 
 .x-步骤点 {
-  width: 8px;
-  height: 8px;
   margin-top: 6px;
-  border-radius: 50%;
-  background: var(--x-线强);
-  flex: 0 0 8px;
 }
 
 .x-步骤[data-态='已完成'] .x-步骤点 { background: var(--x-主); }
@@ -785,16 +476,9 @@ a:focus-visible,
   width: 42px;
   height: 24px;
   border-radius: 999px;
-  border: 1px solid var(--x-线强);
-  background: var(--x-块);
   position: relative;
   cursor: pointer;
   flex: 0 0 42px;
-}
-
-.x-开关[data-开='是'] {
-  background: var(--x-主);
-  border-color: var(--x-主);
 }
 
 .x-开关::after {
@@ -841,7 +525,6 @@ a:focus-visible,
   height: 34px;
   justify-content: flex-start;
   padding: 0 12px;
-  color: var(--x-次);
 }
 
 .x-新建::after {
@@ -853,16 +536,3 @@ a:focus-visible,
 }
 
 /* 主操作统一为墨绿实心，全站只有这一处彩色 */
-.x-按钮[data-主='是'] {
-  background: var(--x-主);
-  border-color: var(--x-主);
-  color: var(--x-白-01);
-}
-
-.x-按钮[data-主='是']:hover {
-  background: var(--x-青-01);
-  border-color: var(--x-青-01);
-  opacity: 1;
-}
-
-

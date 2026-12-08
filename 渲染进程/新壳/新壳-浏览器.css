@@ -7,7 +7,6 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--x-bg-primary);
 }
 
 /* 视觉标签条：缩略图 + 标题，像一排真的网页卡片 */
@@ -15,27 +14,14 @@
   display: flex;
   align-items: flex-end;
   gap: 5px;
-  min-height: 64px;
-  padding: 7px 10px 0;
   overflow-x: auto;
   overflow-y: hidden;
-  background: var(--x-bg-tertiary);
-  border-bottom: 1px solid var(--x-线);
   scrollbar-width: thin;
 }
 
 .x-浏览标签 {
   position: relative;
-  display: flex;
-  flex-direction: column;
   flex: 0 0 auto;
-  width: 140px;
-  height: 56px;
-  border: 1px solid var(--x-线);
-  border-bottom: 0;
-  border-radius: 10px 10px 0 0;
-  background: var(--x-bg-secondary);
-  overflow: hidden;
   cursor: grab;
   transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease, opacity 0.16s ease;
 }
@@ -136,16 +122,10 @@
 }
 .x-浏览标签名 {
   width: 100%;
-  flex: 1;
   min-height: 19px;
   padding: 2px 20px 2px 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
   line-height: 17px;
   text-align: center;
-  color: var(--x-fg-primary);
 }
 .x-浏览标签[data-活="是"] .x-浏览标签名 {
   color: var(--x-fg-primary);
@@ -163,7 +143,6 @@
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: var(--x-fg-secondary);
   cursor: pointer;
   font-size: 12px;
   line-height: 1;
@@ -222,92 +201,39 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--x-线);
-  background: var(--x-bg-tertiary);
-}
-.x-浏览导航 {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex: 0 0 auto;
 }
 .x-浏览圆钮 {
-  width: 29px;
-  height: 29px;
-  display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--x-fg-secondary);
   font: inherit;
-  font-size: 14px;
-  cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-.x-浏览圆钮:hover:not(:disabled) {
-  color: var(--x-fg-primary);
-  background: var(--x-bg-primary);
-  border-color: var(--x-线);
-}
-.x-浏览圆钮:disabled {
-  opacity: 0.34;
-  cursor: default;
-}
 .x-浏览地址栏 {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  height: 34px;
-  border: 1px solid var(--x-线);
-  border-radius: 10px;
-  background: var(--x-bg-primary);
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
-.x-浏览地址栏:focus-within {
-  border-color: var(--x-主弱);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--x-主) 10%, transparent);
-}
 .x-站点标识 {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex: 0 0 auto;
-  max-width: 168px;
   height: 100%;
   padding: 0 10px;
   border: 0;
-  border-right: 1px solid var(--x-线);
   background: transparent;
-  color: var(--x-fg-primary);
   font: inherit;
-  font-size: 12px;
   cursor: pointer;
 }
 .x-站点标识:hover {
   background: color-mix(in srgb, var(--x-主) 6%, transparent);
 }
 .x-站点锁 {
-  flex: 0 0 auto;
   width: 14px;
   height: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--x-绿);
 }
 .x-站点锁[data-安全="否"] {
   color: var(--x-橙-11);
 }
 .x-站点名 {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-weight: 500;
 }
 .x-站点标识 i {
@@ -332,14 +258,9 @@
 }
 .x-浏览地址 {
   width: 100%;
-  height: 100%;
-  padding: 0 10px;
-  border: 0;
   border-radius: 0;
-  background: transparent;
   color: var(--x-fg-primary);
   font: inherit;
-  font-size: 12.5px;
   outline: none;
 }
 .x-地址补全 {
@@ -420,16 +341,8 @@
   background: color-mix(in srgb, var(--x-主) 12%, transparent);
 }
 .x-浏览前往 {
-  flex: 0 0 36px;
-  height: 100%;
-  border: 0;
   border-left: 1px solid var(--x-线);
-  border-radius: 0 9px 9px 0;
-  background: transparent;
-  color: var(--x-主);
   font: inherit;
-  font-size: 14px;
-  cursor: pointer;
 }
 .x-浏览前往:hover {
   background: color-mix(in srgb, var(--x-主) 8%, transparent);
@@ -480,11 +393,7 @@
   min-width: 0;
   min-height: 0;
   margin: 8px 10px;
-  border: 1px solid var(--x-线强);
-  border-radius: 12px;
   overflow: hidden;
-  background: var(--x-白-01);
-  box-shadow: inset 0 1px 0 var(--x-白-05);
 }
 .x-浏览冻结 {
   position: absolute;
@@ -609,17 +518,7 @@
   text-decoration: underline;
 }
 .x-浏览权限站 {
-  flex: 1;
-  min-width: 0;
-  display: flex;
   flex-direction: column;
-  gap: 1px;
-}
-.x-浏览权限站 strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
 }
 
 /* 侧栏拖宽拉手 */
@@ -899,15 +798,6 @@
 
 /* 权限请求条：琥珀色背景 + 图标 */
 .x-浏览权限 {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px;
-  font-size: 12px;
-  color: var(--x-fg-primary);
-  background: var(--x-警弱);
-  border-bottom: 1px solid var(--x-线);
   border-left: 3px solid var(--x-橙-11);
 }
 .x-浏览权限图 {
@@ -922,15 +812,6 @@
   color: var(--x-暖);
   font-size: 11px;
   font-weight: 800;
-}
-
-.x-浏览查找条 {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--x-线);
-  background: var(--x-bg-secondary);
 }
 .x-浏览查找 {
   width: 180px;
@@ -982,53 +863,28 @@
   font-style: normal;
 }
 .x-站点弹头 {
-  display: flex;
   flex-direction: column;
-  gap: 2px;
   padding: 4px 9px 7px;
   border-bottom: 1px solid var(--x-线);
-  margin-bottom: 3px;
-}
-.x-站点弹头 strong {
-  font-size: 12px;
-}
-.x-站点弹头 span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--x-fg-secondary);
-  font-size: 10.5px;
 }
 .x-站点弹组 {
-  display: flex;
   flex-direction: column;
-  gap: 1px;
   border-top: 1px solid var(--x-线);
   border-bottom: 1px solid var(--x-线);
   padding: 3px 0;
   margin: 2px 0;
 }
 .x-浏览缩放 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   padding: 6px 8px;
   border-top: 1px solid var(--x-线);
   margin-top: 2px;
 }
 .x-浏览缩放 button {
-  width: 24px;
-  height: 24px;
   justify-content: center;
   padding: 0;
-  border: 1px solid var(--x-线);
-  border-radius: 6px;
 }
 .x-浏览缩放 span {
   flex: 1;
-  text-align: center;
-  color: var(--x-fg-secondary);
-  font-size: 11px;
 }
 
 /* 标签右键菜单 / 分组编辑 */
@@ -1139,10 +995,6 @@
   overflow-wrap: anywhere;
 }
 .x-浏览错作 {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 7px;
   margin-top: 4px;
   pointer-events: auto;
 }
@@ -1153,17 +1005,8 @@
   bottom: 42px;
   z-index: 100;
   transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 9px;
   max-width: min(620px, calc(100vw - 40px));
-  padding: 8px 11px;
-  border: 1px solid var(--x-线);
-  border-radius: 10px;
-  background: var(--x-bg-secondary);
   box-shadow: 0 12px 34px var(--x-墨-16);
-  color: var(--x-fg-primary);
-  font-size: 12px;
 }
 .x-浏览提示[data-态="错"] {
   border-color: color-mix(in srgb, var(--x-危) 42%, var(--x-线));
@@ -1221,9 +1064,6 @@
   }
   .x-AI侧栏 {
     max-width: 340px;
-  }
-  .x-站点标识 {
-    max-width: 112px;
   }
 }
 

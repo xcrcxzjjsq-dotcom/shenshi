@@ -54,39 +54,13 @@
 
 .x-设置子签 {
   position: sticky;
-  top: -28px;
   z-index: 2;
   display: flex;
-  gap: 4px;
   width: min(900px, 100%);
-  margin: -8px auto 12px;
-  padding: 10px 0 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--x-线) 72%, transparent);
-  background: color-mix(in srgb, var(--x-底) 58%, transparent);
-  backdrop-filter: blur(14px) saturate(1.08);
 }
 
 .x-设置子签 button {
-  min-height: 30px;
-  padding: 0 13px;
-  border: 1px solid var(--x-线);
-  border-radius: 999px;
-  background: var(--x-面);
-  color: var(--x-次);
-  font-size: 12px;
   cursor: pointer;
-}
-
-.x-设置子签 button:hover {
-  border-color: var(--x-主线);
-  color: var(--x-字);
-}
-
-.x-设置子签 button[data-选='是'] {
-  border-color: var(--x-主线);
-  background: var(--x-主浅);
-  color: var(--x-主);
-  font-weight: 600;
 }
 
 /* ===== 1.8.6 能力与知识页内管理 ===== */
@@ -101,7 +75,6 @@
   padding: 12px;
   border: 1px solid var(--x-线);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--x-面2) 88%, transparent);
 }
 .x-能力市场头 {
   display: flex;
@@ -134,7 +107,6 @@
 }
 .x-能力市场搜 input {
   width: 230px;
-  min-width: 0;
   padding: 7px 9px;
   border: 1px solid var(--x-线);
   border-radius: 8px;
@@ -415,7 +387,6 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: color-mix(in srgb, var(--x-墨-09) 28%, transparent);
 }
 .x-能力编辑 {
   display: flex;
@@ -425,10 +396,6 @@
   max-height: min(86vh, 760px);
   overflow: auto;
   padding: 14px;
-  border: 1px solid var(--x-线);
-  border-radius: 14px;
-  background: var(--x-面);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--x-墨-09) 22%, transparent);
 }
 .x-能力编辑宽 {
   width: min(760px, 94vw);
@@ -441,7 +408,6 @@
 }
 .x-能力编辑头 strong {
   color: var(--x-字);
-  font-size: 13px;
 }
 .x-能力编辑栅 {
   display: grid;
@@ -485,7 +451,6 @@
   justify-content: flex-end;
   gap: 8px;
   padding-top: 6px;
-  border-top: 1px solid var(--x-线);
 }
 .x-知识索引条 {
   display: flex;
@@ -574,12 +539,6 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 9px;
-  border: 1px solid var(--x-线);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--x-面) 76%, transparent);
-  box-shadow: inset 0 1px 0 var(--x-白-36), 0 1px 2px var(--x-绿-43);
   transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
 }
 
@@ -587,16 +546,8 @@
   box-shadow: inset 0 1px 0 var(--x-白-17), 0 1px 2px var(--x-墨-13);
 }
 
-.x-全局搜索:focus-within,
-.x-全局搜索[data-开='是'] {
-  border-color: color-mix(in srgb, var(--x-主) 56%, var(--x-线));
-  background: var(--x-面);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--x-主) 16%, transparent), inset 0 1px 0 var(--x-白-52);
-}
-
 .x-全局搜索图 {
   flex: 0 0 auto;
-  color: var(--x-次);
   font-size: 16px;
   line-height: 1;
   transform: translateY(-1px);
@@ -610,21 +561,13 @@
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--x-字);
-  font-size: 12px;
   line-height: 32px;
-}
-
-.x-全局搜索 input::placeholder {
-  color: var(--x-次);
 }
 
 .x-全局搜索键 {
   flex: 0 0 auto;
   padding: 2px 5px;
   border: 1px solid var(--x-线);
-  border-radius: 5px;
-  background: var(--x-块);
   color: var(--x-次);
   font-size: 11px;
   line-height: 1.3;
@@ -660,10 +603,6 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--x-线);
-  border-radius: 14px;
-  background: var(--x-白-61);
-  box-shadow: 0 18px 48px var(--x-绿-44), 0 2px 8px var(--x-绿-45);
   backdrop-filter: blur(18px) saturate(1.2);
   animation: x-全局搜索落 160ms ease both;
 }
@@ -682,7 +621,6 @@
   justify-content: space-between;
   gap: 12px;
   padding: 9px 12px;
-  border-bottom: 1px solid var(--x-线);
   color: var(--x-次);
   font-size: 11px;
   white-space: nowrap;
@@ -702,9 +640,6 @@
 
 .x-全局搜索段题 {
   padding: 2px 4px 6px;
-  color: var(--x-次);
-  font-size: 11px;
-  letter-spacing: var(--x-字距);
 }
 
 .x-全局搜索快捷 {
@@ -719,18 +654,10 @@
   gap: 7px;
   min-width: 0;
   padding: 7px 8px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  background: var(--x-块);
   color: var(--x-字);
   font-size: 11px;
   text-align: left;
   cursor: pointer;
-}
-
-.x-全局搜索快捷项:hover {
-  border-color: color-mix(in srgb, var(--x-主) 36%, var(--x-线));
-  background: color-mix(in srgb, var(--x-主) 9%, var(--x-块));
 }
 
 .x-全局搜索快捷项 span {
@@ -881,18 +808,10 @@
   cursor: pointer;
 }
 
-.x-全局搜索行:hover,
-.x-全局搜索行[data-选='是'] {
-  background: color-mix(in srgb, var(--x-主) 12%, var(--x-面));
-}
-
 .x-全局搜索标 {
   flex: 0 0 auto;
   width: 20px;
   height: 20px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--x-主) 14%, var(--x-块));
-  color: color-mix(in srgb, var(--x-主) 72%, var(--x-字));
   font-size: 11px;
   line-height: 20px;
   text-align: center;
@@ -924,8 +843,6 @@
 
 .x-全局搜索文 mark {
   border-radius: 3px;
-  background: color-mix(in srgb, var(--x-主) 28%, transparent);
-  color: inherit;
 }
 
 .x-全局搜索去 {
@@ -943,15 +860,7 @@
 @media (prefers-reduced-motion: reduce) {
   .x-全局搜索面板, .x-全局搜索脉冲 { animation: none; }}
 
-@media (min-width: 941px) {
-  .x-轨 {
-    width: 208px;
-    flex-basis: 208px;
-  }}
-
-.x-轨 {
-  z-index: 20;
-}
+@media (min-width: 941px) {}
 
 
 
@@ -1019,38 +928,14 @@
    1.10.0 UI/UX 收口：响应式、抽屉、紧凑输入器、浏览器工具栏、
    恢复状态、可读性与键盘可达性
    ============================================================ */
-
-:root {
-  --x-次: #575c57;
-  --x-弱: #767d76;
-}
-
-:root[data-主题='深色'] {
-  --x-次: #b4bcb6;
-  --x-弱: #929a94;
-}
-
-.x-小字 { color: var(--x-次); }
 .x-上下文片组 {
   flex: 0 1 auto;
   min-width: 0;
   margin-left: auto;
-  display: flex;
   align-items: center;
-  gap: 5px;
 }
 .x-上下文片 {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 210px;
   overflow: hidden;
-  padding: 4px 8px;
-  border: 1px solid var(--x-线);
-  border-radius: 8px;
-  background: var(--x-面2);
-  color: var(--x-次);
-  font-size: 12px;
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1068,19 +953,13 @@
   margin-right: auto;
   align-self: center;
   color: var(--x-次);
-  font-size: 13px;
   font-weight: 600;
   letter-spacing: var(--x-字距);
 }
 
 /* ---------- 结果区：默认收起，窄窗变右侧抽屉 ---------- */
 .x-结果区 {
-  width: 344px;
-  flex: 0 0 344px;
   min-width: 0;
-  border-left: 1px solid var(--x-线);
-  background: var(--x-面);
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 .x-结果眉,
@@ -1091,7 +970,6 @@
   font-size: 12px;
   letter-spacing: var(--x-字距);
 }
-.x-结果标题 strong { font-size: 13px; }
 .x-结果空 {
   display: flex;
   flex-direction: column;
@@ -1113,10 +991,7 @@
   cursor: pointer;
 }
 .x-结果抽屉 {
-  width: 30px;
   flex-basis: 30px;
-  background: var(--x-面);
-  color: var(--x-次);
   font-size: 11px;
   letter-spacing: var(--x-字距);
 }
@@ -1143,26 +1018,6 @@
   .x-结果遮罩 { z-index: var(--x-z-弹层高); inset: 50px 0 0 0; }}
 
 /* ---------- 输入器：默认一行，高级项按需展开 ---------- */
-.x-输入区 {
-  padding: 8px 0 12px;
-  background: linear-gradient(to top, var(--x-底) 72%, transparent);
-}
-.x-输入卡 {
-  width: min(780px, calc(100% - 56px));
-  padding: 8px 10px 7px;
-  border-color: var(--x-线强);
-  box-shadow: 0 1px 2px var(--x-墨-18);
-}
-.x-输入框 {
-  min-height: 38px;
-  max-height: 180px;
-  padding: 8px 4px 6px;
-  font-size: 14px;
-  line-height: 1.5;
-  overflow-y: auto;
-}
-.x-输入框:focus { min-height: 52px; }
-.x-输入脚 { gap: 5px; margin-top: 5px; justify-content: flex-start; }
 .x-发送 { margin-left: auto; }
 .x-更多入口 { border: 1px solid var(--x-线); background: var(--x-面2); }
 .x-输入卡[data-高级='开'] .x-更多入口 {
@@ -1171,45 +1026,21 @@
   color: var(--x-主);
 }
 .x-输入卡[data-高级='开'] .x-任务栏 {
-  margin-top: 8px;
-  padding-top: 8px;
   border-top: 1px dashed var(--x-线);
 }
-.x-聊天错 {
-  align-items: flex-start;
-  gap: 7px;
-  margin-top: 6px;
-  padding: 8px 9px;
-  border: 1px solid color-mix(in srgb, var(--x-危) 34%, var(--x-线));
-  border-radius: 9px;
-  background: var(--x-危浅);
-  color: var(--x-字);
-  font-size: 13px;
-  line-height: 1.5;
-}
 .x-聊天错标 {
-  flex: 0 0 auto;
   display: inline-grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--x-危);
-  color: var(--x-白-01);
-  font-size: 12px;
-  font-weight: 600;
 }
-.x-聊天错文 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.x-聊天错关 { flex: 0 0 auto; width: 24px; min-height: 24px; }
+.x-聊天错文 { overflow-wrap: anywhere; }
+.x-聊天错关 { min-height: 24px; }
 
 /* ---------- 浏览器：导航 / 自适应地址 / 更多菜单 ---------- */
 .x-浏览面 { background: var(--x-底); }
-.x-浏览标签条 { padding: 6px 10px 5px; background: var(--x-面2); }
 .x-浏览头 {
   flex-wrap: nowrap;
   gap: 8px;
   padding: 8px 10px;
-  background: var(--x-面);
 }
 .x-浏览导航 { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; }
 .x-浏览圆钮 {
@@ -1218,9 +1049,6 @@
   width: 32px;
   height: 32px;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
   color: var(--x-次);
   font-size: 16px;
   line-height: 1;
@@ -1240,11 +1068,8 @@
   gap: 5px;
   height: 36px;
   padding: 0 5px 0 9px;
-  border: 1px solid var(--x-线强);
-  border-radius: 10px;
-  background: var(--x-面2);
 }
-.x-浏览地址栏:focus-within { border-color: var(--x-主线); background: var(--x-面); }
+.x-浏览地址栏:focus-within { background: var(--x-面); }
 .x-站点标识 {
   flex: 0 1 auto;
   min-width: 0;
@@ -1418,4 +1243,3 @@
     box-shadow: -4px 0 18px var(--x-绿-48);
   }
   .x-结果抽屉[hidden] { display: none; }}
-

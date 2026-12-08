@@ -90,21 +90,6 @@
 }
 
 :root[data-主题='深色'] {
-  --ui-paper: #0b0f14;
-  --ui-paper-deep: #070b10;
-  --ui-paper-soft: #0f141a;
-  --ui-surface: #11161d;
-  --ui-surface-raised: #151b23;
-  --ui-surface-sunken: #0d1218;
-  --ui-ink: #f2f4f7;
-  --ui-ink-2: #aab4c4;
-  --ui-ink-3: #8792a3;
-  --ui-line: rgba(255, 255, 255, 0.08);
-  --ui-line-strong: rgba(255, 255, 255, 0.14);
-  --ui-pine: #5eead4;
-  --ui-pine-deep: #99f6e4;
-  --ui-pine-soft: rgba(94, 234, 212, 0.1);
-  --ui-pine-mist: rgba(94, 234, 212, 0.05);
   --ui-vermilion: #f18b95;
   --ui-vermilion-soft: rgba(241, 139, 149, 0.1);
   --ui-gold: #e5bd72;
@@ -126,27 +111,8 @@
   --ui-success-soft: rgba(94, 234, 212, 0.1);
   --ui-warning: #e5bd72;
   --ui-warning-soft: rgba(229, 189, 114, 0.1);
-  --ui-white: #f2f4f7;
-  --ui-shadow: 0 1px 2px rgba(0, 0, 0, 0.32), 0 20px 48px rgba(0, 0, 0, 0.38);
-  --ui-shadow-small: 0 1px 2px rgba(0, 0, 0, 0.28);
   --ui-ring: 0 0 0 4px rgba(94, 234, 212, 0.12);
   --ui-grain: rgba(255, 255, 255, 0.02);
-
-  --x-底: #0b0f14;
-  --x-面: #11161d;
-  --x-面2: #0f141a;
-  --x-块: #171e27;
-  --x-块2: #202934;
-  --x-线: #222b36;
-  --x-线强: #33404e;
-  --x-字: #f2f4f7;
-  --x-次: #aab4c4;
-  --x-弱: #8792a3;
-  --x-主: #5eead4;
-  --x-主浅: #122b2a;
-  --x-主线: #24514d;
-  --x-危: #f18b95;
-  --x-危浅: #2d1a1e;
   --x-影: 0 1px 2px rgba(0, 0, 0, 0.32), 0 16px 40px rgba(0, 0, 0, 0.34);
   --x-影小: 0 1px 2px rgba(0, 0, 0, 0.28);
   --x-影侧: 0 20px 48px rgba(0, 0, 0, 0.5);

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { 校验通道参数 } from '../../主进程/ipc校验'
+import { 校验通道参数 } from '../../主进程/注册/校验'
 
 test('设置保存只接受合法档位与字符串密钥字段', () => {
   assert.doesNotThrow(() => 校验通道参数('设置:保存', [{ 操作询问级别: '始终', searchApiKey: '' }]))
