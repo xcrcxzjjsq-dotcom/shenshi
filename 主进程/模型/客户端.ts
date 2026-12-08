@@ -48,7 +48,8 @@ export async function 一次性对话(
     temperature: 选项.temperature,
     maxTokens: 选项.maxTokens,
     允许思考: 选项.允许思考,
-    用途: 选项.用途
+    用途: 选项.用途,
+    超时毫秒: 选项.超时毫秒
   })
 }
 

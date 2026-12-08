@@ -2,7 +2,7 @@ import { 记录模型用量, 接口名 } from './用量仓库'
 import { 估算输入token, 估算文本token } from '../模型/token估算'
 import { 开始活跃请求 } from '../模型/实时负载'
 import { 记录响应额度 } from '../模型/额度快照'
-import { 网关续传地址, 续接回放 } from './流式续传'
+import { 网关续传地址, 续接回放, SSE解析器, 解析事件序号, type SSE事件 } from './流式续传'
 import type { 工具调用请求 } from '../../共享/类型'
 
 export type 消息内容 =
@@ -251,6 +251,7 @@ export async function* 流式请求(
   let 思考文本 = ''
   let 网关会话id = ''
   let 续传次数 = 0
+  let 最后序号 = 0
   let 上次用量播报 = 0
   const 结束活跃 = 开始活跃请求(目标.baseUrl, 目标.模型)
 
@@ -360,7 +361,6 @@ export async function* 流式请求(
 
       const 读取器 = 响应.body.getReader()
       const 解码器 = new TextDecoder('utf-8')
-      let 缓冲 = ''
       const 工具缓冲 = new Map<number, { id: string; name: string; arguments: string }>()
 
       const 拼接片段 = (已有: string, 片段: string): string => {
@@ -371,11 +371,10 @@ export async function* 流式请求(
         return 已有 + 片段
       }
 
-      const 解析单行 = (单行: string): 补全事件[] => {
+      /** 解析一帧已经拼好的 SSE data；返回可向界面发送的补全事件 */
+      const 解析数据 = (数据原文: string): 补全事件[] => {
         const 事件: 补全事件[] = []
-        const 去掉空白 = 单行.trim()
-        if (!去掉空白 || !去掉空白.startsWith('data:')) return 事件
-        const 数据 = 去掉空白.slice(5).trim()
+        const 数据 = String(数据原文 || '').trim()
         if (!数据 || 数据 === '[DONE]') return 事件
 
         let 片段: 流片段
@@ -439,8 +438,24 @@ export async function* 流式请求(
         return 事件
       }
 
+      /** 处理标准 SSE 帧：先按 id 去重，再解析 data；event:error 直接抛错 */
+      const 解析帧 = (帧: SSE事件): 补全事件[] => {
+        const 序号 = 解析事件序号(帧.id)
+        if (序号 !== null) {
+          if (序号 <= 最后序号) return []
+          最后序号 = 序号
+        }
+        if (帧.event === 'error') {
+          const 文本 = String(帧.data || '').trim()
+          throw new 模型请求错误(`模型流返回错误：${文本 || '未知错误'}`, 响应.status, 可重试文本(文本))
+        }
+        return 解析数据(帧.data)
+      }
+
       const 续传 = async function* (): AsyncGenerator<补全事件> {
-        const 续传地址 = 网关续传地址(地址, 网关会话id)
+        const 起始序号 = 最后序号
+        const 从头回放 = 起始序号 <= 0
+        const 续传地址 = 网关续传地址(地址, 网关会话id, 起始序号)
         const 续传响应 = await fetch(续传地址, {
           method: 'GET',
           headers: { ...目标.头, Accept: 'text/event-stream' },
@@ -459,26 +474,25 @@ export async function* 流式请求(
         const 已发思考 = 思考文本
         let 回放内容 = ''
         let 回放思考 = ''
-        let 缓冲 = ''
         let 续传用量: { promptTokens: number; completionTokens: number; totalTokens: number; estimated: boolean } | null = null
         let 完成 = false
 
         const 追加内容 = (增量: string): string => {
+          if (!从头回放) return 增量
           const 旧长 = 回放内容.length
           回放内容 += 增量
           return 续接回放(已发内容, 回放内容, 旧长)
         }
         const 追加思考 = (增量: string): string => {
+          if (!从头回放) return 增量
           const 旧长 = 回放思考.length
           回放思考 += 增量
           return 续接回放(已发思考, 回放思考, 旧长)
         }
 
-        const 解析续传行 = (单行: string): 补全事件[] => {
+        const 解析续传数据 = (数据原文: string): 补全事件[] => {
           const 事件: 补全事件[] = []
-          const 去掉空白 = 单行.trim()
-          if (!去掉空白 || !去掉空白.startsWith('data:')) return 事件
-          const 数据 = 去掉空白.slice(5).trim()
+          const 数据 = String(数据原文 || '').trim()
           if (!数据) return 事件
           if (数据 === '[DONE]') {
             完成 = true
@@ -534,21 +548,31 @@ export async function* 流式请求(
           return 事件
         }
 
+        const 解析续传帧 = (帧: SSE事件): 补全事件[] => {
+          const 序号 = 解析事件序号(帧.id)
+          if (序号 !== null) {
+            if (序号 <= 最后序号) return []
+            最后序号 = 序号
+          }
+          if (帧.event === 'error') {
+            const 文本 = String(帧.data || '').trim()
+            throw new 模型请求错误(`模型流返回错误：${文本 || '未知错误'}`, 续传响应.status, false)
+          }
+          return 解析续传数据(帧.data)
+        }
+
+        const 续传解析器 = new SSE解析器()
         while (!完成) {
           if (信号?.aborted) throw new Error('已停止生成')
           const { done, value } = await 续传读取器.read()
           if (done) break
           空闲.触摸()
-          缓冲 += 续传解码器.decode(value, { stream: true })
-          const 行 = 缓冲.split(/\r?\n/)
-          缓冲 = 行.pop() ?? ''
-          for (const 单行 of 行) {
-            for (const 单事件 of 解析续传行(单行)) yield 单事件
+          for (const 帧 of 续传解析器.push(续传解码器.decode(value, { stream: true }))) {
+            for (const 单事件 of 解析续传帧(帧)) yield 单事件
           }
         }
-        const 尾行 = `${缓冲}${续传解码器.decode()}`
-        for (const 片段体 of 尾行.split(/\r?\n/)) {
-          for (const 单事件 of 解析续传行(片段体)) yield 单事件
+        for (const 帧 of 续传解析器.push(续传解码器.decode(), true)) {
+          for (const 单事件 of 解析续传帧(帧)) yield 单事件
         }
 
         if (续传工具.size > 0) {
@@ -579,28 +603,31 @@ export async function* 流式请求(
       }
 
       try {
+        const 解析器 = new SSE解析器()
         while (true) {
           if (信号?.aborted) throw new Error('已停止生成')
           const { done, value } = await 读取器.read()
           if (done) break
           空闲.触摸()
-          缓冲 += 解码器.decode(value, { stream: true })
-          const 行 = 缓冲.split(/\r?\n/)
-          缓冲 = 行.pop() ?? ''
-          for (const 单行 of 行) {
-            for (const 单事件 of 解析单行(单行)) yield 单事件
+          for (const 帧 of 解析器.push(解码器.decode(value, { stream: true }))) {
+            for (const 单事件 of 解析帧(帧)) yield 单事件
           }
         }
-        const 尾行 = `${缓冲}${解码器.decode()}`
-        for (const 片段体 of 尾行.split(/\r?\n/)) {
-          for (const 单事件 of 解析单行(片段体)) yield 单事件
+        for (const 帧 of 解析器.push(解码器.decode(), true)) {
+          for (const 单事件 of 解析帧(帧)) yield 单事件
         }
       } catch (错误) {
         if (信号?.aborted) throw new Error('已停止生成')
         if (空闲.已超时()) throw new 模型请求错误(`模型服务 ${空闲秒} 秒内没有返回任何数据，本轮已中断。`, 0, true)
         if (目标.网关 && 网关会话id && 续传次数 < 2) {
           续传次数 += 1
-          yield { type: 'status', text: '连接中断，正在从网关断点续传…' }
+          yield {
+            type: 'status',
+            text:
+              最后序号 > 0
+                ? `连接中断，正在从网关断点续传（从第 ${最后序号} 段之后）…`
+                : '连接中断，正在从网关断点续传…'
+          }
           try {
             yield* 续传()
             请求状态 = '完成'

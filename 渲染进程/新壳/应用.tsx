@@ -95,6 +95,7 @@ function 导航图形({ 名 }: { 名: string }) {
     名 === '设置' ? <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></> :
     名 === '浏览器' ? <><circle cx="12" cy="12" r="8" /><path d="M4 12h16M12 4c2.5 2.4 2.5 13.6 0 16M12 4c-2.5 2.4-2.5 13.6 0 16" /></> :
     名 === '进化' ? <><path d="M12 3v5M12 16v5M4.5 7.5l3.5 3.5M16 13l3.5 3.5M4.5 16.5l3.5-3.5M16 11l3.5-3.5" /><circle cx="12" cy="12" r="2.5" /></> :
+    名 === '专注' ? <><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" /><circle cx="12" cy="12" r="3" /></> :
     <circle cx="12" cy="12" r="8" />
   return (
     <svg className="x-导航图形" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -225,6 +226,7 @@ export function 新壳应用() {
   const 坞拖计时 = useRef<number | null>(null)
   const 坞抑制点击 = useRef(false)
   const [导航收起, 设导航收起] = useState(() => 读本地(本地键.导航收起) === '1')
+  const [专注模式, 设专注模式] = useState(() => 读本地(本地键.专注) === '1')
   /** 导航宽度：右侧拉手可调，最窄 60（只剩图标），拉宽到 97 以上才出现文字，记住上次 */
   const [导航宽, 设导航宽] = useState(() => {
     // 页面入口已移到下方工作区栏，左侧轨道固定为图标窄轨
@@ -321,6 +323,10 @@ export function 新壳应用() {
   useEffect(() => {
     写本地(本地键.导航收起, 导航收起 ? '1' : '0')
   }, [导航收起])
+  useEffect(() => {
+    写本地(本地键.专注, 专注模式 ? '1' : '0')
+    document.documentElement.dataset.专注 = 专注模式 ? '是' : '否'
+  }, [专注模式])
   useEffect(() => {
     写本地(本地键.隐藏导航, JSON.stringify(隐藏导航))
   }, [隐藏导航])
@@ -1028,7 +1034,7 @@ export function 新壳应用() {
 
   const 神识外侧开 = 神识展开 && 面 === '对话'
   const 结果外侧开 = 结果展开 && 面 === '对话'
-  const 页面坞开 = !设置开 && !队列开 && !导航设置开 && !搜索开
+  const 页面坞开 = !设置开 && !队列开 && !导航设置开 && !搜索开 && !专注模式
 
   // 工作区栏高度按实际渲染值回写，页面与结果区据此避让，窗口高度变化时同步更新
   useEffect(() => {
@@ -1064,6 +1070,7 @@ export function 新壳应用() {
         data-面={面}
         data-导航收={导航收起 ? '是' : '否'}
         data-导航窄={导航窄 ? '是' : '否'}
+        data-专注={专注模式 ? '是' : '否'}
         data-页面坞="是"
         data-页面坞开={页面坞开 ? '是' : '否'}
         data-程序焦点={程序焦点 ? '是' : '否'}
@@ -1072,6 +1079,17 @@ export function 新壳应用() {
       >
       {/* 无边框窗口不常驻标题栏和窗口按钮；顶部拖拽带与任意空白处右键可呼出窗口控制 */}
       <div className="x-拖拽带" aria-hidden="true" />
+      {专注模式 ? (
+        <button
+          type="button"
+          className="x-专注退出"
+          onClick={() => 设专注模式(false)}
+          title="退出专注模式"
+        >
+          <导航图形 名="专注" />
+          <span>退出专注</span>
+        </button>
+      ) : null}
       {/* 导航整块收起后没有可抓的边，在窗口最左留一条 5px 热区，向右拖即可把导航拉出来 */}
       {导航收起 ? (
         <div
@@ -1150,6 +1168,25 @@ export function 新壳应用() {
         </nav>
         <div className="x-轨脚">
           <div className="x-轨脚行">
+            <button
+              type="button"
+              className="x-导航按钮 x-专注入口"
+              data-开={专注模式 ? '是' : '否'}
+              onClick={() => {
+                if (!专注模式) {
+                  设队列开(false)
+                  设搜索开(false)
+                  设导航设置开(false)
+                  设结果展开(false)
+                }
+                设专注模式((旧) => !旧)
+              }}
+              title={专注模式 ? '退出专注模式' : '专注模式：一键收起侧栏和底部工作区栏'}
+              aria-pressed={专注模式}
+            >
+              <导航图形 名="专注" />
+              <span className="x-导航名">专注</span>
+            </button>
             <button type="button" className="x-导航按钮 x-设置入口" onClick={() => 打开设置()} title="设置">
               <导航图形 名="设置" />
               <span className="x-导航名">设置</span>

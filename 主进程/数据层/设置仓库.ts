@@ -6,7 +6,7 @@ import { 获取数据库 } from './数据库'
 import { 默认工作目录, 旧默认工作目录, 数据目录 } from '../基础/路径'
 import { 安装目录 } from '../基础/数据根'
 import { 读取密钥, 保存密钥, 解密密钥材料, 删除密钥, 密钥键 } from './密钥仓库'
-import type { 应用设置, 搜索提供方, AI权限, AI操作询问级别, 模型运行器, 自有网关设置, 自有网关文件夹权限, 外部市场配置, 进化设置, 认知设置 } from '../../共享/类型'
+import type { 应用设置, 搜索提供方, AI权限, AI操作询问级别, 模型运行器, 自有网关设置, 自有网关文件夹权限, 外部市场配置, 进化设置, 认知设置, 上下文摘要策略 } from '../../共享/类型'
 import { 默认自有网关设置, 默认进化设置, 默认认知设置 } from '../../共享/类型'
 
 const 设置键 = 'settings'
@@ -134,6 +134,7 @@ export function 默认设置(): 应用设置 {
     selfModifyAutoRollback: true,
     contextTokenBudget: 128000,
     上下文折叠: true,
+    上下文摘要策略: '自动',
     上下文折叠保留轮数: 4,
     推理缓存: true,
     每日token额度: 0,
@@ -313,6 +314,12 @@ export function 合法操作询问级别(值: unknown): AI操作询问级别 {
   return '按需'
 }
 
+/** 长会话压缩策略归一化；旧数据没有该字段时回落到自动 */
+export function 合法上下文摘要策略(值: unknown): 上下文摘要策略 {
+  if (值 === '自动' || 值 === '仅本机' || 值 === '模型优先' || 值 === '关闭') return 值
+  return '自动'
+}
+
 /** 运行器归一化：本地 GGUF 只认内置；外部/云端只认 OpenAI 兼容 */
 export function 合法运行器(值: unknown): 模型运行器 {
   if (值 === '内置GGUF' || 值 === 'openai') return 值
@@ -481,6 +488,7 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     selfModifyAutoRollback: 布尔(合并.selfModifyAutoRollback, 默认.selfModifyAutoRollback),
     contextTokenBudget: 数字(合并.contextTokenBudget, 默认.contextTokenBudget, 8000, 128000),
     上下文折叠: 布尔(合并.上下文折叠, 默认.上下文折叠),
+    上下文摘要策略: 合法上下文摘要策略(合并.上下文摘要策略 ?? 默认.上下文摘要策略),
     上下文折叠保留轮数: 数字(合并.上下文折叠保留轮数, 默认.上下文折叠保留轮数, 2, 12),
     推理缓存: 布尔(合并.推理缓存, 默认.推理缓存),
     每日token额度: 数字(合并.每日token额度, 默认.每日token额度, 0, 2_000_000_000),

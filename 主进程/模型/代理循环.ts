@@ -23,7 +23,7 @@ import {
 
 import { 流式对话, 一次性对话, 解析运行设置, type 消息负载 } from './客户端'
 import { 读取当前中枢模型 } from '../模型中枢/仓库'
-import { 折叠上下文 } from './上下文折叠'
+import { 折叠上下文高级 } from './上下文折叠'
 import { 裁剪上下文 } from './上下文裁剪'
 import { 执行工具, 获取可用工具定义, 是只读工具, 精简工具定义 } from '../工具/注册'
 import { 建文本工具过滤器 } from './文本工具调用'
@@ -408,12 +408,52 @@ export async function 运行对话(
   const 本地窗口 = Math.max(2048, Math.floor((设置.本地上下文长度 || 16384) * 0.85))
   const 请求预算 = Math.floor(设置.contextTokenBudget || 128000)
   const token预算 = Math.max(2000, Math.min(是本地模型 ? 本地窗口 : 256000, 请求预算))
-  /** 超出预算时先折叠较早轮次；折叠只做本机摘要，不额外请求模型 */
-  const 折叠一次 = (列表: 消息负载[]): 消息负载[] => {
-    if (!设置.上下文折叠) return 列表
-    const 结果 = 折叠上下文(列表, token预算, 设置.上下文折叠保留轮数 || 4, {
+  /** 超出预算时先折叠较早轮次；本机摘要兜底，策略允许时再用模型重写 */
+  const 折叠一次 = async (列表: 消息负载[]): Promise<消息负载[]> => {
+    if (!设置.上下文折叠 || 设置.上下文摘要策略 === '关闭') return 列表
+    const 摘要输入 = (前缀: 消息负载[], 旧摘要: string, 目标token: number): string => {
+      const 正文 = 前缀.map((项) => {
+        const 内容 =
+          typeof 项.content === 'string'
+            ? 项.content
+            : Array.isArray(项.content)
+              ? 项.content.filter((段) => 段.type === 'text').map((段) => 段.text).join('\n')
+              : ''
+        const 角色 = 项.role === 'user' ? '用户' : 项.role === 'assistant' ? '助手' : 项.role === 'tool' ? '工具' : '系统'
+        const 工具名 = 项.tool_calls?.map((调用) => 调用.function.name).filter(Boolean).join('、') || 项.name || ''
+        return `【${角色}${工具名 ? ` · ${工具名}` : ''}】${内容.slice(0, 1200)}`
+      }).join('\n\n')
+      return [
+        '请压缩下面这段较早的对话，供后续回答继续使用。只输出压缩结果，不要回答对话内容，不要寒暄。',
+        '必须保留：用户目标与偏好、硬约束与禁止项、已确认事实与数字、文件/路径/命令、已完成与未完成事项、失败原因、未解决问题。',
+        '删除：寒暄、重复、无关细节。不要编造。用“目标 / 约束 / 事实 / 进展 / 未决”五段输出，总长控制在约 ' +
+          `${目标token} tokens。`,
+        旧摘要 ? `此前的本机摘要（可合并，不要机械重复）：\n${旧摘要}` : '',
+        `待压缩对话：\n${正文.slice(0, 24000)}`
+      ].filter(Boolean).join('\n\n')
+    }
+    const 结果 = await 折叠上下文高级(列表, token预算, 设置.上下文折叠保留轮数 || 4, {
       缓存键: conversationId,
-      启用缓存: 设置.推理缓存
+      启用缓存: 设置.推理缓存,
+      策略: 设置.上下文摘要策略 || '自动',
+      模型摘要: async ({ 前缀, 旧摘要, 目标token }) => {
+        try {
+          return await 一次性对话(
+            设置,
+            [
+              {
+                role: 'system',
+                content:
+                  '你是长对话压缩器。你的输出会被直接放进系统提示，因此只能写事实性摘要，不能写建议、不能扮演对话角色、不能编造。'
+              },
+              { role: 'user', content: 摘要输入(前缀, 旧摘要, 目标token) }
+            ],
+            { maxTokens: Math.max(160, Math.min(1600, 目标token)), 允许思考: false, 用途: '通用', 超时毫秒: 30000 }
+          )
+        } catch {
+          return null
+        }
+      }
     })
     if (结果.折叠条数 > 0) {
       发事件({
@@ -422,7 +462,7 @@ export async function 运行对话(
         标签: '折叠',
         说明:
           `上下文折叠：${结果.折叠条数} 条较早消息 → 约 ${结果.摘要token} tokens` +
-          `（${结果.折叠前token} → ${结果.折叠后token} tokens${结果.缓存命中 ? '，复用缓存' : ''}）`
+          `（${结果.折叠前token} → ${结果.折叠后token} tokens，${结果.摘要来源 === '模型' || 结果.摘要来源 === '模型缓存' ? '模型摘要' : '本机摘要'}${结果.缓存命中 ? '，复用缓存' : ''}）`
       })
     }
     return 结果.列表
@@ -681,7 +721,7 @@ export async function 运行对话(
     const 排除ids = new Set(选项.排除消息ids ?? [])
     const 历史 = 最近消息(conversationId, 设置.contextMessages).filter((项) => !排除ids.has(项.id))
     let 负载: 消息负载[] = [{ role: 'system', content: 系统提示 }, ...清洗历史(历史)]
-    负载 = 折叠一次(负载)
+    负载 = await 折叠一次(负载)
 
     // 按条数截断之后再按估算 token 截一次，防止「24 条长消息 + 附件」直接超上下文
     const 裁剪 = 裁剪上下文(负载, token预算)
@@ -714,7 +754,7 @@ export async function 运行对话(
     }
 
     // 附件正文拼入后可能再次推高预算，先折叠再裁一次；否则 5 个附件可以完全绕过 token 预算
-    负载 = 折叠一次(负载)
+    负载 = await 折叠一次(负载)
     const 附件裁剪 = 裁剪上下文(负载, token预算)
     负载 = 附件裁剪.列表
     if (附件裁剪.省略数 > 0) {
@@ -1345,7 +1385,7 @@ export async function 运行对话(
       }
 
       // 工具结果可能很大，每轮工具执行后都要先折叠再裁一次，不能等到下一次用户发消息
-      负载 = 折叠一次(负载)
+      负载 = await 折叠一次(负载)
       const 工具裁剪 = 裁剪上下文(负载, token预算)
       负载 = 工具裁剪.列表
       if (工具裁剪.省略数 > 0) {

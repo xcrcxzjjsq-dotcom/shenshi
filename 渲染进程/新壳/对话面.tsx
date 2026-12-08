@@ -38,8 +38,10 @@ import { 载入占位 } from './状态块'
 const 结果区 = lazy(() => import('./结果区').then((模块) => ({ default: 模块.结果区 })))
 import { 神识标识 } from './神识标识'
 import { 播放提示音 } from './音频'
-import { 编码录音Wav, 音频对象地址, 释放音频地址 } from './音频'
 import { Composer } from './对话输入'
+import { use对话语音 } from './use对话语音'
+import { use项目操作 } from './use项目操作'
+import { use任务操作 } from './use任务操作'
 import type { 中枢概览 } from '../../共享/模型中枢'
 import {
   本地键,
@@ -65,6 +67,14 @@ import {
 } from './快速通道'
 import { 会话抽屉 } from './对话面-会话抽屉'
 import { ChatPanel, type 工具项 } from './对话消息'
+import {
+  use对话流事件,
+  空流状态,
+  type 流状态,
+  type 会话现场,
+  type 团队进度项,
+  type 待提问值
+} from './use对话流事件'
 
 /**
  * 对话主界面：会话列表、消息流、输入框、工具卡、审批条与上下文用量。
@@ -74,32 +84,6 @@ import { ChatPanel, type 工具项 } from './对话消息'
 /** 输入与附件上限，和壳层的其余常量一样固定在这里 */
 const 最大输入字数 = 20000
 const 最大附件数 = 10
-interface 流状态 {
-  文本: string
-  思考: string
-  工具: 工具项[]
-  /** 本轮路由/折叠/缓存/级联的可见说明，最多留 6 条 */
-  推理: 推理行[]
-}
-
-interface 团队进度项 {
-  名称: string
-  摘要: string
-  阶段: '成员' | '团长'
-  角色?: '成员' | '替补' | '团长'
-  成功?: boolean
-  耗时ms?: number
-}
-
-/** 某个会话正在流式输出时的界面现场：切走再切回来要原样恢复，不同会话之间绝不能互相串 */
-interface 会话现场 {
-  流: 流状态
-  工具: 工具项[]
-  团队进度: 团队进度项[]
-  团队说明: string
-}
-
-const 空流状态: 流状态 = { 文本: '', 思考: '', 工具: [], 推理: [] }
 
 const 空现场 = (): 会话现场 => ({ 流: 空流状态, 工具: [], 团队进度: [], 团队说明: '' })
 
@@ -303,15 +287,7 @@ export function 对话面(属性: {
   const [工具复制, 设工具复制] = useState('')
   const [工具记录, 设工具记录] = useState<工具项[]>([])
   /** 结构化提问（ask_user_question 工具）弹窗 */
-  const [待提问, 设待提问] = useState<{
-    id: string
-    question: string
-    options: string[]
-    allow_custom: boolean
-    multiple: boolean
-    default_text?: string
-    会话id: string
-  } | null>(null)
+  const [待提问, 设待提问] = useState<待提问值 | null>(null)
   const [提问选中集, 设提问选中集] = useState<Set<string>>(new Set())
   const [提问单选, 设提问单选] = useState('')
   const [提问自定义, 设提问自定义] = useState('')
@@ -389,8 +365,6 @@ export function 对话面(属性: {
   const [任务步展开, 设任务步展开] = useState(false)
   const [模型库, 设模型库] = useState<中枢概览 | null>(null)
   const 底 = useRef<HTMLDivElement | null>(null)
-  const [录音中, 设录音中] = useState(false)
-  const [语音提示, 设语音提示] = useState('')
   const [复制了, 设复制了] = useState('')
   const [编辑消息, 设编辑消息] = useState<{ id: string; 值: string } | null>(null)
   /** F10：首次使用引导；localStorage 标记 shenshi_onboarded 后不再出现 */
@@ -402,19 +376,40 @@ export function 对话面(属性: {
       return true
     }
   })
-  const [语音失败, 设语音失败] = useState<{ 音频: string; 时长毫秒: number } | null>(null)
-  const [, 设自动朗读] = useState(false)
-  const [朗读中, 设朗读中] = useState(false)
-  const 朗读音频 = useRef<HTMLAudioElement | null>(null)
-  const 自动朗读参考 = useRef(false)
-  const 录音会话 = useRef<{
-    上下文: AudioContext
-    流: MediaStream
-    源: MediaStreamAudioSourceNode
-    处理: ScriptProcessorNode
-    增益: GainNode
-    块: Float32Array[]
-  } | null>(null)
+
+  const 写草稿 = (值: string | ((旧: string) => string)) => {
+    历史游标.current = -1
+    if (typeof 值 === 'function') {
+      设草稿((旧) => {
+        const 新 = 值(旧)
+        if (当前) 写本地(`${本地键.草稿}${当前}`, 新)
+        return 新
+      })
+      return
+    }
+    设草稿(值)
+    if (当前) 写本地(`${本地键.草稿}${当前}`, 值)
+  }
+
+  const 清草稿 = (会话id: string) => {
+    设草稿('')
+    if (会话id) 写本地(`${本地键.草稿}${会话id}`, '')
+  }
+
+  const {
+    录音中,
+    语音提示,
+    设语音提示,
+    语音失败,
+    识别录音,
+    朗读中,
+    朗读文本,
+    停止朗读,
+    开始录音,
+    停止录音,
+    自动朗读参考,
+    设自动朗读
+  } = use对话语音({ 写草稿 })
 
   useEffect(() => {
     忙引用.current = 忙
@@ -747,83 +742,74 @@ export function 对话面(属性: {
     安排清任务提示(毫秒)
   }
 
-  const 切执行模式 = async (模式: '自动' | '规划' | '问答') => {
-    if (!当前 || 模式 === 执行模式) return
-    const 原来 = 执行模式
-    设执行模式(模式)
-    try {
-      const 结果 = await 桥.任务.设执行模式(当前, 模式)
-      提示任务(结果.message, 2400)
-    } catch (错误) {
-      设执行模式(原来)
-      提示任务(`执行方式切换失败：${错误文本(错误)}`, 2400)
-    }
-  }
+  const {
+    新建工作区,
+    选择工作区文件夹,
+    提交新建工作区,
+    新建工作任务,
+    选中项目,
+    打开项目菜单,
+    提交项目改名,
+    删除项目
+  } = use项目操作({
+    工作区弹窗,
+    设工作区弹窗,
+    工作区创建中,
+    设工作区创建中,
+    项目们,
+    设项目们,
+    会话列表,
+    设会话列表,
+    设当前,
+    设任务目录,
+    设项目菜单,
+    改名项目,
+    设改名项目,
+    拉会话,
+    提示任务
+  })
 
-  const 切换置顶 = async (项: 会话) => {
-    try {
-      await 桥.会话.置顶(项.id, !项.pinned)
-      await 拉会话()
-      提示任务(项.pinned ? '已取消置顶' : '已置顶任务')
-    } catch {
-      提示任务('置顶失败，任务列表没有变化')
-    }
-  }
-
-  const 归档任务 = async (项: 会话, 归档 = true) => {
-    设任务菜单(null)
-    try {
-      const 下一个 = 会话列表.find((会话项) => 会话项.id !== 项.id && !会话项.archived)?.id || ''
-      await 桥.会话.归档(项.id, 归档)
-      await 拉会话()
-      if (归档 && 当前引用.current === 项.id) 设当前(下一个)
-      提示任务(归档 ? '任务已归档，可在归档箱恢复' : `已恢复「${项.title || '未命名'}」`)
-    } catch (错误) {
-      提示任务(`归档失败：${错误文本(错误)}`)
-    }
-  }
-
-  const 提交改名 = async () => {
-    if (!改名任务) return
-    const 名 = 改名任务.值.trim().slice(0, 40)
-    if (!名) {
-      提示任务('任务名不能为空')
-      return
-    }
-    try {
-      await 桥.会话.重命名(改名任务.id, 名)
-      await 拉会话()
-      设改名任务(null)
-      提示任务('任务已重命名')
-    } catch (错误) {
-      提示任务(`重命名失败：${错误文本(错误)}`)
-    }
-  }
-
-  const 打开任务文件夹 = async (id: string) => {
-    设任务菜单(null)
-    try {
-      let 目录 = await 桥.任务.取工作区(id)
-      if (!目录) 目录 = (await 桥.设置.读取()).workingDir || ''
-      if (!目录) {
-        提示任务('这个任务还没有工作目录；可先选择目录或保存到工作空间')
-        return
-      }
-      await 桥.系统.打开路径(目录)
-    } catch (错误) {
-      提示任务(`打开文件夹失败：${错误文本(错误)}`)
-    }
-  }
-
-  const 导出当前对话 = async () => {
-    if (!当前) return
-    try {
-      const 结果 = await 桥.数据.导出会话(当前, 'md')
-      提示任务(结果.message)
-    } catch (错误) {
-      提示任务(`导出失败：${错误文本(错误)}`)
-    }
-  }
+  const {
+    切换置顶,
+    归档任务,
+    提交改名,
+    打开任务文件夹,
+    导出当前对话,
+    保存到工作空间,
+    打开任务菜单,
+    任务菜单于指针,
+    任务菜单于键盘,
+    切换选中,
+    进入批量,
+    退出批量,
+    批量归档,
+    执行删除任务
+  } = use任务操作({
+    当前引用,
+    会话列表,
+    拉会话,
+    设当前,
+    提示任务,
+    设任务目录提示,
+    设任务目录,
+    任务菜单,
+    设任务菜单,
+    改名任务,
+    设改名任务,
+    保存中,
+    设保存中,
+    任务展开,
+    设任务展开,
+    批量,
+    设批量,
+    归档开,
+    设归档开,
+    批量前展开,
+    选中任务,
+    设选中任务,
+    删除任务们,
+    设删除任务们
+  })
 
   /** F10：结束引导并写入 localStorage 标记，下次启动不再出现 */
   const 结束引导 = () => {
@@ -835,101 +821,16 @@ export function 对话面(属性: {
     设引导已完(true)
   }
 
-  const 保存到工作空间 = async (id: string) => {
-    if (保存中) return
-    设任务菜单(null)
-    设保存中(true)
+  const 切执行模式 = async (模式: '自动' | '规划' | '问答') => {
+    if (!当前 || 模式 === 执行模式) return
+    const 原来 = 执行模式
+    设执行模式(模式)
     try {
-      const 设置 = await 桥.设置.读取()
-      const 目录 = await 桥.系统.选择目录('选择任务工作空间', 设置.workingDir || '')
-      if (!目录) return
-      设任务目录提示('正在保存任务产物…')
-      const 结果 = await 桥.任务.保存到工作空间(id, 目录)
-      提示任务(结果.message)
-      if (结果.ok && id === 当前引用.current) 设任务目录(结果.目录)
+      const 结果 = await 桥.任务.设执行模式(当前, 模式)
+      提示任务(结果.message, 2400)
     } catch (错误) {
-      提示任务(`保存失败：${错误文本(错误)}`)
-    } finally {
-      设保存中(false)
-      window.setTimeout(() => 设任务目录提示((旧) => (旧 === '正在保存任务产物…' ? '' : 旧)), 500)
-    }
-  }
-
-  const 打开任务菜单 = (x源: number, y源: number, 项: 会话) => {
-    // 与 CSS 保持一致：宽 208px、高度按条目自适应（这里按 320 估上限，避免菜单被挤出窗口）
-    const 宽 = 208
-    const 高 = 320
-    const x = Math.max(8, Math.min(window.innerWidth - 宽 - 8, x源))
-    const y = Math.max(34, Math.min(window.innerHeight - 高 - 8, y源))
-    设任务菜单({ id: 项.id, x, y })
-  }
-
-  const 任务菜单于指针 = (事件: ReactMouseEvent<HTMLElement>, 项: 会话) => {
-    事件.preventDefault()
-    打开任务菜单(事件.clientX, 事件.clientY, 项)
-  }
-
-  const 任务菜单于键盘 = (事件: ReactKeyboardEvent<HTMLElement>, 项: 会话) => {
-    if (事件.key !== 'ContextMenu' && !(事件.shiftKey && 事件.key === 'F10')) return
-    事件.preventDefault()
-    const 范围 = 事件.currentTarget.getBoundingClientRect()
-    打开任务菜单(范围.right - 12, 范围.top + 32, 项)
-  }
-
-  const 切换选中 = (id: string) => {
-    设选中任务((旧) => {
-      const 新 = new Set(旧)
-      if (新.has(id)) 新.delete(id)
-      else 新.add(id)
-      return 新
-    })
-  }
-
-  const 进入批量 = () => {
-    批量前展开.current = 任务展开
-    设任务展开(true)
-    设批量(true)
-    设归档开(false)
-    设任务菜单(null)
-    设选中任务(new Set())
-  }
-
-  const 退出批量 = () => {
-    设批量(false)
-    设选中任务(new Set())
-    设任务展开(批量前展开.current)
-  }
-
-  const 批量归档 = async () => {
-    const 名单 = Array.from(选中任务)
-    if (!名单.length) return
-    let 失败 = 0
-    for (const id of 名单) {
-      try {
-        await 桥.会话.归档(id, true)
-      } catch {
-        失败 += 1
-      }
-    }
-    await 拉会话()
-    退出批量()
-    提示任务(失败 ? `已归档 ${名单.length - 失败} 个任务，${失败} 个失败` : `已归档 ${名单.length} 个任务`)
-  }
-
-  const 执行删除任务 = async () => {
-    const 名单 = 删除任务们
-    if (!名单.length) return
-    try {
-      const 下一个 = 会话列表.find((项) => !名单.includes(项.id) && !项.archived)?.id || ''
-      await 桥.会话.删除多个(名单)
-      设删除任务们([])
-      退出批量()
-      await 拉会话()
-      if (名单.includes(当前引用.current)) 设当前(下一个)
-      提示任务(`已删除 ${名单.length} 个任务`)
-    } catch (错误) {
-      提示任务(`删除失败：${错误文本(错误)}`)
-      设删除任务们([])
+      设执行模式(原来)
+      提示任务(`执行方式切换失败：${错误文本(错误)}`, 2400)
     }
   }
 
@@ -1080,209 +981,38 @@ export function 对话面(属性: {
     }
   }
 
-  useEffect(() => {
-    const 停 = 桥.事件.聊天((事件: 聊天事件) => {
-      const 会话id = 'conversationId' in 事件 ? String(事件.conversationId || '') : ''
-      const 是收尾 = 事件.type === '完成' || 事件.type === '错误' || 事件.type === '排队取消'
-      // 当前会话直接画；已切走的会话把增量、思考和工具进度累计到后台现场，切回时一次装回。
-      // 收尾事件必须处理，否则用户切走后该会话的忙锁永远不释放。
-      if (!是收尾 && 会话id !== 当前引用.current) {
-        const 现场 = 取后台现场(会话id)
-        if (事件.type === '增量') {
-          现场.流.文本 += 事件.text
-        } else if (事件.type === '思考') {
-          现场.流.思考 += 事件.text
-        } else if (事件.type === '推理') {
-          现场.流.推理 = [
-            ...现场.流.推理,
-            { 标签: 事件.标签, 说明: 事件.说明, 详情: 事件.详情 }
-          ].slice(-6)
-        } else if (事件.type === '工具开始') {
-          现场.工具 = [
-            ...现场.工具,
-            {
-              id: 事件.callId,
-              名: 事件.tool,
-              状态: '运行',
-              参数: 事件.args || '{}',
-              结果: '',
-              开始: Date.now()
-            }
-          ]
-        } else if (事件.type === '工具结束') {
-          现场.工具 = 现场.工具.map((项) =>
-            项.id === 事件.callId
-              ? { ...项, 状态: 事件.ok ? '完成' : '失败', 结果: 事件.result, 结束: Date.now() }
-              : 项
-          )
-        } else if (事件.type === '专家团') {
-          if (事件.阶段 === '开始') {
-            现场.团队进度 = []
-            现场.团队说明 = `${事件.团队} · ${事件.编排 || '并行'}${事件.说明 ? ` · ${事件.说明}` : ''}`
-          } else if (事件.阶段 === '成员' || 事件.阶段 === '团长') {
-            const 角色 = 事件.角色 || (事件.阶段 === '团长' ? '团长' : '成员')
-            现场.团队进度 = [
-              ...现场.团队进度.filter((项) => !(项.名称 === (事件.成员 || '') && 项.角色 === 角色)),
-              {
-                名称: 事件.成员 || '成员',
-                摘要: 事件.摘要 || '',
-                阶段: 事件.阶段 === '团长' ? '团长' : '成员',
-                角色,
-                成功: 事件.成功,
-                耗时ms: 事件.耗时ms
-              }
-            ]
-          } else if (事件.阶段 === '完成') {
-            现场.团队说明 = `${事件.团队} · ${事件.说明 || '已收齐'}`
-          } else if (事件.阶段 === '失败') {
-            现场.团队说明 = `${事件.团队 || '专家团'} · 失败：${事件.说明 || '未知错误'}`
-          }
-        }
-        return
-      }
-      if (事件.type === '用户消息') {
-        设消息们((旧) => {
-          if (旧.some((项) => 项.id === 事件.消息.id)) return 旧
-          const 清掉本地 = 旧.filter(
-            (项) => !(项.id.startsWith('本地_') && 项.conversationId === 事件.conversationId && 项.role === 'user')
-          )
-          return [...清掉本地, 事件.消息]
-        })
-      } else if (事件.type === '状态') {
-        设连接状态(事件.text)
-      } else if (事件.type === '增量') {
-        增缓冲.current.文本 += 事件.text
-        排增量()
-      } else if (事件.type === '思考') {
-        增缓冲.current.思考 += 事件.text
-        排增量()
-      } else if (事件.type === '推理') {
-        增缓冲.current.推理.push({ 标签: 事件.标签, 说明: 事件.说明, 详情: 事件.详情 })
-        排增量()
-      } else if (事件.type === '工具开始') {
-        设工具记录((旧) => [
-          ...旧,
-          {
-            id: 事件.callId,
-            名: 事件.tool,
-            状态: '运行',
-            参数: 事件.args || '{}',
-            结果: '',
-            开始: Date.now()
-          }
-        ])
-        void 刷新任务步()
-      } else if (事件.type === '结构化提问') {
-        // 模型通过 ask_user_question 工具发起的结构化提问
-        设待提问({
-          id: 事件.id,
-          question: 事件.question,
-          options: 事件.options,
-          allow_custom: 事件.allow_custom,
-          multiple: 事件.multiple,
-          default_text: 事件.default_text,
-          会话id
-        })
-      } else if (事件.type === '工具结束') {
-        设工具记录((旧) =>
-          旧.map((项) =>
-            项.id === 事件.callId
-              ? { ...项, 状态: 事件.ok ? '完成' : '失败', 结果: 事件.result, 结束: Date.now() }
-              : 项
-          )
-        )
-        // 写文件/文档类工具结束后刷新产物清单；不能等任务收尾，否则生成后长时间看不到产物
-        if (事件.ok && /(write|append|create|patch|move|delete|docx|xlsx|pptx|pdf)/i.test(事件.tool)) {
-          void 桥.任务.产物总览(200).then(设任务产物).catch(() => {})
-        }
-      } else if (事件.type === '专家团') {
-        if (事件.阶段 === '开始') {
-          设团队进度([])
-          设团队说明(`${事件.团队} · ${事件.编排 || '并行'}${事件.说明 ? ` · ${事件.说明}` : ''}`)
-        } else if (事件.阶段 === '成员' || 事件.阶段 === '团长') {
-          设团队进度((旧) => [
-            ...旧.filter((项) => !(项.名称 === (事件.成员 || '') && 项.角色 === (事件.角色 || (事件.阶段 === '团长' ? '团长' : '成员')))),
-            {
-              名称: 事件.成员 || '成员',
-              摘要: 事件.摘要 || '',
-              阶段: 事件.阶段 === '团长' ? '团长' : '成员',
-              角色: 事件.角色 || (事件.阶段 === '团长' ? '团长' : '成员'),
-              成功: 事件.成功,
-              耗时ms: 事件.耗时ms
-            }
-          ])
-        } else if (事件.阶段 === '完成') {
-          设团队说明(`${事件.团队} · ${事件.说明 || '已收齐'}`)
-        } else if (事件.阶段 === '失败') {
-          设团队说明(`${事件.团队 || '专家团'} · 失败：${事件.说明 || '未知错误'}`)
-        }
-      } else if (事件.type === '排队取消') {
-        后台现场.current.delete(会话id)
-        现场缓存.current.delete(会话id)
-        设忙集合((旧) => {
-          if (!旧.has(会话id)) return 旧
-          const 新 = new Set(旧)
-          新.delete(会话id)
-          return 新
-        })
-        if (会话id === 当前引用.current) {
-          设消息们((旧) => 旧.filter((项) => !(项.id.startsWith('本地_') && 项.conversationId === 会话id)))
-          设聊天错误(事件.message)
-          自动清错误(2200)
-        }
-      } else if (是收尾) {
-        设连接状态('')
-        后台现场.current.delete(会话id)
-        现场缓存.current.delete(会话id)
-        设忙集合((旧) => {
-          if (!旧.has(会话id)) return 旧
-          const 新 = new Set(旧)
-          新.delete(会话id)
-          return 新
-        })
-        if (事件.type === '错误' && 会话id === 当前引用.current) {
-          // U2：先给约 500ms 的“正在连接模型…”加载过渡，再切换为错误提示
-          设聊天错误带过渡(事件.message || '本轮失败，但没有返回具体原因')
-        }
-        const 下一条 = 待发队列.current[会话id]?.shift()
-        设队列数(Object.values(待发队列.current).reduce((总, 队) => 总 + 队.length, 0))
-        if (下一条) window.setTimeout(() => { void 发送引用.current?.(下一条) }, 0)
-        void 桥.消息.列表(会话id, 消息载入条数)
-          .then((列表) => {
-            if (会话id !== 当前引用.current) return
-            设消息们(列表)
-            // 后端已把错误落成 assistant 消息时，撤掉输入框上方的兜底条，避免同一句错误显示两遍
-            if (事件.type === '错误' && 列表.some((项) => 项.role === 'assistant' && String(项.content || '').includes(事件.message))) {
-              清聊天错误计时()
-              设聊天错误('')
-            }
-            if (事件.type === '完成' && 自动朗读参考.current) {
-              const 最后 = [...列表].reverse().find((项) => 项.role === 'assistant' && String(项.content || '').trim())
-              if (最后) window.setTimeout(() => { void 朗读文本(String(最后.content || '')) }, 60)
-            }
-          })
-          .catch(() => {})
-        void 刷新任务步()
-        void 桥.任务.产物总览(200).then(设任务产物).catch(() => {})
-        void 桥.任务.列表(120).then(设任务总览).catch(() => {})
-        if (会话id === 当前引用.current) {
-          // 工具卡不能随完成一起消失：它是这一轮做过什么的唯一证据
-          增缓冲.current.文本 = ''
-          增缓冲.current.思考 = ''
-          增缓冲.current.推理 = []
-          if (增缓冲.current.帧) window.cancelAnimationFrame(增缓冲.current.帧)
-          增缓冲.current.帧 = 0
-          现场缓存.current.delete(会话id)
-          设流(空流状态)
-        } else {
-          // 非当前会话收尾：它的现场留在缓存里也没用了，用户切回来会从数据库读到完整消息
-          现场缓存.current.delete(会话id)
-        }
-        void 拉会话()
-      }
-    })
-    return 停
-  }, [])
+  use对话流事件({
+    当前引用,
+    取后台现场,
+    后台现场,
+    现场缓存,
+    增缓冲,
+    排增量,
+    消息载入条数,
+    待发队列,
+    发送引用,
+    自动朗读参考,
+    朗读文本,
+    设消息们,
+    设连接状态,
+    设工具记录,
+    设待提问,
+    设团队进度,
+    设团队说明,
+    设任务产物,
+    设任务总览,
+    设忙集合,
+    设队列数,
+    设聊天错误,
+    设聊天错误带过渡,
+    设流,
+    自动清错误,
+    清聊天错误计时,
+    刷新任务步,
+    拉会话
+  })
+
+
 
   useEffect(() => {
     const 体 = 底.current
@@ -1320,26 +1050,6 @@ export function 对话面(属性: {
     设复制了('')
   }, [当前])
 
-  // 识别结果、失败提示这类一次性状态自动退场；朗读/录音中的持续状态保留
-  useEffect(() => {
-    if (!语音提示 || 语音提示.startsWith('正在') || 语音提示.startsWith('录音中')) return
-    const 定时 = window.setTimeout(() => {
-      设语音提示((旧) => (旧 === 语音提示 ? '' : 旧))
-    }, 4500)
-    return () => window.clearTimeout(定时)
-  }, [语音提示])
-
-  useEffect(
-    () => () => {
-      const 会话 = 录音会话.current
-      录音会话.current = null
-      if (!会话) return
-      会话.流.getTracks().forEach((轨) => 轨.stop())
-      void 会话.上下文.close()
-    },
-    []
-  )
-
   const 最近回复 = useMemo(() => {
     for (let 序 = 消息们.length - 1; 序 >= 0; 序 -= 1) {
       const 项 = 消息们[序]
@@ -1347,155 +1057,6 @@ export function 对话面(属性: {
     }
     return ''
   }, [消息们])
-
-  const 识别录音 = async (音频: string, 时长毫秒: number) => {
-    设语音失败(null)
-    设语音提示('正在本机转写…')
-    try {
-      const 结果 = await window.神识.语音.识别(音频, 'audio/wav', 'zh', 时长毫秒)
-      if (结果.ok && 结果.文本) {
-        写草稿((旧) => `${旧}${旧.trim() ? ' ' : ''}${String(结果.文本).trim()}`)
-        设语音提示(`已识别 ${结果.文本.length} 字`)
-      } else {
-        设语音失败({ 音频, 时长毫秒 })
-        设语音提示(结果.message || '语音转写失败，可点重试用同一段录音再试')
-      }
-    } catch (错误) {
-      设语音失败({ 音频, 时长毫秒 })
-      设语音提示(`语音转写失败：${错误文本(错误)}。可点重试`)
-    }
-  }
-
-  const 停止朗读 = () => {
-    const 音频 = 朗读音频.current
-    朗读音频.current = null
-    if (音频) {
-      音频.pause()
-      if (音频.src.startsWith('blob:')) 释放音频地址(音频.src)
-    }
-    设朗读中(false)
-    if (语音提示.startsWith('正在朗读')) 设语音提示('')
-  }
-
-  const 朗读文本 = async (文本: string) => {
-    const 原文 = String(文本 || '').trim()
-    if (!原文) return
-    停止朗读()
-    设朗读中(true)
-    设语音提示('正在本机合成朗读音频…')
-    try {
-      const 结果 = await 桥.语音.合成(原文)
-      if (!结果.ok || !结果.音频) throw new Error(结果.message || '没有生成朗读音频')
-      // 优先用主进程写回的 file:// 音频；file:// 页面会拒绝 data:/blob: 媒体地址。
-      const 地址 = 结果.音频地址 || 音频对象地址(结果.音频, 结果.mimeType || 'audio/wav')
-      const 音频 = new Audio(地址)
-      const 收尾 = () => {
-        if (地址.startsWith('blob:')) 释放音频地址(地址)
-        if (朗读音频.current === 音频) {
-          朗读音频.current = null
-          设朗读中(false)
-        }
-      }
-      音频.onended = () => {
-        收尾()
-        if (!朗读音频.current) 设语音提示('')
-      }
-      音频.onerror = () => {
-        收尾()
-        设语音提示('朗读音频播放失败')
-      }
-      朗读音频.current = 音频
-      await 音频.play()
-      设语音提示(`正在朗读 · ${结果.音色 || '系统默认音色'}`)
-    } catch (错误) {
-      朗读音频.current = null
-      设朗读中(false)
-      const 名 = 错误 instanceof DOMException ? 错误.name : ''
-      const 文 = 错误文本(错误)
-      if (名 === 'AbortError' || /play\(\) request was interrupted/i.test(文)) {
-        设语音提示('')
-        return
-      }
-      if (名 === 'NotAllowedError') {
-        设语音提示('系统拦截了自动播放，请再点一次“朗读”')
-        return
-      }
-      设语音提示(/[\u4e00-\u9fa5]/.test(文) ? `朗读失败：${文}` : '朗读暂时失败，请稍后再试')
-    }
-  }
-
-  const 开始录音 = async () => {
-    if (录音中) return
-    设语音失败(null)
-    try {
-      const 状态 = await window.神识.语音.转写状态()
-      if (!状态.二进制已就绪 || !状态.模型已就绪) {
-        设语音提示('语音转写组件未安装：到「设置 → 运行环境 → 语音转写」点安装/重试安装，完成后再录音')
-        return
-      }
-      const 流 = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const 上下文 = new AudioContext({ sampleRate: 16000 })
-      const 源 = 上下文.createMediaStreamSource(流)
-      const 处理 = 上下文.createScriptProcessor(4096, 1, 1)
-      const 增益 = 上下文.createGain()
-      增益.gain.value = 0
-      const 块: Float32Array[] = []
-      处理.onaudioprocess = (事件) => {
-        块.push(new Float32Array(事件.inputBuffer.getChannelData(0)))
-      }
-      源.connect(处理)
-      处理.connect(增益)
-      增益.connect(上下文.destination)
-      录音会话.current = { 上下文, 流, 源, 处理, 增益, 块 }
-      设录音中(true)
-      设语音提示('录音中…再点一次结束并转写')
-    } catch (错误) {
-      设语音提示(`无法录音：${错误文本(错误)}`)
-    }
-  }
-
-  const 停止录音 = async () => {
-    const 会话 = 录音会话.current
-    if (!会话) return
-    录音会话.current = null
-    设录音中(false)
-    try {
-      会话.处理.disconnect()
-      会话.源.disconnect()
-      会话.增益.disconnect()
-      会话.流.getTracks().forEach((轨) => 轨.stop())
-      const 采样率 = 会话.上下文.sampleRate
-      await 会话.上下文.close()
-      const { 音频, 时长毫秒 } = 编码录音Wav(会话.块, 采样率)
-      if (时长毫秒 < 300) {
-        设语音提示('录音太短，请按住或点按后说一句完整的话再结束')
-        return
-      }
-      await 识别录音(音频, 时长毫秒)
-    } catch (错误) {
-      设语音提示(`结束录音失败：${错误文本(错误)}`)
-    }
-  }
-
-
-  const 写草稿 = (值: string | ((旧: string) => string)) => {
-    历史游标.current = -1
-    if (typeof 值 === 'function') {
-      设草稿((旧) => {
-        const 新 = 值(旧)
-        if (当前) 写本地(`${本地键.草稿}${当前}`, 新)
-        return 新
-      })
-      return
-    }
-    设草稿(值)
-    if (当前) 写本地(`${本地键.草稿}${当前}`, 值)
-  }
-
-  const 清草稿 = (会话id: string) => {
-    设草稿('')
-    if (会话id) 写本地(`${本地键.草稿}${会话id}`, '')
-  }
 
   const 新建 = async () => {
     const 上次目 = 读本地(本地键.上次目录)
@@ -1515,127 +1076,6 @@ export function 对话面(属性: {
     设会话列表((旧) => [{ ...新, permission: 继承权限 }, ...旧])
     设当前(新.id)
     设任务目录(继承目录)
-  }
-
-  /** 打开新建工作区弹窗；先带出上次目录作为默认源文件夹 */
-  const 新建工作区 = () => {
-    设工作区弹窗({ 名: '', 文件夹: '', 图标: 'folder', 颜色: '绿', 索引: true })
-  }
-
-  const 选择工作区文件夹 = async () => {
-    if (!工作区弹窗) return
-    try {
-      const 设置 = await 桥.设置.读取()
-      const 目录 = await 桥.系统.选择工作目录(工作区弹窗.文件夹 || 设置.workingDir || '')
-      if (!目录) return
-      const 末段 = 目录.split(/[\\/]/).filter(Boolean).pop() || ''
-      设工作区弹窗((旧) => (旧 ? { ...旧, 文件夹: 目录, 名: 旧.名.trim() ? 旧.名 : 末段 } : 旧))
-    } catch (错误) {
-      提示任务(`选择文件夹失败：${错误文本(错误)}`)
-    }
-  }
-
-  const 提交新建工作区 = async () => {
-    if (!工作区弹窗 || 工作区创建中) return
-    const 名称 = 工作区弹窗.名.trim()
-    if (!名称) {
-      提示任务('请先填写工作区名称')
-      return
-    }
-    设工作区创建中(true)
-    try {
-      const 项目 = await 桥.项目.新建(名称, 工作区弹窗.文件夹, {
-        color: 工作区弹窗.颜色,
-        icon: 工作区弹窗.图标,
-        index: 工作区弹窗.索引
-      })
-      设项目们(await 桥.项目.列表())
-      设工作区弹窗(null)
-      提示任务(`工作区「${项目.name}」已创建`)
-      // 工作区索引：把源文件夹里的文档切词入库，后续对话可检索到这些上下文
-      if (工作区弹窗.索引 && 工作区弹窗.文件夹) {
-        提示任务(`正在为「${项目.name}」建立工作区索引…`)
-        void 桥.知识库
-          .索引文件夹(工作区弹窗.文件夹)
-          .then((结果) => {
-            const 跳过 = 结果.跳过.length ? `，跳过 ${结果.跳过.length} 个文件` : ''
-            提示任务(`「${项目.name}」索引完成：入库 ${结果.入库} 个文件${跳过}`)
-          })
-          .catch((错误) => 提示任务(`工作区索引失败：${错误文本(错误)}`))
-      }
-    } catch (错误) {
-      提示任务(`新建工作区失败：${错误文本(错误)}`)
-    } finally {
-      设工作区创建中(false)
-    }
-  }
-
-  const 新建工作任务 = async (项目id: string) => {
-    const 工作区 = 项目们.find((项) => 项.id === 项目id)
-    if (!工作区) return
-    let 新会话: 会话 | null = null
-    try {
-      新会话 = await 桥.会话.新建('新工作任务', 项目id)
-      if (工作区.folder) {
-        const 结果 = await 桥.任务.设工作区(新会话.id, 工作区.folder)
-        if (!结果.ok) throw new Error(结果.message)
-      }
-      设会话列表((旧) => [新会话 as 会话, ...旧])
-      设当前(新会话.id)
-      设任务目录(工作区.folder || '')
-      提示任务(`已在「${工作区.name}」新建工作任务`)
-    } catch (错误) {
-      if (新会话) await 桥.会话.删除(新会话.id).catch(() => undefined)
-      提示任务(`新建工作任务失败：${错误文本(错误)}`)
-    }
-  }
-
-  /** 点击工作项目行：进入该项目最近一条任务；没有任务就新建一条工作任务 */
-  const 选中项目 = (项目id: string) => {
-    const 项 = 会话列表
-      .filter((会话项) => 会话项.项目id === 项目id && !会话项.archived)
-      .sort((甲, 乙) => 乙.updatedAt - 甲.updatedAt)
-    if (项.length) {
-      设当前(项[0].id)
-      return
-    }
-    void 新建工作任务(项目id)
-  }
-
-  const 打开项目菜单 = (id: string, 位置: { x: number; y: number }) => {
-    设项目菜单({ id, x: 位置.x, y: 位置.y })
-  }
-
-  const 提交项目改名 = async () => {
-    if (!改名项目) return
-    const 值 = 改名项目.值.trim()
-    if (!值) {
-      提示任务('项目名称不能为空')
-      return
-    }
-    try {
-      await 桥.项目.重命名(改名项目.id, 值)
-      设项目们(await 桥.项目.列表())
-      设改名项目(null)
-      提示任务('已重命名项目')
-    } catch (错误) {
-      提示任务(`重命名项目失败：${错误文本(错误)}`)
-    }
-  }
-
-  const 删除项目 = async (项目项: 项目) => {
-    const 可 = await 确认(`删除项目「${项目项.name}」？项目里的任务会保留，并移出到未分组。`, {
-      确认文字: '删除'
-    })
-    if (!可) return
-    try {
-      await 桥.项目.删除(项目项.id)
-      设项目们(await 桥.项目.列表())
-      await 拉会话()
-      提示任务(`已删除项目「${项目项.name}」`)
-    } catch (错误) {
-      提示任务(`删除项目失败：${错误文本(错误)}`)
-    }
   }
 
   const 选择任务目录 = async () => {

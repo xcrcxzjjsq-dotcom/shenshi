@@ -1746,37 +1746,37 @@ fn stream_openai(
                     if first_bytes_at.is_none() {
                         first_bytes_at = Some(Instant::now());
                     }
-                    seq += 1;
                     parse_buffer.push_str(&String::from_utf8_lossy(&bytes).replace("\r\n", "\n"));
-                    let mut delta = String::new();
-                    let mut finish = String::new();
                     let mut event_done = false;
                     while let Some(position) = parse_buffer.find("\n\n") {
-                        let event = parse_buffer[..position].to_string();
+                        let mut event = parse_buffer[..position].to_string();
                         parse_buffer.drain(..position + 2);
+                        // 每个 SSE 事件单独编号，客户端才能按 id 精确续传；一个网络分块里可能包含多个事件。
+                        event.push_str("\n\n");
+                        seq += 1;
                         if event.contains("[DONE]") {
+                            let _ = db.append_stream_chunk(&session, seq, &event, "", "stop");
+                            let numbered = 带序号(seq, event.as_bytes());
+                            let _ = live.send((seq, numbered.clone()));
+                            let _ = tx.send(Ok(numbered)).await;
                             event_done = true;
                             break;
                         }
                         let (event_delta, event_finish, usage_prompt, usage_completion) =
                             extract_openai_delta(event.as_bytes());
-                        delta.push_str(&event_delta);
-                        if !event_finish.is_empty() {
-                            finish = event_finish;
-                        }
+                        completion_chars += event_delta.chars().count() as i64;
                         if let Some(value) = usage_prompt {
                             prompt_tokens = value;
                         }
                         if let Some(value) = usage_completion {
                             completion_tokens = value;
                         }
-                    }
-                    completion_chars += delta.chars().count() as i64;
-                    let raw = String::from_utf8_lossy(&bytes).to_string();
-                    let _ = db.append_stream_chunk(&session, seq, &raw, &delta, &finish);
-                    let _ = live.send((seq, bytes.clone()));
-                    if tx.send(Ok(bytes)).await.is_err() {
-                        // 客户端断开后继续消费上游并持久化，断点仍可恢复。
+                        let _ = db.append_stream_chunk(&session, seq, &event, &event_delta, &event_finish);
+                        let numbered = 带序号(seq, event.as_bytes());
+                        let _ = live.send((seq, numbered.clone()));
+                        if tx.send(Ok(numbered)).await.is_err() {
+                            // 客户端断开后继续消费上游并持久化，断点仍可恢复。
+                        }
                     }
                     if event_done {
                         saw_done = true;
@@ -1817,29 +1817,38 @@ fn stream_openai(
                         "data: {}\n\n",
                         providers::openai_error(502, &message, "upstream_stream_error")
                     ));
-                    let _ = live.send((seq + 1, error.clone()));
-                    let _ = tx.send(Ok(error)).await;
+                    let numbered_error = 带序号(seq + 1, &error);
+                    let _ = live.send((seq + 1, numbered_error.clone()));
+                    let _ = tx.send(Ok(numbered_error)).await;
                     state.finish_live_stream(&session);
                     return;
                 }
             }
         }
-        if !parse_buffer.trim().is_empty() {
-            let (delta, _finish, usage_prompt, usage_completion) =
-                extract_openai_delta(parse_buffer.as_bytes());
-            completion_chars += delta.chars().count() as i64;
+        if !saw_done && !parse_buffer.trim().is_empty() {
+            let mut event = std::mem::take(&mut parse_buffer);
+            event.push_str("\n\n");
+            seq += 1;
+            let (event_delta, event_finish, usage_prompt, usage_completion) =
+                extract_openai_delta(event.as_bytes());
+            completion_chars += event_delta.chars().count() as i64;
             if let Some(value) = usage_prompt {
                 prompt_tokens = value;
             }
             if let Some(value) = usage_completion {
                 completion_tokens = value;
             }
+            let _ = db.append_stream_chunk(&session, seq, &event, &event_delta, &event_finish);
+            let numbered = 带序号(seq, event.as_bytes());
+            let _ = live.send((seq, numbered.clone()));
+            let _ = tx.send(Ok(numbered)).await;
         }
         if !saw_done {
             let done = Bytes::from("data: [DONE]\n\n");
             let _ = db.append_stream_chunk(&session, seq + 1, "data: [DONE]\n\n", "", "stop");
-            let _ = live.send((seq + 1, done.clone()));
-            let _ = tx.send(Ok(done)).await;
+            let numbered_done = 带序号(seq + 1, &done);
+            let _ = live.send((seq + 1, numbered_done.clone()));
+            let _ = tx.send(Ok(numbered_done)).await;
         }
         let _ = db.finish_stream(&session, "completed");
         state.finish_live_stream(&session);
@@ -2436,8 +2445,9 @@ fn bridge_stream(
                 let chunk = $chunk;
                 let raw = String::from_utf8_lossy(&chunk).to_string();
                 let _ = db.append_stream_chunk(&session, seq, &raw, "", "");
-                let _ = live.send((seq, chunk.clone()));
-                let _ = tx.send(Ok(chunk)).await;
+                let numbered = 带序号(seq, &chunk);
+                let _ = live.send((seq, numbered.clone()));
+                let _ = tx.send(Ok(numbered)).await;
             }};
         }
         let start = bridge_start(front_protocol, &bridge_model, &message_id);
@@ -2445,8 +2455,9 @@ fn bridge_stream(
             seq += 1;
             let raw = String::from_utf8_lossy(&start).to_string();
             let _ = db.append_stream_chunk(&session, seq, &raw, "", "");
-            let _ = live.send((seq, start.clone()));
-            let _ = tx.send(Ok(start)).await;
+            let numbered_start = 带序号(seq, &start);
+            let _ = live.send((seq, numbered_start.clone()));
+            let _ = tx.send(Ok(numbered_start)).await;
         }
         while let Some(item) = upstream_stream.next().await {
             let bytes = match item {
@@ -2492,8 +2503,9 @@ fn bridge_stream(
                     let error = bridge_native_error(front_protocol, &message);
                     let raw = String::from_utf8_lossy(&error).to_string();
                     let _ = db.append_stream_chunk(&session, seq, &raw, "", "error");
-                    let _ = live.send((seq, error.clone()));
-                    let _ = tx.send(Ok(error)).await;
+                    let numbered_error = 带序号(seq, &error);
+                    let _ = live.send((seq, numbered_error.clone()));
+                    let _ = tx.send(Ok(numbered_error)).await;
                     let _ = db.finish_stream(&session, "error");
                     state.finish_live_stream(&session);
                     return;
@@ -2615,8 +2627,9 @@ fn bridge_stream(
                                             let raw = String::from_utf8_lossy(&chunk).to_string();
                                             let _ =
                                                 db.append_stream_chunk(&session, seq, &raw, "", "");
-                                            let _ = live.send((seq, chunk.clone()));
-                                            let _ = tx.send(Ok(chunk)).await;
+                                            let numbered = 带序号(seq, &chunk);
+                                            let _ = live.send((seq, numbered.clone()));
+                                            let _ = tx.send(Ok(numbered)).await;
                                         }
                                     }
                                     tool_index += 1;
@@ -2889,8 +2902,9 @@ fn bridge_stream(
                     let chunk = bridge_text(front_protocol, &bridge_model, &text);
                     let raw = String::from_utf8_lossy(&chunk).to_string();
                     let _ = db.append_stream_chunk(&session, seq, &raw, &text, "");
-                    let _ = live.send((seq, chunk.clone()));
-                    let _ = tx.send(Ok(chunk)).await;
+                    let numbered = 带序号(seq, &chunk);
+                    let _ = live.send((seq, numbered.clone()));
+                    let _ = tx.send(Ok(numbered)).await;
                 }
             }
             if finished {
@@ -2925,8 +2939,9 @@ fn bridge_stream(
             seq += 1;
             let raw = String::from_utf8_lossy(&error).to_string();
             let _ = db.append_stream_chunk(&session, seq, &raw, "", "error");
-            let _ = live.send((seq, error.clone()));
-            let _ = tx.send(Ok(error)).await;
+            let numbered_error = 带序号(seq, &error);
+            let _ = live.send((seq, numbered_error.clone()));
+            let _ = tx.send(Ok(numbered_error)).await;
             let _ = db.finish_stream(&session, "error");
             state.finish_live_stream(&session);
             return;
@@ -2949,8 +2964,9 @@ fn bridge_stream(
             seq += 1;
             let raw = String::from_utf8_lossy(&final_chunk).to_string();
             let _ = db.append_stream_chunk(&session, seq, &raw, "", "stop");
-            let _ = live.send((seq, final_chunk.clone()));
-            let _ = tx.send(Ok(final_chunk)).await;
+            let numbered = 带序号(seq, &final_chunk);
+            let _ = live.send((seq, numbered.clone()));
+            let _ = tx.send(Ok(numbered)).await;
         }
         let prompt = usage
             .as_ref()
@@ -3266,6 +3282,17 @@ fn convert_gemini_to_openai(value: &Value, model: &str) -> Value {
     })
 }
 
+/// 给每个 SSE 网络分片补一个标准 `id:`。
+/// 同一分片内如果包含多个事件，SSE 规范会让后续事件继承这个 id；
+/// 续传时按 seq 去重，正好把这一批事件当作一个原子批次。
+fn 带序号(seq: i64, bytes: &[u8]) -> Bytes {
+    let raw = String::from_utf8_lossy(bytes);
+    if raw.starts_with("id:") {
+        return Bytes::copy_from_slice(bytes);
+    }
+    Bytes::from(format!("id: {seq}\n{raw}"))
+}
+
 #[derive(Deserialize)]
 struct ResumeQuery {
     #[serde(default)]
@@ -3325,7 +3352,8 @@ async fn resume_stream(
             if event.contains("[DONE]") {
                 saw_done = true;
             }
-            if tx.send(Ok(Bytes::from(event))).await.is_err() {
+            let numbered = 带序号(last_seq, event.as_bytes());
+            if tx.send(Ok(numbered)).await.is_err() {
                 return;
             }
         }
@@ -3341,7 +3369,8 @@ async fn resume_stream(
                         if raw.contains("[DONE]") {
                             saw_done = true;
                         }
-                        if tx.send(Ok(bytes)).await.is_err() {
+                        let numbered = 带序号(seq, &bytes);
+                        if tx.send(Ok(numbered)).await.is_err() {
                             return;
                         }
                     }
@@ -3351,7 +3380,8 @@ async fn resume_stream(
             }
         }
         if protocol == "openai" && !saw_done && task_status == "completed" {
-            let _ = tx.send(Ok(Bytes::from("data: [DONE]\n\n"))).await;
+            let done = Bytes::from("data: [DONE]\n\n");
+            let _ = tx.send(Ok(带序号(last_seq + 1, &done))).await;
         }
     });
     let mut response = Response::new(Body::from_stream(ReceiverStream::new(rx)));
@@ -4098,8 +4128,9 @@ fn proxy_native_stream(
                     }
                     let raw = String::from_utf8_lossy(&bytes).to_string();
                     let _ = db.append_stream_chunk(&task_session, seq, &raw, "", "");
-                    let _ = live.send((seq, bytes.clone()));
-                    let _ = tx.send(Ok(bytes)).await;
+                    let numbered = 带序号(seq, &bytes);
+                    let _ = live.send((seq, numbered.clone()));
+                    let _ = tx.send(Ok(numbered)).await;
                 }
                 Err(err) => {
                     let message = format!("原生流上游中断: {err}");

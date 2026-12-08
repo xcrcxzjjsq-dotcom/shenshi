@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import type { 上下文摘要策略 } from '../../共享/类型'
 import type { 消息负载 } from './客户端'
 import { 估算消息token, 估算文本token } from './token估算'
 
@@ -21,6 +22,27 @@ export interface 折叠结果 {
   折叠后token: number
   摘要token: number
   缓存命中: boolean
+  /** 实际写入系统段的摘要正文 */
+  摘要: string
+  /** 摘要来源：本机抽取、缓存、模型生成、模型缓存 */
+  摘要来源: '本机' | '缓存' | '模型' | '模型缓存' | ''
+  /** 系统段中摘要之前的稳定部分，供模型摘要替换时复用 */
+  基础系统: string
+  /** 被折叠的原始前缀；只在本进程内传给摘要器，不落库、不 IPC */
+  待摘要: 消息负载[]
+}
+
+export interface 模型摘要输入 {
+  前缀: 消息负载[]
+  旧摘要: string
+  目标token: number
+}
+
+export type 模型摘要器 = (输入: 模型摘要输入) => Promise<string | null>
+
+export interface 高级折叠选项 extends 折叠选项 {
+  策略?: 上下文摘要策略
+  模型摘要?: 模型摘要器
 }
 
 interface 缓存项 {
@@ -31,6 +53,7 @@ interface 缓存项 {
 const 缓存上限 = 30
 const 缓存有效毫秒 = 10 * 60 * 1000
 const 摘要缓存 = new Map<string, 缓存项>()
+const 模型摘要缓存 = new Map<string, 缓存项>()
 let 缓存命中数 = 0
 let 缓存未命中数 = 0
 
@@ -155,18 +178,22 @@ export function 折叠上下文(
   选项: 折叠选项 = {}
 ): 折叠结果 {
   const 折叠前token = 负载.reduce((和, 项) => 和 + 估算消息token(项), 0)
+  const 系统 = 负载[0]?.role === 'system' ? 负载[0] : null
   const 原样: 折叠结果 = {
     列表: 负载,
     折叠条数: 0,
     折叠前token,
     折叠后token: 折叠前token,
     摘要token: 0,
-    缓存命中: false
+    缓存命中: false,
+    摘要: '',
+    摘要来源: '',
+    基础系统: 系统 ? 内容文本(系统.content) : '',
+    待摘要: []
   }
   if (预算 <= 0 || 负载.length < 3) return 原样
   if (折叠前token <= Math.floor(预算 * 0.72)) return 原样
 
-  const 系统 = 负载[0]?.role === 'system' ? 负载[0] : null
   const 起始 = 系统 ? 1 : 0
   const 其余 = 负载.slice(起始)
   const 用户位置 = 其余
@@ -213,6 +240,112 @@ export function 折叠上下文(
     折叠前token,
     折叠后token: 新列表.reduce((和, 项) => 和 + 估算消息token(项), 0),
     摘要token,
-    缓存命中: 命中
+    缓存命中: 命中,
+    摘要,
+    摘要来源: 命中 ? '缓存' : '本机',
+    基础系统,
+    待摘要: 前缀
   }
+}
+
+function 模型缓存键(前缀: 消息负载[], 目标token: number, 旧摘要: string): string {
+  const 指纹 = crypto.createHash('sha1').update(JSON.stringify(前缀)).digest('hex')
+  const 旧指纹 = 旧摘要 ? crypto.createHash('sha1').update(旧摘要).digest('hex').slice(0, 12) : '空'
+  return `模型|${目标token}|${旧指纹}|${指纹}`
+}
+
+function 读模型缓存(键: string): string | null {
+  const 项 = 模型摘要缓存.get(键)
+  if (!项) return null
+  if (Date.now() - 项.at > 缓存有效毫秒) {
+    模型摘要缓存.delete(键)
+    return null
+  }
+  模型摘要缓存.delete(键)
+  模型摘要缓存.set(键, { ...项, at: Date.now() })
+  return 项.摘要
+}
+
+function 写模型缓存(键: string, 摘要: string): void {
+  if (模型摘要缓存.size >= 缓存上限) {
+    const 最旧 = 模型摘要缓存.keys().next().value
+    if (最旧) 模型摘要缓存.delete(最旧)
+  }
+  模型摘要缓存.set(键, { at: Date.now(), 摘要 })
+}
+
+function 替换摘要(本地: 折叠结果, 摘要: string, 来源: '模型' | '模型缓存'): 折叠结果 {
+  const 系统原 = 本地.列表[0]
+  const 系统: 消息负载 =
+    系统原?.role === 'system'
+      ? { ...系统原, content: `${本地.基础系统}${本地.基础系统 ? '\n\n' : ''}${摘要}` }
+      : { role: 'system', content: 摘要 }
+  const 列表 = [系统, ...本地.列表.slice(系统原?.role === 'system' ? 1 : 0)]
+  return {
+    ...本地,
+    列表,
+    摘要,
+    摘要来源: 来源,
+    摘要token: 估算文本token(摘要),
+    折叠后token: 列表.reduce((和, 项) => 和 + 估算消息token(项), 0),
+    缓存命中: 来源 === '模型缓存'
+  }
+}
+
+/**
+ * 高级折叠：本机抽取始终是兜底；只有策略允许且确实需要时才调用模型。
+ * - 自动：本机先折叠；上下文占到预算 90% 以上才用模型重写摘要。
+ * - 模型优先：只要触发折叠就用模型重写。
+ * - 仅本机 / 关闭：不调用模型。
+ * 模型失败、返回空或超时都保留本机摘要，不让摘要成为本轮失败点。
+ */
+export async function 折叠上下文高级(
+  负载: 消息负载[],
+  预算: number,
+  保留轮数 = 4,
+  选项: 高级折叠选项 = {}
+): Promise<折叠结果> {
+  const 策略 = 选项.策略 || '自动'
+  if (策略 === '关闭') {
+    const 系统 = 负载[0]?.role === 'system' ? 负载[0] : null
+    const token = 负载.reduce((和, 项) => 和 + 估算消息token(项), 0)
+    return {
+      列表: 负载,
+      折叠条数: 0,
+      折叠前token: token,
+      折叠后token: token,
+      摘要token: 0,
+      缓存命中: false,
+      摘要: '',
+      摘要来源: '',
+      基础系统: 系统 ? 内容文本(系统.content) : '',
+      待摘要: []
+    }
+  }
+
+  const 本地 = 折叠上下文(负载, 预算, 保留轮数, 选项)
+  if (本地.折叠条数 === 0 || !本地.摘要) return 本地
+  if (策略 === '仅本机' || !选项.模型摘要) return 本地
+
+  const 需要模型 = 策略 === '模型优先' || 本地.折叠前token >= Math.floor(预算 * 0.9)
+  if (!需要模型) return 本地
+
+  const 旧摘要 = 本地.摘要
+  const 键 = 模型缓存键(本地.待摘要, 本地.摘要token, 旧摘要)
+  const 已缓存 = 读模型缓存(键)
+  if (已缓存) return 替换摘要(本地, 已缓存, '模型缓存')
+
+  let 模型摘要 = ''
+  try {
+    模型摘要 = String((await 选项.模型摘要({
+      前缀: 本地.待摘要,
+      旧摘要,
+      目标token: Math.max(120, Math.min(1600, 本地.摘要token))
+    })) || '').trim()
+  } catch {
+    return 本地
+  }
+  if (!模型摘要) return 本地
+  写模型缓存(键, 模型摘要)
+  return 替换摘要(本地, 模型摘要, '模型')
 }
