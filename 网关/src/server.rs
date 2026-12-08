@@ -27,6 +27,51 @@ use tokio_stream::wrappers::ReceiverStream;
 use tower_http::cors::{AllowOrigin, Any};
 use uuid::Uuid;
 
+/// 流式 UTF-8 解码器：网络分块可能在任意字节处切开一个多字节字符。
+/// 这里保留末尾不完整序列，等下一块到达后再拼接，避免 `from_utf8_lossy`
+/// 把每个分块都独立解码时产生 `�`。
+#[derive(Default)]
+struct 流式UTF8 {
+    余: Vec<u8>,
+}
+
+impl 流式UTF8 {
+    fn 推入(&mut self, 字节: &[u8]) -> String {
+        self.余.extend_from_slice(字节);
+        let mut 输出 = String::new();
+        loop {
+            match std::str::from_utf8(&self.余) {
+                Ok(文本) => {
+                    输出.push_str(文本);
+                    self.余.clear();
+                    break;
+                }
+                Err(错误) => {
+                    let 有效 = 错误.valid_up_to();
+                    if 有效 > 0 {
+                        if let Ok(文本) = std::str::from_utf8(&self.余[..有效]) {
+                            输出.push_str(文本);
+                        }
+                    }
+                    match 错误.error_len() {
+                        Some(长度) => {
+                            let 到尾 = (有效 + 长度).min(self.余.len());
+                            输出.push('\u{FFFD}');
+                            self.余.drain(..到尾);
+                        }
+                        None => {
+                            // 末尾是合法 UTF-8 的前缀，保留到下一块再解。
+                            self.余.drain(..有效);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        输出
+    }
+}
+
 #[derive(Clone)]
 pub struct AppState {
     pub plugins: Arc<PluginManager>,
@@ -1740,13 +1785,15 @@ fn stream_openai(
         let mut completion_chars = 0i64;
         // SSE 事件可能跨多个网络分块；按空行边界缓冲后再解析，避免 content/usage 被拆包漏读。
         let mut parse_buffer = String::new();
+        let mut utf8 = 流式UTF8::default();
         while let Some(item) = upstream_stream.next().await {
             match item {
                 Ok(bytes) => {
                     if first_bytes_at.is_none() {
                         first_bytes_at = Some(Instant::now());
                     }
-                    parse_buffer.push_str(&String::from_utf8_lossy(&bytes).replace("\r\n", "\n"));
+                    let 文本 = utf8.推入(&bytes);
+                    parse_buffer.push_str(&文本.replace("\r\n", "\n"));
                     let mut event_done = false;
                     while let Some(position) = parse_buffer.find("\n\n") {
                         let mut event = parse_buffer[..position].to_string();
@@ -1771,7 +1818,13 @@ fn stream_openai(
                         if let Some(value) = usage_completion {
                             completion_tokens = value;
                         }
-                        let _ = db.append_stream_chunk(&session, seq, &event, &event_delta, &event_finish);
+                        let _ = db.append_stream_chunk(
+                            &session,
+                            seq,
+                            &event,
+                            &event_delta,
+                            &event_finish,
+                        );
                         let numbered = 带序号(seq, event.as_bytes());
                         let _ = live.send((seq, numbered.clone()));
                         if tx.send(Ok(numbered)).await.is_err() {
@@ -2423,6 +2476,7 @@ fn bridge_stream(
     tokio::spawn(async move {
         let mut upstream_stream = upstream.bytes_stream();
         let mut buffer = String::new();
+        let mut utf8 = 流式UTF8::default();
         let mut full_text = String::new();
         let mut first_at: Option<Instant> = None;
         let mut seq = 0i64;
@@ -2514,7 +2568,8 @@ fn bridge_stream(
             if first_at.is_none() {
                 first_at = Some(Instant::now());
             }
-            buffer.push_str(&String::from_utf8_lossy(&bytes).replace("\r\n", "\n"));
+            let 文本 = utf8.推入(&bytes);
+            buffer.push_str(&文本.replace("\r\n", "\n"));
             while let Some(position) = buffer.find("\n\n") {
                 let event = buffer[..position].to_string();
                 buffer.drain(..position + 2);
@@ -4061,6 +4116,7 @@ fn proxy_native_stream(
         let mut seq = 0i64;
         let mut first_at: Option<Instant> = None;
         let mut parse_buffer = String::new();
+        let mut utf8 = 流式UTF8::default();
         let mut prompt_tokens = prompt_estimate;
         let mut completion_tokens = 0i64;
         let mut completion_chars = 0i64;
@@ -4072,7 +4128,8 @@ fn proxy_native_stream(
                         first_at = Some(Instant::now());
                     }
                     seq += 1;
-                    parse_buffer.push_str(&String::from_utf8_lossy(&bytes).replace("\r\n", "\n"));
+                    let 文本 = utf8.推入(&bytes);
+                    parse_buffer.push_str(&文本.replace("\r\n", "\n"));
                     while let Some(position) = parse_buffer.find("\n\n") {
                         let event = parse_buffer[..position].to_string();
                         parse_buffer.drain(..position + 2);
@@ -4126,7 +4183,7 @@ fn proxy_native_stream(
                             }));
                         }
                     }
-                    let raw = String::from_utf8_lossy(&bytes).to_string();
+                    let raw = 文本.clone();
                     let _ = db.append_stream_chunk(&task_session, seq, &raw, "", "");
                     let numbered = 带序号(seq, &bytes);
                     let _ = live.send((seq, numbered.clone()));
@@ -5196,5 +5253,32 @@ async fn control_backup(State(state): State<AppState>, headers: HeaderMap) -> Re
             Json(json!({"ok": false, "error": err.to_string()})),
         )
             .into_response(),
+    }
+}
+
+#[cfg(test)]
+mod 流式_utf8测试 {
+    use super::流式UTF8;
+
+    #[test]
+    fn 多字节字符逐字节跨块不产生替换符() {
+        let 原文 = "并校验相邻块之间是否存在断句、重复或乱序。";
+        let 字节 = 原文.as_bytes();
+        let mut 解码器 = 流式UTF8::default();
+        let mut 输出 = String::new();
+        for 单字节 in 字节 {
+            输出.push_str(&解码器.推入(&[*单字节]));
+        }
+        assert_eq!(输出, 原文);
+        assert!(!输出.contains('\u{FFFD}'));
+    }
+
+    #[test]
+    fn 不完整前缀会等到下一块再补齐() {
+        let mut 解码器 = 流式UTF8::default();
+        let 第一段 = 解码器.推入(&[0xE6, 0xA0]);
+        assert_eq!(第一段, "");
+        let 第二段 = 解码器.推入(&[0xA1]);
+        assert_eq!(第二段, "校");
     }
 }
