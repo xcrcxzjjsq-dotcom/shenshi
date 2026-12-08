@@ -113,7 +113,8 @@ function 取消挂起定时器(id: string): void {
 
 function 安排挂起(项: 标签项): void {
   取消挂起定时器(项.id)
-  if (项.id === 活动id || 项.挂起) return
+  // 固定标签是用户的常驻页面，不参与自动挂起；仍可手动挂起释放内存。
+  if (项.id === 活动id || 项.挂起 || 项.固定) return
   挂起定时器.set(
     项.id,
     setTimeout(() => {
@@ -935,7 +936,11 @@ export function 移动标签(id: string, 目标序: number): 内置网页状态 
 export function 设置标签(id: string, 选项: { 固定?: boolean; 静音?: boolean; 分组?: string; 分组名?: string }): 内置网页状态 {
   const 项 = 标签们.find((标签) => 标签.id === id)
   if (!项) throw new Error('标签页不存在')
-  if (typeof 选项.固定 === 'boolean') 项.固定 = 选项.固定
+  if (typeof 选项.固定 === 'boolean') {
+    项.固定 = 选项.固定
+    if (项.固定) 取消挂起定时器(项.id)
+    else if (项.id !== 活动id) 安排挂起(项)
+  }
   if (typeof 选项.静音 === 'boolean') {
     项.静音 = 选项.静音
     if (!项.挂起) {

@@ -8,6 +8,7 @@ import path from 'node:path'
 import { 取能力模块 } from '../内核/能力'
 import { 抽正文, 收集, 解析后缀, 文本后缀 } from './扫描'
 import { 冲掉HTML, Notion文本, 解析订阅源 } from './订阅解析'
+import { Notion页面标题, Notion属性文本, Notion块文本 } from './Notion解析'
 import type { 知识嵌入器 } from '../数据层/知识库仓库'
 import type {
   知识连接器,
@@ -123,51 +124,6 @@ async function 同步本地目录(连接器: 知识连接器, 根: string, 嵌�
     }
   }
   return 新增
-}
-
-function Notion页面标题(页面: Record<string, unknown>): string {
-  const 属性 = 页面.properties as Record<string, unknown> | undefined
-  if (属性) {
-    for (const 值 of Object.values(属性)) {
-      const 标题 = Notion文本(值)
-      const 类型 = String((值 as { type?: string } | null)?.type || '')
-      if (类型 === 'title' && 标题.trim()) return 标题.trim()
-    }
-  }
-  return '未命名页面'
-}
-
-function Notion属性文本(页面: Record<string, unknown>): string {
-  const 属性 = 页面.properties as Record<string, unknown> | undefined
-  if (!属性) return ''
-  const 行们: string[] = []
-  for (const [名, 值] of Object.entries(属性)) {
-    const 文本 = Notion文本(值).trim()
-    if (文本) 行们.push(`${名}：${文本}`)
-  }
-  return 行们.join('\n')
-}
-
-function Notion块文本(块: Record<string, unknown>): string {
-  const 类型 = String(块.type || '')
-  const 值 = 块[类型] as { rich_text?: Array<{ plain_text?: string }>; title?: string; url?: string } | undefined
-  if (!值) {
-    if (类型 === 'divider') return '---'
-    return ''
-  }
-  const 文本 = Array.isArray(值.rich_text)
-    ? 值.rich_text.map((项) => String(项.plain_text || '')).join('')
-    : 值.title || 值.url || ''
-  if (!文本.trim()) return ''
-  if (类型 === 'heading_1') return `# ${文本}`
-  if (类型 === 'heading_2') return `## ${文本}`
-  if (类型 === 'heading_3') return `### ${文本}`
-  if (类型 === 'bulleted_list_item') return `- ${文本}`
-  if (类型 === 'numbered_list_item') return `1. ${文本}`
-  if (类型 === 'to_do') return `- [ ] ${文本}`
-  if (类型 === 'quote') return `> ${文本}`
-  if (类型 === 'code') return `\`\`\`\n${文本}\n\`\`\``
-  return 文本
 }
 
 async function Notion请求(
