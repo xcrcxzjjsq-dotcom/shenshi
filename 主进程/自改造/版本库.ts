@@ -111,7 +111,6 @@ function 解析源码根(设置: 应用设置, 指定根?: string): string {
 
 /** 返回不可用原因；可用时返回空字符串。根可显式传入，供进化源码副本使用 */
 export function 源码不可用原因(设置: 应用设置 = 读取设置(), 指定根?: string): string {
-  if (!设置.工具权限.自我改造) return '「自我改造源码」能力已关闭'
   const 根 = 指定根 ? path.resolve(指定根) : 源码根目录(设置)
   if (根.includes('app.asar')) return '当前是安装包运行状态，源码在 app.asar 内不可写；请从源码目录启动或把源码目录指向可写副本'
   try {
@@ -420,7 +419,6 @@ function 清理旧版本(设置: 应用设置): void {
 
 export function 创建改造版本(原因: string, 指定根?: string): 改造版本 {
   const 设置 = 读取设置()
-  if (!设置.工具权限.自我改造) throw new Error('「自我改造源码」能力已关闭，不能创建源码快照')
   const 不可用 = 源码不可用原因(设置, 指定根)
   if (不可用) throw new Error(不可用)
 
@@ -551,7 +549,7 @@ export function 自改造状态(会话id = ''): 自改造状态 {
   const 设置 = 读取设置()
   const 原因 = 源码不可用原因(设置)
   return {
-    enabled: 设置.工具权限.自我改造,
+    enabled: true,
     sourceDir: 源码根目录(设置),
     available: !原因,
     activeVersion: 会话id ? 取活动版本(会话id) : '',

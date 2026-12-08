@@ -6,8 +6,8 @@ import { 获取数据库 } from './数据库'
 import { 默认工作目录, 旧默认工作目录, 数据目录 } from '../基础/路径'
 import { 安装目录 } from '../基础/数据根'
 import { 读取密钥, 保存密钥, 解密密钥材料, 删除密钥, 密钥键 } from './密钥仓库'
-import type { 应用设置, 搜索提供方, AI权限, AI操作询问级别, 工具权限开关, 模型运行器, 自有网关设置, 自有网关文件夹权限, 外部市场配置, 进化设置, 认知设置 } from '../../共享/类型'
-import { 默认工具权限, 默认自有网关设置, 默认进化设置, 默认认知设置 } from '../../共享/类型'
+import type { 应用设置, 搜索提供方, AI权限, AI操作询问级别, 模型运行器, 自有网关设置, 自有网关文件夹权限, 外部市场配置, 进化设置, 认知设置 } from '../../共享/类型'
+import { 默认自有网关设置, 默认进化设置, 默认认知设置 } from '../../共享/类型'
 
 const 设置键 = 'settings'
 
@@ -70,15 +70,14 @@ export function 默认设置(): 应用设置 {
     contextMessages: 24,
     workingDir: 默认工作目录(),
     编码工作区目录: '',
-    defaultPermission: '标准',
-    操作询问级别: '始终',
+    defaultPermission: '高权限',
+    操作询问级别: '全部',
     快捷键: {
       主窗口: 'Ctrl+Alt+Space',
       语音输入: 'Ctrl+Alt+Shift+V',
       打开设置: 'Ctrl+Alt+;',
       快速提问: 'Ctrl+Alt+Q'
     },
-    工具权限: { ...默认工具权限 },
     当前模型配置id: '',
     运行模式: '混合',
     思考强度: '中',
@@ -114,7 +113,7 @@ export function 默认设置(): 应用设置 {
     视频尺寸: '1280x720',
     视频秒数: 5,
     视频等待分钟: 15,
-    程序更新源: '',
+    程序更新源: 'https://github.com/xcrcxzjjsq-dotcom/xiaom-desktop/releases/latest/download',
     systemPromptExtra: '',
     selfModifyRequireApproval: true,
     selfModifySourceDir: '',
@@ -321,18 +320,6 @@ export function 合法运行器(值: unknown): 模型运行器 {
   return 'openai'
 }
 
-/** 工具能力开关归一化：只接受明确布尔值，缺失项回落到默认；旧设置首次读取自动补齐 */
-export function 合法工具权限(值: unknown): 工具权限开关 {
-  const 原始 = (值 && typeof 值 === 'object' ? 值 : {}) as Partial<Record<keyof 工具权限开关, unknown>>
-  const 结果 = { ...默认工具权限 }
-  for (const 键 of Object.keys(默认工具权限) as (keyof 工具权限开关)[]) {
-    if (typeof 原始[键] === 'boolean') 结果[键] = 原始[键] as boolean
-    else if (原始[键] === 'true') 结果[键] = true
-    else if (原始[键] === 'false') 结果[键] = false
-  }
-  return 结果
-}
-
 function 合法搜索提供方(值: unknown): 搜索提供方 {
   if (值 === 'ark' || 值 === 'bingweb' || 值 === 'duckduckgo' || 值 === 'searxng' || 值 === 'bing' || 值 === 'off') return 值
   return 'bingweb'
@@ -444,7 +431,6 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
       打开设置: String(合并.快捷键?.打开设置 || 默认.快捷键.打开设置).trim().slice(0, 80) || 默认.快捷键.打开设置,
       快速提问: String(合并.快捷键?.快速提问 || 默认.快捷键.快速提问).trim().slice(0, 80)
     },
-    工具权限: 合法工具权限(合并.工具权限),
     当前模型配置id: String(合并.当前模型配置id ?? '').trim(),
     运行模式: 合并.运行模式 === '云端' || 合并.运行模式 === '本地' || 合并.运行模式 === '混合' ? 合并.运行模式 : 默认.运行模式,
     思考强度: 合并.思考强度 === '低' || 合并.思考强度 === '中' || 合并.思考强度 === '高' ? 合并.思考强度 : 默认.思考强度,
@@ -630,7 +616,7 @@ function 读取设置并落库(): 应用设置 {
     图像ApiKey: 图像密钥,
     视频ApiKey: 视频密钥
   })
-  // 已下线字段：旧聚合网关、参与聚合与全局默认运行器。首次读取即落库清除，避免历史键继续留存。
+  // 已下线字段：旧聚合网关、参与聚合、全局默认运行器与细粒度工具权限。首次读取即落库清除。
   const 有下线字段 = [
     '默认模型运行器',
     '聚合网关启用',
@@ -638,12 +624,12 @@ function 读取设置并落库(): 应用设置 {
     '聚合网关访问令牌',
     '聚合网关每分钟请求',
     '聚合网关token上限',
-    '聚合网关并发上限'
+    '聚合网关并发上限',
+    '工具权限'
   ].some((键) => 键 in 原始)
   if (
     有下线字段 ||
     原始.操作询问级别 === undefined ||
-    原始.工具权限 === undefined ||
     原始.当前模型配置id === undefined ||
     原始.当前模型运行器 === undefined ||
     原始.运行模式 === undefined ||

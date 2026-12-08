@@ -85,7 +85,7 @@ import type {
   多智能体步骤
 } from './推理'
 import type { 符号索引, 符号引用结果, 测试映射结果, 编码语义跳转结果 } from './符号图'
-import type { 智能体事件, 智能体权限决策记录, 智能体检查点, 智能体调用树节点 } from './智能体'
+import type { 智能体事件, 智能体操作记录, 智能体检查点, 智能体调用树节点 } from './智能体'
 import type { 交互解析结果 } from './交互协议'
 import type { 跟进推荐结果, 推荐反馈输入, 推荐统计 } from './跟进推荐'
 import type { 提示词增强结果 } from './提示词增强'
@@ -97,7 +97,7 @@ export interface 工具调用请求 {
   arguments: string
 }
 
-/** 单个会话里允许 AI 使用的工具权限 */
+/** 会话执行档位；界面不再暴露权限开关，工具执行统一按完全访问 */
 export type AI权限 = '只读' | '标准' | '高权限'
 
 /** 对话输入区里可组合引用的本地上下文 */
@@ -119,44 +119,6 @@ export interface 对话上下文条目 {
  * - ROOT：不受任务权限限制，可执行任何操作，跳过绝对禁止清单，只记录不阻断。
  */
 export type AI操作询问级别 = '始终' | '按需' | '全部' | 'ROOT'
-
-/** 细粒度工具能力开关；总权限之外再按类别放行或关闭 */
-export interface 工具权限开关 {
-  /** 读取工作区、安装目录与文件搜索 */
-  文件读取: boolean
-  /** 新建、覆盖、追加、复制、移动与创建目录 */
-  文件写入: boolean
-  /** 删除文件 */
-  文件删除: boolean
-  /** 执行本机命令 */
-  执行命令: boolean
-  /** 搜索与抓取网页 */
-  联网访问: boolean
-  /** 桌面截屏、点击、输入和窗口操作 */
-  桌面控制: boolean
-  /** 列出、使用、创建技能 */
-  技能管理: boolean
-  /** 运行技能配套脚本 */
-  技能脚本: boolean
-  /** 创建源码快照、写源码、校验与回滚 */
-  自我改造: boolean
-  /** 创建子智能体副本、派发子任务并把改动合并回源码根 */
-  子智能体: boolean
-}
-
-/** 默认能力开关：日常文件与联网可用，桌面接管、技能脚本等高风险能力默认关闭 */
-export const 默认工具权限: 工具权限开关 = {
-  文件读取: true,
-  文件写入: true,
-  文件删除: true,
-  执行命令: true,
-  联网访问: true,
-  桌面控制: false,
-  技能管理: true,
-  技能脚本: false,
-  自我改造: true,
-  子智能体: true
-}
 
 /** 会话（左侧列表一项） */
 export interface 会话 {
@@ -283,7 +245,7 @@ export interface 任务运行记录 {
   steps?: 任务步骤记录[]
   artifacts?: 任务产物记录[]
   /** Agent Kernel 账本：每一次授权、事件和最近检查点，供任务详情审计与恢复 */
-  permissions?: 智能体权限决策记录[]
+  permissions?: 智能体操作记录[]
   agentEvents?: 智能体事件[]
   checkpoint?: 智能体检查点 | null
   /** 认知 OS：最近一次验证、证据链、上下文收据、阶段轨迹与命中记忆 */
@@ -309,7 +271,6 @@ export interface 工具卡片 {
   显示名: string
   说明: string
   风险: '只读' | '写入' | '高风险'
-  能力: string
   分类: string
   可自动执行: boolean
   已启用: boolean
@@ -321,7 +282,6 @@ export interface 任务模板 {
   说明: string
   提示词: string
   标签: string[]
-  建议权限: '只读' | '标准' | '高权限'
   工具: string[]
 }
 
@@ -377,7 +337,7 @@ export interface 任务域情报概览 {
 
 /** 定时任务：独立后台执行器，到点由一个无窗口进程跑完再退出 */
 export type 定时重复 = '一次' | '每天' | '每周' | '每月'
-export type 定时能力 = '对话' | '只读' | '标准' | '高权限'
+export type 定时能力 = '对话' | '高权限'
 export type 定时运行状态 = '未运行' | '运行中' | '成功' | '失败'
 
 /** 定时任务的单次运行记录；用于详情、失败定位与重跑入口 */
@@ -1441,32 +1401,6 @@ export interface 应用信息 {
 
 /** 应用设置（持久化在本地 SQLite） */
 
-export interface 工具权限项 {
-  名称: string
-  说明: string
-  /** 能力类别，无类别时为空 */
-  类别: string
-  /** 该工具受哪个能力开关控制；空串表示不受能力开关约束（如 MCP 外部工具） */
-  能力?: keyof 工具权限开关 | ''
-}
-
-/** 权限自检的一层判定：让用户看清每个开关到底拦在哪一层 */
-export interface 权限诊断层 {
-  层: string
-  结果: '通过' | '拦截' | '需确认' | '不适用'
-  说明: string
-}
-
-export interface 权限诊断结果 {
-  工具: string
-  会话权限: AI权限
-  能力: string
-  /** 从会话语义到最终执行，按真实判定顺序排列 */
-  层们: 权限诊断层[]
-  最终: '可执行' | '需确认' | '被拒绝'
-  摘要: string
-}
-
 export interface 应用设置 {
   baseUrl: string
   apiKey: string
@@ -1486,8 +1420,6 @@ export interface 应用设置 {
   密钥已配置?: { apiKey: boolean; searchApiKey: boolean; 图像ApiKey: boolean; 视频ApiKey: boolean }
   /** 用户自定义的系统级快捷键 */
   快捷键: 快捷键设置
-  /** 按类别放行的工具能力；与三层权限叠加生效 */
-  工具权限: 工具权限开关
   /** 当前正在使用的模型库条目 id；空表示尚未迁移或尚未选择 */
   当前模型配置id: string
   /** 运行模式：云端 / 本地 / 混合；切换后下一条消息立即按新模式选模型 */
@@ -3539,11 +3471,6 @@ export interface 神识接口 {
     /** 出厂默认设置；用于逐项/逐页恢复默认，不会清空密钥仓库 */
     默认值(): Promise<应用设置>
   }
-  工具权限: {
-    清单(): Promise<工具权限项[]>
-    /** 按真实判定链推演「某个工具在当前设置下会不会执行」，用于设置页自检 */
-    诊断(工具: string, 会话权限?: AI权限): Promise<权限诊断结果>
-  }
   快捷键: {
     状态(): Promise<{ 结果: 快捷键注册项[]; 说明: string }>
   }
@@ -4226,4 +4153,6 @@ export interface 神识接口 {
   结构化提问回复(id: string, 回答: string | string[], 自定义输入?: string): Promise<void>
   结构化提问取消(id: string): Promise<void>
 }
+
+
 

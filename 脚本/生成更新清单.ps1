@@ -5,12 +5,19 @@
 # 上传时保持安装包文件名不变，和 latest.json 放在同一目录即可。
 
 param(
-  [Parameter(Mandatory = $true)][string]$BaseUrl,
+  [Parameter(Mandatory = $false)][string]$BaseUrl = "",
   [Parameter(Mandatory = $false)][string]$Installer = "",
   [Parameter(Mandatory = $false)][string]$Notes = ""
 )
 
 $根 = Split-Path -Parent $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($BaseUrl)) {
+  $BaseUrl = [Environment]::GetEnvironmentVariable('SHENSHI_UPDATE_BASE_URL')
+}
+if ([string]::IsNullOrWhiteSpace($BaseUrl)) {
+  # 默认走 GitHub Releases 的 latest/download；发布时把安装包与 latest.json 上传到同一个 Release 即可。
+  $BaseUrl = 'https://github.com/xcrcxzjjsq-dotcom/xiaom-desktop/releases/latest/download'
+}
 $包 = Get-Content -LiteralPath (Join-Path $根 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $版本 = [string]$包.version
 

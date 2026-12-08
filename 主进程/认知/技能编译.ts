@@ -20,7 +20,7 @@ import type {
 import { 取任务 } from '../数据层/任务仓库'
 import { 读取设置 } from '../数据层/设置仓库'
 import { 脱敏文本 } from '../../共享/脱敏'
-import { 取工具权限清单 } from '../工具/注册'
+import { 工具定义 } from '../工具/注册'
 import { 按来源任务取技能, 保存技能, 记录评估, 取技能 } from './仓库'
 import { 取终态步骤, 取步骤类型, 校验技能图 } from './技能图'
 import { 运行技能影子 } from './技能运行'
@@ -65,7 +65,7 @@ function 取工具步骤(步骤: 认知技能['步骤']): 认知技能['步骤']
 }
 
 function 可执行(技能: 认知技能): boolean {
-  const 工具集 = new Set(取工具权限清单().map((项) => 项.名称))
+  const 工具集 = new Set(工具定义.map((项) => 项.function.name))
   const 工具步骤 = 取工具步骤(技能.步骤)
   if (工具步骤.length === 0) return false
   if (工具步骤.some((项) => !工具集.has(项.工具) || !参数是对象(项.参数))) return false
@@ -108,7 +108,7 @@ export function 编译任务为技能(runId: string): 认知技能 {
       重试: 1
     }
   })
-  const 不可用步骤 = 步骤.filter((项) => !取工具权限清单().some((工具) => 工具.名称 === 项.工具) || !参数是对象(项.参数))
+  const 不可用步骤 = 步骤.filter((项) => !工具定义.some((工具) => 工具.function.name === 项.工具) || !参数是对象(项.参数))
   const 现在 = Date.now()
   const 技能: 认知技能 = {
     id: crypto.randomUUID(),
@@ -223,7 +223,7 @@ function 离线回放检查(技能: 认知技能): 认知评估检查项 {
 
 export async function 评估技能(id: string): Promise<认知评估结果> {
   const 技能 = require技能(id)
-  const 工具集 = new Set(取工具权限清单().map((项) => 项.名称))
+  const 工具集 = new Set(工具定义.map((项) => 项.function.name))
   const 检查: 认知评估检查项[] = []
   const 步骤 = 技能.步骤 || []
   const 工具步骤 = 取工具步骤(步骤)

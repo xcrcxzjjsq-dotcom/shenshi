@@ -2,6 +2,7 @@ import { 记录模型用量, 接口名 } from './用量仓库'
 import { 估算输入token, 估算文本token } from '../模型/token估算'
 import { 开始活跃请求 } from '../模型/实时负载'
 import { 记录响应额度 } from '../模型/额度快照'
+import { 网关续传地址, 续接回放 } from './流式续传'
 import type { 工具调用请求 } from '../../共享/类型'
 
 export type 消息内容 =
@@ -247,6 +248,9 @@ export async function* 流式请求(
   let 错误记录 = ''
   let 收到用量: { promptTokens: number; completionTokens: number; totalTokens: number; estimated: boolean } | null = null
   let 输出文本 = ''
+  let 思考文本 = ''
+  let 网关会话id = ''
+  let 续传次数 = 0
   let 上次用量播报 = 0
   const 结束活跃 = 开始活跃请求(目标.baseUrl, 目标.模型)
 
@@ -349,6 +353,10 @@ export async function* 流式请求(
         }
       }
       if (!响应.body) throw new 模型请求错误('模型接口没有返回流式内容', 响应.status, true)
+      if (目标.网关) {
+        const 会话头 = 响应.headers.get('x-xiaom-session-id') || ''
+        if (会话头) 网关会话id = 会话头
+      }
 
       const 读取器 = 响应.body.getReader()
       const 解码器 = new TextDecoder('utf-8')
@@ -398,7 +406,10 @@ export async function* 流式请求(
             }
           }
           const 思考 = 增量?.reasoning_content ?? 增量?.reasoning
-          if (思考) 事件.push({ type: 'reasoning', text: String(思考) })
+          if (思考) {
+            思考文本 += String(思考)
+            事件.push({ type: 'reasoning', text: String(思考) })
+          }
 
           if (增量?.tool_calls) {
             for (const 调用 of 增量.tool_calls) {
@@ -428,6 +439,145 @@ export async function* 流式请求(
         return 事件
       }
 
+      const 续传 = async function* (): AsyncGenerator<补全事件> {
+        const 续传地址 = 网关续传地址(地址, 网关会话id)
+        const 续传响应 = await fetch(续传地址, {
+          method: 'GET',
+          headers: { ...目标.头, Accept: 'text/event-stream' },
+          signal: 合并信号
+        })
+        if (!续传响应.ok) {
+          const 文本 = await 读取错误(续传响应).catch(() => `HTTP ${续传响应.status}`)
+          throw new 模型请求错误(`网关断点续传失败：${文本}`, 续传响应.status, false)
+        }
+        if (!续传响应.body) throw new 模型请求错误('网关断点续传没有返回流式内容', 续传响应.status, false)
+
+        const 续传读取器 = 续传响应.body.getReader()
+        const 续传解码器 = new TextDecoder('utf-8')
+        const 续传工具 = new Map<number, { id: string; name: string; arguments: string }>()
+        const 已发内容 = 输出文本
+        const 已发思考 = 思考文本
+        let 回放内容 = ''
+        let 回放思考 = ''
+        let 缓冲 = ''
+        let 续传用量: { promptTokens: number; completionTokens: number; totalTokens: number; estimated: boolean } | null = null
+        let 完成 = false
+
+        const 追加内容 = (增量: string): string => {
+          const 旧长 = 回放内容.length
+          回放内容 += 增量
+          return 续接回放(已发内容, 回放内容, 旧长)
+        }
+        const 追加思考 = (增量: string): string => {
+          const 旧长 = 回放思考.length
+          回放思考 += 增量
+          return 续接回放(已发思考, 回放思考, 旧长)
+        }
+
+        const 解析续传行 = (单行: string): 补全事件[] => {
+          const 事件: 补全事件[] = []
+          const 去掉空白 = 单行.trim()
+          if (!去掉空白 || !去掉空白.startsWith('data:')) return 事件
+          const 数据 = 去掉空白.slice(5).trim()
+          if (!数据) return 事件
+          if (数据 === '[DONE]') {
+            完成 = true
+            return 事件
+          }
+          let 片段: 流片段
+          try {
+            片段 = JSON.parse(数据) as 流片段
+          } catch {
+            return 事件
+          }
+          if (片段.error?.message) throw new 模型请求错误(`模型返回错误：${片段.error.message}`, 续传响应.status, false)
+
+          const 首项 = 片段.choices?.[0]
+          if (首项) {
+            const 增量 = 首项.delta
+            if (增量?.content) {
+              const 新内容 = 追加内容(增量.content)
+              if (新内容) {
+                输出文本 += 新内容
+                事件.push({ type: 'content', text: 新内容 })
+              }
+            }
+            const 思考 = 增量?.reasoning_content ?? 增量?.reasoning
+            if (思考) {
+              const 新思考 = 追加思考(String(思考))
+              if (新思考) {
+                思考文本 += 新思考
+                事件.push({ type: 'reasoning', text: 新思考 })
+              }
+            }
+            if (增量?.tool_calls) {
+              for (const 调用 of 增量.tool_calls) {
+                const 序号 = 调用.index ?? 0
+                const 已有 = 续传工具.get(序号) ?? { id: '', name: '', arguments: '' }
+                if (调用.id) 已有.id = 调用.id
+                if (调用.function?.name) 已有.name = 拼接片段(已有.name, 调用.function.name)
+                if (调用.function?.arguments) 已有.arguments = 拼接片段(已有.arguments, 调用.function.arguments)
+                续传工具.set(序号, 已有)
+              }
+            }
+            if (首项.message?.tool_calls) {
+              for (const 调用 of 首项.message.tool_calls) {
+                const 序号 = 续传工具.size
+                const 名称 = 调用.function?.name ?? ''
+                if (!名称) continue
+                续传工具.set(序号, { id: 调用.id ?? '', name: 名称, arguments: 调用.function?.arguments ?? '{}' })
+              }
+            }
+          }
+          const 用量 = 解析用量(片段.usage)
+          if (用量) 续传用量 = { ...用量, estimated: false }
+          return 事件
+        }
+
+        while (!完成) {
+          if (信号?.aborted) throw new Error('已停止生成')
+          const { done, value } = await 续传读取器.read()
+          if (done) break
+          空闲.触摸()
+          缓冲 += 续传解码器.decode(value, { stream: true })
+          const 行 = 缓冲.split(/\r?\n/)
+          缓冲 = 行.pop() ?? ''
+          for (const 单行 of 行) {
+            for (const 单事件 of 解析续传行(单行)) yield 单事件
+          }
+        }
+        const 尾行 = `${缓冲}${续传解码器.decode()}`
+        for (const 片段体 of 尾行.split(/\r?\n/)) {
+          for (const 单事件 of 解析续传行(片段体)) yield 单事件
+        }
+
+        if (续传工具.size > 0) {
+          const 调用: 工具调用请求[] = []
+          for (const [, 值] of 续传工具) {
+            if (!值.name) continue
+            调用.push({
+              id: 值.id || `call_${Math.random().toString(36).slice(2, 10)}`,
+              name: 值.name,
+              arguments: 值.arguments || '{}'
+            })
+          }
+          if (调用.length > 0) yield { type: 'tool_call', calls: 调用 }
+        }
+        if (续传用量) {
+          收到用量 = 续传用量
+          yield { type: 'usage', usage: 续传用量 }
+        } else if (!收到用量) {
+          const 输出估算 = Math.max(1, 估算文本token(输出文本))
+          收到用量 = {
+            promptTokens: 输入估算,
+            completionTokens: 输出估算,
+            totalTokens: 输入估算 + 输出估算,
+            estimated: true
+          }
+          yield { type: 'usage', usage: 收到用量 }
+        }
+      }
+
       try {
         while (true) {
           if (信号?.aborted) throw new Error('已停止生成')
@@ -448,6 +598,19 @@ export async function* 流式请求(
       } catch (错误) {
         if (信号?.aborted) throw new Error('已停止生成')
         if (空闲.已超时()) throw new 模型请求错误(`模型服务 ${空闲秒} 秒内没有返回任何数据，本轮已中断。`, 0, true)
+        if (目标.网关 && 网关会话id && 续传次数 < 2) {
+          续传次数 += 1
+          yield { type: 'status', text: '连接中断，正在从网关断点续传…' }
+          try {
+            yield* 续传()
+            请求状态 = '完成'
+            return
+          } catch (续传错误) {
+            if (信号?.aborted) throw new Error('已停止生成')
+            const 续传文本 = 续传错误 instanceof Error ? 续传错误.message : String(续传错误)
+            throw new 模型请求错误(`流式连接中断，断点续传失败：${续传文本}`, 0, false)
+          }
+        }
         throw 错误
       } finally {
         if (信号?.aborted) {

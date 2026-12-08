@@ -7,7 +7,7 @@
 # 私钥/公钥默认取仓库上一级的「更新签名」目录，可用 -私钥 / -公钥 指定
 
 param(
-  [Parameter(Mandatory = $true)][string]$BaseUrl,
+  [Parameter(Mandatory = $false)][string]$BaseUrl = "",
   [string]$Notes = "",
   [string]$私钥 = "",
   [string]$公钥 = ""

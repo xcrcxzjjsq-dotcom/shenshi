@@ -1,6 +1,6 @@
 {
   "name": "xiaom-desktop",
-  "version": "1.16.8",
+  "version": "1.16.9",
   "private": true,
   "description": "神识 - 本地桌面 AI 助手（Electron + React + TypeScript + SQLite）",
   "author": {
@@ -23,7 +23,7 @@
     "check:signature": "node 脚本/签名检查.mjs",
     "audit:prod": "npm audit --omit=dev --registry=https://registry.npmjs.org --audit-level=moderate",
     "verify": "npm run typecheck && npm run check:contracts && npm run check:boundaries && npm run check:prefixes && npm run lint:style && npm run version:check && npm run test:unit",
-    "test:unit": "node -e \"require('node:fs').rmSync('.测试输出',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-include=\".测试输出/共享/*.js\" --test-coverage-lines=80 --test-coverage-functions=80 .测试输出/测试/七项功能/交互协议.test.js .测试输出/测试/七项功能/任务通知.test.js .测试输出/测试/七项功能/任务认知.test.js .测试输出/测试/七项功能/提示词增强.test.js .测试输出/测试/七项功能/跟进推荐.test.js .测试输出/测试/七项功能/模型指标.test.js .测试输出/测试/七项功能/供应商地址.test.js .测试输出/测试/七项功能/推理服务鉴权.test.js .测试输出/测试/七项功能/命令解析.test.js .测试输出/测试/七项功能/更新签名.test.js .测试输出/测试/七项功能/模型中枢规划.test.js .测试输出/测试/七项功能/对话上下文.test.js .测试输出/测试/七项功能/权限策略.test.js .测试输出/测试/七项功能/脱敏.test.js .测试输出/测试/七项功能/注入检测.test.js .测试输出/测试/七项功能/幂等.test.js .测试输出/测试/七项功能/ipc校验.test.js .测试输出/测试/七项功能/知识向量索引.test.js .测试输出/测试/七项功能/知识切块.test.js .测试输出/测试/七项功能/内核生命周期.test.js .测试输出/测试/七项功能/代理上下文裁剪.test.js .测试输出/测试/七项功能/知识检索评分.test.js .测试输出/测试/七项功能/订阅解析.test.js .测试输出/测试/七项功能/连接器配置.test.js .测试输出/测试/七项功能/自省巡检.test.js .测试输出/测试/七项功能/符号表tsx.test.js .测试输出/测试/七项功能/子工作区.test.js",
+    "test:unit": "node -e \"require('node:fs').rmSync('.测试输出',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-include=\".测试输出/共享/*.js\" --test-coverage-lines=80 --test-coverage-functions=80 .测试输出/测试/七项功能/交互协议.test.js .测试输出/测试/七项功能/任务通知.test.js .测试输出/测试/七项功能/任务认知.test.js .测试输出/测试/七项功能/提示词增强.test.js .测试输出/测试/七项功能/跟进推荐.test.js .测试输出/测试/七项功能/模型指标.test.js .测试输出/测试/七项功能/供应商地址.test.js .测试输出/测试/七项功能/推理服务鉴权.test.js .测试输出/测试/七项功能/命令解析.test.js .测试输出/测试/七项功能/更新签名.test.js .测试输出/测试/七项功能/模型中枢规划.test.js .测试输出/测试/七项功能/对话上下文.test.js .测试输出/测试/七项功能/工具动作.test.js .测试输出/测试/七项功能/流式续传.test.js .测试输出/测试/七项功能/脱敏.test.js .测试输出/测试/七项功能/注入检测.test.js .测试输出/测试/七项功能/幂等.test.js .测试输出/测试/七项功能/ipc校验.test.js .测试输出/测试/七项功能/知识向量索引.test.js .测试输出/测试/七项功能/知识切块.test.js .测试输出/测试/七项功能/内核生命周期.test.js .测试输出/测试/七项功能/代理上下文裁剪.test.js .测试输出/测试/七项功能/知识检索评分.test.js .测试输出/测试/七项功能/订阅解析.test.js .测试输出/测试/七项功能/连接器配置.test.js .测试输出/测试/七项功能/自省巡检.test.js .测试输出/测试/七项功能/符号表tsx.test.js .测试输出/测试/七项功能/子工作区.test.js",
     "test:unit:tap": "node -e \"require('node:fs').rmSync('.测试输出',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node 脚本/单元测试TAP.mjs",
     "resource:collect": "npm run build:main && node 脚本/资源汇聚.mjs",
     "test:resources": "npm run build:main && tsc -p tsconfig.test.json && node --test .测试输出/测试/七项功能/资源汇聚.test.js .测试输出/测试/七项功能/资源下载.test.js .测试输出/测试/七项功能/资源整合.test.js .测试输出/测试/七项功能/外部市场.test.js .测试输出/测试/七项功能/内库市场.test.js .测试输出/测试/七项功能/SkillHub市场.test.js",
@@ -60,7 +60,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.6.1",
-    "electron-builder": "^27.0.0-alpha.17",
+    "electron-builder": "26.18.0",
     "postcss": "8.5.34",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -85,7 +85,6 @@
     "productName": "神识",
     "artifactName": "ShenShi-Setup-${version}.${ext}",
     "compression": "maximum",
-    "updateManifest": false,
     "afterPack": "脚本/清理自动更新清单.cjs",
     "copyright": "Copyright © 2026 萧楚燃",
     "directories": {
@@ -107,12 +106,11 @@
       ],
       "icon": "资源/图标.ico",
       "verifyUpdateCodeSignature": false,
-      "sign": {
+      "signtoolOptions": {
         "signingHashAlgorithms": [
           "sha256"
         ],
-        "rfc3161TimeStampServer": "http://timestamp.digicert.com",
-        "type": "signtool"
+        "rfc3161TimeStampServer": "http://timestamp.digicert.com"
       }
     },
     "nsis": {
@@ -128,153 +126,152 @@
       "include": "资源/安装保留数据.nsh"
     },
     "asar": {
-      "unpack": [
-        "node_modules/better-sqlite3/**/*",
-        "node_modules/web-tree-sitter/**/*",
-        "node_modules/7zip-bin/**/*",
-        "node_modules/pdf-parse/**/*",
-        "node_modules/pdfjs-dist/**/*",
-        "node_modules/@napi-rs/canvas/**/*",
-        "node_modules/@napi-rs/canvas-win32-x64-msvc/**/*",
-        "node_modules/typescript/**/*",
-        "node_modules/@typescript/typescript-win32-x64/**/*"
-      ]
+      "smartUnpack": true
     },
-    "fileOptions": {
-      "files": [
-        "dist-main/**/*",
-        "dist-renderer/**/*",
-        "资源/**/*",
-        "!资源/桌宠/原图/**/*",
-        "!资源/运行时/**/*",
-        "!资源/模型/**/*",
-        "!资源/图标-[0-9]*.png",
-        "!资源/图标-原始-神识.png",
-        "!资源/*.py",
-        "!资源/whisper/**/*",
-        "package.json",
-        {
-          "from": "node_modules/@typescript/typescript-win32-x64/lib",
-          "to": "node_modules/@typescript/typescript-win32-x64/lib",
-          "filter": [
-            "**/*.d.ts"
-          ]
-        },
-        {
-          "from": "node_modules/call-bind-apply-helpers",
-          "to": "node_modules/call-bind-apply-helpers",
-          "filter": [
-            "**/*"
-          ]
-        },
-        {
-          "from": "node_modules/es-abstract-get",
-          "to": "node_modules/es-abstract-get",
-          "filter": [
-            "**/*"
-          ]
-        },
-        "node_modules/**/*",
-        "!node_modules/better-sqlite3/build/Release/obj/**/*",
-        "!node_modules/better-sqlite3/build/Release/*.iobj",
-        "!node_modules/better-sqlite3/build/Release/*.ipdb",
-        "!node_modules/better-sqlite3/build/Release/*.pdb",
-        "!node_modules/better-sqlite3/build/Release/*.lib",
-        "!node_modules/better-sqlite3/build/Release/test_extension.*",
-        "!node_modules/better-sqlite3/build/deps/**/*",
-        "!node_modules/better-sqlite3/deps/**/*",
-        "!node_modules/better-sqlite3/src/**/*",
-        "!node_modules/better-sqlite3/prebuilds/darwin-*",
-        "!node_modules/better-sqlite3/prebuilds/linux*",
-        "!node_modules/better-sqlite3/prebuilds/win32-arm64.node",
-        "!node_modules/**/*.map",
-        "!node_modules/**/*.d.ts",
-        "node_modules/typescript/**/*.d.ts",
-        "node_modules/@typescript/typescript-win32-x64/**/*.d.ts",
-        "!node_modules/**/*.md",
-        "!node_modules/**/test/**/*",
-        "!node_modules/**/tests/**/*",
-        "!node_modules/**/__tests__/**/*",
-        "!node_modules/**/example/**/*",
-        "!node_modules/**/examples/**/*",
-        "!node_modules/exceljs/dist/**/*",
-        "!node_modules/pdf-lib/dist/**/*",
-        "!node_modules/pdf-lib/es/**/*",
-        "!node_modules/pdf-lib/src/**/*",
-        "!node_modules/pdf-lib/ts3.4/**/*",
-        "!node_modules/**/*.d.cts",
-        "!node_modules/**/*.d.mts",
-        "!node_modules/docx/dist/*.iife.js",
-        "!node_modules/docx/dist/*.mjs",
-        "!node_modules/docx/dist/shapes.umd.cjs",
-        "!node_modules/docx/dist/watermarks.umd.cjs",
-        "!node_modules/docx/dist/charts.umd.cjs",
-        "!node_modules/docx/dist/math.umd.cjs",
-        "!node_modules/docx/dist/layout.umd.cjs",
-        "!node_modules/docx/dist/html.umd.cjs",
-        "!node_modules/docx/dist/macros.umd.cjs",
-        "!node_modules/docx/dist/embedded-files.umd.cjs",
-        "!node_modules/docx/dist/bibliography.umd.cjs",
-        "!node_modules/docx/dist/shapes.cjs",
-        "!node_modules/docx/dist/watermarks.cjs",
-        "!node_modules/docx/dist/charts.cjs",
-        "!node_modules/docx/dist/math.cjs",
-        "!node_modules/docx/dist/layout.cjs",
-        "!node_modules/docx/dist/html.cjs",
-        "!node_modules/docx/dist/macros.cjs",
-        "!node_modules/docx/dist/embedded-files.cjs",
-        "!node_modules/docx/dist/bibliography.cjs"
-      ],
-      "extraResources": [
-        {
-          "from": "技能模板",
-          "to": "技能模板"
-        },
-        {
-          "from": "资源/运行时",
-          "to": "运行时"
-        },
-        {
-          "from": "资源/模型",
-          "to": "模型"
-        },
-        {
-          "from": "资源/whisper",
-          "to": "whisper",
-          "filter": [
-            "**/*.exe",
-            "**/*.dll"
-          ]
-        },
-        {
-          "from": "资源/定时常驻.js",
-          "to": "定时常驻.js"
-        },
-        {
-          "from": "资源/沙箱",
-          "to": "沙箱",
-          "filter": [
-            "沙箱启动器.exe"
-          ]
-        },
-        {
-          "from": "网关/target/release/xiaom-gateway.exe",
-          "to": "网关/xiaom-gateway.exe"
-        },
-        {
-          "from": "网关/python",
-          "to": "网关/python"
-        },
-        {
-          "from": "资源/语法",
-          "to": "语法",
-          "filter": [
-            "*.wasm",
-            "来源.md",
-            "LICENSE-*"
-          ]
-        }
-      ]
-    }
+    "files": [
+      "dist-main/**/*",
+      "dist-renderer/**/*",
+      "资源/**/*",
+      "!资源/桌宠/原图/**/*",
+      "!资源/运行时/**/*",
+      "!资源/模型/**/*",
+      "!资源/图标-[0-9]*.png",
+      "!资源/图标-原始-神识.png",
+      "!资源/*.py",
+      "!资源/whisper/**/*",
+      "package.json",
+      {
+        "from": "node_modules/@typescript/typescript-win32-x64/lib",
+        "to": "node_modules/@typescript/typescript-win32-x64/lib",
+        "filter": [
+          "**/*.d.ts"
+        ]
+      },
+      {
+        "from": "node_modules/call-bind-apply-helpers",
+        "to": "node_modules/call-bind-apply-helpers",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "node_modules/es-abstract-get",
+        "to": "node_modules/es-abstract-get",
+        "filter": [
+          "**/*"
+        ]
+      },
+      "node_modules/**/*",
+      "!node_modules/better-sqlite3/build/Release/obj/**/*",
+      "!node_modules/better-sqlite3/build/Release/*.iobj",
+      "!node_modules/better-sqlite3/build/Release/*.ipdb",
+      "!node_modules/better-sqlite3/build/Release/*.pdb",
+      "!node_modules/better-sqlite3/build/Release/*.lib",
+      "!node_modules/better-sqlite3/build/Release/test_extension.*",
+      "!node_modules/better-sqlite3/build/deps/**/*",
+      "!node_modules/better-sqlite3/deps/**/*",
+      "!node_modules/better-sqlite3/src/**/*",
+      "!node_modules/better-sqlite3/prebuilds/darwin-*",
+      "!node_modules/better-sqlite3/prebuilds/linux*",
+      "!node_modules/better-sqlite3/prebuilds/win32-arm64.node",
+      "!node_modules/**/*.map",
+      "!node_modules/**/*.d.ts",
+      "node_modules/typescript/**/*.d.ts",
+      "node_modules/@typescript/typescript-win32-x64/**/*.d.ts",
+      "!node_modules/**/*.md",
+      "!node_modules/**/test/**/*",
+      "!node_modules/**/tests/**/*",
+      "!node_modules/**/__tests__/**/*",
+      "!node_modules/**/example/**/*",
+      "!node_modules/**/examples/**/*",
+      "!node_modules/exceljs/dist/**/*",
+      "!node_modules/pdf-lib/dist/**/*",
+      "!node_modules/pdf-lib/es/**/*",
+      "!node_modules/pdf-lib/src/**/*",
+      "!node_modules/pdf-lib/ts3.4/**/*",
+      "!node_modules/**/*.d.cts",
+      "!node_modules/**/*.d.mts",
+      "!node_modules/docx/dist/*.iife.js",
+      "!node_modules/docx/dist/*.mjs",
+      "!node_modules/docx/dist/shapes.umd.cjs",
+      "!node_modules/docx/dist/watermarks.umd.cjs",
+      "!node_modules/docx/dist/charts.umd.cjs",
+      "!node_modules/docx/dist/math.umd.cjs",
+      "!node_modules/docx/dist/layout.umd.cjs",
+      "!node_modules/docx/dist/html.umd.cjs",
+      "!node_modules/docx/dist/macros.umd.cjs",
+      "!node_modules/docx/dist/embedded-files.umd.cjs",
+      "!node_modules/docx/dist/bibliography.umd.cjs",
+      "!node_modules/docx/dist/shapes.cjs",
+      "!node_modules/docx/dist/watermarks.cjs",
+      "!node_modules/docx/dist/charts.cjs",
+      "!node_modules/docx/dist/math.cjs",
+      "!node_modules/docx/dist/layout.cjs",
+      "!node_modules/docx/dist/html.cjs",
+      "!node_modules/docx/dist/macros.cjs",
+      "!node_modules/docx/dist/embedded-files.cjs",
+      "!node_modules/docx/dist/bibliography.cjs"
+    ],
+    "extraResources": [
+      {
+        "from": "技能模板",
+        "to": "技能模板"
+      },
+      {
+        "from": "资源/运行时",
+        "to": "运行时"
+      },
+      {
+        "from": "资源/模型",
+        "to": "模型"
+      },
+      {
+        "from": "资源/whisper",
+        "to": "whisper",
+        "filter": [
+          "**/*.exe",
+          "**/*.dll"
+        ]
+      },
+      {
+        "from": "资源/定时常驻.js",
+        "to": "定时常驻.js"
+      },
+      {
+        "from": "资源/沙箱",
+        "to": "沙箱",
+        "filter": [
+          "沙箱启动器.exe"
+        ]
+      },
+      {
+        "from": "网关/target/release/xiaom-gateway.exe",
+        "to": "网关/xiaom-gateway.exe"
+      },
+      {
+        "from": "网关/python",
+        "to": "网关/python"
+      },
+      {
+        "from": "资源/语法",
+        "to": "语法",
+        "filter": [
+          "*.wasm",
+          "来源.md",
+          "LICENSE-*"
+        ]
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/better-sqlite3/**/*",
+      "node_modules/web-tree-sitter/**/*",
+      "node_modules/7zip-bin/**/*",
+      "node_modules/pdf-parse/**/*",
+      "node_modules/pdfjs-dist/**/*",
+      "node_modules/@napi-rs/canvas/**/*",
+      "node_modules/@napi-rs/canvas-win32-x64-msvc/**/*",
+      "node_modules/typescript/**/*",
+      "node_modules/@typescript/typescript-win32-x64/**/*"
+    ]
   }
 }

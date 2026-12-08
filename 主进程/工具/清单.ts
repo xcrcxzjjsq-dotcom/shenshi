@@ -1,9 +1,7 @@
 import type { 工具卡片 } from '../../共享/类型'
-import { 取能力, 取能力模块 } from '../内核/能力'
-import { 是只读工具, 获取可用工具定义, 工具定义, 取工具能力类别 } from './注册'
+import { 取能力模块 } from '../内核/能力'
+import { 是只读工具, 获取可用工具定义, 工具定义 } from './注册'
 
-// 设置能力经内核派发，调用方 '工具'
-const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '工具')
 const MCP后端 = 取能力模块<typeof import('../推理后端/MCP')>('推理后端.MCP', '工具')
 const { MCP工具定义 } = MCP后端
 
@@ -62,8 +60,7 @@ const 高风险 = new Set([
 
 /** 面向用户的可解释清单：每个工具能做什么、风险、需要哪类权限、当前是否可用 */
 export function 读取工具卡片(): 工具卡片[] {
-  const 设置 = 读取设置()
-  const 可用 = new Set(获取可用工具定义('高权限', 设置).map((项) => 项.function.name))
+  const 可用 = new Set(获取可用工具定义().map((项) => 项.function.name))
   const 静态 = 工具定义.map((项) => {
     const 名称 = 项.function.name
     return {
@@ -71,7 +68,6 @@ export function 读取工具卡片(): 工具卡片[] {
       显示名: 显示名[名称] || 名称,
       说明: 项.function.description.slice(0, 220),
       风险: 高风险.has(名称) ? '高风险' : 是只读工具(名称) ? '只读' : '写入',
-      能力: 取工具能力类别(名称),
       分类: 名称.includes('skill') ? '技能' : 名称.startsWith('web') || 名称 === 'fetch_url' || 名称 === 'generate_image' || 名称 === 'generate_video' || 名称 === 'collect_intelligence' ? '联网' : 名称 === 'spawn_agents' ? '智能体' : 名称.includes('self') ? '自改造' : 名称 === 'desktop_control' ? '桌面' : 名称 === 'run_command' ? '命令' : 名称.startsWith('coding') ? '编码' : '文件',
       可自动执行: !高风险.has(名称),
       已启用: 可用.has(名称)
@@ -87,7 +83,6 @@ export function 读取工具卡片(): 工具卡片[] {
       显示名: 名称.replace(/^mcp[_-]?/i, '').slice(0, 40),
       说明: String(记录.function?.description || '外部 MCP 服务器提供的工具').slice(0, 220),
       风险: '写入',
-      能力: '外部 MCP 工具',
       分类: 'MCP',
       可自动执行: false,
       已启用: true

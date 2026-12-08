@@ -222,7 +222,7 @@ export function 设置置顶(id: string, 置顶: boolean): void {
     .run(置顶 ? 1 : 0, id)
 }
 
-/** 设置单个会话的 AI 工具权限 */
+/** 设置单个会话的执行档位；工具执行统一按完全访问 */
 export function 设置会话权限(id: string, 权限: AI权限): void {
   获取数据库()
     .prepare('UPDATE 会话表 SET permission = ?, updated_at = ? WHERE id = ?')
@@ -300,3 +300,4 @@ export function 搜索会话(关键词: string): 会话[] {
     .slice(0, 50)
     .map(映射)
 }
+

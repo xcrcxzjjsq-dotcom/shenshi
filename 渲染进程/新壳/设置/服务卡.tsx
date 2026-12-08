@@ -338,7 +338,7 @@ export function 自改造卡() {
               <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input
                   className="x-输入小 x-设置输入"
-                  placeholder="例如：调整工具权限校验"
+                  placeholder="例如：调整自检校验"
                   value={原因}
                   maxLength={80}
                   onChange={(事件) => 设原因(事件.target.value)}
@@ -394,3 +394,4 @@ export function 自改造卡() {
     </卡>
   )
 }
+

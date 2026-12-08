@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { 获取数据库 } from './数据库'
 import { 解析工具产物, type 产物解析输入 } from './产物登记'
-import { 读取智能体事件, 读取智能体权限, 读取智能体检查点 } from './智能体仓库'
+import { 读取智能体事件, 读取智能体操作记录, 读取智能体检查点 } from './智能体仓库'
 import { 取能力, 取能力模块 } from '../内核/能力'
 const 进化租约 = 取能力模块<typeof import('../进化/租约')>('进化.租约', '数据层')
 const { 获取租约, 续租, 释放租约, 租约有效 } = 进化租约
@@ -10,7 +10,7 @@ type 调度租约 = import('../进化/租约').调度租约
 // 系统通知经内核派发，调用方 '数据层'；惰性调用，避免装配期就解析容器
 const 通知任务终态 = (...参数: Parameters<typeof import('../通知/任务通知').通知任务终态>) =>
   取能力<typeof import('../通知/任务通知').通知任务终态>('系统通知.任务终态', '数据层')(...参数)
-import type { 智能体事件, 智能体权限决策记录, 智能体检查点 } from '../../共享/智能体'
+import type { 智能体事件, 智能体操作记录, 智能体检查点 } from '../../共享/智能体'
 import type { 任务合同, 任务预演, 认知证据, 认知验证结果, 上下文收据, 认知阶段记录, 认知记忆 } from '../../共享/认知'
 
 const 本进程任务者 = `pid-${process.pid}`
@@ -75,7 +75,7 @@ export interface 任务运行记录 {
   artifactsCount: number
   steps?: 任务步骤记录[]
   artifacts?: 任务产物记录[]
-  permissions?: 智能体权限决策记录[]
+  permissions?: 智能体操作记录[]
   agentEvents?: 智能体事件[]
   checkpoint?: 智能体检查点 | null
   verification?: 认知验证结果 | null
@@ -456,7 +456,7 @@ export function 取任务(id: string): 任务运行记录 | null {
   任务.steps = 任务步骤(id)
   任务.artifacts = 任务产物(id)
   try {
-    任务.permissions = 读取智能体权限(id, 200)
+    任务.permissions = 读取智能体操作记录(id, 200)
     任务.agentEvents = 读取智能体事件(id, 400)
     任务.checkpoint = 读取智能体检查点(id)
   } catch {
@@ -627,3 +627,4 @@ function 映射任务(项: Record<string, unknown>): 任务运行记录 {
     artifactsCount: Number(项.artifacts_count) || 0
   }
 }
+

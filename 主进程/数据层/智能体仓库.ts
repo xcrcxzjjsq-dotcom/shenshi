@@ -8,11 +8,11 @@ import { 数据目录 } from '../基础/路径'
 import type {
   智能体事件,
   智能体事件类型,
-  智能体权限决定,
-  智能体权限动作,
-  智能体权限范围,
-  智能体权限决策记录,
-  智能体权限沙箱,
+  智能体确认决定,
+  智能体操作类型,
+  智能体确认范围,
+  智能体操作记录,
+  智能体命令沙箱,
   智能体检查点
 } from '../../共享/智能体'
 
@@ -124,15 +124,15 @@ export function 读取智能体事件(runId: string, limit = 400): 智能体事�
 export function 记录智能体权限(input: {
   runId: string
   stepId?: string
-  action: 智能体权限动作
+  action: 智能体操作类型
   target?: string
-  scope?: 智能体权限范围
-  decision: 智能体权限决定
+  scope?: 智能体确认范围
+  decision: 智能体确认决定
   reason?: string
-}): 智能体权限决策记录 {
+}): 智能体操作记录 {
   const id = crypto.randomUUID()
   const 现在 = Date.now()
-  const 记录: 智能体权限决策记录 = {
+  const 记录: 智能体操作记录 = {
     id,
     runId: 要求文本(input.runId, 'runId'),
     stepId: String(input.stepId || '').slice(0, 120),
@@ -171,7 +171,7 @@ export function 记录智能体权限(input: {
 }
 
 /** 命令执行结束后，把沙箱事实补写到同一条权限记录，不新造一条“重复授权”。 */
-export function 更新智能体权限沙箱(id: string, 沙箱: 智能体权限沙箱): void {
+export function 更新智能体命令沙箱(id: string, 沙箱: 智能体命令沙箱): void {
   const 编号 = String(id || '').trim()
   if (!编号) return
   获取数据库()
@@ -179,7 +179,7 @@ export function 更新智能体权限沙箱(id: string, 沙箱: 智能体权限�
     .run(序列化(沙箱), 编号)
 }
 
-function 解析沙箱(文本: string): 智能体权限沙箱 | undefined {
+function 解析沙箱(文本: string): 智能体命令沙箱 | undefined {
   const 值 = 解析对象(文本)
   if (typeof 值.命令 !== 'string' || !值.命令) return undefined
   return {
@@ -192,7 +192,7 @@ function 解析沙箱(文本: string): 智能体权限沙箱 | undefined {
   }
 }
 
-export function 读取智能体权限(runId: string, limit = 200): 智能体权限决策记录[] {
+export function 读取智能体操作记录(runId: string, limit = 200): 智能体操作记录[] {
   const 行 = 获取数据库()
     .prepare(
       `SELECT id, run_id, step_id, action, target, scope, decision, reason, sandbox_json, created_at
@@ -203,10 +203,10 @@ export function 读取智能体权限(runId: string, limit = 200): 智能体权�
     id: String(项.id),
     runId: String(项.run_id),
     stepId: String(项.step_id || ''),
-    action: String(项.action) as 智能体权限动作,
+    action: String(项.action) as 智能体操作类型,
     target: String(项.target || ''),
-    scope: String(项.scope) as 智能体权限范围,
-    decision: String(项.decision) as 智能体权限决定,
+    scope: String(项.scope) as 智能体确认范围,
+    decision: String(项.decision) as 智能体确认决定,
     reason: String(项.reason || ''),
     sandbox: 解析沙箱(String(项.sandbox_json || '{}')),
     at: Number(项.created_at) || 0
@@ -254,3 +254,4 @@ export function 清理智能体账本(runId: string): void {
     连接.prepare('DELETE FROM 智能体检查点表 WHERE run_id = ?').run(运行)
   }).immediate()
 }
+

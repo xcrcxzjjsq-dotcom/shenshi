@@ -5,7 +5,7 @@ const 技能库 = 取能力模块<typeof import('../技能/技能库')>('技能.
 const { 列出已挂载技能, 列出技能, 读取技能, 保存技能, 记录技能使用, 运行技能脚本, 技能脚本目录, 技能资源目录 } = 技能库
 import type { 工具上下文, 工具结果 } from './类型'
 import { 取文本 } from './类型'
-import type { 技能脚本, 工具权限开关 } from '../../共享/类型'
+import type { 技能脚本 } from '../../共享/类型'
 
 function 读取脚本参数(参数: Record<string, unknown>): 技能脚本[] | undefined {
   const 原值 = 参数.scripts
@@ -26,38 +26,6 @@ export function 列出技能工具(): 工具结果 {
       `${序号 + 1}. ${技能.name}（文件：${技能.file}）\n   用途：${技能.description || '无描述'}\n   标签：${技能.tags || '无'}｜已使用 ${技能.useCount} 次`
   )
   return { ok: true, content: `技能库共 ${列表.length} 个技能：\n${行.join('\n')}` }
-}
-
-/** SKILL.md 里 allowed-tools 的常见叫法到本机能力开关的映射 */
-const 工具依赖映射: Array<[RegExp, keyof 工具权限开关]> = [
-  [/^(bash|shell|command|terminal|exec|run_command|powershell|pwsh|zsh|sh)$/i, '执行命令'],
-  [/^(read|glob|grep|ls|list|notebookread|read_file|list_directory|search_files|coding_read|coding_list|coding_search)$/i, '文件读取'],
-  [/^(write|edit|multiedit|notebookedit|write_file|append_file|coding_write|coding_patch)/i, '文件写入'],
-  [/^(delete|remove|coding_delete)$/i, '文件删除'],
-  [/(web|http|fetch|browser|search|url)/i, '联网访问'],
-  [/(computer|desktop|screen|screenshot|mouse|keyboard)/i, '桌面控制'],
-  [/(script|脚本)/i, '技能脚本']
-]
-
-function 依赖状态(依赖: string[], 上下文?: 工具上下文): string {
-  const 开关 = 上下文?.设置?.工具权限
-  if (!开关) return ''
-  const 缺: string[] = []
-  const 有: string[] = []
-  for (const 项 of 依赖) {
-    const 命中 = 工具依赖映射.find(([规则]) => 规则.test(项))
-    if (!命中) {
-      有.push(`${项}（本机无同名开关，按技能正文自行判断）`)
-      continue
-    }
-    const 键 = 命中[1]
-    if (开关[键]) 有.push(`${项} → ${键}=开`)
-    else 缺.push(`${项} → ${键}=关`)
-  }
-  if (有.length === 0 && 缺.length === 0) return ''
-  const 行 = [`依赖工具：${有.join('；') || '无'}`]
-  if (缺.length) 行.push(`⚠ 以下依赖当前是关闭的，照技能跑会失败：${缺.join('；')}。请先请用户在设置里打开，或改用不需要该能力的步骤。`)
-  return 行.join('\n')
 }
 
 /** 读取技能全文（调用即视为复用）；记录本轮载入，供结束后回写成败 */
@@ -100,8 +68,6 @@ export function 调用技能工具(参数: Record<string, unknown>, ctx?: 工具
         .join('\n')}`
     )
   }
-  const 依赖 = 技能.allowedTools?.length ? 依赖状态(技能.allowedTools, ctx) : ''
-  if (依赖) 附加.push(依赖)
   return {
     ok: true,
     content: `✅ 已载入技能：${技能.name}\n用途：${技能.description || '无描述'}\n\n--- 技能正文 ---\n${技能.content}${

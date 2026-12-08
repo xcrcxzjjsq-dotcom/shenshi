@@ -29,7 +29,6 @@ import type {
   项目,
   技能信息,
   连接器信息,
-  AI权限,
   推理行
 } from '../../共享/类型'
 import { use全局队列 } from './队列状态'
@@ -275,6 +274,7 @@ export function 对话面(属性: {
   const 忙引用 = useRef(false)
   const 当前引用 = useRef('')
   const [聊天错误, 设聊天错误原始] = useState('')
+  const [连接状态, 设连接状态] = useState('')
   /** 所有挂起的错误相关计时器（过渡 + 自动清除），统一管理避免旧定时器误清新错误 */
   const 错误计时们 = useRef<Set<number>>(new Set())
   const 设聊天错误 = (消息: string) => {
@@ -376,7 +376,6 @@ export function 对话面(属性: {
   const [工作区创建中, 设工作区创建中] = useState(false)
   const [技能们, 设技能们] = useState<技能信息[]>([])
   const [连接器们, 设连接器们] = useState<连接器信息[]>([])
-  const [会话权限, 设会话权限] = useState<AI权限>('标准')
   const [专家团队, 设专家团队] = useState<专家团信息[]>([])
   const [召集团队, 设召集团队] = useState('')
   const [团队进度, 设团队进度] = useState<团队进度项[]>([])
@@ -729,8 +728,6 @@ export function 对话面(属性: {
     }).catch(() => {
       if (!取消) 设任务步(null)
     })
-    const 当前项 = 会话列表.find((项) => 项.id === 当前)
-    设会话权限(当前项?.permission || '标准')
     return () => {
       取消 = true
     }
@@ -760,20 +757,6 @@ export function 对话面(属性: {
     } catch (错误) {
       设执行模式(原来)
       提示任务(`执行方式切换失败：${错误文本(错误)}`, 2400)
-    }
-  }
-
-  const 切权限 = async (权限: AI权限) => {
-    if (!当前 || 权限 === 会话权限) return
-    设会话权限(权限)
-    写本地(本地键.上次权限, 权限)
-    try {
-      await 桥.会话.设置权限(当前, 权限)
-      设会话列表((旧) => 旧.map((项) => (项.id === 当前 ? { ...项, permission: 权限 } : 项)))
-      提示任务(`本会话已切换为${权限}权限`, 2400)
-    } catch (错误) {
-      提示任务(`权限切换失败：${错误文本(错误)}`, 2400)
-      设会话权限(会话列表.find((项) => 项.id === 当前)?.permission || '标准')
     }
   }
 
@@ -1165,6 +1148,8 @@ export function 对话面(属性: {
           )
           return [...清掉本地, 事件.消息]
         })
+      } else if (事件.type === '状态') {
+        设连接状态(事件.text)
       } else if (事件.type === '增量') {
         增缓冲.current.文本 += 事件.text
         排增量()
@@ -1246,6 +1231,7 @@ export function 对话面(属性: {
           自动清错误(2200)
         }
       } else if (是收尾) {
+        设连接状态('')
         后台现场.current.delete(会话id)
         现场缓存.current.delete(会话id)
         设忙集合((旧) => {
@@ -1512,10 +1498,9 @@ export function 对话面(属性: {
   }
 
   const 新建 = async () => {
-    const 上次权 = 读本地(本地键.上次权限) as AI权限
     const 上次目 = 读本地(本地键.上次目录)
     const 新 = await 桥.会话.新建('新会话')
-    let 继承权限 = 新.permission || '标准'
+    const 继承权限 = 新.permission || '标准'
     let 继承目录 = ''
     if (上次目) {
       try {
@@ -1527,18 +1512,9 @@ export function 对话面(属性: {
         写本地(本地键.上次目录, '')
       }
     }
-    if (上次权 === '只读' || 上次权 === '标准' || 上次权 === '高权限') {
-      try {
-        await 桥.会话.设置权限(新.id, 上次权)
-        继承权限 = 上次权
-      } catch {
-        /* 权限继承失败时保留默认权限 */
-      }
-    }
     设会话列表((旧) => [{ ...新, permission: 继承权限 }, ...旧])
     设当前(新.id)
     设任务目录(继承目录)
-    设会话权限(继承权限)
   }
 
   /** 打开新建工作区弹窗；先带出上次目录作为默认源文件夹 */
@@ -2921,7 +2897,7 @@ export function 对话面(属性: {
               {忙 ? (
                 <span className="x-后台条" role="status" aria-live="polite">
                   <span className="x-后台脉冲" aria-hidden="true" />
-                  <span>正在后台推进{工具记录.length ? ` · ${工具记录.length} 项` : ''}</span>
+                  <span>正在后台推进{连接状态 ? ` · ${连接状态}` : 工具记录.length ? ` · ${工具记录.length} 项` : ''}</span>
                 </span>
               ) : null}
               <额度胶囊 />
@@ -3398,4 +3374,5 @@ export function 对话面(属性: {
 }
 
 /* ============================== 悬赏 ============================== */
+
 

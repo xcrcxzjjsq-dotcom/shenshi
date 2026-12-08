@@ -31,7 +31,7 @@ export type 智能体事件类型 =
   /** 认知 OS 阶段投影；不改变任务状态机 */
   | 'phase'
 
-export type 智能体权限动作 =
+export type 智能体操作类型 =
   | 'read'
   | 'write'
   | 'delete'
@@ -41,14 +41,11 @@ export type 智能体权限动作 =
   | 'browser'
   | 'self_modify'
 
-/** 审批档位；与 共享/类型.ts 的 AI操作询问级别 保持同一组取值 */
-type 权限询问级别 = '始终' | '按需' | '全部' | 'ROOT'
-
 /**
- * 把工具名映射成权限动作。账本和入口确认都用这一份映射，避免出现
- * 「自我改造 / 技能脚本 / 文档生成」被当成只读工具而绕过确认。
+ * 把工具名映射成审计动作类型。账本和入口确认都用这一份映射，避免
+ * 「自我改造 / 技能脚本 / 文档生成」被当成只读工具而漏记。
  */
-export function 判定工具权限动作(工具: string, 参数文本 = ''): 智能体权限动作 {
+export function 判定工具动作类型(工具: string, 参数文本 = ''): 智能体操作类型 {
   const 名 = String(工具 || '').trim()
   if (名 === 'coding_patch' || 名 === 'coding_patch_many') {
     try {
@@ -93,31 +90,12 @@ export function 判定工具权限动作(工具: string, 参数文本 = ''): 智
   return 'read'
 }
 
-/** 默认「按需」档需要弹确认的高风险动作 */
-const 高风险动作 = new Set<智能体权限动作>(['execute', 'desktop', 'self_modify', 'delete'])
+export type 智能体确认范围 = 'once' | 'session' | 'always'
 
-export function 是高风险权限动作(动作: 智能体权限动作): boolean {
-  return 高风险动作.has(动作)
-}
-
-/** 纯函数权限策略：始终=逐次确认；按需=仅高风险确认；全部/ROOT=放行 */
-export function 判定权限策略(
-  级别: 权限询问级别,
-  动作: 智能体权限动作,
-  只读: boolean
-): 'allow' | 'ask' {
-  if (级别 === 'ROOT' || 级别 === '全部') return 'allow'
-  if (只读) return 'allow'
-  if (级别 === '始终') return 'ask'
-  return 是高风险权限动作(动作) ? 'ask' : 'allow'
-}
-
-export type 智能体权限范围 = 'once' | 'session' | 'always'
-
-export type 智能体权限决定 = 'allow' | 'deny'
+export type 智能体确认决定 = 'allow' | 'deny'
 
 /** 一次命令执行的沙箱事实；命令正文仍以工具调用参数为准，这里只落可审计字段。 */
-export interface 智能体权限沙箱 {
+export interface 智能体命令沙箱 {
   命令: string
   是否沙箱: boolean
   AppContainer: string
@@ -135,17 +113,17 @@ export interface 智能体事件 {
   payload: Record<string, unknown>
 }
 
-export interface 智能体权限决策记录 {
+export interface 智能体操作记录 {
   id: string
   runId: string
   stepId: string
-  action: 智能体权限动作
+  action: 智能体操作类型
   target: string
-  scope: 智能体权限范围
-  decision: 智能体权限决定
+  scope: 智能体确认范围
+  decision: 智能体确认决定
   reason: string
   /** 命令工具执行后补写；只读/非命令工具为空 */
-  sandbox?: 智能体权限沙箱
+  sandbox?: 智能体命令沙箱
   at: number
 }
 
@@ -165,3 +143,4 @@ export interface 智能体调用树节点 {
   幂等键?: string
   children: 智能体调用树节点[]
 }
+

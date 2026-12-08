@@ -15,7 +15,6 @@ import {
 import { createPortal } from 'react-dom'
 import { 桥 } from '../接口/桥接'
 import type {
-  AI权限,
   附件内容,
   对话上下文条目,
   对话上下文类型,

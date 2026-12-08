@@ -76,10 +76,6 @@ const 接口: 神识接口 = {
     测试搜索: (部分: Partial<应用设置>) => ipcRenderer.invoke('设置:测试搜索', 部分),
     默认值: () => ipcRenderer.invoke('设置:默认') as Promise<应用设置>
   },
-  工具权限: {
-    清单: () => ipcRenderer.invoke('工具权限:清单'),
-    诊断: (工具: string, 会话权限?: string) => ipcRenderer.invoke('权限:诊断', 工具, 会话权限)
-  },
   快捷键: {
     状态: () => ipcRenderer.invoke('快捷键:状态')
   },

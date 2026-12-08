@@ -107,6 +107,9 @@ export async function 检查程序更新(设置: 应用设置): Promise<更新�
       message: '更新清单的 version 必须是「主版本.次版本.修订版本」格式，例如 1.0.1；已拒绝这个更新'
     })
   }
+  if (!校验更新签名(清单)) {
+    return 结果({ ok: false, remoteVersion: 远端版本, message: '更新清单签名无效，已拒绝这个更新' })
+  }
 
   const 有新 = 新版本(远端版本, app.getVersion())
   return 结果({
@@ -153,6 +156,9 @@ export async function 下载程序更新(设置: 应用设置): Promise<{ ok: bo
   if (String(清单.version || '').trim() !== 检查.remoteVersion) {
     return { ok: false, message: '更新清单在下载过程中发生变化，已停止下载，请重新检查更新' }
   }
+  if (!校验更新签名(清单)) {
+    return { ok: false, message: '更新清单签名无效，已停止下载' }
+  }
   let 安装包地址: URL
   try {
     安装包地址 = 校验更新地址(new URL(String(清单.installer), 地址).href, '安装包地址')
@@ -179,6 +185,14 @@ export async function 下载程序更新(设置: 应用设置): Promise<{ ok: bo
   }
 
   if (缓冲.length < 1024 * 1024) return { ok: false, message: `下载到的文件只有 ${缓冲.length} 字节，不像是安装包` }
+  const 期望大小 = Number(清单.size || 0)
+  if (期望大小 > 0 && 缓冲.length !== 期望大小) {
+    return { ok: false, message: `安装包大小校验失败：清单 ${期望大小} 字节，实际 ${缓冲.length} 字节` }
+  }
+  const 实际哈希 = crypto.createHash('sha256').update(缓冲).digest('hex')
+  if (!清单.sha256 || 实际哈希 !== String(清单.sha256).toLowerCase()) {
+    return { ok: false, message: '安装包 SHA-256 校验失败，已拒绝写入磁盘' }
+  }
   fs.writeFileSync(文件, 缓冲)
   return {
     ok: true,

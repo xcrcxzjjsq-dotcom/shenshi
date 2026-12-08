@@ -128,11 +128,6 @@ export function 注册设置通道(注册通道: 注册器): void {
         记差异(键, (旧设置 as unknown as Record<string, unknown>)[键], (结果 as unknown as Record<string, unknown>)[键])
       }
     }
-    if (部分?.工具权限 && typeof 部分.工具权限 === 'object') {
-      for (const [键, 值] of Object.entries(部分.工具权限)) {
-        记差异(`工具权限.${键}`, (旧设置.工具权限 as unknown as Record<string, unknown>)[键], 值)
-      }
-    }
     if (部分?.自有网关 && typeof 部分.自有网关 === 'object') {
       const 新爪 = 部分.自有网关
       if (新爪.权限 && typeof 新爪.权限 === 'object') {

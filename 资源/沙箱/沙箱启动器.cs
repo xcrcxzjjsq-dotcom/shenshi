@@ -585,7 +585,7 @@ public class 沙箱启动器
      * 受限令牌执行（引擎专用，--restricted）：CreateRestrictedToken(DISABLE_MAX_PRIVILEGE)
      * 丢弃危险特权 + CreateProcessAsUser 起进程，整棵进程树进 Job（KILL_ON_JOB_CLOSE）。
      * 不用 AppContainer：实测 AppContainer 拒绝执行用户路径 exe（codex/rg），受限令牌可正常执行。
-     * 不改任何目录 ACL（无持久系统授权），文件越界由上层权限门 + 引擎审批策略兜底。
+     * 不改任何目录 ACL（无持久系统授权），文件越界由上层工具边界 + 引擎审批策略兜底。
      * 命令沙箱的 AppContainer 路径（执行）完全不受影响。
      */
     static int 执行受限(string 命令, string 工作目录, uint 超时毫秒, bool 标准输入, out bool 超时)

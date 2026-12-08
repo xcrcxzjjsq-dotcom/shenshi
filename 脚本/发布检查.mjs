@@ -27,7 +27,12 @@ if (!fs.existsSync(清单路径)) {
 
   let 安装包路径 = ''
   try {
-    安装包路径 = path.join(根, '发布包', path.basename(new URL(String(清单.installer || ''), 'https://example.invalid').pathname))
+    const 安装地址 = new URL(String(清单.installer || ''))
+    if (安装地址.protocol !== 'https:') 错们.push('latest.json 的 installer 必须是 https 地址')
+    if (/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(安装地址.hostname)) {
+      错们.push('latest.json 的 installer 不能指向本机回环地址')
+    }
+    安装包路径 = path.join(根, '发布包', path.basename(安装地址.pathname))
   } catch {
     错们.push('latest.json 的 installer 不是合法地址')
   }

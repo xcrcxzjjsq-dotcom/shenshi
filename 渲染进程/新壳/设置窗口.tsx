@@ -16,7 +16,6 @@ import { 提示 } from '../组件/提示框'
 import { 加载失败, 载入占位 } from './状态块'
 import type {
   应用设置,
-  工具权限项,
   应用信息,
   数据根信息,
   启动状态,
@@ -30,7 +29,6 @@ import type {
   本地工具写入,
   自改造状态,
   改造版本,
-  权限诊断结果,
   语音合成状态,
   审计统计,
   审计条目,
@@ -85,9 +83,6 @@ export function 设置窗口(属性: {
   const [默认设置值, 设默认设置值] = useState<应用设置 | null>(null)
   const [设置读取中, 设设置读取中] = useState(true)
   const [设置读取错误, 设设置读取错误] = useState('')
-  const [权限项, 设权限项] = useState<工具权限项[]>([])
-  const [权限读取中, 设权限读取中] = useState(true)
-  const [权限读取错误, 设权限读取错误] = useState('')
   const [朗读状态, 设朗读状态] = useState<语音合成状态 | null>(null)
   const [应用信息值, 设应用信息值] = useState<应用信息 | null>(null)
   const [应用读取错误, 设应用读取错误] = useState('')
@@ -135,17 +130,6 @@ export function 设置窗口(属性: {
       设设置读取中(false)
     }
   }
-  const 刷新权限 = async () => {
-    if (权限项.length === 0) 设权限读取中(true)
-    设权限读取错误('')
-    try {
-      设权限项(await 桥.工具权限.清单())
-    } catch (错误) {
-      设权限读取错误(错误文本(错误))
-    } finally {
-      设权限读取中(false)
-    }
-  }
   const 刷新朗读 = async () => {
     try {
       设朗读状态(await 桥.语音.合成状态())
@@ -172,7 +156,6 @@ export function 设置窗口(属性: {
 
   useEffect(() => {
     void 刷新设置()
-    void 刷新权限()
     void 刷新应用()
     void 刷新数据根()
     void 刷新朗读()
@@ -268,7 +251,6 @@ export function 设置窗口(属性: {
     })
     const 取消变更 = 桥.设置窗口.在变更(() => {
       void 刷新设置()
-      void 刷新权限()
       applicationFocus()
     })
     return () => {
@@ -389,11 +371,9 @@ export function 设置窗口(属性: {
         return (
           <>
             <智能体页 {...公共} />
-            <安全页 {...公共} 权限项={权限项} />
+            <安全页 {...公共} />
           </>
         )
-      case '权限':
-        return <安全页 {...公共} 权限项={权限项} />
       case '运行环境':
         return <运行环境页 {...公共} />
       case '云模型':
@@ -506,7 +486,6 @@ export function 设置窗口(属性: {
                     aria-label="重新读取本机设置"
                     onClick={() => {
                       void 刷新设置()
-                      void 刷新权限()
                     }}
                   >
                     ⟳
@@ -551,3 +530,6 @@ export function 设置窗口(属性: {
     </div>
   )
 }
+
+
+

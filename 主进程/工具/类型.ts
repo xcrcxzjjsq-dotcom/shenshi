@@ -1,5 +1,5 @@
 import type { 应用设置, AI权限 } from '../../共享/类型'
-import type { 智能体权限沙箱 } from '../../共享/智能体'
+import type { 智能体命令沙箱 } from '../../共享/智能体'
 
 /** 工具成功写出的真实文件/目录；由工具自己声明，代理循环统一登记 */
 export interface 工具产物 {
@@ -13,7 +13,7 @@ export interface 工具结果 {
   /** 本次成功产生的产物；未声明的旧工具由统一登记器按参数兼容推断 */
   artifacts?: 工具产物[]
   /** 命令工具的执行事实，由代理循环补写到对应权限记录 */
-  sandbox?: 智能体权限沙箱
+  sandbox?: 智能体命令沙箱
   /** 限时守卫已判定超时，但底层工具仍未确认结束；界面/账本应提示不要重试 */
   stillRunning?: boolean
 }
@@ -78,3 +78,4 @@ export function 取布尔(参数: Record<string, unknown>, 键: string, 默认�
   if (值 === 'false' || 值 === '0') return false
   return 默认值
 }
+

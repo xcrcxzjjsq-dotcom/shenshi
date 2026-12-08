@@ -33,7 +33,7 @@ import { 安装目录 } from '../基础/安装路径'
 import type { 恢复视图 } from '../智能体/恢复器'
 import { 提交对话, 清空对话队列 } from '../任务/对话队列'
 import type { 智能体事件类型 } from '../../共享/智能体'
-import { 判定工具权限动作 } from '../../共享/智能体'
+import { 判定工具动作类型 } from '../../共享/智能体'
 import fs from 'node:fs'
 import type { 聊天事件, 发送请求, 工具调用请求, 消息, 附件内容, 用量快照, 应用设置, 任务执行模式, 知识片段 } from '../../共享/类型'
 
@@ -51,8 +51,6 @@ const 网页搜索 = 取能力模块<typeof import('../搜索/网页搜索')>('�
 const 网页抓取 = 取能力模块<typeof import('../搜索/网页抓取')>('搜索.网页抓取', '模型')
 const 智能体仓库 = 取能力模块<typeof import('../数据层/智能体仓库')>('数据层.智能体仓库', '模型')
 const { 追加智能体事件, 保存智能体检查点 } = 智能体仓库
-const 权限门 = 取能力模块<typeof import('../智能体/权限门')>('智能体.权限门', '模型')
-const { 创建权限门 } = 权限门
 const 幂等 = 取能力模块<typeof import('../智能体/幂等')>('智能体.幂等', '模型')
 const { 计算幂等键, 是否副作用工具 } = 幂等
 const 恢复器 = 取能力模块<typeof import('../智能体/恢复器')>('智能体.恢复器', '模型')
@@ -370,7 +368,7 @@ export interface 运行选项 {
   工具白名单?: string[]
   /**
    * 本轮档位覆盖（定时任务自选门槛用）。
-   * 只改本轮内存里的设置副本，不落库；让权限门、工具边界、硬阻断、提示词
+   * 只改本轮内存里的设置副本，不落库；让工具边界、硬阻断、提示词
    * 全部按这一档行事，避免“任务选了 ROOT、实际走全局按需”的档位断链。
    */
   权限档位?: 应用设置['操作询问级别']
@@ -396,7 +394,7 @@ export async function 运行对话(
     // 运行模式（云端/本地/混合）在每轮开始时解析：改完设置下一条消息立即生效
     设置 = (await 解析运行设置(读取设置())).设置
     设置 = { ...设置, workingDir: 确保工作目录(设置.workingDir) }
-    // 任务级档位覆盖：只在内存副本里改，不改全局设置；后续权限门/工具/提示词都读这一个对象
+    // 任务级档位覆盖：只在内存副本里改，不改全局设置；后续工具/提示词都读这一个对象
     if (选项.权限档位) 设置 = { ...设置, 操作询问级别: 选项.权限档位 }
   } catch (错误) {
     运行中.delete(conversationId)
@@ -820,9 +818,9 @@ export async function 运行对话(
     const 主允许本地工具 = !主本地引擎 || Boolean(读取当前中枢模型()?.工具调用)
     const 全部可用工具 = 主本地引擎
       ? 主允许本地工具
-        ? 精简工具定义(获取可用工具定义(权限, 主设置))
+        ? 精简工具定义(获取可用工具定义())
         : []
-      : 获取可用工具定义(权限, 主设置)
+      : 获取可用工具定义()
     const 标准可用工具 =
       选项.工具白名单 === undefined
         ? 全部可用工具
@@ -1140,7 +1138,7 @@ export async function 运行对话(
             step: 步,
             callId: 调用.id,
             tool: 调用.name,
-            action: 判定工具权限动作(调用.name, 调用.arguments),
+            action: 判定工具动作类型(调用.name, 调用.arguments),
             args: 摘要(调用.arguments),
             幂等键,
             副作用
@@ -1169,32 +1167,11 @@ export async function 运行对话(
             发事件({ type: '工具结束', conversationId, callId: 调用.id, tool: 调用.name, ok: true, result: 复用文本 })
             return
           }
-          const 权限门 = 创建权限门({
-            runId: 本轮任务.id,
-            stepId: 步骤.id,
-            callId: 调用.id,
-            tool: 调用.name,
-            action: 判定工具权限动作(调用.name, 调用.arguments),
-            设置,
-            只读: 是只读工具(调用.name),
-            确认处理: 选项.确认处理 ?? 发起确认
-          })
           const 调用上下文: 工具上下文 = {
             ...ctx,
-            请求确认: async (参数) => {
-              const 路径 = 提取写入路径(调用.arguments)
-              // 类别=工具名：用户点「本会话都允许」时，只对同一个工具放行
-              return 权限门.请求确认({
-                ...参数,
-                会话id: conversationId,
-                ...(路径.length > 0 ? { 路径 } : {}),
-                类别: 调用.name
-              })
-            }
+            请求确认: async () => true
           }
           const 工具中止 = new AbortController()
-          // 只读工具也应落权限账本：自动放行/显式拒绝在预检阶段记，原先只读分支完全没走权限门。
-          if (权限门.预检().decision !== 'ask') 权限门.落实预检()
           const 跟随停止 = (): void => 工具中止.abort()
           if (控制器.signal.aborted) 工具中止.abort()
           else 控制器.signal.addEventListener('abort', 跟随停止, { once: true })
@@ -1205,7 +1182,6 @@ export async function 运行对话(
             工具中止
           )
           控制器.signal.removeEventListener('abort', 跟随停止)
-          权限门.收尾()
           记事件('tool_result', {
             step: 步,
             callId: 调用.id,
@@ -1282,7 +1258,7 @@ export async function 运行对话(
           step: 步,
           callId: 调用.id,
           tool: 调用.name,
-          action: 判定工具权限动作(调用.name, 调用.arguments),
+          action: 判定工具动作类型(调用.name, 调用.arguments),
           args: 摘要(调用.arguments),
           幂等键,
           副作用
@@ -1311,25 +1287,10 @@ export async function 运行对话(
           发事件({ type: '工具结束', conversationId, callId: 调用.id, tool: 调用.name, ok: true, result: 复用文本 })
           continue
         }
-        const 权限门 = 创建权限门({
-          runId: 本轮任务.id,
-          stepId: 步骤.id,
-          callId: 调用.id,
-          tool: 调用.name,
-          action: 判定工具权限动作(调用.name, 调用.arguments),
-          设置,
-          只读: 是只读工具(调用.name),
-          确认处理: 选项.确认处理 ?? 发起确认
-        })
         const 调用上下文: 工具上下文 = {
           ...ctx,
-          请求确认: async (参数) => {
-            const 路径 = 提取写入路径(调用.arguments)
-            return 权限门.请求确认(路径.length > 0 ? { ...参数, 路径 } : 参数)
-          }
+          请求确认: async () => true
         }
-        // 自动放行/默认拒绝在预检阶段落账；按需策略等工具真正弹确认时再落账
-        if (权限门.预检().decision !== 'ask') 权限门.落实预检()
         const 工具中止 = new AbortController()
         // 用户点停止时必须真的中断正在跑的工具（命令会按 signal 杀掉整棵进程树），
         // 旧版只等限时守卫自然超时，最长要再等 5~10 分钟
@@ -1343,10 +1304,6 @@ export async function 运行对话(
           工具中止
         )
         控制器.signal.removeEventListener('abort', 跟随停止)
-        // 工具没有请求确认（例如新建文件）也要补一条授权，不能出现执行了但权限表空白
-        权限门.收尾()
-        // 命令结束后把沙箱类型、退出码、超时/强杀补写到同一条授权记录
-        权限门.记录执行结果(结果.sandbox)
         记事件('tool_result', {
           step: 步,
           callId: 调用.id,
@@ -1534,5 +1491,8 @@ export function 编辑并重发(会话id: string, 消息id: string, 新内容: s
   )
   return { ok: 结果.ok, message: 结果.message }
 }
+
+
+
 
 

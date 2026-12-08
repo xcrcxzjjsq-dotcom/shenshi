@@ -27,11 +27,11 @@ function 转重复(值: string): 定时重复 {
 }
 
 function 转能力(值: string): 定时能力 {
-  return ['对话', '只读', '标准', '高权限'].includes(值) ? (值 as 定时能力) : '只读'
+  return 值 === '对话' ? '对话' : '高权限'
 }
 
-function 转权限档(值: string): 定时任务['权限档'] {
-  return 值 === '始终' || 值 === '按需' || 值 === '全部' || 值 === 'ROOT' ? 值 : ''
+function 转权限档(_值: string): 定时任务['权限档'] {
+  return ''
 }
 
 function 转状态(值: string): 定时运行状态 {

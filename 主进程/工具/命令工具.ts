@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { 检查绝对禁止, 评估命令风险 } from './安全'
 import type { 工具上下文, 工具结果 } from './类型'
-import type { 智能体权限沙箱 } from '../../共享/智能体'
+import type { 智能体命令沙箱 } from '../../共享/智能体'
 import { 取数字, 取文本 } from './类型'
 import { 取能力, 取能力模块 } from '../内核/能力'
 
@@ -169,7 +169,7 @@ function 运行命令(
       退出码: number | null,
       超时: boolean,
       强制终止: boolean
-    ): 智能体权限沙箱 => ({
+    ): 智能体命令沙箱 => ({
       命令,
       是否沙箱: false,
       AppContainer: '',
@@ -275,7 +275,7 @@ async function 运行沙箱命令包装(
     退出码: number | null,
     超时: boolean,
     强制终止: boolean
-  ): 智能体权限沙箱 => ({
+  ): 智能体命令沙箱 => ({
     命令,
     是否沙箱: true,
     AppContainer: 'XiaoM.Sandbox',
@@ -322,3 +322,4 @@ export async function 执行命令(参数: Record<string, unknown>, ctx: 工具�
   const 输出字符上限 = Math.max(2000, Math.floor(缓冲字节上限 / 4))
   return 运行命令(命令, 超时毫秒, ctx.工作目录, 输出字符上限, 缓冲字节上限, ctx.signal)
 }
+
