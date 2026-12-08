@@ -1,6 +1,5 @@
 import {
   forwardRef,
-  isValidElement,
   memo,
   useCallback,
   useEffect,
@@ -14,7 +13,8 @@ import {
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { 消息, 任务模板, 工具调用请求, 推理行 } from '../../共享/类型'
-import { 复制到剪贴板, 本地键, 写本地 } from './壳工具'
+import { 本地键, 写本地 } from './壳工具'
+import { 代码块, 安全链接, 补齐流式围栏 } from './Markdown内容'
 import { 加载失败 } from './状态块'
 import { 交互内容 } from './交互内容'
 import { 跟进推荐条 } from './跟进推荐'
@@ -170,47 +170,6 @@ function 消息时刻(时间?: number | null): string {
   return `${String(日.getHours()).padStart(2, '0')}:${String(日.getMinutes()).padStart(2, '0')}`
 }
 
-/** 代码块：保留语言标签、一键复制、引用到对话。 */
-function 代码块(属性: { children?: ReactNode; on引用?: (文本: string) => void }) {
-  const [已复制, 设已复制] = useState(false)
-  const 子 = 属性.children
-  let 原文 = ''
-  let 语言 = ''
-  if (isValidElement<{ children?: ReactNode; className?: string }>(子)) {
-    原文 = String(子.props.children ?? '').replace(/\n$/, '')
-    语言 = String(子.props.className || '').replace(/^language-/, '')
-  }
-  const 复制 = async () => {
-    if (!原文) return
-    const 成 = await 复制到剪贴板(原文)
-    if (!成) return
-    设已复制(true)
-    window.setTimeout(() => 设已复制(false), 1600)
-  }
-  return (
-    <div className="x-码块">
-      <div className="x-码头">
-        <span className="x-码语言">{语言 || '代码'}</span>
-        <div className="x-码头作">
-          {属性.on引用 ? (
-            <button type="button" className="x-码引用" onClick={() => 属性.on引用?.(原文)} aria-label="引用到对话">引用</button>
-          ) : null}
-          <button type="button" className="x-码复制" onClick={() => void 复制()} aria-label="复制代码块">
-            {已复制 ? '已复制' : '复制'}
-          </button>
-        </div>
-      </div>
-      <pre>{子}</pre>
-    </div>
-  )
-}
-
-/** 流式输出时代码围栏可能还没闭合，显示前临时补齐，避免半截代码闪成普通文本。 */
-function 补齐流式围栏(文本: string): string {
-  const 围栏数 = (文本.match(/```/g) || []).length
-  return 围栏数 % 2 === 1 ? `${文本}\n\`\`\`` : 文本
-}
-
 /** 文本不变时不重新解析 Markdown，避免流式增量带动所有历史正文重算。 */
 const 富文本 = memo(function 富文本(属性: { 文本: string; on引用?: (文本: string) => void }) {
   return (
@@ -218,11 +177,7 @@ const 富文本 = memo(function 富文本(属性: { 文本: string; on引用?: (
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-          a: ({ href, children }) => (
-            <a href={href} target="_blank" rel="noreferrer">
-              {children}
-            </a>
-          ),
+          a: 安全链接,
           pre: ({ children }) => <代码块 on引用={属性.on引用}>{children}</代码块>
         }}
       >

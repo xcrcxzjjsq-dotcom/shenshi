@@ -15,7 +15,6 @@ import { 对话面 } from './对话面'
 import type { 任务页 } from './工作台'
 import type { 能力页签 } from './能力面'
 import type { 知识库页签 } from './知识库页'
-import { 设置窗口 } from './设置窗口'
 import { 全局搜索, type 全局搜索动作, type 全局搜索目标 } from './全局搜索'
 import { 任务通知提示 } from './任务通知提示'
 import { 安装空白拖窗 } from './空白拖窗'
@@ -40,6 +39,8 @@ const 知识库面 = lazy(() => import('./知识库页').then((模块) => ({ def
 const 编码面 = lazy(() => import('./编码').then((模块) => ({ default: 模块.编码面 })))
 const 浏览面 = lazy(() => import('./浏览页').then((模块) => ({ default: 模块.浏览面 })))
 const 进化页 = lazy(() => import('./进化页').then((模块) => ({ default: 模块.进化页 })))
+/** 设置抽屉只在第一次打开时装载；全局搜索索引已拆到轻量模块，不再把设置页拖进首屏 */
+const 设置窗口 = lazy(() => import('./设置窗口').then((模块) => ({ default: 模块.设置窗口 })))
 
 
 type 面 = '对话' | '工作台' | '能力' | '任务域' | '知识库' | '编码' | '浏览器' | '进化'
@@ -1456,15 +1457,17 @@ export function 新壳应用() {
       ) : null}
 
       {设置开 ? (
-        <设置窗口
-          key={设置键}
-          初始页={设置页}
-          初始模型id={设置模型id}
-          on关闭={() => {
-            设设置开(false)
-            设模型刷新键((旧) => 旧 + 1)
-          }}
-        />
+        <Suspense fallback={<div className="x-设置抽屉"><载入占位 标题="正在打开设置" 紧凑 /></div>}>
+          <设置窗口
+            key={设置键}
+            初始页={设置页}
+            初始模型id={设置模型id}
+            on关闭={() => {
+              设设置开(false)
+              设模型刷新键((旧) => 旧 + 1)
+            }}
+          />
+        </Suspense>
       ) : null}
 
       <任务通知提示

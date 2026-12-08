@@ -5,7 +5,8 @@ import type {
   进化工具,
   进化基因校验,
   进化自博弈记录,
-  进化状态
+  进化状态,
+  进化审计校验
 } from '../../共享/类型'
 import type { 巡检结果 } from '../../共享/巡检'
 import { 桥 } from '../接口/桥接'
@@ -35,6 +36,7 @@ export function 进化页() {
   const [快照, 设快照] = useState<改造版本[]>([])
   const [工具, 设工具] = useState<进化工具[]>([])
   const [基因, 设基因] = useState<进化基因校验 | null>(null)
+  const [审计, 设审计] = useState<进化审计校验 | null>(null)
   const [对局, 设对局] = useState<进化自博弈记录 | null>(null)
   const [载入, 设载入] = useState(false)
   const [跑中, 设跑中] = useState(false)
@@ -64,13 +66,15 @@ export function 进化页() {
       桥.进化.状态(),
       桥.进化.快照(),
       桥.进化.工具库(),
-      桥.进化.基因校验()
+      桥.进化.基因校验(),
+      桥.进化.审计校验()
     ])
-    const [状态结果, 快照结果, 工具结果, 基因结果] = 结果
+    const [状态结果, 快照结果, 工具结果, 基因结果, 审计结果] = 结果
     if (状态结果.status === 'fulfilled') 设状态(状态结果.value)
     if (快照结果.status === 'fulfilled') 设快照(快照结果.value)
     if (工具结果.status === 'fulfilled') 设工具(工具结果.value)
     if (基因结果.status === 'fulfilled') 设基因(基因结果.value)
+    if (审计结果.status === 'fulfilled') 设审计(审计结果.value)
     const 失败 = 结果.find((项) => 项.status === 'rejected')
     if (失败?.status === 'rejected') 设错误(错误文本(失败.reason))
     设载入(false)
@@ -276,6 +280,28 @@ export function 进化页() {
           <strong>{状态?.记忆链长度 ?? 0}</strong>
           <span className="x-进化概注">哈希链块数</span>
         </div>
+      </section>
+
+      <section className="x-进化卡" aria-label="进化审计链">
+        <div className="x-进化卡头">
+          <div>
+            <h2>审计链校验</h2>
+            <p>
+              校验 <code className="x-进化码">设置/数据/进化/审计/链.ndjson</code> 的序号连续性、前哈希与内容哈希；任何改写、删除或断链都会指出断点。
+            </p>
+          </div>
+          <span className="x-进化徽" data-态={审计 ? (审计.通过 ? '已提交' : '失败') : '未开始'}>
+            {审计 ? (审计.通过 ? '通过' : '断链') : '未校验'}
+          </span>
+        </div>
+        <div className="x-进化目标行">
+          <button type="button" className="x-进化钮" data-主="是" disabled={载入 || !状态?.启用} onClick={() => void 刷新()}>
+            {载入 ? '校验中…' : '重新校验审计链'}
+          </button>
+          {审计 ? <span className="x-进化说明">共 {审计.条数} 条 · {审计.通过 ? '整条链一致' : `断点：${审计.断点}`}</span> : null}
+        </div>
+        {!审计 ? <div className="x-进化空">还没有审计校验结果。进化动作每次写入都会追加一条审计；先运行一次校验。</div> : null}
+        {审计 && !审计.通过 ? <div className="x-进化错">{审计.断点}</div> : null}
       </section>
 
       <section className="x-进化卡" aria-label="自省巡检">

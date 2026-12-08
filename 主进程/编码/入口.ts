@@ -19,5 +19,5 @@ export {
 } from './工作区'
 export { 切换编码Git分支, 取消暂存编码Git变更, 提交编码Git变更, 暂存编码Git变更, 读取编码Git分支列表, 读取编码Git历史, 读取编码Git差异, 读取编码Git提交详情, 读取编码Git状态 } from './Git'
 export { 取符号索引, 查测试映射, 查符号引用 } from './符号服务'
-export { 查询编码语义 } from './语义'
+export { 查询编码语义, 关闭语义服务 } from './语义'
 export { 启动编码Shell, 启动目录Shell, 执行编码Shell, 关闭编码Shell, 列出Shell会话, 订阅Shell输出 } from './终端'

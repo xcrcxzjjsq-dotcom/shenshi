@@ -296,6 +296,12 @@ export function 执行编码Shell(id: string, 命令: string, 超时毫秒?: num
         'if ($LASTEXITCODE -ne $null -and $LASTEXITCODE -ne 0) { $__xm_code = $LASTEXITCODE } elseif (-not $?) { $__xm_code = 1 }\n' +
         `Write-Output ("${标记}" + $__xm_code)\n`
       : `${文本}\n__xm_code=$?\nprintf "%s%s\\n" "${标记}" "$__xm_code"\n`
+  // Windows PowerShell 从标准输入读脚本时按控制台代码页解码，直接写 UTF-8 会让中文命令变乱码。
+  // 这里把整段脚本转成纯 ASCII 的 Base64，再在持久会话里按 UTF-8 还原执行，中文路径/参数与命令本身都不会被代码页破坏。
+  const 输入行 =
+    process.platform === 'win32'
+      ? `Invoke-Expression ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(脚本, 'utf8').toString('base64')}')))\n`
+      : 脚本
 
   return new Promise<编码Shell执行结果>((解决) => {
     const 待: 待执行 = {
@@ -326,7 +332,7 @@ export function 执行编码Shell(id: string, 命令: string, 超时毫秒?: num
     会话.标准输出 = ''
     会话.标准错误 = ''
     try {
-      输入.write(脚本, 'utf8')
+      输入.write(输入行, 'ascii')
     } catch (错误) {
       会话.待执行 = null
       clearTimeout(待.计时器)

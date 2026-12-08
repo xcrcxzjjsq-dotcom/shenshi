@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { 桥 } from '../接口/桥接'
 import type { 能力页签 } from './能力面'
 import type { 知识库页签 } from './知识库页'
-import { 设置索引 } from './设置窗口'
+import { 设置索引 } from './设置索引'
 import { 错误文本 } from './反馈'
 import { 忽略全局键 } from './按键范围'
 

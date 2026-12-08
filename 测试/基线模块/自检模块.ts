@@ -7,7 +7,7 @@
  *   - 依赖失败样本：依赖失败样本，用来验证「依赖未就绪则跳过」
  */
 
-import type { 模块清单 } from './协议'
+import type { 模块清单 } from '../../主进程/内核/协议'
 
 const 轨迹: string[] = []
 let 计数器 = 0

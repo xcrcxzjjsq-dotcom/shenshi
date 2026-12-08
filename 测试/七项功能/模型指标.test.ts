@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { 格式token, 计算消耗速度, 计算成功率, 计算负载等级, 格式余额, 额度标签 } from '../../共享/模型指标'
+import { 格式token, 计算消耗速度, 计算成功率, 计算负载等级, 格式余额, 额度标签 } from '../基线模块/模型指标'
 
 test('token 数按 K/M 展示，非法值归零', () => {
   assert.equal(格式token(0), '0')

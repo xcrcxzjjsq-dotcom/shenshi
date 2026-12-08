@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import type {
   内置网页正文,
   内置网页状态,
@@ -11,6 +9,7 @@ import type {
 } from '../../共享/类型'
 import { 错误文本 } from './反馈'
 import { 写本地, 写本地对象, 读本地, 读本地对象, 本地键, 站点名, 站点来源, 短路径 } from './壳工具'
+import { Markdown文本 } from './Markdown内容'
 
 type 工具页 = '' | '书签' | '历史' | '下载' | '权限'
 type 标签菜单状态 = { 类: '标签' | '分组'; id: string; x: number; y: number } | null
@@ -199,7 +198,7 @@ function AI侧栏(属性: {
               <div className="x-AI问题">{项.问}</div>
               <div className="x-AI回复" data-空={项.答 ? '否' : '是'}>
                 {项.答 ? (
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{项.答}</ReactMarkdown>
+                  <Markdown文本 文本={项.答} />
                 ) : 序 === 历史.length - 1 && 发送中 ? (
                   '正在思考…'
                 ) : null}

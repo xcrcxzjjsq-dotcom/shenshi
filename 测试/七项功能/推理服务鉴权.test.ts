@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { 令牌授权通过, 提取请求令牌 } from '../../共享/推理鉴权'
+import { 令牌授权通过, 提取请求令牌 } from '../基线模块/推理鉴权'
 
 test('空令牌一律拒绝，不再把未配置当成免鉴权', () => {
   assert.equal(令牌授权通过({}, ''), false)

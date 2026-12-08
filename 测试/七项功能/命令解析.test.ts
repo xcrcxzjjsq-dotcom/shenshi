@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { 提取可执行程序, 拆命令段 } from '../../共享/命令解析'
+import { 提取可执行程序, 拆命令段 } from '../基线模块/命令解析'
 
 test('换行能拆出第二段命令', () => {
   assert.deepEqual(拆命令段('echo a\ndel b'), ['echo a', 'del b'])

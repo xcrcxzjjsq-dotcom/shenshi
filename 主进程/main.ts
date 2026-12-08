@@ -230,6 +230,12 @@ let 退出清理已完成 = false
 
 async function 执行退出清理(): Promise<void> {
   释放界面资源()
+  try {
+    const { 关闭语义服务 } = await import('./编码/语义')
+    关闭语义服务()
+  } catch {
+    // 语义服务未启动或已随子进程退出
+  }
   // 内核逆序停止全部模块（调度在这里统一收手），不再逐个调各域的停止函数
   if (内核宿主.当前) await 内核宿主.当前.停止().catch(() => undefined)
   await 停止自有网关()

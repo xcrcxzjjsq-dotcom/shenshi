@@ -1,14 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { useEffect, useRef, useState } from 'react'
 import { 桥 } from '../接口/桥接'
 import type { 消息 } from '../../共享/类型'
 import { 交互内容 } from './交互内容'
+import { Markdown文本 } from './Markdown内容'
 import './浮窗.css'
 import './新壳-交互.css'
 
-function 渲染正文(文本: string): ReactNode {
-  return <ReactMarkdown remarkPlugins={[remarkGfm]}>{文本}</ReactMarkdown>
+function 渲染正文(文本: string) {
+  return <Markdown文本 文本={文本} />
 }
 
 function 取查询(名: string): string {
@@ -190,7 +189,7 @@ export function 浮窗应用() {
         {流 ? (
           <div className="x-浮窗条" data-角色="assistant">
             <div className="x-浮窗气泡 x-浮窗流">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{流}</ReactMarkdown>
+              <Markdown文本 文本={流} />
               <span className="x-浮窗光标" aria-hidden="true" />
             </div>
           </div>

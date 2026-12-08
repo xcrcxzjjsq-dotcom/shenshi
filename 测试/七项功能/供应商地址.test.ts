@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { 供应商地址键 } from '../../共享/供应商地址'
+import { 供应商地址键 } from '../基线模块/供应商地址'
 
 test('供应商地址键忽略末尾斜杠与首尾空白', () => {
   assert.equal(供应商地址键(' https://ark.cn-beijing.volces.com/api/v3/ '), 'https://ark.cn-beijing.volces.com/api/v3')

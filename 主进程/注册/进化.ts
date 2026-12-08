@@ -128,6 +128,12 @@ export function 注册进化通道(注册通道: 注册器): void {
     return 执行巡检(选项)
   })
 
+  注册通道('进化.审计校验', async () => {
+    确保进化启用()
+    const 审计能力 = 取能力模块<typeof import('../进化/审计')>('进化.审计', '进化')
+    return 审计能力.校验进化审计链()
+  })
+
   注册通道('进化.巡检最近', async (): Promise<巡检结果 | null> => {
     确保进化启用()
     const { 读取最近巡检 } = await import('../进化/巡检')

@@ -2612,6 +2612,13 @@ export interface 进化基因校验 {
   失败: string[]
 }
 
+/** 进化域只追加审计链的完整性校验结果 */
+export interface 进化审计校验 {
+  通过: boolean
+  条数: number
+  断点: string
+}
+
 /** 基因适应度：单独记账，不写进已签名基因，避免破坏 Ed25519 数据哈希 */
 export interface 进化基因适应度 {
   基因id: string
@@ -4076,6 +4083,7 @@ export interface 神识接口 {
     基因看板(): Promise<进化基因看板>
     清零(): Promise<操作结果>
     自博弈(课程?: string): Promise<进化自博弈记录>
+    审计校验(): Promise<进化审计校验>
     巡检(选项?: 巡检选项): Promise<巡检结果>
     巡检最近(): Promise<巡检结果 | null>
   }

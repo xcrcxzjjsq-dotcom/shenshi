@@ -14,7 +14,7 @@ $临时目录 = Join-Path ([System.IO.Path]::GetTempPath()) 'shenshi-sandbox-bui
 New-Item -ItemType Directory -Force -Path $临时目录 | Out-Null
 $临时产物 = Join-Path $临时目录 '沙箱启动器.exe'
 
-& $编译器 /nologo /codepage:65001 /target:winexe /optimize+ /out:$临时产物 $源码
+& $编译器 /nologo /codepage:65001 /platform:x64 /target:winexe /optimize+ /out:$临时产物 $源码
 if ($LASTEXITCODE -ne 0) { throw "沙箱启动器编译失败，csc 退出码 $LASTEXITCODE" }
 if (-not (Test-Path -LiteralPath $临时产物)) { throw '沙箱启动器编译后没有产物' }
 
