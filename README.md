@@ -2,7 +2,11 @@
 
 个人本机单用户的桌面 AI 工作台。Electron + React + TypeScript + SQLite，模型可走云端接口，也可用本机 GGUF；对话、密钥和任务记录默认只保存在本机。
 
-当前版本：**1.17.0**（Windows x64，NSIS 向导式安装包）。
+当前版本：**1.17.2**（Windows x64，NSIS 向导式安装包）。
+
+> 1.17.2 工具模型与纯聊天终态：网关判断“是否需要视觉”时只扫描真实消息，不再把 `tools` JSON Schema 里名为 `file` / `image` 的参数误当成图片附件；无视觉能力的工具模型不再被 503 `no_compatible_candidate` 排除。任务步骤判定区分“模型推理”和真实工具调用，纯聊天不再因模型步骤触发文件/证据验收，正文完整交付后终态为成功。真实断网续传与纯聊天已在源码构建和安装版两条链路复跑。
+>
+> 1.17.1 网关同步稳定性：同步前统一剔除应用托管的 `m-*`、`模型_*` 与带“神识模型库同步：”备注的 Provider，只保留手工项并清理应用托管旧路由，连续同步不再返回 `Provider id 重复` 的 400。
 
 > 1.16.8 TypeScript 7 与运行时语义：`typescript` 升到 7.0.2，`主进程/编码/语义.ts` 不再依赖已移除的 `LanguageService`，改用 `typescript/unstable/sync` 的 `API` / `Snapshot` / `Checker` / `NodeHandle` 与 `typescript/unstable/ast` 的 `getTokenAtPosition`；定义、引用、类型查询在打包安装版内实测通过，关键字位置安全降级为 0 定义 0 引用。`electron-builder` 升到 27.0.0-alpha.17，完整 `npm audit` 为 0，删除多余的顶层 `@electron/rebuild`。Vite 主包拆到 294.90 kB，设置窗口、结果区改为按需加载，`react-markdown` 的链接/代码块/流式半截围栏统一到共享组件并在真实对话页与浮窗回归。对话切走期间继续累计流式增量、工具卡与专家团进度，切回时不再只看到切走前那一段。终端持久 Shell 修复 Windows PowerShell 标准输入按控制台代码页解码导致的中文命令乱码，改为 Base64 + UTF-8 还原执行；编码页 GB18030 文件读取与显示实测正常。安装包在现有安装目录上覆盖安装通过，`设置` 65 个数据文件逐个 SHA-256 不变，打包后自动删除未使用的 `app-update.yml`。
 > 1.16.7 依赖与清理收口：`pdf-parse 2.4.5`、`web-tree-sitter 0.27.2`、`react-markdown 10.1.0`、`iconv-lite 0.7.3` 完成迁移；ExcelJS 保留 4.4.0，通过 `archiver 7.0.1` 与 `archiver-utils` 补丁包把生产漏洞降到 0，不做破坏性降级。CSS 按真实模块图去重 43 个样式文件，只删除可证明被覆盖的死声明（主样式 3,597 条 + 浮窗 5 条，共 3,602 条；整规则 495 条），8 个一级面与设置抽屉逐像素 `diff=0`。IPC 高风险参数校验重新接入注册入口，删除全仓无引用的记忆块导出，并补齐 PDF、tree-sitter 与原生 canvas 的打包解包配置。

@@ -293,9 +293,22 @@ fn collect_text(body: &Value, include_system: bool) -> String {
     text
 }
 
-fn has_media(value: &Value) -> bool {
+/// 只扫描真正的输入消息，不扫描 `tools` / `functions` 的 JSON Schema。
+/// 工具定义里可能存在名为 `file`、`image`、`audio` 的参数，若整包递归扫描，
+/// 会把纯文本请求误判为需要视觉能力，导致无视觉模型被网关排除。
+fn has_media(body: &Value) -> bool {
+    if let Some(messages) = body.get("messages") {
+        return has_media_value(messages);
+    }
+    if let Some(input) = body.get("input") {
+        return has_media_value(input);
+    }
+    false
+}
+
+fn has_media_value(value: &Value) -> bool {
     match value {
-        Value::Array(items) => items.iter().any(has_media),
+        Value::Array(items) => items.iter().any(has_media_value),
         Value::Object(object) => {
             for key in [
                 "image_url",
@@ -314,7 +327,7 @@ fn has_media(value: &Value) -> bool {
                     return true;
                 }
             }
-            object.values().any(has_media)
+            object.values().any(has_media_value)
         }
         _ => false,
     }
@@ -611,6 +624,20 @@ mod tests {
         assert!(signals.requirements.json);
         assert_eq!(signals.max_output_tokens, 1200);
         assert!(signals.estimated_complexity >= 3);
+    }
+
+    #[test]
+    fn tool_schema_media_field_does_not_require_vision() {
+        let body = json!({
+            "messages": [{"role": "user", "content": "只处理文字，不要图片"}],
+            "tools": [
+                {"type": "function", "function": {"name": "read_file", "parameters": {"type": "object", "properties": {"file": {"type": "string"}, "image": {"type": "string"}}}}}
+            ]
+        });
+        let signals = extract_signals(&body, 1, "auto", true);
+        assert!(signals.has_tools);
+        assert!(!signals.has_attachments);
+        assert!(!signals.requirements.vision);
     }
 
     #[test]

@@ -1,5 +1,6 @@
 import { 读取模型列表, 读取当前模型id, 读取供应商, 读取供应商密钥 } from '../模型中枢/仓库'
 import { 网关控制请求, 启动自有网关, 网关状态 } from './管理'
+import { 保留手工Provider, 清理应用托管路由 } from './同步策略'
 
 /**
  * 把神识 模型库里的真实模型与密钥同步到自有网关。
@@ -230,10 +231,10 @@ export async function 同步模型到自有网关(): Promise<同步结果> {
     return { ok: false, 模型数: 0, 路由: [], 错误: '模型中枢里没有可经 HTTP 接入的启用云端模型' }
   }
 
-  // 保留用户手工添加的 Provider；每次同步只重写 m-* 开头的模型库映射
-  const 保留 = 配置.providers.filter((项) => !String(项.id).startsWith('m-'))
+  // 保留用户手工添加的 Provider；每次同步都重写本应用托管的 m-* 与 模型_* 映射
+  const 保留 = 保留手工Provider(配置.providers)
   const 新Provider: 网关Provider[] = []
-  const 新路由: Record<string, string[]> = { ...(配置.routes ?? {}) }
+  const 新路由: Record<string, string[]> = 清理应用托管路由({ ...(配置.routes ?? {}) })
   const 路由名: string[] = []
   const 候选: 分流候选[] = []
   for (const [序号, 模型] of 可接入.entries()) {
