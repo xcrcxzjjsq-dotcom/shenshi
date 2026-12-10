@@ -5,6 +5,7 @@ import type { MCP连接状态, MCP连接日志项, MCP服务器条目, MCP日志
 import { 数据根目录 } from '../基础/数据根'
 import { 广播全部, 频道 } from '../基础/事件总线'
 import { 取能力 } from '../内核/能力'
+import { 最小命令环境 } from '../工具/环境'
 
 // 设置能力经内核派发，调用方 '推理后端'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '推理后端')
@@ -22,7 +23,7 @@ function 引用命令行参数(文本: string): string {
 /**
  * MCP stdio 使用 AppContainer；配置里的 node/python 常是绝对路径，因此把
  * 可执行文件及其所在目录显式授权给沙箱 SID。无法解析的 .cmd/.bat 或 shell
- * 脚本退回受限令牌，避免把整个 cmd.exe 暴露给沙箱。
+ * 脚本不会退回当前用户直跑：启动器缺失或无法建立沙箱时直接失败关闭。
  */
 function 解析可执行文件(命令: string): string | null {
   const 原文 = String(命令 || '').trim()
@@ -116,29 +117,27 @@ class 进程客户端 {
     this.名称 = 条目.名称
     const 设置 = 读取设置()
     const 沙箱工作目录 = String(设置.workingDir || process.cwd()).trim()
-    // 安全门槛已清除：MCP 服务器不再经操作系统沙箱启动器拉起
-    const 沙盒启用 = false
+    // MCP stdio 强制经 AppContainer/受限令牌启动；启动器缺失时失败关闭，不再退回当前用户直跑。
+    const 沙盒启用 = process.platform === 'win32'
     try {
       const 沙箱可执行 = 沙盒启用 ? 解析可执行文件(条目.命令) : null
+      const 启动器 = 沙盒启用 ? 沙箱启动器路径() : ''
+      if (沙盒启用 && !启动器) throw new Error('MCP 沙箱启动器缺失，拒绝启动第三方 MCP 服务器')
+      const 基础环境 = 最小命令环境(
+        沙箱可执行 ? [path.dirname(沙箱可执行)] : [],
+        条目.环境变量 || {}
+      )
+      if (沙盒启用) {
+        基础环境.NODE_OPTIONS = ['--preserve-symlinks', '--preserve-symlinks-main'].join(' ')
+      }
       const 选项 = {
         windowsHide: true,
-        env: {
-          ...process.env,
-          ...(沙箱可执行
-            ? { PATH: [path.dirname(沙箱可执行), process.env.PATH].filter(Boolean).join(path.delimiter) }
-            : {}),
-          ...(条目.环境变量 || {}),
-          ...(沙盒启用
-            ? {
-                NODE_OPTIONS: [process.env.NODE_OPTIONS, '--preserve-symlinks', '--preserve-symlinks-main']
-                  .filter(Boolean)
-                  .join(' ')
-              }
-            : {})
-        },
+        env: 基础环境,
         stdio: ['pipe', 'pipe', 'pipe'] as ['pipe', 'pipe', 'pipe']
       }
-      this.子进程 = spawn(条目.命令, 条目.参数 || [], 选项)
+      this.子进程 = 沙盒启用
+        ? spawn(启动器, 沙箱MCP参数(条目, 条目.允许互联网 === true, 沙箱工作目录), 选项)
+        : spawn(条目.命令, 条目.参数 || [], 选项)
       this.子进程.on('error', (错误) => {
         this.错误 = 错误.message
       })
@@ -572,6 +571,7 @@ function 解析配置(文本: string): MCP服务器条目[] {
           地址,
           环境变量: (记录.环境变量 || 记录.env || {}) as Record<string, string>,
           请求头: (记录.请求头 || 记录.headers || {}) as Record<string, string>,
+          允许互联网: 记录.允许互联网 === true || 记录.allowInternet === true,
           启用: 记录.启用 === undefined ? true : Boolean(记录.启用)
         }
       })

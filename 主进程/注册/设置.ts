@@ -102,8 +102,8 @@ export function 注册设置通道(注册通道: 注册器): void {
     }
     // 只保存不广播会让设置抽屉、能力页继续吃旧值；所有入口写入后统一通知。
     广播设置变更()
-    // 设置变更进审计区：密钥类值一律不记；档位/目录/开关这类决定边界的值记「旧→新」，
-    // 否则只留键名，事后无法回答「什么时候把门槛从按需改成了 ROOT」。
+    // 设置变更进审计区：密钥类值一律不记；目录/开关这类决定边界的值记「旧→新」，
+    // 否则只留键名，事后无法回答「什么时候把执行边界改了」。
     const 变更键: string[] = []
     for (const [键, 值] of Object.entries((部分 || {}) as Record<string, unknown>)) {
       if (值 && typeof 值 === 'object' && !Array.isArray(值)) {
@@ -123,7 +123,7 @@ export function 注册设置通道(注册通道: 注册器): void {
       const 乙 = 审计值(键, 新值)
       if (甲 !== 乙) 审计明细[键] = { 旧: 甲.slice(0, 80), 新: 乙.slice(0, 80) }
     }
-    for (const 键 of ['操作询问级别', 'defaultPermission', 'workingDir', '推理MCP启用']) {
+    for (const 键 of ['workingDir', '推理MCP启用']) {
       if (键 in (部分 || {})) {
         记差异(键, (旧设置 as unknown as Record<string, unknown>)[键], (结果 as unknown as Record<string, unknown>)[键])
       }

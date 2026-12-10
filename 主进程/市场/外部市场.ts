@@ -27,7 +27,7 @@ import type {
   安装展示
 } from '../../共享/类型'
 import { 安装本机插件 } from './插件安装'
-import { 请求确认 } from '../确认管理'
+import { 请求用户确认 } from '../确认管理'
 const 个性库 = 取能力模块<typeof import('../专家/专家个性库')>('专家.个性库', '市场')
 const { 保存专家个性, 列出专家个性 } = 个性库
 const 团库 = 取能力模块<typeof import('../专家/专家团库')>('专家.团库', '市场')
@@ -44,6 +44,26 @@ const { 导入技能原文, 导入技能压缩包, 列出技能, 设置技能启
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '市场')
 
 const 保存设置 = 取能力<typeof import('../数据层/设置仓库').保存设置>('数据层.保存设置', '市场')
+
+/** 市场安装是普通业务确认，与 AI 行为规则的安全确认分开；用户拒绝即取消安装。 */
+async function 请求市场确认(请求: {
+  title: string
+  detail: string
+  risk?: string
+  kind?: string
+  会话id?: string
+  类别?: string
+}): Promise<boolean> {
+  const 答复 = await 请求用户确认({
+    类型: '业务',
+    标题: 请求.title,
+    说明: 请求.detail,
+    风险: 请求.risk,
+    可拒绝: true,
+    会话id: 请求.会话id
+  })
+  return 答复.同意
+}
 
 /** 安装时把外部条目的名称与简介本地化；模型不可用则保留原文，不阻断安装。 */
 async function 本地化安装文本(名称: string, 简介: string): Promise<{ 名称: string; 简介: string }> {
@@ -117,10 +137,49 @@ const 下载停滞 = 30_000
 const 下载尝试 = 2
 const 结果上限 = 24
 const SkillHub每页 = 20
+const SkillHub插件每页 = 24
+const SkillHub专家每页 = 24
 const 缓存时长 = 3 * 60 * 1000
+const 分类缓存时长 = 10 * 60 * 1000
 const 最大响应字节 = 4 * 1024 * 1024
 const 最大技能包字节 = 10 * 1024 * 1024
 const 最大市场数 = 20
+
+/** SkillHub 插件分类的离线兜底；接口不可用时仍能把 key 显示成中文 */
+const 插件分类兜底: Record<string, string> = {
+  'fun-dressup': '趣味换装',
+  'web-tools': '联网工具',
+  memory: '记忆',
+  'agent-workflow': '工作流',
+  'model-inference': '模型推理',
+  client: '客户端',
+  'admin-security': '安全管理'
+}
+
+/** 专家包场景的离线中文名；接口没有独立场景字典，按已发布条目稳定映射 */
+const 专家场景中文: Record<string, string> = {
+  academic: '学术研究',
+  'content-creation': '内容创作',
+  design: '设计创意',
+  ecommerce: '电商运营',
+  education: '教育学习',
+  finance: '金融财务',
+  healthcare: '医疗健康',
+  hr: '人力资源',
+  legal: '法务合规',
+  lifestyle: '生活方式',
+  marketing: '市场营销',
+  media: '媒体传播',
+  mysticism: '玄学命理',
+  tech: '技术研发'
+}
+
+interface 插件分类缓存项 {
+  到期: number
+  分类: Array<{ key: string; 名称: string }>
+}
+
+const 插件分类缓存 = new Map<string, 插件分类缓存项>()
 
 // ---------------------------------------------------------------------------
 // 安装进度上报
@@ -886,7 +945,7 @@ async function 安装ClawHub技能(配置: 外部市场配置, 条目id: string,
   const 缓冲 = await 下载技能包(地址.toString(), 配置, '下载技能')
   if (缓冲[0] !== 0x50 || 缓冲[1] !== 0x4b) throw new Error('下载内容不是 zip 技能包')
 
-  const 同意 = await 请求确认({
+  const 同意 = await 请求市场确认({
     title: `安装市场技能「${标识值}」`,
     detail: `来源：${配置.名称} · ${作者值}/${标识值}\n技能包 ${Math.round(缓冲.length / 1024)} KB，安装后写入本机技能库。\n\n该技能包没有发布者签名可供校验，内容可能包含脚本。`,
     risk: '第三方技能未经签名校验；技能脚本可在本机执行。只在确认来源可信时安装。',
@@ -1304,7 +1363,7 @@ async function 安装SkillHub技能(配置: 外部市场配置, 条目id: string
 
   报进度(8, '准备', '正在准备下载')
   const 缓冲 = await 下载技能包(地址.toString(), 配置, '下载 SkillHub 技能')
-  const 同意 = await 请求确认({
+  const 同意 = await 请求市场确认({
     title: `安装市场技能「${标识}」`,
     detail: `来源：${配置.名称} · ${作者}/${标识}\n技能包 ${Math.round(缓冲.length / 1024)} KB，安装后写入本机技能库。\n\n该技能包没有发布者签名可供校验，内容可能包含脚本。`,
     risk: '第三方技能未经签名校验；技能脚本可在本机执行。只在确认来源可信时安装。',
@@ -1398,7 +1457,7 @@ async function 安装AISkillfy技能(配置: 外部市场配置, 条目id: strin
   const 地址 = `${配置.地址.replace(/\/+$/, '')}/skills/${encodeURIComponent(条目id)}/download`
   报进度(8, '准备', '正在准备下载')
   const 缓冲 = await 下载技能包(地址, 配置, '下载 AISkillfy 技能')
-  const 同意 = await 请求确认({
+  const 同意 = await 请求市场确认({
     title: `安装市场技能「${条目id}」`,
     detail: `来源：${配置.名称} · ${条目id}\n技能包 ${Math.round(缓冲.length / 1024)} KB，安装后写入本机技能库。\n\n该技能包没有发布者签名可供校验，内容可能包含脚本。`,
     risk: '第三方技能未经签名校验；技能脚本可在本机执行。只在确认来源可信时安装。',
@@ -1798,7 +1857,7 @@ async function 安装网页目录技能(
 
   const 市场展示: 安装展示 = { ...展示, 图标: 文本(展示?.图标) || 市场图标({}, 配置.地址) }
   const 缓冲 = await 下载技能包(下载地址, 配置, '下载技能')
-  const 同意 = await 请求确认({
+  const 同意 = await 请求市场确认({
     title: `安装市场技能「${条目.slug}」`,
     detail: `来源：${配置.名称} · ${条目.slug}\n技能包 ${Math.round(缓冲.length / 1024)} KB，安装后写入本机技能库。\n\n该技能包没有发布者签名可供校验，内容可能包含脚本。`,
     risk: '第三方技能未经签名校验；技能脚本可在本机执行。只在确认来源可信时安装。',
@@ -1838,14 +1897,51 @@ async function 探测网页目录(地址: string, 令牌: string, 请求头值: 
   }
 }
 
-/** SkillHub 插件广场：dsh 插件目录，只做浏览与跳转，不能直接装成本机 MCP 工具 */
-function 取SkillHub插件条目(原始: Record<string, unknown>, 配置: 外部市场配置): 插件市场条目 | null {
+/** 读取 SkillHub 插件分类；接口失败时用离线表兜底，避免筛选器显示英文 key。 */
+async function 取SkillHub插件分类(配置: 外部市场配置): Promise<Array<{ key: string; 名称: string }>> {
+  const 缓存键 = `${配置.id}|${配置.地址}`
+  const 缓存 = 插件分类缓存.get(缓存键)
+  if (缓存 && 缓存.到期 > Date.now()) return 缓存.分类
+  const 兜底 = Object.entries(插件分类兜底).map(([key, 名称]) => ({ key, 名称 }))
+  try {
+    const 地址 = 请求根(配置, 'api/v1/plugins/categories')
+    const 结果 = await 取JSON<{ items?: unknown[] }>(地址.toString(), 配置)
+    const 分类 = (Array.isArray(结果.items) ? 结果.items : [])
+      .filter((项): 项 is Record<string, unknown> => Boolean(项 && typeof 项 === 'object'))
+      .map((项) => ({ key: 文本(项.key), 名称: 文本(项.displayName) }))
+      .filter((项) => 项.key && 项.名称)
+    if (分类.length) {
+      插件分类缓存.set(缓存键, { 到期: Date.now() + 分类缓存时长, 分类 })
+      return 分类
+    }
+  } catch {
+    // 分类接口不可用不影响插件目录本身，继续用兜底表
+  }
+  插件分类缓存.set(缓存键, { 到期: Date.now() + 60_000, 分类: 兜底 })
+  return 兜底
+}
+
+/** SkillHub 插件广场是 DSH 插件目录；带 SKILL.md 的条目可导入功法，其余只做来源跳转。 */
+function 取SkillHub插件条目(
+  原始: Record<string, unknown>,
+  配置: 外部市场配置,
+  分类表: Array<{ key: string; 名称: string }>
+): 插件市场条目 | null {
   const 全名 = 文本(原始.fullName)
   const 名称 = 文本(原始.name) || 全名
   if (!名称) return null
   const 作者 = 文本(原始.owner) || (全名.includes('/') ? 全名.split('/')[0] : '') || 'SkillHub'
   const 主页 = 文本(原始.homepage) || 文本(原始.repositoryUrl) || `https://skillhub.cn/plugins/${全名 || 名称}`
   const 清单 = 原始.manifest && typeof 原始.manifest === 'object' ? (原始.manifest as Record<string, unknown>) : null
+  const 分类键 = 文本(原始.categoryKey)
+  const 分类名 =
+    (分类键 && 分类表.find((项) => 项.key === 分类键)?.名称) || 插件分类兜底[分类键] || 分类键
+  const 原始标签 = (Array.isArray(原始.topics) ? 原始.topics : []).map((项) => 文本(项)).filter(Boolean)
+  const 标签 = 原始标签.slice(0, 10)
+  const 文件们 = (Array.isArray(清单?.files) ? 清单.files : []).map((项) => 文本(项))
+  // 列表接口不返回 manifest.files；用仓库 topics 做轻量线索，安装时再读取根 SKILL.md 做最终校验。
+  const 有技能线索 = 原始标签.some((项) => /^(?:agent-skills|claude-skills|claude-code-skills|skills|skill)$/i.test(项))
+  const 有根技能 = 文件们.some((项) => /^(?:\.\/)?SKILL\.md$/i.test(项)) || 有技能线索
   return {
     id: 全名 || `${作者}/${名称}`,
     名称,
@@ -1863,23 +1959,38 @@ function 取SkillHub插件条目(原始: Record<string, unknown>, 配置: 外部
     图标: 文本(原始.avatarUrl) || 市场图标(原始, 主页),
     内容类型: '插件',
     配置: { 名称, 传输: 'stdio', 命令: '', 参数: [], 地址: '', 环境变量: {}, 启用: false },
-    可添加: false,
-    不可添加原因: 'DeepSeek Harness 插件，需要在 dsh 中安装；可打开条目主页查看安装方式',
+    可添加: 有根技能,
+    不可添加原因: 有根技能
+      ? undefined
+      : '这是 DeepSeek Harness（dsh）运行时插件，需要由 dsh 宿主安装；神识可浏览、打开来源，但不能把它伪装成本机 MCP 工具',
+    分类: 分类名 ? [分类名] : undefined,
+    标签: 标签.length ? 标签 : undefined,
+    安装形态: 有根技能 ? '技能' : 'DSH',
+    宿主: 有根技能 ? undefined : 'DSH',
     环境变量: []
   }
 }
 
-async function 搜索SkillHub插件(配置: 外部市场配置, 关键词: string): Promise<插件市场结果> {
+async function 搜索SkillHub插件(
+  配置: 外部市场配置,
+  关键词: string,
+  分类?: string,
+  选项?: 技能市场查询
+): Promise<插件市场结果> {
   const 词 = 关键词.trim().slice(0, 80)
-  const 页 = 1
-  const 键 = 缓存键(配置, '插件', 词, '', 页) + ':dsh'
+  const 页 = Math.max(1, Math.trunc(Number(选项?.页码) || 1))
+  const 分类表 = await 取SkillHub插件分类(配置)
+  const 分类值 = 分类?.trim() || ''
+  const 分类键 = 分类表.find((项) => 项.名称 === 分类值 || 项.key === 分类值)?.key || (插件分类兜底[分类值] ? 分类值 : '')
+  const 键 = 缓存键(配置, '插件', 词, 分类键, 页) + ':dsh2'
   const 已缓存 = 读缓存<插件市场结果>(键)
   if (已缓存) return 已缓存
 
   const 地址 = 请求根(配置, 'api/v1/plugins')
   地址.searchParams.set('page', String(页))
-  地址.searchParams.set('pageSize', String(结果上限))
+  地址.searchParams.set('pageSize', String(SkillHub插件每页))
   if (词) 地址.searchParams.set('keyword', 词)
+  if (分类键) 地址.searchParams.set('category', 分类键)
 
   const 结果 = await 取JSON<{ items?: unknown[]; total?: unknown }>(地址.toString(), 配置)
   const 原始列表 = Array.isArray(结果.items) ? (结果.items as Record<string, unknown>[]) : []
@@ -1887,7 +1998,7 @@ async function 搜索SkillHub插件(配置: 外部市场配置, 关键词: strin
   const 条目: 插件市场条目[] = []
   const 已用 = new Set<string>()
   for (const 原始 of 原始列表) {
-    const 项 = 取SkillHub插件条目(原始, 配置)
+    const 项 = 取SkillHub插件条目(原始, 配置, 分类表)
     if (!项 || 已用.has(项.id)) continue
     已用.add(项.id)
     条目.push(项)
@@ -1895,7 +2006,11 @@ async function 搜索SkillHub插件(配置: 外部市场配置, 关键词: strin
   const 回: 插件市场结果 = {
     条目,
     总数,
-    说明: `${配置.名称} · DeepSeek Harness 插件目录 · 共 ${总数} 个${词 ? ` · 搜索「${词}」` : ''}`
+    说明: `${配置.名称} · DeepSeek Harness 插件目录 · 共 ${总数} 个${分类值 ? ` · ${分类值}` : ''}${词 ? ` · 搜索「${词}」` : ''}`,
+    页码: 页,
+    每页: SkillHub插件每页,
+    下页: 页 * SkillHub插件每页 < 总数 ? 页 + 1 : null,
+    可选分类: 分类表.map((项) => 项.名称)
   }
   写缓存(键, 回)
   return 回
@@ -1922,14 +2037,15 @@ function 取SkillHub专家条目(原始: Record<string, unknown>, 配置: 外部
   const 成团人数 = Array.isArray(原始.skills)
     ? 原始.skills.filter((项) => 项 && typeof 项 === 'object' && 文本((项 as Record<string, unknown>).slug)).length
     : 技能们.length
+  const 场景中文 = 场景 ? 专家场景中文[场景] || 场景 : ''
   return {
     id: 标识,
     名称,
     简介: 文本(原始.summary) || 文本(原始.summaryEn) || '（作者未填写简介）',
     作者: 'SkillHub',
     版本: '最新',
-    分类: [场景, 子场景, '专家包'].filter(Boolean),
-    标签: 技能们.slice(0, 8),
+    分类: [场景中文, '专家包'].filter(Boolean),
+    标签: [子场景, ...技能们].filter(Boolean).slice(0, 10),
     下载量: 数字(原始.downloads),
     星标: 数字(原始.stars),
     热度: 热度对象(热度值(原始.downloads), 热度值(原始.stars)),
@@ -1944,16 +2060,25 @@ function 取SkillHub专家条目(原始: Record<string, unknown>, 配置: 外部
   }
 }
 
-async function 搜索SkillHub专家(配置: 外部市场配置, 关键词: string): Promise<专家市场结果> {
+async function 搜索SkillHub专家(
+  配置: 外部市场配置,
+  关键词: string,
+  分类?: string,
+  选项?: 技能市场查询
+): Promise<专家市场结果> {
   const 词 = 关键词.trim().slice(0, 80)
-  const 键 = 缓存键(配置, '专家', 词, '', 1) + ':skillset'
+  const 页 = Math.max(1, Math.trunc(Number(选项?.页码) || 1))
+  const 分类值 = 分类?.trim() || ''
+  const 场景键 = Object.entries(专家场景中文).find(([键, 名称]) => 名称 === 分类值 || 键 === 分类值)?.[0] || ''
+  const 键 = 缓存键(配置, '专家', 词, 场景键, 页) + ':skillset2'
   const 已缓存 = 读缓存<专家市场结果>(键)
   if (已缓存) return 已缓存
 
   const 地址 = 请求根(配置, 'api/v1/skillsets')
-  地址.searchParams.set('page', '1')
-  地址.searchParams.set('pageSize', String(结果上限))
+  地址.searchParams.set('page', String(页))
+  地址.searchParams.set('pageSize', String(SkillHub专家每页))
   if (词) 地址.searchParams.set('keyword', 词)
+  if (场景键) 地址.searchParams.set('scene', 场景键)
 
   const 结果 = await 取JSON<{ skillSets?: unknown[]; total?: unknown }>(地址.toString(), 配置)
   const 原始列表 = Array.isArray(结果.skillSets) ? (结果.skillSets as Record<string, unknown>[]) : []
@@ -1969,7 +2094,11 @@ async function 搜索SkillHub专家(配置: 外部市场配置, 关键词: strin
   const 回: 专家市场结果 = {
     条目,
     总数,
-    说明: `${配置.名称} · SkillHub 专家包 · 共 ${总数} 个${词 ? ` · 搜索「${词}」` : ''}`
+    说明: `${配置.名称} · SkillHub 专家包 · 共 ${总数} 个${分类值 ? ` · ${分类值}` : ''}${词 ? ` · 搜索「${词}」` : ''}`,
+    页码: 页,
+    每页: SkillHub专家每页,
+    下页: 页 * SkillHub专家每页 < 总数 ? 页 + 1 : null,
+    可选分类: Object.values(专家场景中文)
   }
   写缓存(键, 回)
   return 回
@@ -2437,17 +2566,27 @@ async function 搜索技能(
   throw new Error(`${配置.名称} 不是功法市场，无法搜索功法`)
 }
 
-async function 搜索插件(配置: 外部市场配置, 关键词: string, 筛选?: string): Promise<插件市场结果> {
+async function 搜索插件(
+  配置: 外部市场配置,
+  关键词: string,
+  筛选?: string,
+  选项?: 技能市场查询
+): Promise<插件市场结果> {
   if (配置.内容类型 === '专家') throw new Error(`${配置.名称} 是客卿市场，不能搜索法宝`)
-  if (配置.协议 === 'SkillHub') return 搜索SkillHub插件(配置, 关键词)
+  if (配置.协议 === 'SkillHub') return 搜索SkillHub插件(配置, 关键词, 筛选, 选项)
   if (配置.协议 === 'MCP Registry') return 搜索MCPRegistry(配置, 关键词, 筛选)
   if (配置.协议 === '标准 JSON') return (await 搜索标准JSON(配置, 关键词, 筛选 || '全部')) as 插件市场结果
   throw new Error(`${配置.名称} 不是插件、工具或传音市场`)
 }
 
-async function 搜索专家(配置: 外部市场配置, 关键词: string, 分类?: string): Promise<专家市场结果> {
+async function 搜索专家(
+  配置: 外部市场配置,
+  关键词: string,
+  分类?: string,
+  选项?: 技能市场查询
+): Promise<专家市场结果> {
   if (配置.内容类型 !== '专家') throw new Error(`${配置.名称} 不是客卿市场`)
-  if (配置.协议 === 'SkillHub') return 搜索SkillHub专家(配置, 关键词)
+  if (配置.协议 === 'SkillHub') return 搜索SkillHub专家(配置, 关键词, 分类, 选项)
   if (配置.协议 !== '标准 JSON') throw new Error(`${配置.名称} 暂不支持客卿搜索`)
   return 搜索标准专家(配置, 关键词, 分类)
 }
@@ -2490,7 +2629,7 @@ export async function 安装市场技能(市场id: string, 条目id: string, 展
   if (已有) throw new Error(`「${已有.name}」已在技能库中；请先卸载或删除后再安装`)
 
   if (原文) {
-    const 同意 = await 请求确认({
+    const 同意 = await 请求市场确认({
       title: `安装市场技能「${名称}」`,
       detail: `来源：${配置.名称}\n技能正文将直接写入本机技能库。\n\n该技能没有发布者签名可供校验，内容可能包含脚本。`,
       risk: '第三方技能未经签名校验；技能脚本可在本机执行。只在确认来源可信时安装。',
@@ -2515,7 +2654,7 @@ export async function 安装市场技能(市场id: string, 条目id: string, 展
   if (!是HTTP地址(完整地址)) throw new Error('技能下载地址必须是 http:// 或 https://')
   报进度(8, '准备', '正在准备下载')
   const 缓冲 = await 下载技能包(完整地址, 配置, '下载技能')
-  const 同意 = await 请求确认({
+  const 同意 = await 请求市场确认({
     title: `安装市场技能「${名称}」`,
     detail: `来源：${配置.名称}\n技能包 ${Math.round(缓冲.length / 1024)} KB，安装后写入本机技能库。\n\n该技能包没有发布者签名可供校验，内容可能包含脚本。`,
     risk: '第三方技能未经签名校验；技能脚本可在本机执行。只在确认来源可信时安装。',
@@ -2538,9 +2677,10 @@ export async function 安装市场技能(市场id: string, 条目id: string, 展
 export async function 搜索专家市场(
   市场id: string,
   关键词: string,
-  分类?: string
+  分类?: string,
+  选项?: 技能市场查询
 ): Promise<专家市场结果> {
-  return 搜索专家(取市场(市场id), 关键词, 分类)
+  return 搜索专家(取市场(市场id), 关键词, 分类, 选项)
 }
 
 async function 完成专家安装(项: 专家市场条目, 展示?: 安装展示): Promise<专家个性信息> {
@@ -2787,9 +2927,72 @@ export async function 安装市场专家团(市场id: string, 条目id: string, 
 export async function 搜索插件市场(
   市场id: string,
   关键词: string,
-  筛选?: string
+  筛选?: string,
+  选项?: 技能市场查询
 ): Promise<插件市场结果> {
-  return 搜索插件(取市场(市场id), 关键词, 筛选)
+  return 搜索插件(取市场(市场id), 关键词, 筛选, 选项)
+}
+
+/**
+ * 技能型 SkillHub 插件：仓库根目录带 SKILL.md，可直接导入本机功法库。
+ * 只读取根 SKILL.md，不执行插件包里的 node 代码；这样既能用上技能，又不把 DSH 运行时伪装成 MCP。
+ */
+async function 安装技能型插件(
+  市场: 外部市场配置,
+  条目: 插件市场条目,
+  展示?: 安装展示
+): Promise<插件安装结果> {
+  const 全名 = 条目.id.trim()
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(全名)) throw new Error('技能型插件缺少合法的 owner/repo 标识')
+  const 目标名称 = 文本(展示?.名称)
+  if (目标名称 && 列出技能().some((项) => 项.name.trim() === 目标名称.trim())) {
+    throw new Error(`功法「${目标名称}」已在库中；请先删除或重命名后再安装`)
+  }
+  报进度(24, '读取', '正在读取仓库中的 SKILL.md')
+  const 地址 = `https://api.github.com/repos/${全名}/contents/SKILL.md?ref=HEAD`
+  let 详情: { content?: string; encoding?: string; size?: number; type?: string }
+  try {
+    详情 = await 取JSON<{ content?: string; encoding?: string; size?: number; type?: string }>(地址, 市场)
+  } catch (错误) {
+    throw new Error(`读取 GitHub 仓库根目录 SKILL.md 失败：${错误 instanceof Error ? 错误.message : '网络不可达'}`)
+  }
+  if (详情.type && 详情.type !== 'file') throw new Error('该仓库根目录没有可读取的 SKILL.md')
+  const 大小 = Number(详情.size) || 0
+  if (大小 > 1024 * 1024) throw new Error('SKILL.md 超过 1MB 上限，已拒绝导入')
+  const 原文 = Buffer.from(String(详情.content || ''), String(详情.encoding || 'base64') as BufferEncoding)
+    .toString('utf8')
+    .replace(/\r\n/g, '\n')
+    .trim()
+  if (!原文) throw new Error('SKILL.md 内容为空，无法导入')
+  const 中文 = 目标名称
+    ? { 名称: 目标名称, 简介: 文本(展示?.简介) || 条目.简介 }
+    : await 本地化安装文本(条目.名称, 条目.简介)
+  const 同意 = await 请求市场确认({
+    title: `导入技能型插件「${中文.名称}」`,
+    detail: `来源：${条目.市场名称 || 市场.名称} · ${全名}\n将读取仓库根目录的 SKILL.md（约 ${Math.max(1, Math.round(大小 / 1024))} KB），导入本机功法库并启用。\n\n该插件是 DSH 插件包，但根目录同时提供了标准 SKILL.md；本次只导入技能正文，不安装或执行 DSH 运行时。`,
+    risk: '第三方技能未经签名校验；技能正文和脚本可能包含外部指令。只在确认来源可信时导入。',
+    kind: 'other',
+    会话id: '市场安装',
+    类别: `市场插件技能:${条目.id}`
+  })
+  if (!同意) throw new Error('已取消安装：本次未获批准')
+  报进度(72, '导入', '正在写入本机功法库')
+  const 导入 = await 导入技能原文(原文, `${清洗ID(中文.名称, `plugin-skill-${Date.now()}`)}.md`, undefined, undefined, {
+    来源: '市场'
+  })
+  const 技能 = await 完成技能安装(导入, {
+    ...展示,
+    名称: 中文.名称,
+    简介: 中文.简介,
+    图标: 文本(展示?.图标) || 条目.图标
+  })
+  return {
+    ok: true,
+    message: `已将「${技能.name}」作为技能导入并启用；未安装 DSH 运行时`,
+    配置: { 名称: 技能.name, 传输: 'stdio', 命令: '', 参数: [], 地址: '', 环境变量: {}, 启用: false },
+    已存在: false,
+    技能
+  }
 }
 
 /**
@@ -2808,6 +3011,7 @@ export async function 安装市场插件(
   报进度(20, '校验', '正在校验法宝条目')
   if (!条目 || 条目.id !== 条目id) throw new Error('插件条目已失效，请重新搜索后再安装')
   if (条目.市场id && 条目.市场id !== 市场.id) throw new Error('插件条目与目标市场不匹配，已拒绝安装')
+  if (条目.安装形态 === '技能') return 安装技能型插件(市场, 条目, 展示)
   if (!条目.可添加 && 条目.不可添加原因) throw new Error(条目.不可添加原因)
   if (!条目.配置) throw new Error('该插件没有可安装的 MCP 配置')
   报进度(45, '本地化', '正在整理法宝信息')
@@ -2818,7 +3022,7 @@ export async function 安装市场插件(
     条目.配置.传输 === 'http'
       ? `远程地址：${条目.配置.地址}`
       : `本机命令：${条目.配置.命令} ${(条目.配置.参数 || []).join(' ')}`.trim()
-  const 同意 = await 请求确认({
+  const 同意 = await 请求市场确认({
     title: `安装市场法宝「${中文.名称}」`,
     detail: `来源：${条目.市场名称 || 市场.名称}（${市场id}）\n${启动方式}\n\n该条目没有发布者签名可供校验；安装后不会自动获得 MCP 执行权限，仍需你在设置里手动打开 MCP 总开关。`,
     risk: '第三方 MCP 插件会在本机启动进程或连接远程服务，具备读写文件与执行命令的能力。只在确认来源可信时安装。',

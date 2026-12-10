@@ -12,6 +12,7 @@ const 通知任务终态 = (...参数: Parameters<typeof import('../通知/任�
   取能力<typeof import('../通知/任务通知').通知任务终态>('系统通知.任务终态', '数据层')(...参数)
 import type { 智能体事件, 智能体操作记录, 智能体检查点 } from '../../共享/智能体'
 import type { 任务合同, 任务预演, 认知证据, 认知验证结果, 上下文收据, 认知阶段记录, 认知记忆 } from '../../共享/认知'
+import type { 执行轨迹 } from '../../共享/类型'
 
 const 本进程任务者 = `pid-${process.pid}`
 export const 任务运行失效毫秒 = 2 * 60_000
@@ -33,7 +34,10 @@ export interface 任务步骤记录 {
   seq: number
   title: string
   tool: string
+  callId?: string
   status: string
+  /** 沙箱/用户拒绝导致的未执行；拒绝不算工具失败，不累加 failed_steps */
+  拒绝?: boolean
   input: string
   result: string
   error: string
@@ -192,8 +196,118 @@ export function 开始任务(输入: {
   return 取任务(id)!
 }
 
-export function 更新任务合同(runId: string, 合同: 任务合同 | null): void {
-  if (!runId) return
+/**
+ * 从一条已有运行复制出分支运行：只复制到指定序号为止的步骤、产物和已发生的模型用量，
+ * 不重新执行工具。新运行归属于分叉后的会话，聊天区因此还能看到 TRACE、回放和再次分叉。
+ */
+export function 创建分叉任务运行(输入: {
+  会话id: string
+  源运行id: string
+  截止序号: number
+  源标题?: string
+  步骤序号?: number
+}): string | null {
+  const 库 = 连接()
+  const 源 = 库.prepare('SELECT * FROM 任务运行表 WHERE id = ?').get(String(输入.源运行id || '')) as
+    | Record<string, unknown>
+    | undefined
+  if (!源 || !String(输入.会话id || '').trim()) return null
+  const 截止 = Math.max(0, Number(输入.截止序号) || 0)
+  const 步骤行 = 库
+    .prepare(
+      `SELECT * FROM 任务步骤表 WHERE run_id = ? AND seq <= ? ORDER BY seq ASC, started_at ASC`
+    )
+    .all(String(输入.源运行id), 截止) as Array<Record<string, unknown>>
+  if (步骤行.length === 0) return null
+
+  const 新运行id = `run_fork_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 8)}`
+  const 开始 = Math.min(...步骤行.map((项) => Number(项.started_at) || Date.now()))
+  const 结束 = Math.max(...步骤行.map((项) => Number(项.ended_at) || Number(项.started_at) || Date.now()))
+  const 失败数 = 步骤行.filter((项) => String(项.status || '').includes('失败') && Number(项.refused) !== 1).length
+  const 步骤id表 = 步骤行.map((项) => String(项.id))
+  const 占位 = 步骤id表.map(() => '?').join(',')
+  const 产物行 = 库
+    .prepare(`SELECT * FROM 任务产物表 WHERE run_id = ? AND step_id IN (${占位}) ORDER BY created_at ASC`)
+    .all(String(输入.源运行id), ...步骤id表) as Array<Record<string, unknown>>
+  const 步骤序号 = Math.max(0, Number(输入.步骤序号) || 0)
+  const 源标题 = String(输入.源标题 || '').slice(0, 80)
+  const 摘要 = `从「${源标题 || '原会话'}」${步骤序号 > 0 ? `第 ${步骤序号} 步` : '历史位置'}分叉，复制 ${步骤行.length} 个已落库步骤；未重新执行工具。`
+
+  const 事务 = 库.transaction(() => {
+    库
+      .prepare(
+        `INSERT INTO 任务运行表
+         (id, conversation_id, goal, status, plan_json, summary, model, source, orchestration_id,
+          contract_json, preflight_json, started_at, ended_at, steps_count, failed_steps, artifacts_count)
+         VALUES (?, ?, ?, '已完成', '[]', ?, ?, '分叉', '', '{}', '{}', ?, ?, ?, ?, ?)`
+      )
+      .run(
+        新运行id,
+        String(输入.会话id),
+        String(源.goal || '').slice(0, 4000),
+        摘要,
+        String(源.model || ''),
+        开始,
+        结束,
+        步骤行.length,
+        失败数,
+        产物行.length
+      )
+    const 插步骤 = 库.prepare(
+      `INSERT INTO 任务步骤表
+       (id, run_id, seq, title, tool, call_id, status, refused, input_summary, result_summary, error, attempt, started_at, ended_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    for (const 项 of 步骤行) {
+      插步骤.run(
+        crypto.randomUUID(),
+        新运行id,
+        Number(项.seq) || 0,
+        String(项.title || ''),
+        String(项.tool || ''),
+        String(项.call_id || ''),
+        String(项.status || ''),
+        Number(项.refused) === 1 ? 1 : 0,
+        String(项.input_summary || ''),
+        String(项.result_summary || ''),
+        String(项.error || ''),
+        Number(项.attempt) || 1,
+        Number(项.started_at) || 0,
+        Number(项.ended_at) || 0
+      )
+    }
+    const 插产物 = 库.prepare(
+      `INSERT INTO 任务产物表 (id, run_id, step_id, kind, path, size, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    for (const 项 of 产物行) {
+      插产物.run(
+        crypto.randomUUID(),
+        新运行id,
+        String(项.step_id || ''),
+        String(项.kind || '文件'),
+        String(项.path || ''),
+        Number(项.size) || 0,
+        Number(项.created_at) || 0
+      )
+    }
+    // 模型用量也复制到分支运行，过程卡不会显示成 0 token；只复制到分支点为止
+    库
+      .prepare(
+        `INSERT INTO 模型用量表
+         (created_at, day, conversation_id, run_id, model, provider, prompt_tokens, completion_tokens,
+          total_tokens, duration_ms, retry_count, status, estimated, error)
+         SELECT created_at, day, ?, ?, model, provider, prompt_tokens, completion_tokens,
+                total_tokens, duration_ms, retry_count, status, estimated, error
+         FROM 模型用量表 WHERE run_id = ? AND created_at <= ?`
+      )
+      .run(String(输入.会话id), 新运行id, String(输入.源运行id), 结束)
+  })
+  事务()
+  return 新运行id
+}
+
+export function 更新任务合同(runId: string, 合同: 任务合同 | null): void {  if (!runId) return
   连接()
     .prepare('UPDATE 任务运行表 SET contract_json = ? WHERE id = ?')
     .run(合同 ? JSON.stringify(合同) : '{}', runId)
@@ -218,6 +332,7 @@ export function 开始步骤(输入: {
   seq: number
   title: string
   tool?: string
+  callId?: string
   input?: string
   attempt?: number
 }): 任务步骤记录 {
@@ -226,8 +341,8 @@ export function 开始步骤(输入: {
   const 连接值 = 连接()
   连接值
     .prepare(
-      `INSERT INTO 任务步骤表 (id, run_id, seq, title, tool, status, input_summary, result_summary, error, attempt, started_at, ended_at)
-       VALUES (?, ?, ?, ?, ?, '运行中', ?, '', '', ?, ?, 0)`
+      `INSERT INTO 任务步骤表 (id, run_id, seq, title, tool, call_id, status, input_summary, result_summary, error, attempt, started_at, ended_at)
+       VALUES (?, ?, ?, ?, ?, ?, '运行中', ?, '', '', ?, ?, 0)`
     )
     .run(
       id,
@@ -235,6 +350,7 @@ export function 开始步骤(输入: {
       输入.seq,
       输入.title.slice(0, 200),
       (输入.tool || '').slice(0, 80),
+      (输入.callId || '').slice(0, 160),
       (输入.input || '').slice(0, 1400),
       Math.max(1, 输入.attempt || 1),
       现在
@@ -246,7 +362,7 @@ export function 开始步骤(输入: {
 export function 取步骤(id: string): 任务步骤记录 | null {
   const 行 = 连接()
     .prepare(
-      `SELECT id, run_id, seq, title, tool, status, input_summary, result_summary, error, attempt, started_at, ended_at
+      `SELECT id, run_id, seq, title, tool, call_id, status, refused, input_summary, result_summary, error, attempt, started_at, ended_at
        FROM 任务步骤表 WHERE id = ?`
     )
     .get(id) as Record<string, unknown> | undefined
@@ -257,7 +373,9 @@ export function 取步骤(id: string): 任务步骤记录 | null {
     seq: Number(行.seq) || 0,
     title: String(行.title || ''),
     tool: String(行.tool || ''),
+    callId: String(行.call_id || ''),
     status: String(行.status || ''),
+    拒绝: Number(行.refused) === 1,
     input: String(行.input_summary || ''),
     result: String(行.result_summary || ''),
     error: String(行.error || ''),
@@ -270,22 +388,25 @@ export function 取步骤(id: string): 任务步骤记录 | null {
 export function 结束步骤(输入: {
   id: string
   ok: boolean
+  /** 沙箱/用户拒绝导致没执行；仍记「失败」但不累加 failed_steps */
+  拒绝?: boolean
   result?: string
   error?: string
 }): void {
   const 连接值 = 连接()
   const 更新 = 连接值
     .prepare(
-      'UPDATE 任务步骤表 SET status = ?, result_summary = ?, error = ?, ended_at = ? WHERE id = ? AND ended_at = 0'
+      'UPDATE 任务步骤表 SET status = ?, refused = ?, result_summary = ?, error = ?, ended_at = ? WHERE id = ? AND ended_at = 0'
     )
     .run(
       输入.ok ? '成功' : '失败',
+      输入.拒绝 ? 1 : 0,
       (输入.result || '').slice(0, 1600),
       (输入.error || '').slice(0, 1200),
       Date.now(),
       输入.id
     )
-  if (!输入.ok && Number(更新.changes) > 0) {
+  if (!输入.ok && !输入.拒绝 && Number(更新.changes) > 0) {
     连接值
       .prepare(
         'UPDATE 任务运行表 SET failed_steps = failed_steps + 1 WHERE id = (SELECT run_id FROM 任务步骤表 WHERE id = ?)'
@@ -471,7 +592,7 @@ export function 取任务(id: string): 任务运行记录 | null {
 export function 任务步骤(runId: string): 任务步骤记录[] {
   const 行 = 连接()
     .prepare(
-      `SELECT id, run_id, seq, title, tool, status, input_summary, result_summary, error, attempt, started_at, ended_at
+      `SELECT id, run_id, seq, title, tool, call_id, status, refused, input_summary, result_summary, error, attempt, started_at, ended_at
        FROM 任务步骤表 WHERE run_id = ? ORDER BY seq ASC, started_at ASC`
     )
     .all(runId) as Array<Record<string, unknown>>
@@ -481,7 +602,9 @@ export function 任务步骤(runId: string): 任务步骤记录[] {
     seq: Number(项.seq) || 0,
     title: String(项.title || ''),
     tool: String(项.tool || ''),
+    callId: String(项.call_id || ''),
     status: String(项.status || ''),
+    拒绝: Number(项.refused) === 1,
     input: String(项.input_summary || ''),
     result: String(项.result_summary || ''),
     error: String(项.error || ''),
@@ -506,6 +629,124 @@ export function 任务产物(runId: string): 任务产物记录[] {
     size: Number(项.size) || 0,
     createdAt: Number(项.created_at) || 0
   }))
+}
+
+function 轨迹步骤状态(原文: string): '运行' | '完成' | '失败' {
+  if (/失败|错误|fail|error/i.test(原文)) return '失败'
+  if (/运行|执行|running|pending/i.test(原文)) return '运行'
+  return '完成'
+}
+
+/**
+ * 批量读取聊天窗口需要的轻量执行轨迹。
+ * 只读运行、步骤、产物计数和模型用量，不把事件/权限账本搬进聊天区；
+ * 旧运行没有 run_id 用量时，按会话与运行时间窗回退，仍可显示大致 token。
+ */
+export function 取执行轨迹(ids: string[]): 执行轨迹[] {
+  const 唯一 = Array.from(new Set(ids.map((id) => String(id || '').trim()).filter(Boolean))).slice(0, 40)
+  if (唯一.length === 0) return []
+  const 库 = 连接()
+  const 占位 = 唯一.map(() => '?').join(',')
+  const 运行行 = 库
+    .prepare(`SELECT * FROM 任务运行表 WHERE id IN (${占位})`)
+    .all(...唯一) as Array<Record<string, unknown>>
+  const 步骤行 = 库
+    .prepare(
+      `SELECT id, run_id, seq, title, tool, call_id, status, input_summary, result_summary, error, attempt, started_at, ended_at
+       FROM 任务步骤表 WHERE run_id IN (${占位}) ORDER BY run_id ASC, seq ASC, started_at ASC`
+    )
+    .all(...唯一) as Array<Record<string, unknown>>
+  const 产物行 = 库
+    .prepare(`SELECT run_id, COUNT(*) AS n FROM 任务产物表 WHERE run_id IN (${占位}) GROUP BY run_id`)
+    .all(...唯一) as Array<{ run_id: string; n: number }>
+  const 用量行 = 库
+    .prepare(
+      `SELECT run_id,
+              COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
+              COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
+              COALESCE(SUM(total_tokens), 0) AS total_tokens,
+              COALESCE(SUM(CASE WHEN estimated = 1 THEN total_tokens ELSE 0 END), 0) AS estimated_tokens
+       FROM 模型用量表 WHERE run_id IN (${占位}) GROUP BY run_id`
+    )
+    .all(...唯一) as Array<Record<string, unknown>>
+
+  const 步骤表 = new Map<string, 执行轨迹['步骤']>()
+  for (const 项 of 步骤行) {
+    const runId = String(项.run_id || '')
+    if (!步骤表.has(runId)) 步骤表.set(runId, [])
+    步骤表.get(runId)!.push({
+      id: String(项.id),
+      序号: Number(项.seq) || 0,
+      标题: String(项.title || ''),
+      工具: String(项.tool || ''),
+      调用id: String(项.call_id || ''),
+      状态: 轨迹步骤状态(String(项.status || '')),
+      开始: Number(项.started_at) || undefined,
+      结束: Number(项.ended_at) || undefined,
+      参数: String(项.input_summary || ''),
+      结果: String(项.result_summary || ''),
+      错误: String(项.error || ''),
+      尝试: Number(项.attempt) || 1
+    })
+  }
+  const 产物表 = new Map(产物行.map((项) => [String(项.run_id), Number(项.n) || 0]))
+  const 用量表 = new Map(
+    用量行.map((项) => [
+      String(项.run_id),
+      {
+        输入tokens: Number(项.prompt_tokens) || 0,
+        输出tokens: Number(项.completion_tokens) || 0,
+        总tokens: Number(项.total_tokens) || 0,
+        估算: Number(项.estimated_tokens) > 0
+      }
+    ])
+  )
+  const 结果 = new Map<string, 执行轨迹>()
+  for (const 项 of 运行行) {
+    const id = String(项.id || '')
+    const 开始 = Number(项.started_at) || 0
+    let 用量 = 用量表.get(id) || { 输入tokens: 0, 输出tokens: 0, 总tokens: 0, 估算: false }
+    // 兼容 1.18.6 及更早的用量记录：没有 run_id 时按会话与运行时间窗回退
+    if (用量.总tokens === 0 && 开始 > 0) {
+      try {
+        const 备用 = 库
+          .prepare(
+            `SELECT COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
+                    COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
+                    COALESCE(SUM(total_tokens), 0) AS total_tokens,
+                    COALESCE(SUM(CASE WHEN estimated = 1 THEN total_tokens ELSE 0 END), 0) AS estimated_tokens
+             FROM 模型用量表
+             WHERE conversation_id = ? AND created_at >= ? AND created_at <= ? AND run_id = ''`
+          )
+          .get(String(项.conversation_id || ''), 开始, Number(项.ended_at) || Date.now()) as
+          | Record<string, unknown>
+          | undefined
+        if (备用) {
+          用量 = {
+            输入tokens: Number(备用.prompt_tokens) || 0,
+            输出tokens: Number(备用.completion_tokens) || 0,
+            总tokens: Number(备用.total_tokens) || 0,
+            估算: Number(备用.estimated_tokens) > 0
+          }
+        }
+      } catch {
+        // 用量表缺失时轨迹仍要返回，只是没有 token
+      }
+    }
+    结果.set(id, {
+      id,
+      会话id: String(项.conversation_id || ''),
+      目标: String(项.goal || '').slice(0, 500),
+      状态: String(项.status || ''),
+      模型: String(项.model || ''),
+      开始: 开始 || undefined,
+      结束: Number(项.ended_at) || undefined,
+      步骤: 步骤表.get(id) || [],
+      产物数: 产物表.get(id) || 0,
+      用量
+    })
+  }
+  return 唯一.map((id) => 结果.get(id)).filter((项): 项 is 执行轨迹 => Boolean(项))
 }
 
 export function 任务产物总览(limit = 200): 任务产物总览项[] {

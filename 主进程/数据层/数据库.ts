@@ -209,7 +209,9 @@ function 建主表(连接: 数据库连接): void {
       seq INTEGER NOT NULL,
       title TEXT NOT NULL DEFAULT '',
       tool TEXT NOT NULL DEFAULT '',
+      call_id TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT '运行中',
+      refused INTEGER NOT NULL DEFAULT 0,
       input_summary TEXT NOT NULL DEFAULT '',
       result_summary TEXT NOT NULL DEFAULT '',
       error TEXT NOT NULL DEFAULT '',
@@ -291,6 +293,9 @@ function 建主表(连接: 数据库连接): void {
       ok INTEGER NOT NULL DEFAULT 0,
       duration_ms INTEGER NOT NULL DEFAULT 0,
       error TEXT NOT NULL DEFAULT '',
+      batch_id TEXT NOT NULL DEFAULT '',
+      model TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT '手动',
       created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS 工具评测时间索引 ON 工具评测表(created_at);
@@ -301,6 +306,7 @@ function 建主表(连接: 数据库连接): void {
       created_at INTEGER NOT NULL,
       day TEXT NOT NULL,
       conversation_id TEXT NOT NULL DEFAULT '',
+      run_id TEXT NOT NULL DEFAULT '',
       model TEXT NOT NULL,
       provider TEXT NOT NULL DEFAULT '',
       prompt_tokens INTEGER NOT NULL DEFAULT 0,
@@ -403,8 +409,7 @@ function 建主表(连接: 数据库连接): void {
       weekday INTEGER NOT NULL DEFAULT 1,
       month_day INTEGER NOT NULL DEFAULT 1,
       once_at INTEGER NOT NULL DEFAULT 0,
-      capability TEXT NOT NULL DEFAULT '只读',
-      ai_tier TEXT NOT NULL DEFAULT '',
+      capability TEXT NOT NULL DEFAULT '只读工具',
       enabled INTEGER NOT NULL DEFAULT 1,
       next_run INTEGER NOT NULL DEFAULT 0,
       last_run INTEGER NOT NULL DEFAULT 0,
@@ -532,8 +537,8 @@ function 建对话表(连接: 数据库连接): void {
       pinned INTEGER NOT NULL DEFAULT 0,
       archived INTEGER NOT NULL DEFAULT 0,
       tags TEXT NOT NULL DEFAULT '',
-      permission TEXT NOT NULL DEFAULT '标准',
-      project_id TEXT NOT NULL DEFAULT ''
+      project_id TEXT NOT NULL DEFAULT '',
+      branch_json TEXT NOT NULL DEFAULT ''
     );
     CREATE TABLE IF NOT EXISTS duihua.项目表 (
       id TEXT PRIMARY KEY,
@@ -556,6 +561,7 @@ function 建对话表(连接: 数据库连接): void {
       tool_name TEXT,
       attachments TEXT NOT NULL DEFAULT '[]',
       sources TEXT NOT NULL DEFAULT '[]',
+      run_id TEXT NOT NULL DEFAULT '',
       created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS duihua.消息会话索引 ON 消息表(conversation_id, created_at);
@@ -564,15 +570,15 @@ function 建对话表(连接: 数据库连接): void {
 
 
   `)
-  // 定时任务表：新增任务级权限档，旧库需要补列
-  补列(连接, 'main', '定时任务表', 'ai_tier', "TEXT NOT NULL DEFAULT ''")
+  // 定时任务表：旧的 ai_tier 已由行为规则沙箱取代，不再补列
   // 已迁移到分类库的旧安装：项目表已存在时 CREATE IF NOT EXISTS 不会补列，这里单独补
   补列(连接, 'duihua', '项目表', 'icon', "TEXT NOT NULL DEFAULT ''")
   补列(连接, 'duihua', '项目表', 'index_on', 'INTEGER NOT NULL DEFAULT 0')
-  // 会话表：早期拆分类库版本缺 tags/permission/project_id，CREATE IF NOT EXISTS 不补列
+  补列(连接, 'duihua', '消息表', 'run_id', "TEXT NOT NULL DEFAULT ''")
+  // 会话表：早期拆分类库版本缺 tags/project_id，CREATE IF NOT EXISTS 不补列
   补列(连接, 'duihua', '会话表', 'tags', "TEXT NOT NULL DEFAULT ''")
-  补列(连接, 'duihua', '会话表', 'permission', "TEXT NOT NULL DEFAULT ''")
   补列(连接, 'duihua', '会话表', 'project_id', "TEXT NOT NULL DEFAULT ''")
+  补列(连接, 'duihua', '会话表', 'branch_json', "TEXT NOT NULL DEFAULT ''")
 }
 
 function 建设置表(连接: 数据库连接): void {
@@ -618,6 +624,18 @@ function 升级旧列(连接: 数据库连接): void {
 
   补列(连接, 'main', '消息表', 'attachments', "TEXT NOT NULL DEFAULT '[]'")
   补列(连接, 'main', '消息表', 'sources', "TEXT NOT NULL DEFAULT '[]'")
+  补列(连接, 'main', '消息表', 'run_id', "TEXT NOT NULL DEFAULT ''")
+
+  补列(连接, 'main', '任务步骤表', 'call_id', "TEXT NOT NULL DEFAULT ''")
+  补列(连接, 'main', '任务步骤表', 'refused', 'INTEGER NOT NULL DEFAULT 0')
+
+  补列(连接, 'main', '模型用量表', 'run_id', "TEXT NOT NULL DEFAULT ''")
+  连接.exec('CREATE INDEX IF NOT EXISTS main."模型用量运行索引" ON "模型用量表"(run_id)')
+
+  补列(连接, 'main', '工具评测表', 'batch_id', "TEXT NOT NULL DEFAULT ''")
+  补列(连接, 'main', '工具评测表', 'model', "TEXT NOT NULL DEFAULT ''")
+  补列(连接, 'main', '工具评测表', 'source', "TEXT NOT NULL DEFAULT '手动'")
+  连接.exec('CREATE INDEX IF NOT EXISTS main."工具评测批次索引" ON "工具评测表"(batch_id, created_at)')
 
   补列(连接, 'main', '智能体权限表', 'sandbox_json', "TEXT NOT NULL DEFAULT '{}'")
 
@@ -918,7 +936,7 @@ function 附加分类库(连接: 数据库连接): void {
 }
 
 /** 当前代码期望的数据库架构版本；升级时先读旧版本，再执行幂等迁移并写回新版本 */
-export const 当前架构版本 = 3
+export const 当前架构版本 = 7
 
 function 写架构版本(连接: 数据库连接, 库: string, 版本: number): void {
   连接
@@ -960,6 +978,30 @@ function 记录架构版本(连接: 数据库连接, 旧版本: Map<string, numb
   }
 }
 
+/** 旧四档权限与任务级权限档已经由行为规则沙箱取代；迁移数据并尽量删除无用列 */
+function 迁移旧权限(连接: 数据库连接): void {
+  try {
+    连接.prepare("UPDATE duihua.会话表 SET permission = '' WHERE permission <> ''").run()
+  } catch {
+    // 旧库没有该列时忽略
+  }
+  try {
+    连接.prepare("UPDATE 定时任务表 SET capability = '只读工具' WHERE capability IN ('', '只读', '高权限', 'ROOT', '全部')").run()
+  } catch {
+    // 表尚未创建时忽略
+  }
+  for (const [库, 表, 列] of [
+    ['duihua', '会话表', 'permission'],
+    ['main', '定时任务表', 'ai_tier']
+  ] as const) {
+    try {
+      连接.exec(`ALTER TABLE ${库}.${表} DROP COLUMN ${列}`)
+    } catch {
+      // SQLite 旧版本或列不存在时保留，只是不再读写
+    }
+  }
+}
+
 /** 初始化数据库（幂等）：附加四个分类库，先把旧主库里的对应表无损搬过去 */
 export function 初始化数据库(): 数据库连接 {
   if (单例) return 单例
@@ -982,6 +1024,7 @@ export function 初始化数据库(): 数据库连接 {
       迁移对话(连接)
       迁移设置(连接)
       迁移密钥(连接)
+      迁移旧权限(连接)
     }
     建消息索引(连接, 'duihua')
     记录架构版本(连接, 旧架构版本)

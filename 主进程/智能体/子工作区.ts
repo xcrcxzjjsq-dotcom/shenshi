@@ -9,9 +9,19 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 /** 需要参与构建与校验的源码目录（资源只带构建/测试真正会用到的子目录） */
-const 白名单目录 = ['主进程', '渲染进程', '共享', '脚本', '测试', '资源/沙箱', '资源/语法']
+export const 白名单目录 = ['主进程', '渲染进程', '共享', '脚本', '测试', '资源/沙箱', '资源/语法']
 /** 构建入口需要的配置文件 */
-const 白名单文件 = ['package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.main.json', 'tsconfig.test.json', 'vite.config.ts', '资源/神识标识.svg']
+export const 白名单文件 = [
+  'package.json',
+  'package-lock.json',
+  'tsconfig.json',
+  'tsconfig.main.json',
+  'tsconfig.test.json',
+  'vite.config.ts',
+  'vite.config.mts',
+  '资源/神识标识.svg',
+  '资源/神识标识.png'
+]
 
 export interface 子工作区结果 {
   目录: string

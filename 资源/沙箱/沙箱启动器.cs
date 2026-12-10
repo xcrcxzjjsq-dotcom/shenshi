@@ -255,6 +255,9 @@ public class 沙箱启动器
         Console.Error.WriteLine("⚠ " + 文本);
     }
 
+    /// <summary>icacls 单次调用上限。工作区可继承 ACE 传播在几万文件时要 7s 以上，8s 会把正常的授权判成超时。</summary>
+    const int ICLAS超时毫秒 = 30000;
+
     static int 运行Icacls(string 路径, string 参数, out string 输出)
     {
         var si = new ProcessStartInfo("icacls.exe");
@@ -267,10 +270,10 @@ public class 沙箱启动器
         var 输出任务 = p.StandardOutput.ReadToEndAsync();
         var 错误任务 = p.StandardError.ReadToEndAsync();
         // icacls 在个别目录（如 C:\Users）会长时间无响应，必须限时，避免整个命令被吊死。
-        if (!p.WaitForExit(8000))
+        if (!p.WaitForExit(ICLAS超时毫秒))
         {
             try { p.Kill(); } catch { }
-            输出 = "icacls 超时（8s）";
+            输出 = "icacls 超时（" + (ICLAS超时毫秒 / 1000) + "s）";
             return 124;
         }
         输出 = (输出任务.Result + 错误任务.Result).Trim();
@@ -287,9 +290,68 @@ public class 沙箱启动器
     /// <summary>读根目录 DACL 判断沙箱 SID 是否已有 ACE；单目录读取是毫秒级。</summary>
     static bool 工作区已授权(string 路径, string sidText)
     {
+        // 先读 DACL：icacls /Q 在深目录会枚举到子项，慢机器上自己就会超过限时，
+        // 让「授权成功」被误判成「授权失败」。读 ACL 只碰根目录一项。
+        try
+        {
+            var acl = Directory.GetAccessControl(路径);
+            foreach (FileSystemAccessRule 规则 in acl.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            {
+                if (规则.AccessControlType != AccessControlType.Allow) continue;
+                var sid = 规则.IdentityReference as SecurityIdentifier;
+                if (sid == null || !string.Equals(sid.Value, sidText, StringComparison.OrdinalIgnoreCase)) continue;
+                if ((规则.FileSystemRights & FileSystemRights.Modify) == FileSystemRights.Modify) return true;
+            }
+            return false;
+        }
+        catch
+        {
+            // 读不到 DACL（极少数无读权限目录）时退回 icacls 判定
+        }
         string 输出;
         int 退出码 = 运行Icacls(路径, "/Q", out 输出);
         return 退出码 == 0 && 输出.IndexOf(sidText, StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    /// <summary>当前宿主用户是否能枚举工作区；用于发现 ACL 被沙箱 ACE 覆盖后锁死宿主的情况。</summary>
+    static bool 当前用户可访问(string 路径)
+    {
+        try
+        {
+            using (var 项 = Directory.EnumerateFileSystemEntries(路径).GetEnumerator()) { 项.MoveNext(); }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 工作区授权前必须保证宿主用户仍能读写自己的目录。
+    /// 旧版本只检查沙箱 SID，目录被单独写成沙箱 ACE 时会把宿主锁在外面，
+    /// 后续 CreateProcess 因当前目录不可遍历返回 267。这里只补回当前用户 ACE，
+    /// 不删除任何已有 ACE，也不递归改子项。
+    /// </summary>
+    static bool 确保宿主可访问(string 路径, out string 错误)
+    {
+        错误 = "";
+        if (!Directory.Exists(路径))
+        {
+            错误 = "工作目录不存在或不可访问";
+            return false;
+        }
+        if (当前用户可访问(路径)) return true;
+        string 宿主Sid = WindowsIdentity.GetCurrent().User.Value;
+        string 输出;
+        int 码 = 运行Icacls(路径, "/grant|*" + 宿主Sid + ":(OI)(CI)M|/Q|/C", out 输出);
+        if (!当前用户可访问(路径))
+        {
+            错误 = "工作目录对当前用户不可访问（icacls 退出码 " + 码 + "）：" + 输出;
+            return false;
+        }
+        警("工作目录原有 ACL 缺少当前用户权限，已补回：" + 路径);
+        return true;
     }
 
     /// <summary>检查祖先目录是否已有本沙箱的非继承 RX ACE。</summary>
@@ -731,6 +793,12 @@ public class 沙箱启动器
             bool 超时 = false;
             try
             {
+                string 宿主错误;
+                if (!确保宿主可访问(cwd, out 宿主错误))
+                {
+                    错(宿主错误 + "：" + cwd);
+                    return 90;
+                }
                 引用注册(cwd, profile);
                 已注册工作区 = true;
                 // 工作区 ACE 会话内复用：首次授予后保留，后续命令只读根 DACL 判断，毫秒级返回。
@@ -738,11 +806,17 @@ public class 沙箱启动器
                 // 递归 /T 更糟：会枚举 .git 临时文件，遇到文件消失直接整体失败。
                 if (!工作区已授权(cwd, sidText))
                 {
-                    int acl1 = 运行Icacls(cwd, "/grant|*" + sidText + ":(OI)(CI)M|/Q", out aclOut);
+                    // 子项可能在 icacls 传播期间被 Git/构建临时文件删除；/C 继续处理，
+                    // 只要根目录 ACE 已生效就放行，避免整条命令因一个瞬时文件失败。
+                    int acl1 = 运行Icacls(cwd, "/grant|*" + sidText + ":(OI)(CI)M|/Q|/C", out aclOut);
                     if (acl1 != 0)
                     {
-                        错("工作区授权失败（icacls 退出码 " + acl1 + "）：" + aclOut);
-                        return 90;
+                        if (!工作区已授权(cwd, sidText))
+                        {
+                            错("工作区授权失败（icacls 退出码 " + acl1 + "）：" + aclOut);
+                            return 90;
+                        }
+                        警("工作区授权部分子项失败，但根目录 ACE 已生效（icacls 退出码 " + acl1 + "）：" + aclOut);
                     }
                 }
 
@@ -792,11 +866,15 @@ public class 沙箱启动器
                     引用注册(完整目录, profile);
                     已注册额外目录.Add(完整目录);
                     // 同样只写根目录 ACE，靠继承覆盖已有子项，避免大目录递归授权拖慢启动。
-                    int acl2 = 运行Icacls(完整目录, "/grant|*" + sidText + ":(OI)(CI)M|/Q", out aclOut);
+                    int acl2 = 运行Icacls(完整目录, "/grant|*" + sidText + ":(OI)(CI)M|/Q|/C", out aclOut);
                     if (acl2 != 0)
                     {
-                        错("执行目录授权失败（icacls 退出码 " + acl2 + "）：" + aclOut);
-                        return 90;
+                        if (!工作区已授权(完整目录, sidText))
+                        {
+                            错("执行目录授权失败（icacls 退出码 " + acl2 + "）：" + aclOut);
+                            return 90;
+                        }
+                        警("执行目录授权部分子项失败，但根目录 ACE 已生效（icacls 退出码 " + acl2 + "）：" + aclOut);
                     }
                 }
 

@@ -1,8 +1,8 @@
 /**
- * 主窗口内的设置抽屉。
+ * 主窗口内的全窗口设置页。
  *
- * 不再创建独立 BrowserWindow：设置从主窗口右侧滑入，覆盖主内容但保留底层页面；
- * 左侧三组导航 + 右侧内容区，所有修改即时保存并广播。
+ * 不再创建独立 BrowserWindow：设置覆盖主内容并保留底层页面；
+ * 左侧导航 + 右侧内容区，所有修改即时保存并广播。
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { 桥 } from '../接口/桥接'
@@ -57,6 +57,8 @@ function 大小文本(字节: number): string {
 }
 
 export function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 数据根: 数据根信息 | null; 数据根读取错误: string; 刷新数据: () => Promise<void> }) {
+  const 部分 = 属性.部分
+  const 是 = (名: string) => !部分 || 部分 === 名
   const [选中目录, 设选中目录] = useState('')
   const [架构版本, 设架构版本] = useState<Array<{ 库: string; 版本: number; 更新时间: number }>>([])
   const [缓存, 设缓存] = useState<缓存信息 | null>(null)
@@ -105,6 +107,8 @@ export function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 
 
   return (
     <>
+      {是('存储与备份') ? (
+        <>
       <卡 标题="数据目录" 说明={属性.数据根 ? `当前数据根：${属性.数据根.根目录.split(/[\\/]/).filter(Boolean).pop() || '本机'}（完整路径见下方「数据根目录」）` : 属性.数据根读取错误 ? '数据目录读取失败' : '读取中…'} 右={
         <button type="button" className="x-按钮 x-小钮" onClick={() => void 属性.刷新数据()}>刷新</button>
       }>
@@ -163,8 +167,7 @@ export function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 
                     try {
                       const 路径 = await 桥.系统.选择目录('选择默认导出目录', String(属性.设.导出目录 || ''))
                       if (!路径) return
-                      await 属性.保存({ 导出目录: 路径 })
-                      属性.提示('成功', '默认导出目录已更新')
+                      await 属性.保存({ 导出目录: 路径 }, '默认导出目录已更新')
                     } catch (错误) {
                       属性.提示('错误', 错误文本(错误))
                     }
@@ -184,8 +187,7 @@ export function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 
                     try {
                       const 路径 = await 桥.系统.选择目录('选择默认备份目录', String(属性.设.备份目录 || ''))
                       if (!路径) return
-                      await 属性.保存({ 备份目录: 路径 })
-                      属性.提示('成功', '默认备份目录已更新')
+                      await 属性.保存({ 备份目录: 路径 }, '默认备份目录已更新')
                     } catch (错误) {
                       属性.提示('错误', 错误文本(错误))
                     }
@@ -222,8 +224,7 @@ export function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 
                         if (键 in 来源) 补丁[键] = 来源[键]
                       }
                       if (Object.keys(补丁).length === 0) throw new Error('没有可识别的配置项')
-                      await 属性.保存(补丁 as Partial<typeof 当前>)
-                      属性.提示('成功', `已导入 ${Object.keys(补丁).length} 项配置`)
+                      await 属性.保存(补丁 as Partial<typeof 当前>, `已导入 ${Object.keys(补丁).length} 项配置`)
                     } catch (错误) {
                       属性.提示('错误', `导入配置失败：${错误文本(错误)}`)
                     }
@@ -323,7 +324,10 @@ export function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 
           <载入占位 标题="正在统计缓存…" 说明="正在计算可清理的缓存与索引大小。" 紧凑 />
         )}
       </卡>
+        </>
+      ) : null}
 
+      {是('数据库与更新') ? (
       <卡 标题="数据库架构版本" 说明="只有记录版本低于当前版本时才执行迁移；已对齐的库跳过搬运，升级记录写进日志。">
         {架构版本.length === 0 ? (
           <行 标题="尚无版本记录" 说明="数据库首次初始化后会写入 schema_version。" 控件={null} />
@@ -338,6 +342,7 @@ export function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 
           ))
         )}
       </卡>
+      ) : null}
     </>
   )
 }
@@ -346,6 +351,8 @@ export function 数据页(属性: 页面属性 & { 应用: 应用信息 | null; 
 
 export function 应用页(属性: 页面属性 & { 应用: 应用信息 | null; 应用读取错误: string; 刷新应用: () => Promise<void> }) {
   const 设 = 属性.设
+  const 部分 = 属性.部分
+  const 是 = (名: string) => !部分 || 部分 === 名
   const [更新结果, 设更新结果] = useState('')
   const [更新中, 设更新中] = useState(false)
   const [待装版本, 设待装版本] = useState('')
@@ -386,6 +393,7 @@ export function 应用页(属性: 页面属性 & { 应用: 应用信息 | null; 
 
   return (
     <>
+      {是('程序信息') ? (
       <卡 标题="程序信息" 说明={属性.应用 ? `${属性.应用.名称} ${属性.应用.版本} · ${属性.应用.运行时} · ${属性.应用.安装类型}` : 属性.应用读取错误 ? '程序信息读取失败' : '读取中…'}>
         {属性.应用 ? (
           <div className="x-应用信息网格">
@@ -401,6 +409,8 @@ export function 应用页(属性: 页面属性 & { 应用: 应用信息 | null; 
           <载入占位 标题="正在读取程序信息…" 说明="正在读取版本、主机与运行时长。" 紧凑 />
         )}
       </卡>
+      ) : null}
+      {是('更新') ? (
       <卡 标题="程序更新" 说明="填写远端 latest.json 地址后检查；留空只显示本地版本，不回退到隐藏的内置源。">
         <行
           标题="更新源"
@@ -435,6 +445,7 @@ export function 应用页(属性: 页面属性 & { 应用: 应用信息 | null; 
           }
         />
       </卡>
+      ) : null}
     </>
   )
 }

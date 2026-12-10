@@ -56,7 +56,7 @@ export function 调用技能工具(参数: Record<string, unknown>, ctx?: 工具
   const 附加: string[] = []
   if (技能.scripts?.length) {
     附加.push(
-      `配套脚本（只有高权限会话能用 run_skill_script 执行，脚本名：${技能.scripts.join('、')}）\n脚本目录：${技能脚本目录(技能.file)}`
+      `配套脚本（run_skill_script 执行时由行为规则沙箱确认，脚本名：${技能.scripts.join('、')}）\n脚本目录：${技能脚本目录(技能.file)}`
     )
   }
   if (技能.resources?.length) {
@@ -89,13 +89,8 @@ export async function 创建技能工具(参数: Record<string, unknown>, ctx: �
   if (!正文) return { ok: false, content: '❌ 技能正文不能为空' }
 
   const 预览 = 正文.length > 500 ? `${正文.slice(0, 500)}……` : 正文
-  const 同意 = await ctx.请求确认({
-    title: 覆盖文件 ? `覆盖技能文件：${覆盖文件}` : `新建技能：${名称}`,
-    detail: `名称：${名称}\n用途：${描述 || '无'}\n文件：${覆盖文件 || '自动生成'}\n配套脚本：${脚本?.map((项) => 项.name).join('、') || '无'}\n正文预览：\n${预览}`,
-    risk: '技能会被写入本地技能库，并在后续类似任务中被自动加载；如果内容来自网页或不可信材料，可能把恶意指令带进后续对话',
-    kind: 'other'
-  })
-  if (!同意) return { ok: false, content: `⛔ 用户拒绝保存技能 ${名称}，本次未写入` }
+  void 预览
+  // 技能落库与脚本执行由入口的行为规则沙箱统一判定，工具内部不再二次弹确认
 
   try {
     const 技能 = 保存技能({
@@ -118,18 +113,12 @@ export async function 创建技能工具(参数: Record<string, unknown>, ctx: �
   }
 }
 
-/** 运行技能配套脚本；需要高权限会话，并且每次执行前确认 */
+/** 运行技能配套脚本；每次执行由行为规则沙箱按「执行」类别判定 */
 export async function 运行技能脚本工具(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
   const 技能 = 取文本(参数, 'skill', true).trim()
   const 脚本 = 取文本(参数, 'script', true).trim()
   const 参数文本 = 取文本(参数, 'args')
-  const 同意 = await ctx.请求确认({
-    title: `运行技能脚本：${脚本}`,
-    detail: `技能：${技能}\n脚本：${脚本}\n参数：${参数文本 || '无'}\n工作目录：${ctx.工作目录}`,
-    risk: '脚本会以当前用户身份在本机执行，可能读写文件、访问网络或修改数据；只应运行你信任的技能脚本。',
-    kind: 'command'
-  })
-  if (!同意) return { ok: false, content: `⛔ 用户拒绝运行脚本 ${脚本}` }
+  if (!技能 || !脚本) return { ok: false, content: '❌ 技能名和脚本名不能为空' }
 
   const 结果 = await 运行技能脚本(技能, 脚本, 参数文本)
   return { ok: 结果.ok, content: `${结果.ok ? '✅' : '❌'} ${结果.message}` }

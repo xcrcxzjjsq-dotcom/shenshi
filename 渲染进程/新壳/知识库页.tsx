@@ -68,7 +68,8 @@ const 连接器类型名: Record<知识连接器类型, string> = {
   obsidian: 'Obsidian',
   notion: 'Notion',
   folder: '本地文件夹',
-  rss: 'RSS / Atom'
+  rss: 'RSS / Atom',
+  ima: 'IMA 知识库'
 }
 
 interface 连接器草稿 {
@@ -81,6 +82,10 @@ interface 连接器草稿 {
   feeds: string
   integrationToken: string
   databaseIds: string
+  imaClientId: string
+  imaApiKey: string
+  imaKnowledgeBaseIds: string
+  imaHasKey: boolean
   interval: number
 }
 
@@ -94,6 +99,10 @@ function 空草稿(): 连接器草稿 {
     feeds: '',
     integrationToken: '',
     databaseIds: '',
+    imaClientId: '',
+    imaApiKey: '',
+    imaKnowledgeBaseIds: '',
+    imaHasKey: false,
     interval: 300
   }
 }
@@ -109,6 +118,10 @@ function 草稿来自(连接器: 知识连接器): 连接器草稿 {
     feeds: (连接器.配置.feeds || []).join('\n'),
     integrationToken: String(连接器.配置.integrationToken || ''),
     databaseIds: (连接器.配置.databaseIds || []).join('\n'),
+    imaClientId: String(连接器.配置.imaClientId || ''),
+    imaApiKey: '',
+    imaKnowledgeBaseIds: (连接器.配置.imaKnowledgeBaseIds || []).join('\n'),
+    imaHasKey: Boolean(连接器.配置.imaHasKey),
     interval: Number(连接器.配置.interval || 300)
   }
 }
@@ -117,6 +130,10 @@ function 连接器摘要(连接器: 知识连接器): string {
   if (连接器.类型 === 'obsidian') return String(连接器.配置.vaultPath || '未设置仓库目录')
   if (连接器.类型 === 'folder') return String(连接器.配置.watchPath || '未设置文件夹')
   if (连接器.类型 === 'rss') return `${(连接器.配置.feeds || []).length} 个订阅源`
+  if (连接器.类型 === 'ima') {
+    const 数量 = (连接器.配置.imaKnowledgeBaseIds || []).length
+    return 数量 > 0 ? `${数量} 个 IMA 知识库` : '全部可访问 IMA 知识库'
+  }
   return `${(连接器.配置.databaseIds || []).length} 个 Notion 数据库`
 }
 
@@ -411,6 +428,16 @@ export function 知识库面(属性: {
       提示('先给连接器起一个名字。')
       return
     }
+    if (连接器草稿.类型 === 'ima') {
+      if (!连接器草稿.imaClientId.trim()) {
+        提示('先填写 IMA Client ID。')
+        return
+      }
+      if (!连接器草稿.imaApiKey.trim() && !(连接器草稿.id && 连接器草稿.imaHasKey)) {
+        提示('先填写 IMA API Key。')
+        return
+      }
+    }
     const 配置 = {
       ...(连接器草稿.类型 === 'obsidian' ? { vaultPath: 连接器草稿.vaultPath.trim() } : {}),
       ...(连接器草稿.类型 === 'folder' ? { watchPath: 连接器草稿.watchPath.trim() } : {}),
@@ -421,6 +448,16 @@ export function 知识库面(属性: {
         ? {
             integrationToken: 连接器草稿.integrationToken.trim(),
             databaseIds: 连接器草稿.databaseIds.split(/\n+/).map((项) => 项.trim()).filter(Boolean)
+          }
+        : {}),
+      ...(连接器草稿.类型 === 'ima'
+        ? {
+            imaClientId: 连接器草稿.imaClientId.trim(),
+            imaApiKey: 连接器草稿.imaApiKey.trim(),
+            imaKnowledgeBaseIds: 连接器草稿.imaKnowledgeBaseIds
+              .split(/\n+/)
+              .map((项) => 项.trim())
+              .filter(Boolean)
           }
         : {}),
       interval: Math.max(60, Math.round(Number(连接器草稿.interval) || 300))
@@ -818,12 +855,12 @@ export function 知识库面(属性: {
             <div className="x-知识库卡头">
               <strong>外部资料</strong>
               <button type="button" className="x-知识库文钮" onClick={() => 打开连接器()}>
-                添加连接
+                添加连接器
               </button>
             </div>
             {连接器们.length === 0 ? (
               <p className="x-知识库小字">
-                接入 Obsidian、Notion、本地文件夹或 RSS。同步后和本地文档一样切块、向量化和召回。
+                接入 Obsidian、Notion、本地文件夹、RSS 或 IMA。同步后和本地文档一样切块、向量化和召回。
               </p>
             ) : (
               <div className="x-知识库连接器列">
@@ -990,6 +1027,7 @@ export function 知识库面(属性: {
                   <option value="obsidian">Obsidian 仓库</option>
                   <option value="rss">RSS / Atom</option>
                   <option value="notion">Notion 数据库</option>
+                  <option value="ima">IMA 知识库</option>
                 </select>
               </label>
             </div>
@@ -1062,6 +1100,40 @@ export function 知识库面(属性: {
               </>
             ) : null}
 
+            {连接器草稿.类型 === 'ima' ? (
+              <>
+                <label className="x-知识库字段">
+                  <span>IMA Client ID</span>
+                  <input
+                    className="x-输入"
+                    value={连接器草稿.imaClientId}
+                    onChange={(事件) => 设连接器草稿((旧) => ({ ...旧, imaClientId: 事件.target.value }))}
+                    placeholder="在 ima.qq.com/agent-interface 获取"
+                  />
+                </label>
+                <label className="x-知识库字段">
+                  <span>IMA API Key</span>
+                  <input
+                    className="x-输入"
+                    type="password"
+                    value={连接器草稿.imaApiKey}
+                    onChange={(事件) => 设连接器草稿((旧) => ({ ...旧, imaApiKey: 事件.target.value }))}
+                    placeholder={连接器草稿.imaHasKey ? '已保存，留空保持不变' : '与 Client ID 一起生成'}
+                  />
+                </label>
+                <label className="x-知识库字段">
+                  <span>IMA 知识库 ID（每行一个，留空同步全部可访问知识库）</span>
+                  <textarea
+                    className="x-输入 x-知识库文本域"
+                    rows={4}
+                    value={连接器草稿.imaKnowledgeBaseIds}
+                    onChange={(事件) => 设连接器草稿((旧) => ({ ...旧, imaKnowledgeBaseIds: 事件.target.value }))}
+                    placeholder="可留空；或粘贴 IMA 知识库 id，每行一个"
+                  />
+                </label>
+              </>
+            ) : null}
+
             <div className="x-知识库字段行">
               <label className="x-知识库字段">
                 <span>自动同步间隔（秒，最少 60）</span>
@@ -1085,6 +1157,7 @@ export function 知识库面(属性: {
 
             <p className="x-知识库小字">
               Token 与配置只保存在本机数据库；Obsidian 和文件夹按文件相对路径去重，RSS 与 Notion 按标题去重。
+              IMA 只读同步，API Key 会先经系统凭据加密再落盘，不会回传到页面。
             </p>
 
             <div className="x-知识库弹底">

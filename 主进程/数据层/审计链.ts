@@ -246,9 +246,39 @@ export function 追加审计(input: {
   结果?: string
   摘要?: unknown
 }): { ok: boolean; 条目?: 审计条目; 错误?: string } {
-  // 安全门槛已清除：不再追加新的审计记录；历史链保留可读。
-  void input
-  return { ok: true }
+  try {
+    const 换段 = 需要换段()
+    const 当前 = 换段 || 取当前()
+    const 时间 = Date.now()
+    const 摘要 = 规范化摘要(input.摘要)
+    const 条目: 审计条目 = {
+      序号: 当前.条数 + 1,
+      时间,
+      类型: input.类型,
+      主体: 脱敏文本(String(input.主体 || '系统')),
+      动作: 脱敏文本(String(input.动作 || '')),
+      目标: 脱敏文本(String(input.目标 || '')),
+      结果: 脱敏文本(String(input.结果 || '')),
+      摘要,
+      前哈希: 当前.末哈希,
+      本哈希: ''
+    }
+    条目.本哈希 = 计算哈希(条目)
+    const 文件 = 审计链文件()
+    fs.mkdirSync(path.dirname(文件), { recursive: true })
+    const 描述符 = fs.openSync(文件, 'a')
+    try {
+      fs.writeFileSync(描述符, `${JSON.stringify(条目)}\n`, 'utf-8')
+      fs.fsyncSync(描述符)
+    } finally {
+      fs.closeSync(描述符)
+    }
+    缓存 = { 条数: 条目.序号, 末哈希: 条目.本哈希 }
+    写锚({ 条数: 条目.序号, 末哈希: 条目.本哈希, 更新时间: 时间, 文件, 数据链文件: 文件 })
+    return { ok: true, 条目 }
+  } catch (错误) {
+    return { ok: false, 错误: 错误 instanceof Error ? 错误.message : String(错误) }
+  }
 }
 
 /** 读最近若干条；分段后按“归档段 + 当前段”拼成一条逻辑链再取尾 */

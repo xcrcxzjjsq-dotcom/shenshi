@@ -22,6 +22,14 @@ export function 规范配置(配置: 知识连接器配置 | undefined): 知识�
   if (Array.isArray(输入.databaseIds)) {
     输出.databaseIds = 输入.databaseIds.map((项) => String(项 || '').trim()).filter(Boolean).slice(0, 50)
   }
+  if (输入.imaClientId) 输出.imaClientId = String(输入.imaClientId).trim().slice(0, 200)
+  if (输入.imaApiKey) 输出.imaApiKey = String(输入.imaApiKey).trim().slice(0, 500)
+  if (Array.isArray(输入.imaKnowledgeBaseIds)) {
+    输出.imaKnowledgeBaseIds = 输入.imaKnowledgeBaseIds
+      .map((项) => String(项 || '').trim())
+      .filter(Boolean)
+      .slice(0, 20)
+  }
   const 间隔 = Number(输入.interval)
   输出.interval = Number.isFinite(间隔) && 间隔 > 0 ? Math.max(60, Math.min(86_400, Math.round(间隔))) : 300
   return 输出

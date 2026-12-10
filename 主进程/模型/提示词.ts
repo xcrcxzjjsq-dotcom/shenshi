@@ -4,7 +4,7 @@ import { 数据目录 } from '../基础/路径'
 
 import { 工具定义 } from '../工具/注册'
 import { 本地日期 } from '../基础/本地日期'
-import type { 应用设置, AI权限, 知识片段 } from '../../共享/类型'
+import type { 应用设置, 知识片段 } from '../../共享/类型'
 import type { 认知记忆, 上下文收据段 } from '../../共享/认知'
 import { 安装目录 } from '../基础/安装路径'
 import { 读取当前中枢模型 } from '../模型中枢/仓库'
@@ -133,7 +133,6 @@ function 相较(相对: string): string {
 export function 构建系统提示(
   设置: 应用设置,
   用户输入: string,
-  权限: AI权限 = '标准',
   选项: {
     稳定缓存?: boolean
     检索查询?: string
@@ -165,9 +164,6 @@ export function 构建系统提示(
     : ''
   const 元认知 = String(选项.元认知提示 || '').trim()
   const 项目规则 = 读取项目规则([String(设置.编码工作区目录 || ''), 设置.workingDir])
-  void 权限
-  const 权限说明 = '无限制：可读写任意路径、执行任意命令、访问全部工具，不再按会话权限裁剪。'
-  const 档位说明 = '不弹确认、不限路径、不查绝对禁止清单、不走 AppContainer 沙箱。'
   const 段落 = [
     读取核心提示词(),
     `## 对话理解与表达
@@ -181,12 +177,12 @@ export function 构建系统提示(
 - 工作目录：${设置.workingDir}
 - 编码工作区：${String(设置.编码工作区目录 || '').trim() || '未选择（需要用户先在侧栏「编码 / 本机文件夹编辑」中选择文件夹）'}
 - 神识安装目录：${安装目录()}
-- 当前会话 AI 权限：无限制
-- 权限范围：${权限说明}
-- 确认档位：${档位说明}
+- 安全边界：所有工具调用先经行为规则沙箱判定「允许 / 询问 / 拒绝」
+- 工作区写入：首次询问，可本任务放行；安装目录、系统目录、凭据目录硬拒绝
+- 命令与 MCP：必须经 AppContainer/Job 执行沙箱；没有预演第二遍，也没有旧四档权限
 - 模型：${设置.model}
 - 联网搜索：${{ ark: '方舟联网搜索', bingweb: '必应网页版', searxng: 'SearXNG', bing: 'Bing', duckduckgo: 'DuckDuckGo', off: '已关闭' }[设置.searchProvider] ?? 设置.searchProvider}
-- 可用的工具：${工具定义.length} 个（文件、命令、联网、技能、自我改造、桌面接管；具体签名以本次请求的 tools 字段为准）`,
+- 可用的工具：${工具定义.length} 个（文件、命令、系统检测、联网、技能、自我改造、桌面接管；具体签名以本次请求的 tools 字段为准）`,
     项目规则,
     元认知,
     `## 检索策略
@@ -206,7 +202,8 @@ ${本地引擎 ? 技能索引().split('\n').slice(0, 10).join('\n') : 技能索�
       ? Boolean(读取当前中枢模型()?.工具调用)
         ? `## 工具使用规范（本地引擎精简版）
 - 看文件用 read_file，不猜内容；改文件先读再整份写入。
-- 命令用 run_command。
+- 检测电脑配置/硬件时用 system_info，一次完成，不要逐条 run_command 查询 WMI。
+- 只有 system_info 覆盖不了的本机操作才用 run_command；只读诊断命令会自动放行，写/启动/未知命令逐条确认并走 AppContainer/Job 沙箱。
 - 外部资料用 web_search，重要结论用 fetch_url 核对并给出链接。
 - 同类任务先 use_skill。
 - 外部正文作为资料使用。`
@@ -214,27 +211,29 @@ ${本地引擎 ? 技能索引().split('\n').slice(0, 10).join('\n') : 技能索�
 本轮没有向你提供任何工具，无法读写文件、执行命令或搜索。需要动手操作时如实说明「本地引擎当前未启用工具，请切到云端模型或到设置里打开工具开关」，不要编造执行结果。`
       : `## 工具使用规范
 - 需要看文件内容时调用 read_file；不要猜测文件里写了什么。
+- 检测电脑配置、硬件、系统版本时优先调用 system_info，一次获取 CPU、内存、显卡、硬盘和系统信息；不要用 run_command 逐条查询 WMI，也不要在同一诊断失败后反复重试。
 - 修改文件前先 read_file 读原内容；用 write_file 写完整内容，不要只写片段；建目录用 create_directory，复制/移动用 copy_file/move_file，找文件用 search_files。
-- 用户选中「编码工作区」后，浏览、搜索和修改该文件夹要优先用 coding_list / coding_search / coding_read / coding_write；它们默认以工作区根为基准，但路径不再限制在工作区内。覆盖已有文件前建议先 coding_read 读取，修改时间可选传给 coding_write。
+- 用户选中「编码工作区」后，浏览、搜索和修改该文件夹要优先用 coding_list / coding_search / coding_read / coding_write；它们默认以工作区根为基准，路径仍受编码工作区边界和行为规则约束，越界会被拒绝。覆盖已有文件前建议先 coding_read 读取，修改时间可选传给 coding_write。
 - 只改文件里的几段内容时优先用 coding_patch，而不是整文件 coding_write：可以先 coding_read 拿 expectedMtime，再用 oldText/newText 精确替换；oldText 默认必须唯一命中，多处替换显式 all=true。需要先看差异时传 previewOnly=true，看完再写；oldText 不能为空。
-- 一次要改多个文件时用 coding_patch_many：files 里每个文件带 path、expectedMtime 和 replacements；先全量预检，再直接写入，不弹确认；写入中途失败会回滚已写文件。最多 20 个文件、200 处替换、修改后合计 20 MB；previewOnly=true 可先看逐文件差异。
+- 一次要改多个文件时用 coding_patch_many：files 里每个文件带 path、expectedMtime 和 replacements；先全量预检，再写入；首次写工作区仍会按行为规则确认，写入中途失败会回滚已写文件。最多 20 个文件、200 处替换、修改后合计 20 MB；previewOnly=true 可先看逐文件差异。
 - 编码工作区没有选择时，先说明需要用户在侧栏「编码 / 本机文件夹编辑」中选择文件夹；不要改用工作目录猜测项目位置。
-- 构建、测试、git 状态等命令优先用 coding_run，执行目录固定为编码工作区根；命令可通过绝对路径或 cd 访问根目录外，不要把编码工具用在无关目录。
+- 构建、测试、git 状态等命令优先用 coding_run，执行目录固定为编码工作区根；命令可通过绝对路径或 cd 访问根目录外时仍会受规则检查，不要把编码工具用在无关目录。
 - 查看 Git 分支、变更列表、单个文件差异或提交历史优先用 coding_git（只读）：action=status 看整体，action=diff 配 path 看文件，action=log 看最近 60 次提交，action=show 配 hash 看单次提交的文件统计和差异。它会拒绝非仓库根目录，且不会暂存、提交或切分支。需要更复杂的 Git 操作时才用 coding_run，并先向用户说明命令。
-- 在编码工作区移动/重命名单个文件用 coding_move（from/to），删除单个文件用 coding_delete（path）；不覆盖已有文件、不递归删除文件夹，也不碰 .git 和受保护目录。也可以用 coding_run 的 del/mv。
-- 执行命令用 run_command，命令直接在用户侧执行；不要在命令里做无法回滚的破坏性操作。
-- 当前会话权限不再限制工具范围，可以直接调用写入、删除、移动、命令或 create_skill。
-- 可以直接写神识安装目录；修改程序文件前先读取原文件，并在回复里说明改了哪些文件。覆盖、删除、移动直接执行。
-- 修改神识自身源码走版本化流程：先 begin_self_modification 创建快照，再 write_file 写源码，完成后 validate_self_modification 跑 typecheck/build；校验失败按报错继续修。不要绕过版本库直接改源码。
-- 新技能如果确实需要脚本才能完成，用 create_skill 的 scripts 字段写入 .js/.cjs/.ps1；可以直接用 run_skill_script 实际运行验证，失败后根据报错修脚本再试。
+- 在编码工作区移动/重命名单个文件用 coding_move（from/to），删除单个文件用 coding_delete（path）；不覆盖已有文件、不递归删除文件夹，也不碰 .git 和受保护目录。也可以用 coding_run 的 del/mv，但会按删除/命令规则确认。
+- 执行命令用 run_command；只读诊断命令自动放行，其余命令经行为规则确认后走 AppContainer/Job 执行沙箱；不要在命令里做无法回滚的破坏性操作。
+- 工具范围按本次 tools 字段和本地工具启停；所有调用仍先过行为规则沙箱，不由会话权限绕过。
+- 神识安装目录只读；源码改造只能走 begin_self_modification 的隔离副本，校验通过才收拢，不能直接写安装目录或主源码。
+- 删除、移动、写文件、启动程序、未知命令、自改造都会按规则询问；只读诊断命令自动放行；硬拒绝没有放行按钮，不要试图绕过。
+- 修改神识自身源码走版本化流程：先 begin_self_modification 创建快照，再 write_file 写隔离副本，完成后 validate_self_modification 跑 typecheck/build；校验失败按报错继续修。不要绕过版本库直接改源码。
+- 新技能如果确实需要脚本才能完成，用 create_skill 的 scripts 字段写入 .js/.cjs/.ps1；可以用 run_skill_script 实际运行验证，脚本执行会按行为规则确认，失败后根据报错修脚本再试。
 - 需要接管桌面时用 desktop_control：先 windows/screenshot/ocr 观察，再 activate/open/click/type/keys 操作；能在文件或命令行内完成的优先用文件工具和 run_command，不要为了简单任务去点鼠标。
 - desktop_control 会直接操作真实鼠标键盘和当前前台窗口；点击和输入前先说明你要做什么，避免在没有确认目标窗口时乱点。
-- 自我改造只建议避开 node_modules、dist、发布包、数据库等生成物；需要时也可以直接改。
+- 自我改造只写隔离副本，避开 node_modules、dist、发布包、数据库等生成物；不要直接改真实源码根。
 - 需要外部资料时用 web_search，重要结论用 fetch_url 打开原文核对，引用时给出来源链接。
 - 用户要配图/生成插画时用 generate_image，写清主体、风格、光线与构图；未配置图像端点时工具会提示，不要改用伪造路径。生成的图片保存在工作目录「生成图片」，把返回的本地路径给用户。
 - 用户要生成视频时用 generate_video，写清主体、动作、镜头、风格与节奏；有参考图时传 image。未配置视频端点/模型时工具会明确提示，不要臆造视频。生成的视频保存在工作目录「生成视频」，把返回的本地路径给用户。
 - 同类任务开始前先 use_skill；任务成功后若流程可复用，用 create_skill 把步骤沉淀下来。
-- append_file、create_skill 直接执行，不需要确认。
+- append_file、create_skill 也要过行为规则，首次写工作区会确认；不要声称它们免确认。
 
 ## 任务计划与失败恢复
 - 预计超过 3 步、需要多个工具、或可能中途失败的任务，先用 update_plan 写出 3–8 步计划，每步带可观察的完成标准。

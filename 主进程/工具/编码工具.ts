@@ -385,18 +385,6 @@ export async function 编码补丁工具(参数: Record<string, unknown>, ctx: �
       }
     }
 
-    const 同意 = await ctx.请求确认({
-      title: 'AI 精确修改编码工作区文件',
-      detail:
-        `文件：${准备.相对路径}\n` +
-        `替换：${准备.统计.join('；')}\n` +
-        `原大小：${显示大小(准备.原大小)}\n` +
-        `修改后：${显示大小(准备.新大小)}\n\n差异预览：\n${准备.差异}`,
-      risk: '只替换匹配到的文本；若文件在读取后被其他程序改过，本次修改会被拒绝。',
-      kind: 'file'
-    })
-    if (!同意) return { ok: false, content: `⛔ 用户拒绝修改 ${准备.相对路径}，本次未写入` }
-
     const 结果 = 保存编码文件(准备.相对路径, 准备.待写入, 准备.当前修改时间, ctx?.编码根)
     return {
       ok: true,
@@ -468,17 +456,6 @@ export async function 编码多文件补丁工具(参数: Record<string, unknown
           `文件：${准备列表.length} 个；替换：${替换总数} 处；修改后合计：${显示大小(新总字节)}\n\n${详情}`
       }
     }
-
-    const 同意 = await ctx.请求确认({
-      title: 'AI 批量精确修改编码工作区文件',
-      detail:
-        `文件：${准备列表.length} 个\n` +
-        `替换：${替换总数} 处\n` +
-        `修改后合计：${显示大小(新总字节)}\n\n${详情}`,
-      risk: '会按顺序写入；任意文件写入失败会回滚已写文件。若进程被强制结束或断电，可能留下部分修改。',
-      kind: 'file'
-    })
-    if (!同意) return { ok: false, content: `⛔ 用户拒绝批量修改 ${准备列表.length} 个文件，本次未写入` }
 
     const 已写: Array<{ 相对路径: string; 原内容: string; 写入后修改时间: number }> = []
     let 当前文件 = ''
@@ -560,17 +537,6 @@ export async function 编码写入工具(参数: Record<string, unknown>, ctx: �
           content: `❌ ${当前.相对路径} 已被其他程序修改（当前修改时间 ${当前.修改时间}），请重新 coding_read 后再写`
         }
       }
-      const 预览 = 内容.length > 500 ? `${内容.slice(0, 500)}……` : 内容
-      const 同意 = await ctx.请求确认({
-        title: 'AI 修改编码工作区文件',
-        detail:
-          `文件：${当前.相对路径}\n` +
-          `原大小：${显示大小(当前.大小)}\n` +
-          `新内容：${内容.length} 字符\n\n预览：\n${预览}`,
-        risk: '覆盖后原内容不可恢复；若文件在读取后被其他程序改过，本次写入会被拒绝。',
-        kind: 'file'
-      })
-      if (!同意) return { ok: false, content: `⛔ 用户拒绝覆盖 ${当前.相对路径}，本次未写入` }
       const 结果 = 保存编码文件(相对, 内容, 当前.修改时间, ctx?.编码根)
       return {
         ok: true,
@@ -659,20 +625,13 @@ export async function 编码Git工具(参数: Record<string, unknown>, _ctx?: �
   }
 }
 
-/** 移动或重命名编码工作区里的单个文件，写入前必须用户确认 */
+/** 移动或重命名编码工作区里的单个文件；动作放行由行为规则沙箱统一判定 */
 export async function 编码移动工具(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
   try {
     const 原路径 = 取文本(参数, 'from', true).trim()
     const 新路径 = 取文本(参数, 'to', true).trim()
     if (!原路径 || !新路径) return { ok: false, content: '❌ 原路径 from 和新路径 to 都不能为空' }
     const 修订 = 参数.expectedMtime === undefined ? undefined : 取数字(参数, 'expectedMtime', Number.NaN)
-    const 同意 = await ctx.请求确认({
-      title: 'AI 移动编码工作区文件',
-      detail: `原路径：${原路径}\n新路径：${新路径}`,
-      risk: '移动后原路径不再存在；目标已存在、文件夹、符号链接和越界路径都会被拒绝。',
-      kind: 'file'
-    })
-    if (!同意) return { ok: false, content: `⛔ 用户拒绝移动 ${原路径}，本次未执行` }
     const 结果 = 移动编码文件(原路径, 新路径, 修订, ctx?.编码根)
     return { ok: true, content: `✅ 已移动 ${结果.原路径} → ${结果.相对路径}（${显示大小(结果.大小)}）` }
   } catch (错误) {
@@ -680,19 +639,12 @@ export async function 编码移动工具(参数: Record<string, unknown>, ctx: �
   }
 }
 
-/** 删除编码工作区里的单个文件，操作前必须用户确认 */
+/** 删除编码工作区里的单个文件；删除动作由行为规则沙箱统一判定 */
 export async function 编码删除工具(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
   try {
     const 相对路径 = 取文本(参数, 'path', true).trim()
     if (!相对路径) return { ok: false, content: '❌ 文件路径不能为空' }
     const 修订 = 参数.expectedMtime === undefined ? undefined : 取数字(参数, 'expectedMtime', Number.NaN)
-    const 同意 = await ctx.请求确认({
-      title: 'AI 删除编码工作区文件',
-      detail: `文件：${相对路径}`,
-      risk: '删除后文件不可恢复；文件夹、符号链接、受保护目录和越界路径都会被拒绝。',
-      kind: 'file'
-    })
-    if (!同意) return { ok: false, content: `⛔ 用户拒绝删除 ${相对路径}，本次未执行` }
     const 结果 = 删除编码文件(相对路径, 修订, ctx?.编码根)
     return { ok: true, content: `✅ 已删除 ${结果.相对路径}（${显示大小(结果.大小)}）` }
   } catch (错误) {

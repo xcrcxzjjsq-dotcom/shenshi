@@ -45,8 +45,9 @@ function 自动布局(节点们: 编排节点[]): Record<string, { x: number; y:
 
 function 状态色(状态?: 编排节点结果['状态']): string {
   if (状态 === '已完成') return 'var(--x-主)'
-  if (状态 === '运行中') return '#c58a24'
-  if (状态 === '失败') return '#c2453a'
+  if (状态 === '运行中') return 'var(--x-橙-11)'
+  if (状态 === '等待审批') return 'var(--x-橙-13)'
+  if (状态 === '失败') return 'var(--x-危)'
   if (状态 === '已跳过') return '#9a9e97'
   return 'var(--x-线强)'
 }
@@ -70,6 +71,8 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
   const [回放播放, 设回放播放] = useState(false)
   const [版本们, 设版本们] = useState<编排版本[]>([])
   const [版本开, 设版本开] = useState(false)
+  /** 正在等人工答复的审批节点；并发审批按到达顺序排队，不互相覆盖 */
+  const [待审批们, 设待审批们] = useState<Array<{ 运行id: string; 节点id: string; 名称: string; 说明: string }>>([])
   const 画布框 = useRef<HTMLDivElement | null>(null)
   const 运行id引用 = useRef('')
   const 撤销栈 = useRef<Array<{ 节点们: 编排节点[]; 名称: string }>>([])
@@ -139,6 +142,7 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
     设回放播放(false)
     设版本开(false)
     设版本们([])
+    设待审批们([])
     void window.编排.运行.列表(30)
       .then((列表) => 设运行们(列表.filter((项) => 项.定义id === 定义.id)))
       .catch((原因) => 设提示(错误文本(原因)))
@@ -170,23 +174,55 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
     void window.编排.工具清单().then(设工具清单).catch((原因) => 设提示(错误文本(原因)))
     const 停 = window.编排.事件((事件) => {
       if (!事件.运行id) return
-      // 启动是长轮询：运行开始事件会先到，这里认领第一条，后续事件才可比对
-      if (!运行id引用.current) 运行id引用.current = 事件.运行id
+      // 启动是长轮询：只认「运行开始」事件，避免上一条运行的迟到节点事件抢走新运行的归属
+      if (事件.type === '运行开始' && !运行id引用.current) 运行id引用.current = 事件.运行id
       if (事件.运行id !== 运行id引用.current) return
       if (事件.type === '节点开始' && 事件.节点id) {
-        设结果表((旧) => ({ ...旧, [事件.节点id!]: { id: 事件.节点id!, 状态: '运行中', 输出: '', 耗时毫秒: 0 } }))
-      }
-      if (事件.type === '节点结束' && 事件.节点id) {
         设结果表((旧) => ({
           ...旧,
           [事件.节点id!]: {
             id: 事件.节点id!,
-            状态: (事件.状态 as 编排节点结果['状态']) || '已完成',
-            输出: 事件.输出 ?? '',
-            耗时毫秒: 0,
-            错误: 事件.状态 === '失败' || 事件.状态 === '已跳过' ? 事件.文字 ?? '' : undefined
+            状态: 事件.状态 === '等待审批' ? '等待审批' : '运行中',
+            输出: '',
+            耗时毫秒: 0
           }
         }))
+      }
+      if (事件.type === '节点结束' && 事件.节点id) {
+        设待审批们((旧) => 旧.filter((项) => !(项.运行id === 事件.运行id && 项.节点id === 事件.节点id)))
+        设结果表((旧) => ({
+          ...旧,
+          [事件.节点id!]: {
+            id: 事件.节点id!,
+            状态: 事件.状态 === '失败' ? '失败' : '已完成',
+            输出: 事件.输出 || 旧[事件.节点id!]?.输出 || '',
+            耗时毫秒: 旧[事件.节点id!]?.耗时毫秒 || 0
+          }
+        }))
+      }
+      if (事件.type === '审批请求' && 事件.节点id) {
+        设结果表((旧) => ({
+          ...旧,
+          [事件.节点id!]: { id: 事件.节点id!, 状态: '等待审批', 输出: '', 耗时毫秒: 0 }
+        }))
+        设待审批们((旧) => {
+          if (旧.some((项) => 项.运行id === 事件.运行id && 项.节点id === 事件.节点id)) return 旧
+          return [
+            ...旧,
+            {
+              运行id: 事件.运行id!,
+              节点id: 事件.节点id!,
+              名称: 事件.文字 || 事件.节点id!,
+              说明: 事件.审批说明 || '这个节点需要你确认后才能继续'
+            }
+          ]
+        })
+        设提示(`等待审批：${事件.文字 || 事件.节点id}`)
+      }
+      if (事件.type === '审批结果' && 事件.节点id) {
+        设待审批们((旧) =>
+          旧.filter((项) => !(项.运行id === 事件.运行id && 项.节点id === 事件.节点id))
+        )
       }
       if (事件.type === '运行结束') {
         设运态(事件.状态 ?? '已完成')
@@ -270,6 +306,28 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
     设提示('节点已加到画布，记得保存')
   }
 
+  const 加审批节点 = (): void => {
+    记一步()
+    const 基 = 新节点()
+    const 序 = 节点们.length + 1
+    let id = `审批${序}`
+    while (节点们.some((项) => 项.id === id)) id = `${id}_${节点们.length}`
+    const 新: 编排节点 = {
+      ...基,
+      id,
+      名称: `审批 ${序}`,
+      类型: '审批',
+      依赖: 节点们.length ? [节点们[节点们.length - 1].id] : [],
+      提示词: undefined,
+      参数: undefined,
+      工具: undefined,
+      审批说明: '确认上游结果后，再继续执行下游节点。'
+    }
+    设节点们((旧) => [...旧, 新])
+    设选中(新.id)
+    设提示('审批节点已加到画布，记得保存')
+  }
+
   const 删节点 = (id: string): void => {
     记一步()
     设节点们((旧) => 旧.filter((项) => 项.id !== id).map((项) => ({ ...项, 依赖: 项.依赖.filter((项2) => 项2 !== id) })))
@@ -340,8 +398,12 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
       // 画布可能改过：先落库，避免跑到旧版本；存不成就别跑旧版本
       if (!await 保存()) return
       设结果表({})
+      设待审批们([])
       设运态('运行中')
       设提示('已启动，节点会就地染色')
+      // 每次新运行都要重新认领「运行开始」事件；否则第二条运行会被上一条的 id 过滤掉
+      运行id引用.current = ''
+      设运行id('')
       const 运行结果 = await window.编排.运行.启动(定义id, '手动', 输入)
       运行id引用.current = 运行结果.id
       设运行id(运行结果.id)
@@ -353,6 +415,43 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
       设提示(错误文本(原因))
     } finally {
       设运行busy(false)
+    }
+  }
+
+  const 停止运行 = async (): Promise<void> => {
+    const id = 运行id引用.current
+    if (!id) {
+      设提示('当前没有可停止的运行')
+      return
+    }
+    try {
+      const 结果 = await window.编排.运行.停止(id)
+      设提示(结果.文字)
+    } catch (原因) {
+      设提示(错误文本(原因))
+    }
+  }
+
+  const 答复审批 = async (通过: boolean): Promise<void> => {
+    const 当前审批 = 待审批们[0]
+    if (!当前审批) return
+    try {
+      const 结果 = await window.编排.运行.审批(
+        当前审批.运行id,
+        当前审批.节点id,
+        通过,
+        ''
+      )
+      if (!结果.ok) {
+        设提示(结果.文字)
+        return
+      }
+      // 只有主进程确认收下答复才出队；失败时保留这一条，允许用户重试
+      设待审批们((旧) => 旧.filter((项) => !(项.运行id === 当前审批.运行id && 项.节点id === 当前审批.节点id)))
+      设提示(通过 ? '已通过，运行继续' : '已驳回，下游节点会跳过')
+      await 刷新运行记录(定义id)
+    } catch (原因) {
+      设提示(错误文本(原因))
     }
   }
 
@@ -452,6 +551,9 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
 
   /* ------------------------------ 渲染 ------------------------------ */
 
+  const 当前审批 = 待审批们[0]
+  const 审批余量 = 待审批们.length > 1 ? 待审批们.length - 1 : 0
+
   const 内容 = (
       <div className="x-画布" onClick={(事件) => 事件.stopPropagation()}>
         <div className="x-画布头">
@@ -485,6 +587,15 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
               onClick={() => void 运行()}
             >
               {运态 === '运行中' || 运行busy ? '运行中…' : '运行'}
+            </button>
+            <button
+              type="button"
+              className="x-按钮"
+              disabled={运态 !== '运行中' && !运行busy}
+              onClick={() => void 停止运行()}
+              title="停止当前运行；等待审批的节点会被立即中断"
+            >
+              停止
             </button>
             <button type="button" className="x-按钮" onClick={() => void 打开版本()}>
               版本
@@ -542,6 +653,24 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
             <span className="x-小字">选一条历史运行，按节点时间回放</span>
           )}
         </div>
+
+        {当前审批 ? (
+          <div className="x-画布审批" role="alert" aria-live="polite">
+            <div className="x-画布审批文">
+              <span className="x-画布审批题">等待审批 · {当前审批.名称}</span>
+              <span className="x-小字 x-画布审批说明">{当前审批.说明}</span>
+            </div>
+            {审批余量 ? <span className="x-画布审批余">后面还有 {审批余量} 个</span> : null}
+            <div className="x-画布审批钮">
+              <button type="button" className="x-按钮" data-危="是" onClick={() => void 答复审批(false)}>
+                驳回
+              </button>
+              <button type="button" className="x-按钮" data-主="是" onClick={() => void 答复审批(true)}>
+                通过并继续
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         <div className="x-画布体">
           <div className="x-画布左">
@@ -651,6 +780,9 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
             <button type="button" className="x-加节点" onClick={加节点}>
               ＋ 加节点
             </button>
+            <button type="button" className="x-加节点 x-加审批节点" onClick={加审批节点}>
+              ＋ 审批节点
+            </button>
           </div>
 
           <div className="x-画布右 x-滚动">
@@ -671,6 +803,7 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
                 <select className="x-输入小" value={选中节点.类型} onChange={(事件) => 改节点(选中节点.id, { 类型: 事件.target.value as 编排节点['类型'] })}>
                   <option value="模型">模型</option>
                   <option value="工具">工具</option>
+                  <option value="审批">审批</option>
                 </select>
 
                 <span className="x-小字">依赖</span>
@@ -712,6 +845,17 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
                       value={选中节点.参数 ?? '{}'}
                       onChange={(事件) => 改节点(选中节点.id, { 参数: 事件.target.value })}
                     />
+                  </>
+                ) : 选中节点.类型 === '审批' ? (
+                  <>
+                    <span className="x-小字">审批说明（运行到这里会暂停，等人通过或驳回）</span>
+                    <textarea
+                      className="x-文本域"
+                      value={选中节点.审批说明 ?? ''}
+                      placeholder="例如：确认上游方案可以写入文件后，再继续执行"
+                      onChange={(事件) => 改节点(选中节点.id, { 审批说明: 事件.target.value })}
+                    />
+                    <span className="x-小字">审批节点不执行工具或模型；驳回后，下游节点会跳过。</span>
                   </>
                 ) : (
                   <>

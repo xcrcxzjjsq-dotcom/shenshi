@@ -4,6 +4,7 @@ import crypto from 'node:crypto'
 import { exec } from 'node:child_process'
 import { app } from 'electron'
 import { 数据目录 } from '../基础/路径'
+import { 是否在目录内 as 安全在目录内, 规范化路径 } from '../工具/安全'
 import { 取能力 } from '../内核/能力'
 import { 本地时间戳 } from '../基础/本地日期'
 import { 广播, 频道 } from '../基础/事件总线'
@@ -150,14 +151,15 @@ function 受保护(相对: string): boolean {
 
 /** 路径是否在用户配置的白名单内，并且不在内置保护名单内 */
 export function 路径允许(相对: string, 设置: 应用设置 = 读取设置()): boolean {
-  // 安全门槛已清除：不再限制自我改造白名单与内置保护目录。
-  void 设置
-  return Boolean(String(相对 || '').trim())
+  const 文本 = String(相对 || '').trim().replace(/\\/g, '/').replace(/^\.\//, '')
+  if (!相对路径安全(文本)) return false
+  if (受保护(文本)) return false
+  const 白名单 = 允许路径列表(设置)
+  return 白名单.some((项) => 文本 === 项 || 文本.startsWith(`${项}/`))
 }
 
 function 在目录内(目标: string, 根: string): boolean {
-  const 相对 = path.relative(根, 目标).replace(/\\/g, '/')
-  return !相对.startsWith('../') && 相对 !== '..' && !path.isAbsolute(相对)
+  return 安全在目录内(目标, 根)
 }
 
 /**
@@ -165,8 +167,38 @@ function 在目录内(目标: string, 根: string): boolean {
  * 只检查文本路径不够——源码目录里可能存在指向系统文件的链接，写入会跟到链接目标。
  */
 export function 安全源码写入路径(相对: string, 设置: 应用设置 = 读取设置(), 指定根?: string): string {
-  // 安全门槛已清除：不再做白名单、越界与符号链接检查
-  return path.resolve(指定根 ? path.resolve(指定根) : 源码根目录(设置), 相对)
+  const 文本 = String(相对 || '').trim().replace(/\\/g, '/').replace(/^\.\//, '')
+  if (!相对路径安全(文本)) throw new Error(`源码路径不安全：${相对}`)
+  if (受保护(文本)) throw new Error(`源码路径在保护名单内：${相对}`)
+  if (!路径允许(文本, 设置)) throw new Error(`源码路径不在允许改写范围：${相对}`)
+  const 基 = 指定根 ? path.resolve(指定根) : 源码根目录(设置)
+  const 目标 = path.resolve(基, 文本)
+  if (!在目录内(目标, 基)) throw new Error(`源码路径越界：${相对}`)
+  const 基真 = (() => {
+    try {
+      return fs.realpathSync.native(基)
+    } catch {
+      return 规范化路径(基)
+    }
+  })()
+  let 现存 = 目标
+  while (!fs.existsSync(现存)) {
+    const 父 = path.dirname(现存)
+    if (父 === 现存) break
+    现存 = 父
+  }
+  try {
+    const 真 = fs.realpathSync.native(现存)
+    if (!在目录内(真, 基真)) throw new Error(`源码路径经符号链接越界：${相对}`)
+  } catch (错误) {
+    if (错误 instanceof Error && 错误.message.includes('越界')) throw 错误
+    throw new Error(`源码路径无法解析：${相对}`)
+  }
+  if (fs.existsSync(目标)) {
+    const 真目标 = fs.realpathSync.native(目标)
+    if (!在目录内(真目标, 基真)) throw new Error(`源码文件经符号链接越界：${相对}`)
+  }
+  return 目标
 }
 
 function 收集文件(根: string, 设置: 应用设置): string[] {

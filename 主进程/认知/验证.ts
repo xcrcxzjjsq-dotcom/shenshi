@@ -117,7 +117,10 @@ export function 验证任务(input: {
   const 步骤 = 任务?.steps || []
   const 产物 = 任务?.artifacts || []
   const 工具步骤 = 步骤.filter((项) => 文本(项.tool, 80))
-  const 失败步骤 = 步骤.filter((项) => ['失败', '已失败', 'error'].includes(文本(项.status, 20)))
+  const 失败步骤 = 步骤.filter(
+    (项) => ['失败', '已失败', 'error'].includes(文本(项.status, 20)) && !项.拒绝
+  )
+  const 被拒步骤 = 步骤.filter((项) => 项.拒绝)
   const 计划未完成 = (任务?.plan || []).filter((项) => 项.状态 === 'pending' || 项.状态 === 'in_progress')
 
   if (任务) {
@@ -127,6 +130,14 @@ export function 验证任务(input: {
       true,
       失败步骤.length === 0 ? `工具步骤 ${工具步骤.length} 个，无失败` : `有 ${失败步骤.length} 个失败步骤`
     )
+    if (被拒步骤.length > 0) {
+      添加(
+        '被拒绝步骤单独记账',
+        true,
+        false,
+        `${被拒步骤.length} 个步骤被沙箱或用户拒绝，未执行；不计入工具失败`
+      )
+    }
     添加(
       '计划已收束',
       计划未完成.length === 0,

@@ -8,6 +8,7 @@ export interface 沙箱运行结果 {
   标准输出: Buffer
   标准错误: Buffer
   超时: boolean
+  中止?: boolean
   启动失败?: string
 }
 
@@ -155,7 +156,8 @@ export function 运行沙箱命令(
   超时毫秒: number,
   允许互联网: boolean,
   安装目录 = '',
-  最大输出字节 = 64 * 1024 * 1024
+  最大输出字节 = 64 * 1024 * 1024,
+  signal?: AbortSignal
 ): Promise<沙箱运行结果> {
   return new Promise((原始解决) => {
     const 开始 = Date.now()
@@ -259,6 +261,35 @@ export function 运行沙箱命令(
         超时,
         启动失败
       })
+    }
+
+    let 已中止 = false
+    const 中止 = (): void => {
+      if (已结束 || 已中止) return
+      已中止 = true
+      try {
+        子进程.kill()
+      } catch {
+        // 启动器已退出时忽略
+      }
+      // 给启动器 3 秒清理 Job，再按“已中止”收尾，避免命令工具一直等
+      setTimeout(() => {
+        if (已结束) return
+        已结束 = true
+        if (兜底计时器) clearTimeout(兜底计时器)
+        解决({
+          代码: null,
+          标准输出: Buffer.concat(输出块),
+          标准错误: Buffer.concat(错误块),
+          超时: true,
+          中止: true,
+          启动失败: '命令已被用户停止'
+        })
+      }, 3000)
+    }
+    if (signal) {
+      if (signal.aborted) 中止()
+      else signal.addEventListener('abort', 中止, { once: true })
     }
 
     子进程.stdout?.on('data', (块: Buffer) => {

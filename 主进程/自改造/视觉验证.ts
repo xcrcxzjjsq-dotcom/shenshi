@@ -111,10 +111,10 @@ export async function 运行视觉验证(): Promise<视觉验证结果> {
       contextIsolation: true,
       nodeIntegration: false,
       nodeIntegrationInWorker: false,
-      sandbox: false,
+      sandbox: true,
       webviewTag: true,
       spellcheck: false,
-      webSecurity: false
+      webSecurity: true
     }
   })
   窗口.setMenuBarVisibility(false)

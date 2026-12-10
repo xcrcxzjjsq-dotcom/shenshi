@@ -40,6 +40,7 @@ export type 智能体操作类型 =
   | 'desktop'
   | 'browser'
   | 'self_modify'
+  | 'external'
 
 /**
  * 把工具名映射成审计动作类型。账本和入口确认都用这一份映射，避免
@@ -47,6 +48,7 @@ export type 智能体操作类型 =
  */
 export function 判定工具动作类型(工具: string, 参数文本 = ''): 智能体操作类型 {
   const 名 = String(工具 || '').trim()
+  if (名.startsWith('mcp_') || 名.startsWith('mcp-') || 名.startsWith('mcp.')) return 'external'
   if (名 === 'coding_patch' || 名 === 'coding_patch_many') {
     try {
       const 参数 = JSON.parse(参数文本 || '{}') as { previewOnly?: unknown }
@@ -55,11 +57,11 @@ export function 判定工具动作类型(工具: string, 参数文本 = ''): 智
       // 参数不是合法 JSON 时按写入处理，宁可多确认一次
     }
   }
-  if (['run_command', 'coding_run', 'run_skill_script', 'spawn_agents'].includes(名)) return 'execute'
+  if (['run_command', 'coding_run', 'coding_git', 'run_skill_script', 'spawn_agents'].includes(名)) return 'execute'
   if (名.startsWith('desktop_')) return 'desktop'
   if (名.startsWith('browser_')) return 'browser'
   if (
-    ['begin_self_modification', 'validate_self_modification', 'rollback_self_modification'].includes(名) ||
+    ['begin_self_modification', 'propose_self_modification', 'validate_self_modification', 'rollback_self_modification'].includes(名) ||
     名.startsWith('self_') ||
     名.includes('改造')
   ) {
@@ -87,7 +89,25 @@ export function 判定工具动作类型(工具: string, 参数文本 = ''): 智
     return 'write'
   }
   if (['web_search', 'fetch_url', 'collect_intelligence'].includes(名)) return 'network'
-  return 'read'
+  const 只读工具 = new Set([
+    'read_file',
+    'list_directory',
+    'search_files',
+    'system_info',
+    'coding_list',
+    'coding_read',
+    'coding_search',
+    'notify_user',
+    'list_skills',
+    'use_skill',
+    'list_self_versions',
+    'search_connectors',
+    'update_plan',
+    'ask_user_question'
+  ])
+  if (只读工具.has(名)) return 'read'
+  // 未登记的新工具按外部工具处理：交互场景必须询问，无人值守直接拒绝，避免新工具默认静默放行。
+  return 'external'
 }
 
 export type 智能体确认范围 = 'once' | 'session' | 'always'

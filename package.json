@@ -1,6 +1,6 @@
 {
   "name": "xiaom-desktop",
-  "version": "1.17.4",
+  "version": "1.19.1",
   "private": true,
   "description": "神识 - 本地桌面 AI 助手（Electron + React + TypeScript + SQLite）",
   "author": {
@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "node 脚本/开发启动.mjs",
     "build:sandbox": "powershell -NoProfile -ExecutionPolicy Bypass -File 脚本/构建沙箱启动器.ps1",
+    "build:release-launcher": "powershell -NoProfile -ExecutionPolicy Bypass -File 脚本/构建发布启动器.ps1",
     "clean:main": "node -e \"require('node:fs').rmSync('dist-main', { recursive: true, force: true })\"",
     "build:main": "npm run clean:main && tsc -p tsconfig.main.json",
     "build:renderer": "vite build",
@@ -23,11 +24,13 @@
     "check:signature": "node 脚本/签名检查.mjs",
     "audit:prod": "npm audit --omit=dev --registry=https://registry.npmjs.org --audit-level=moderate",
     "verify": "npm run typecheck && npm run check:contracts && npm run check:boundaries && npm run check:prefixes && npm run lint:style && npm run version:check && npm run test:unit",
-    "test:unit": "node -e \"require('node:fs').rmSync('.测试输出',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-include=\".测试输出/共享/*.js\" --test-coverage-lines=80 --test-coverage-functions=80 .测试输出/测试/七项功能/交互协议.test.js .测试输出/测试/七项功能/任务通知.test.js .测试输出/测试/七项功能/任务认知.test.js .测试输出/测试/七项功能/提示词增强.test.js .测试输出/测试/七项功能/跟进推荐.test.js .测试输出/测试/七项功能/模型指标.test.js .测试输出/测试/七项功能/供应商地址.test.js .测试输出/测试/七项功能/推理服务鉴权.test.js .测试输出/测试/七项功能/命令解析.test.js .测试输出/测试/七项功能/更新签名.test.js .测试输出/测试/七项功能/模型中枢规划.test.js .测试输出/测试/七项功能/网关同步策略.test.js .测试输出/测试/七项功能/工具步骤.test.js .测试输出/测试/七项功能/对话上下文.test.js .测试输出/测试/七项功能/上下文摘要.test.js .测试输出/测试/七项功能/工具动作.test.js .测试输出/测试/七项功能/流式续传.test.js .测试输出/测试/七项功能/脱敏.test.js .测试输出/测试/七项功能/注入检测.test.js .测试输出/测试/七项功能/幂等.test.js .测试输出/测试/七项功能/ipc校验.test.js .测试输出/测试/七项功能/知识向量索引.test.js .测试输出/测试/七项功能/知识切块.test.js .测试输出/测试/七项功能/内核生命周期.test.js .测试输出/测试/七项功能/代理上下文裁剪.test.js .测试输出/测试/七项功能/知识检索评分.test.js .测试输出/测试/七项功能/订阅解析.test.js .测试输出/测试/七项功能/连接器配置.test.js .测试输出/测试/七项功能/自省巡检.test.js .测试输出/测试/七项功能/符号表tsx.test.js .测试输出/测试/七项功能/子工作区.test.js .测试输出/测试/七项功能/工具路径.test.js .测试输出/测试/七项功能/连接器映射.test.js .测试输出/测试/七项功能/Notion解析.test.js",
+    "test:unit": "node -e \"require('node:fs').rmSync('.测试输出',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-include=\".测试输出/共享/*.js\" --test-coverage-lines=80 --test-coverage-functions=80 .测试输出/测试/七项功能/交互协议.test.js .测试输出/测试/七项功能/任务通知.test.js .测试输出/测试/七项功能/任务认知.test.js .测试输出/测试/七项功能/提示词增强.test.js .测试输出/测试/七项功能/跟进推荐.test.js .测试输出/测试/七项功能/模型指标.test.js .测试输出/测试/七项功能/供应商地址.test.js .测试输出/测试/七项功能/推理服务鉴权.test.js .测试输出/测试/七项功能/命令解析.test.js .测试输出/测试/七项功能/更新签名.test.js .测试输出/测试/七项功能/模型中枢规划.test.js .测试输出/测试/七项功能/网关同步策略.test.js .测试输出/测试/七项功能/工具步骤.test.js .测试输出/测试/七项功能/对话上下文.test.js .测试输出/测试/七项功能/上下文摘要.test.js .测试输出/测试/七项功能/工具动作.test.js .测试输出/测试/七项功能/命令安全.test.js .测试输出/测试/七项功能/流式续传.test.js .测试输出/测试/七项功能/脱敏.test.js .测试输出/测试/七项功能/注入检测.test.js .测试输出/测试/七项功能/幂等.test.js .测试输出/测试/七项功能/ipc校验.test.js .测试输出/测试/七项功能/知识向量索引.test.js .测试输出/测试/七项功能/知识切块.test.js .测试输出/测试/七项功能/内核生命周期.test.js .测试输出/测试/七项功能/代理上下文裁剪.test.js .测试输出/测试/七项功能/知识检索评分.test.js .测试输出/测试/七项功能/订阅解析.test.js .测试输出/测试/七项功能/连接器配置.test.js .测试输出/测试/七项功能/自省巡检.test.js .测试输出/测试/七项功能/符号表tsx.test.js .测试输出/测试/七项功能/子工作区.test.js .测试输出/测试/七项功能/工具路径.test.js .测试输出/测试/七项功能/连接器映射.test.js .测试输出/测试/七项功能/Notion解析.test.js .测试输出/测试/七项功能/IMA解析.test.js .测试输出/测试/七项功能/IMA客户端.test.js .测试输出/测试/七项功能/IMA同步.test.js .测试输出/测试/七项功能/IMA文件解析.test.js .测试输出/测试/七项功能/过程聚合.test.js .测试输出/测试/七项功能/执行轨迹.test.js .测试输出/测试/七项功能/发布判定.test.js .测试输出/测试/七项功能/发布只读.test.js",
     "test:unit:tap": "node -e \"require('node:fs').rmSync('.测试输出',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node 脚本/单元测试TAP.mjs",
     "resource:collect": "npm run build:main && node 脚本/资源汇聚.mjs",
     "test:resources": "npm run build:main && tsc -p tsconfig.test.json && node --test .测试输出/测试/七项功能/资源汇聚.test.js .测试输出/测试/七项功能/资源下载.test.js .测试输出/测试/七项功能/资源整合.test.js .测试输出/测试/七项功能/外部市场.test.js .测试输出/测试/七项功能/内库市场.test.js .测试输出/测试/七项功能/SkillHub市场.test.js",
     "version:check": "node 脚本/版本检查.mjs",
+    "release:layout": "node 脚本/发布骨架.mjs",
+    "release:layout:check": "node 脚本/发布骨架检查.mjs",
     "release:check": "node 脚本/发布检查.mjs",
     "serve:update": "node 脚本/本地更新源.mjs",
     "start": "npm run build && electron .",
@@ -85,7 +88,7 @@
     "productName": "神识",
     "artifactName": "ShenShi-Setup-${version}.${ext}",
     "compression": "maximum",
-    "afterPack": "脚本/清理自动更新清单.cjs",
+    "afterPack": "脚本/打包后处理.cjs",
     "copyright": "Copyright © 2026 萧楚燃",
     "directories": {
       "output": "发布包",
@@ -139,6 +142,10 @@
       "!资源/图标-原始-神识.png",
       "!资源/*.py",
       "!资源/whisper/**/*",
+      "!node_modules/7zip-bin/linux/**",
+      "!node_modules/7zip-bin/mac/**",
+      "!node_modules/7zip-bin/win/arm64/**",
+      "!node_modules/7zip-bin/win/ia32/**",
       "package.json",
       {
         "from": "node_modules/@typescript/typescript-win32-x64/lib",
@@ -157,6 +164,13 @@
       {
         "from": "node_modules/es-abstract-get",
         "to": "node_modules/es-abstract-get",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "node_modules/safer-buffer",
+        "to": "node_modules/safer-buffer",
         "filter": [
           "**/*"
         ]
@@ -223,7 +237,10 @@
       },
       {
         "from": "资源/模型",
-        "to": "模型"
+        "to": "模型",
+        "filter": [
+          "嵌入/**/*"
+        ]
       },
       {
         "from": "资源/whisper",
@@ -250,7 +267,16 @@
       },
       {
         "from": "网关/python",
-        "to": "网关/python"
+        "to": "网关/python",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**",
+          "!Lib/idlelib/**",
+          "!Lib/ensurepip/**",
+          "!Lib/turtledemo/**",
+          "!Lib/test/**",
+          "!Lib/tests/**"
+        ]
       },
       {
         "from": "资源/语法",
@@ -266,11 +292,8 @@
       "node_modules/better-sqlite3/**/*",
       "node_modules/web-tree-sitter/**/*",
       "node_modules/7zip-bin/**/*",
-      "node_modules/pdf-parse/**/*",
-      "node_modules/pdfjs-dist/**/*",
       "node_modules/@napi-rs/canvas/**/*",
       "node_modules/@napi-rs/canvas-win32-x64-msvc/**/*",
-      "node_modules/typescript/**/*",
       "node_modules/@typescript/typescript-win32-x64/**/*"
     ]
   }

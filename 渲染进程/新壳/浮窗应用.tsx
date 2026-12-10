@@ -4,7 +4,7 @@ import type { 消息 } from '../../共享/类型'
 import { 交互内容 } from './交互内容'
 import { Markdown文本 } from './Markdown内容'
 import './浮窗.css'
-import './新壳-交互.css'
+import './新壳-交互层.css'
 
 function 渲染正文(文本: string) {
   return <Markdown文本 文本={文本} />

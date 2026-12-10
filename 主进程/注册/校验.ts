@@ -53,14 +53,11 @@ function 可选布尔(值: unknown, 名: string): void {
 }
 
 const 密钥字段 = ['apiKey', 'searchApiKey', '图像ApiKey', '视频ApiKey'] as const
-const 询问级别 = ['始终', '按需', '全部', 'ROOT'] as const
 
 const 校验表: Record<string, 通道校验器> = {
   '设置:保存': ([部分]) => {
     const 补丁 = 对象(部分, '设置补丁')
     for (const 键 of 密钥字段) 可选文本(补丁[键], 键, 20000)
-    if (补丁.操作询问级别 !== undefined) 枚举(补丁.操作询问级别, '操作询问级别', 询问级别)
-    if (补丁.defaultPermission !== undefined) 枚举(补丁.defaultPermission, 'defaultPermission', ['只读', '标准', '高权限'])
     if (补丁.workingDir !== undefined) 文本(补丁.workingDir, 'workingDir', 1000)
     if (补丁.推理服务令牌 !== undefined) 文本(补丁.推理服务令牌, '推理服务令牌', 200)
     if (补丁.推理MCP配置 !== undefined) 文本(补丁.推理MCP配置, '推理MCP配置', 262144)

@@ -34,6 +34,7 @@ import {
   设置运行时可执行
 } from './服务'
 import { 读取模型根目录, 读取运行时可执行路径, 读取凭据列表 } from './仓库'
+import { 下载模型组件, 删除模型组件, 取模型组件概览 } from './组件'
 
 type 注册器 = (通道: string, 处理: (事件: IpcMainInvokeEvent, ...参数: any[]) => unknown) => void
 
@@ -49,6 +50,9 @@ async function 打开选择框(事件: IpcMainInvokeEvent, 选项: OpenDialogOpt
 export function 注册模型中枢通道(注册通道: 注册器): void {
   注册通道('模型中枢:概览', (_事件, 强制?: boolean) => 读取中枢概览(Boolean(强制)))
   注册通道('模型中枢:发现', () => 发现模型())
+  注册通道('模型中枢:组件概览', () => 取模型组件概览())
+  注册通道('模型中枢:下载组件', (_事件, id: string) => 下载模型组件(String(id || '')))
+  注册通道('模型中枢:删除组件', (_事件, id: string) => 删除模型组件(String(id || '')))
 
   注册通道('模型中枢:保存供应商', (_事件, 输入: 中枢供应商保存输入) => 保存中枢供应商(输入))
   注册通道('模型中枢:删除供应商', (_事件, id: string) => 删除中枢供应商(String(id || '')))

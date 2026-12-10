@@ -48,10 +48,20 @@ const 停止自有网关 = 取能力<typeof import('./自有网关/管理').停�
 const 后台守护 = process.argv.includes('--executor-daemon')
 const 开机拉活 = process.argv.includes('--executor-launch')
 const 自验证 = process.argv.includes('--self-verify')
-if (自验证) {
-  const 临时根 = String(process.env.XM_DATA_ROOT || '').trim()
-  if (临时根 && path.isAbsolute(临时根)) {
-    app.setPath('userData', path.join(临时根, 'Electron用户数据'))
+const 数据根覆盖 = String(process.env.XM_DATA_ROOT || '').trim()
+if (数据根覆盖 && path.isAbsolute(数据根覆盖)) {
+  try {
+    fs.mkdirSync(path.join(数据根覆盖, 'Electron用户数据'), { recursive: true })
+    app.setPath('userData', path.join(数据根覆盖, 'Electron用户数据'))
+  } catch (错误) {
+    // 自验证/独立发布根拿不到用户数据目录时，至少保留默认路径，后面启动错误会明确报出
+    console.error('设置 Electron userData 失败', 错误)
+  }
+  try {
+    fs.mkdirSync(path.join(数据根覆盖, '崩溃转储'), { recursive: true })
+    app.setPath('crashDumps', path.join(数据根覆盖, '崩溃转储'))
+  } catch {
+    // crashDumps 不是启动必需；失败不阻断
   }
 }
 if (后台守护) app.disableHardwareAcceleration()
@@ -60,6 +70,78 @@ const 后台任务id = (() => {
   return 位置 >= 0 ? String(process.argv[位置 + 1] || '').trim() : ''
 })()
 const 仅后台任务 = Boolean(后台任务id)
+
+let 启动画面: BrowserWindow | null = null
+
+/** 内核装配要几秒；先给一个轻量启动画面，避免双击后长时间没有任何反馈。 */
+function 显示启动画面(): void {
+  if (启动画面 || 后台守护 || 开机拉活 || 仅后台任务 || 自验证) return
+  try {
+    启动画面 = new BrowserWindow({
+      width: 380,
+      height: 210,
+      title: '神识',
+      frame: false,
+      resizable: false,
+      show: true,
+      skipTaskbar: true,
+      backgroundColor: '#f6f7f9',
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+    })
+    const 页 = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+      html,body{margin:0;height:100%;background:#f6f7f9;color:#1f2329;font-family:"Microsoft YaHei UI","Segoe UI",sans-serif}
+      body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;user-select:none}
+      .标{width:52px;height:52px;border-radius:15px;background:linear-gradient(135deg,#2f6bff,#7a5cff);display:flex;align-items:center;justify-content:center;color:#fff;font-size:26px;font-weight:700;box-shadow:0 8px 22px rgba(47,107,255,.24)}
+      .名{font-size:19px;font-weight:600;letter-spacing:.08em}
+      .态{font-size:12px;color:#6b7280}
+      .条{width:180px;height:3px;border-radius:2px;background:#e3e6eb;overflow:hidden}
+      .条 i{display:block;width:40%;height:100%;border-radius:2px;background:#2f6bff;animation:走 1.1s ease-in-out infinite}
+      @keyframes 走{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}
+    </style></head><body><div class="标">神</div><div class="名">神识</div><div class="态">正在启动本机内核…</div><div class="条"><i></i></div></body></html>`
+    void 启动画面.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(页))
+    启动画面.on('closed', () => {
+      启动画面 = null
+    })
+  } catch {
+    启动画面 = null
+  }
+}
+
+function 关闭启动画面(): void {
+  if (!启动画面) return
+  const 窗 = 启动画面
+  启动画面 = null
+  try {
+    if (!窗.isDestroyed()) 窗.destroy()
+  } catch {
+    // 启动画面不是启动必需，关不掉也不阻断主窗口
+  }
+}
+
+/** 生产发布启动器用：内核与新窗口都就绪后写一个一次性标记，供父进程判断本次启动是否健康。 */
+function 写发布就绪标记(): void {
+  const 文件 = String(process.env.XM_RELEASE_READY_FILE || '').trim()
+  if (!文件) return
+  try {
+    fs.mkdirSync(path.dirname(文件), { recursive: true })
+    fs.writeFileSync(
+      文件,
+      JSON.stringify(
+        {
+          ok: true,
+          pid: process.pid,
+          releaseId: String(process.env.XM_RELEASE_ID || ''),
+          时间: new Date().toISOString()
+        },
+        null,
+        2
+      ),
+      'utf8'
+    )
+  } catch (错误) {
+    写崩溃日志('写发布就绪标记失败', 错误 instanceof Error ? 错误.message : String(错误))
+  }
+}
 
 // Chromium 沙箱保留默认开启；渲染进程与网页视图分别声明 sandbox，避免全局关闭后
 // 连内置浏览器的 sandbox:true 也一起失效。
@@ -87,6 +169,7 @@ if (!单实例锁) {
   }
 
   app.whenReady().then(async () => {
+    显示启动画面()
     try {
       // 数据根 / 数据库 / 密钥迁移 / 任务域表初始化都已进内核，按依赖图排序启动；
       // 数据层是关键模块，失败会由 组装内核() 抛错，落到本函数的 catch 里弹框退出
@@ -97,6 +180,7 @@ if (!单实例锁) {
       if (!开机拉活 && !后台守护 && !仅后台任务) 收尾遗留任务()
       if (!仅后台任务 && !后台守护 && !开机拉活) 收尾遗留定时任务()
     } catch (错误) {
+      关闭启动画面()
       const 信息 = 转中文错误(错误)
       if (!仅后台任务 && !后台守护 && !自验证) dialog.showErrorBox('神识 启动失败', 信息)
       app.quit()
@@ -129,12 +213,16 @@ if (!单实例锁) {
       return
     }
 
-    if (await 运行后台模式({ 后台守护, 开机拉活, 仅后台任务, 后台任务id })) return
+    if (await 运行后台模式({ 后台守护, 开机拉活, 仅后台任务, 后台任务id })) {
+      关闭启动画面()
+      return
+    }
 
     注册IPC()
     Menu.setApplicationMenu(null)
     同步原生主题()
     nativeTheme.on('updated', () => 同步原生主题())
+    关闭启动画面()
     创建主窗口()
     设置启动状态('网关启动', '主窗口已打开，正在拉起自有网关')
     void (async () => {
@@ -163,6 +251,7 @@ if (!单实例锁) {
     注册页面浮窗Ipc()
     // 窗口已建好，把内核里的调度模块推到「就绪」：提醒/任务域/连接器/定时/情报从此刻开始
     await 内核就绪()
+    写发布就绪标记()
     try {
       const 内核快照 = 内核宿主.当前?.健康()
       if (内核快照 && 内核快照.统计.失败数 > 0) {

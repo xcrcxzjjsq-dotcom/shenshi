@@ -47,15 +47,18 @@ function 读折叠(键: string, 默认: string = '开'): boolean {
 
 export function 开关钮(属性: { 开: boolean; 改: (值: boolean) => void; 禁用?: boolean }) {
   return (
-    <button
-      type="button"
-      className="x-开关 x-设置开关"
-      data-开={属性.开 ? '是' : '否'}
-      aria-label={属性.开 ? '已开启' : '已关闭'}
-      aria-pressed={属性.开}
-      disabled={属性.禁用}
-      onClick={() => 属性.改(!属性.开)}
-    />
+    <span className="x-开关组">
+      <span className="x-开关字" aria-hidden="true">{属性.开 ? '开' : '关'}</span>
+      <button
+        type="button"
+        className="x-开关 x-设置开关"
+        data-开={属性.开 ? '是' : '否'}
+        aria-label={属性.开 ? '已开启' : '已关闭'}
+        aria-pressed={属性.开}
+        disabled={属性.禁用}
+        onClick={() => 属性.改(!属性.开)}
+      />
+    </span>
   )
 }
 
@@ -75,12 +78,12 @@ function 首元素(节: ReactNode): ReactElement | null {
   return 节
 }
 
-/** 按右侧控件的类型自动挑图标，页面里不必逐行声明 */
+/** 按右侧控件的类型自动挑图标；开关行不再画成胶囊开关，避免整页重复同一个图标 */
 function 猜图标(控件: ReactNode): 设置图标名 {
   const 元素 = 首元素(控件)
   if (!元素) return '点'
   const 类型 = 元素.type
-  if (类型 === 开关钮) return '开关'
+  if (类型 === 开关钮) return '点'
   if (类型 === 选择框) return '选择'
   if (类型 === 分段) return '分段'
   if (类型 === 数字设置) return '数字'
@@ -89,6 +92,30 @@ function 猜图标(控件: ReactNode): 设置图标名 {
   if (类型 === 'button') return '工具'
   if (类型 === 'span' || 类型 === 'label' || 类型 === 'div') return '文本'
   return '工具'
+}
+
+/** Windows 11 的行图标表达“设置主题”，不表达控件类型；先按标题归类，再退回控件类型 */
+function 猜行图标(标题: string, 控件: ReactNode): 设置图标名 {
+  if (/传音|语音|转写|朗读|声音/.test(标题)) return '语音'
+  if (/快捷键|热键/.test(标题)) return '快捷键'
+  if (/网络|代理|网关|连接|接口地址|路由|级联|MCP/.test(标题)) return '网络'
+  if (/模型|向量|嵌入|精排|重排/.test(标题)) return '模型'
+  if (/搜索|检索|召回|抓取|索引|语义/.test(标题)) return '搜索'
+  if (/目录|存放|路径/.test(标题)) return '目录'
+  if (/数据|备份|导出|缓存|数据库|记忆|版本|快照/.test(标题)) return '数据'
+  if (/圆角/.test(标题)) return '圆角'
+  if (/动画|过渡/.test(标题)) return '动画'
+  if (/阴影|投影/.test(标题)) return '阴影'
+  if (/透明/.test(标题)) return '透明'
+  if (/Mica|材质/.test(标题)) return '窗口'
+  if (/窗口|标题栏/.test(标题)) return '窗口'
+  if (/主题|界面|字体|显示|外观|效果|色彩/.test(标题)) return '个性化'
+  if (/安全|沙箱|沙盒|校验|验证|核对|审计|规则|威胁|回滚/.test(标题)) return '安全'
+  if (/运行|启动|后台|执行|进程|调度|休眠|自启|重启|常驻/.test(标题)) return '运行环境'
+  if (/智能|进化|自动|摘要|分类/.test(标题)) return '智能体'
+  if (/条数|上限|字数|容量|数量|大小|预算|间隔|时间|超时|端口/.test(标题)) return '数字'
+  if (/密钥|Key|令牌|口令/.test(标题)) return '密钥'
+  return 猜图标(控件)
 }
 
 export function 行(属性: { 标题: string; 说明?: string; 控件: ReactNode; 图标?: 设置图标名 }) {
@@ -100,7 +127,7 @@ export function 行(属性: { 标题: string; 说明?: string; 控件: ReactNode
   return (
     <div className="x-行">
       <span className="x-行图标" aria-hidden="true">
-        <设置图标 名={属性.图标 || 猜图标(属性.控件)} 尺寸={18} />
+        <设置图标 名={属性.图标 || 猜行图标(属性.标题, 属性.控件)} 尺寸={18} />
       </span>
       <div className="x-行文案">
         <span className="x-行标题">{属性.标题}</span>

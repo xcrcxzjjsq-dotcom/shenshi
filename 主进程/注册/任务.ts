@@ -5,7 +5,7 @@
  */
 
 import { 注册通道 } from './基础'
-import { 任务产物总览, 任务列表, 任务统计, 会话任务列表, 删除任务, 取任务 } from '../数据层/任务仓库'
+import { 任务产物总览, 任务列表, 任务统计, 会话任务列表, 删除任务, 取任务, 取执行轨迹 } from '../数据层/任务仓库'
 import { 取任务工作区, 取任务执行模式, 设任务工作区, 设任务执行模式 } from '../任务/任务工作区'
 import { BrowserWindow, dialog } from 'electron'
 import { 获取主窗口, 广播 } from '../基础/事件总线'
@@ -57,6 +57,7 @@ export function 注册任务通道(注册通道: 注册器): void {
     return 设任务工作区(String(会话id || ''), 选择.filePaths[0])
   })
   注册通道('任务:按会话', (_事件, 会话id: string, 上限?: number) => 会话任务列表(String(会话id || ''), Number(上限) || 20))
+  注册通道('任务:轨迹', (_事件, ids: string[]) => 取执行轨迹(Array.isArray(ids) ? ids.map(String) : []))
   注册通道('任务:工作区文件', (_事件, 会话id: string) => 列出工作区文件(String(会话id || '')))
   注册通道('任务:工作区树', (_事件, 会话id: string, 根目录: string, 相对路径?: string) =>
     列出工作区目录(String(会话id || ''), String(根目录 || ''), String(相对路径 || ''))

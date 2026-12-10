@@ -153,6 +153,8 @@ export interface MCP服务器条目 {
   环境变量: Record<string, string>
   /** HTTP 传输的附加请求头；stdio 条目忽略 */
   请求头?: Record<string, string>
+  /** stdio 是否允许访问互联网；默认 false，由用户逐条显式开启 */
+  允许互联网?: boolean
   启用: boolean
 }
 

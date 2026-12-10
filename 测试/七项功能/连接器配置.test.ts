@@ -42,6 +42,21 @@ test('连接器配置：Notion 数据库 id 清洗并限量', () => {
   assert.deepEqual(配置.databaseIds, ['db1', 'db2'])
 })
 
+test('连接器配置：IMA 字段清洗、限量且不保留内部密文字段', () => {
+  const 配置 = 规范配置({
+    imaClientId: '  client-id  ',
+    imaApiKey: '  secret  ',
+    imaApiKeyCipher: 'cipher',
+    imaHasKey: true,
+    imaKnowledgeBaseIds: [' kb1 ', '', 'kb2', 'kb1']
+  })
+  assert.equal(配置.imaClientId, 'client-id')
+  assert.equal(配置.imaApiKey, 'secret')
+  assert.deepEqual(配置.imaKnowledgeBaseIds, ['kb1', 'kb2', 'kb1'])
+  assert.equal(配置.imaApiKeyCipher, undefined)
+  assert.equal(配置.imaHasKey, undefined)
+})
+
 test('连接器配置：未知字段不会写进规范配置', () => {
   const 配置 = 规范配置({ vaultPath: '/v', 未知字段: 'x' } as never)
   assert.deepEqual(Object.keys(配置).sort(), ['interval', 'vaultPath'])

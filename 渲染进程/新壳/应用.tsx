@@ -223,7 +223,6 @@ export function 新壳应用() {
     }
   })
   const [拖动坞键, 设拖动坞键] = useState<string | null>(null)
-  const 坞拖计时 = useRef<number | null>(null)
   const 坞抑制点击 = useRef(false)
   const [导航收起, 设导航收起] = useState(() => 读本地(本地键.导航收起) === '1')
   const [专注模式, 设专注模式] = useState(() => 读本地(本地键.专注) === '1')
@@ -253,7 +252,6 @@ export function 新壳应用() {
   const [外侧宽, 设外侧宽] = useState({ 左: 0, 右: 0 })
   const [顶栏对话宿主, 设顶栏对话宿主] = useState<HTMLDivElement | null>(null)
   const [程序焦点, 设程序焦点] = useState(() => document.hasFocus())
-  const [窗口菜单位, 设窗口菜单位] = useState<{ x: number; y: number } | null>(null)
   const [窗口最大化, 设窗口最大化] = useState(false)
 
   useEffect(() => {
@@ -300,26 +298,6 @@ export function 新壳应用() {
       window.removeEventListener('blur', 失焦)
     }
   }, [标签菜单])
-  useEffect(() => {
-    if (!窗口菜单位) return
-    const 点外 = (事件: PointerEvent) => {
-      const 目标 = 事件.target instanceof Element ? 事件.target : null
-      if (目标?.closest('.x-窗口控制板')) return
-      设窗口菜单位(null)
-    }
-    const 按键 = (事件: KeyboardEvent) => {
-      if (事件.key === 'Escape') 设窗口菜单位(null)
-    }
-    const 失焦 = () => 设窗口菜单位(null)
-    window.addEventListener('pointerdown', 点外)
-    window.addEventListener('keydown', 按键)
-    window.addEventListener('blur', 失焦)
-    return () => {
-      window.removeEventListener('pointerdown', 点外)
-      window.removeEventListener('keydown', 按键)
-      window.removeEventListener('blur', 失焦)
-    }
-  }, [窗口菜单位])
   useEffect(() => {
     写本地(本地键.导航收起, 导航收起 ? '1' : '0')
   }, [导航收起])
@@ -373,19 +351,7 @@ export function 新壳应用() {
       window.removeEventListener('blur', 失焦)
     }
   }, [])
-  useEffect(() => 安装空白拖窗({ on空白右键: (位置) => 设窗口菜单位(位置) }), [])
-  useEffect(() => {
-    const 按键 = (事件: KeyboardEvent) => {
-      if (忽略全局键(事件)) return
-      const 目标 = 事件.target instanceof Element ? 事件.target : null
-      if (目标?.closest('input, textarea, select, [contenteditable="true"]')) return
-      if (!(事件.key === 'ContextMenu' || (事件.shiftKey && 事件.key === 'F10'))) return
-      事件.preventDefault()
-      设窗口菜单位({ x: Math.max(8, window.innerWidth - 146), y: 28 })
-    }
-    window.addEventListener('keydown', 按键)
-    return () => window.removeEventListener('keydown', 按键)
-  }, [])
+  useEffect(() => 安装空白拖窗(), [])
   useEffect(() => 桥.事件.通知声音((声音) => 播放提示音(声音)), [])
 
   useEffect(() => {
@@ -432,6 +398,7 @@ export function 新壳应用() {
         document.documentElement.dataset.动画 = 设置.界面动画 === false ? '关' : '开'
         document.documentElement.dataset.阴影 = 设置.界面阴影 ? '开' : '关'
         document.documentElement.dataset.mica = 设置.Mica效果 ? '开' : '关'
+        document.documentElement.dataset.透明 = 设置.透明效果 && !设置.Mica效果 ? '开' : '关'
         document.documentElement.style.colorScheme = 实际 === '深色' ? 'dark' : 'light'
         document.documentElement.style.setProperty('--x-窗体底', 实际 === '深色' ? '#16181d' : '#ffffff')
         const 缩放 = 设置.界面字号 === '小' ? 0.9 : 设置.界面字号 === '大' ? 1.1 : 1
@@ -652,19 +619,20 @@ export function 新壳应用() {
     return true
   }
 
-  /** 长按图标 380ms 后进入拖动，指针跨过相邻图标即重排并持久化 */
+  /** 底栏图标直接拖拽：位移超过 6px 即进入排序，松手不触发页面切换 */
   const 开始坞长按 = (事件: ReactPointerEvent<HTMLButtonElement>, 键: string) => {
     if (事件.button !== 0) return
     坞抑制点击.current = false
-    if (坞拖计时.current !== null) window.clearTimeout(坞拖计时.current)
     const 起X = 事件.clientX
     const 起Y = 事件.clientY
     let 拖动中 = false
     let 清理: () => void = () => {}
     const 动 = (移动事件: PointerEvent) => {
       if (!拖动中) {
-        if (Math.hypot(移动事件.clientX - 起X, 移动事件.clientY - 起Y) > 6) 清理()
-        return
+        if (Math.hypot(移动事件.clientX - 起X, 移动事件.clientY - 起Y) <= 6) return
+        拖动中 = true
+        设拖动坞键(键)
+        坞抑制点击.current = true
       }
       const 钮们 = Array.from(document.querySelectorAll<HTMLElement>('.x-页面坞钮[data-坞键]'))
       const 指到 = 钮们.find((钮) => {
@@ -686,7 +654,6 @@ export function 新壳应用() {
     const 松 = () => {
       清理()
       if (拖动中) {
-        坞抑制点击.current = true
         设拖动坞键(null)
         window.setTimeout(() => {
           坞抑制点击.current = false
@@ -694,19 +661,10 @@ export function 新壳应用() {
       }
     }
     清理 = () => {
-      if (坞拖计时.current !== null) {
-        window.clearTimeout(坞拖计时.current)
-        坞拖计时.current = null
-      }
       window.removeEventListener('pointermove', 动)
       window.removeEventListener('pointerup', 松)
       window.removeEventListener('pointercancel', 松)
     }
-    坞拖计时.current = window.setTimeout(() => {
-      拖动中 = true
-      设拖动坞键(键)
-      坞抑制点击.current = true
-    }, 380)
     window.addEventListener('pointermove', 动)
     window.addEventListener('pointerup', 松)
     window.addEventListener('pointercancel', 松)
@@ -907,7 +865,6 @@ export function 新壳应用() {
   }
 
   const 执行窗口命令 = (命令: '最小化' | '最大化' | '关闭') => {
-    设窗口菜单位(null)
     if (命令 === '最小化') {
       void 桥.系统.窗口控制.最小化().catch(() => undefined)
       return
@@ -1077,8 +1034,40 @@ export function 新壳应用() {
         data-外左={神识外侧开 ? '是' : '否'}
         data-外右={结果外侧开 && 外侧宽.右 > 0 ? '是' : '否'}
       >
-      {/* 无边框窗口不常驻标题栏和窗口按钮；顶部拖拽带与任意空白处右键可呼出窗口控制 */}
+      {/* 常驻标题栏：顶部留白只承担拖动与窗口按钮，不再用右键弹层 */}
       <div className="x-拖拽带" aria-hidden="true" />
+      <div className="x-窗口控制" role="group" aria-label="窗口控制">
+        <button
+          type="button"
+          className="x-窗口控制钮 x-窗口控制钮-最小化"
+          aria-label="最小化"
+          title="最小化"
+          onClick={() => 执行窗口命令('最小化')}
+        >
+          <span className="x-窗口控制图 x-窗口控制图-最小化" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="x-窗口控制钮"
+          aria-label={窗口最大化 ? '还原' : '最大化'}
+          title={窗口最大化 ? '还原' : '最大化'}
+          onClick={() => 执行窗口命令('最大化')}
+        >
+          <span
+            className={`x-窗口控制图 ${窗口最大化 ? 'x-窗口控制图-还原' : 'x-窗口控制图-最大化'}`}
+            aria-hidden="true"
+          />
+        </button>
+        <button
+          type="button"
+          className="x-窗口控制钮 x-窗口控制钮-关闭"
+          aria-label="关闭"
+          title="关闭"
+          onClick={() => 执行窗口命令('关闭')}
+        >
+          <span className="x-窗口控制图 x-窗口控制图-关闭" aria-hidden="true" />
+        </button>
+      </div>
       {专注模式 ? (
         <button
           type="button"
@@ -1472,7 +1461,7 @@ export function 新壳应用() {
                   data-拖={拖动坞键 === 键 ? '是' : '否'}
                   aria-current={选中 && !是结果 && !是设置 ? 'page' : undefined}
                   aria-pressed={是结果 ? 结果外侧开 : undefined}
-                  title={提示}
+                  title={`${提示}；拖动可调整位置`}
                   aria-label={取导航显示名(键)}
                   onPointerDown={(事件) => 开始坞长按(事件, 键)}
                   onClick={(事件) => {
@@ -1483,7 +1472,9 @@ export function 新壳应用() {
                     else 点工作区(键 as 面)
                   }}
                 >
-                  <导航图形 名={键} />
+                  <span className="x-坞图" aria-hidden="true">
+                    <导航图形 名={键} />
+                  </span>
                   <span className="x-页面坞名">{取导航显示名(键)}</span>
                 </button>
               )
@@ -1571,53 +1562,6 @@ export function 新壳应用() {
             }}
           >
             浮窗
-          </button>
-        </div>,
-        document.body
-      ) : null}
-      {窗口菜单位 ? createPortal(
-        <div
-          className="x-窗口控制板"
-          role="menu"
-          aria-label="窗口控制"
-          onContextMenu={(事件) => 事件.preventDefault()}
-          style={{
-            left: Math.max(8, Math.min(窗口菜单位.x, window.innerWidth - 138)),
-            top: Math.max(8, Math.min(窗口菜单位.y, window.innerHeight - 46))
-          }}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            className="x-窗口控制钮"
-            aria-label="最小化"
-            title="最小化"
-            onClick={() => 执行窗口命令('最小化')}
-          >
-            <span className="x-窗口控制图 x-窗口控制图-最小化" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="x-窗口控制钮"
-            aria-label={窗口最大化 ? '还原' : '最大化'}
-            title={窗口最大化 ? '还原' : '最大化'}
-            onClick={() => 执行窗口命令('最大化')}
-          >
-            <span
-              className={`x-窗口控制图 ${窗口最大化 ? 'x-窗口控制图-还原' : 'x-窗口控制图-最大化'}`}
-              aria-hidden="true"
-            />
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="x-窗口控制钮"
-            aria-label="关闭"
-            title="关闭"
-            onClick={() => 执行窗口命令('关闭')}
-          >
-            <span className="x-窗口控制图 x-窗口控制图-关闭" aria-hidden="true" />
           </button>
         </div>,
         document.body

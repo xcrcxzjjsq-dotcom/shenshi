@@ -8,15 +8,9 @@ const { 一次性对话 } = 模型客户端
 import { 运行对话, 停止生成 } from '../模型/代理循环'
 import { 工具定义, 获取可用工具定义, 是只读工具 } from '../工具/注册'
 import { 发送分类通知 } from '../系统通知'
-import type { 定时任务, AI权限, 定时调度观测, 应用设置 } from '../../共享/类型'
+import type { 定时任务, 定时调度观测 } from '../../共享/类型'
 import { 取定时任务, 尝试标记运行中, 完成定时运行, 取到期任务, 续定时任务租约, 定时租约续期间隔, 记录定时运行 } from './定时仓库'
 import { 同步单条后台任务 } from './Windows计划任务'
-
-const 自改造版本库 = 取能力模块<typeof import('../自改造/版本库')>('自改造.版本库', '定时')
-const { 创建改造版本 } = 自改造版本库
-
-const 审计链 = 取能力模块<typeof import('../数据层/审计链')>('数据层.审计链', '定时')
-const { 追加审计 } = 审计链
 
 const 消息仓库 = 取能力模块<typeof import('../数据层/消息仓库')>('数据层.消息仓库', '定时')
 const { 追加消息, 列出消息 } = 消息仓库
@@ -42,11 +36,7 @@ export function 读取定时调度观测(): 定时调度观测 {
   return { ...调度观测 }
 }
 
-/** 定时任务统一以完全访问执行；“对话”能力只聊天，不调用任何工具 */
-function 会话权限(_任务: 定时任务): AI权限 {
-  return '高权限'
-}
-
+/** 定时任务默认只聊天、只读；只有任务显式选择「工作区工具」才允许写当前工作区 */
 function 标题(任务: 定时任务): string {
   return `定时 · ${任务.标题}`.slice(0, 60)
 }
@@ -66,7 +56,7 @@ function 最后回答(会话id: string): string {
 }
 
 async function 直接对话(任务: 定时任务): Promise<{ ok: boolean; 摘要: string; 会话id: string }> {
-  const 会话 = 新建会话(标题(任务), '只读')
+  const 会话 = 新建会话(标题(任务))
   追加消息({
     conversationId: 会话.id,
     role: 'user',
@@ -87,11 +77,8 @@ async function 直接对话(任务: 定时任务): Promise<{ ok: boolean; 摘要
   return { ok: Boolean(文本.trim()), 摘要: 文本.trim() || '模型没有返回内容', 会话id: 会话.id }
 }
 
-/** 无人值守时不允许自动放行的高风险工具：删除、写入、命令执行、桌面控制、自我改造、脚本与外部 MCP。 */
-const 无人值守拒绝工具 = new Set([
-  'delete_file',
-  'coding_delete',
-  'coding_move',
+/** 定时任务显式开启「工作区工具」时才放行的写入类工具；删除、命令、桌面、MCP、自改造一律不给 */
+const 工作区写入工具 = new Set([
   'write_file',
   'append_file',
   'coding_write',
@@ -99,41 +86,27 @@ const 无人值守拒绝工具 = new Set([
   'coding_patch_many',
   'create_directory',
   'copy_file',
-  'move_file',
-  'create_skill',
-  'run_command',
-  'coding_run',
-  'coding_git',
-  'desktop_control',
-  'spawn_agents',
-  'run_skill_script',
-  'begin_self_modification',
-  'validate_self_modification',
-  'rollback_self_modification',
-  'MCP 外部工具'
+  'move_file'
 ])
 
-/**
- * 无人值守工具白名单：跟随该任务自己的「操作询问级别」（未选则跟随全局）。
- * 始终（手动审批）→ 只给只读工具，因为没人能点确认；按需（自动审批）→ 排除高风险工具；
- * 全部（完全访问）/ ROOT → 全部放行，与交互式对话保持同一档位语义。
- */
-function 无人值守工具白名单(级别: 应用设置['操作询问级别']): string[] {
+function 内置只读白名单(): string[] {
   const 内置 = new Set(工具定义.map((项) => 项.function.name))
-  if (级别 === '始终') {
-    return 获取可用工具定义()
-      .map((项) => 项.function.name)
-      .filter((名称) => 内置.has(名称) && 是只读工具(名称))
-  }
-  const 全部 = 获取可用工具定义().map((项) => 项.function.name)
-  if (级别 === '全部' || 级别 === 'ROOT') return 全部
-  return 全部.filter((名称) => 内置.has(名称) && !无人值守拒绝工具.has(名称))
+  return 获取可用工具定义()
+    .map((项) => 项.function.name)
+    .filter((名称) => 内置.has(名称) && 是只读工具(名称))
+}
+
+function 无人值守工具白名单(能力: 定时任务['能力']): string[] {
+  const 只读 = 内置只读白名单()
+  if (能力 !== '工作区工具') return 只读
+  return 获取可用工具定义()
+    .map((项) => 项.function.name)
+    .filter((名称) => 只读.includes(名称) || 工作区写入工具.has(名称))
 }
 
 async function 代理执行(任务: 定时任务): Promise<{ ok: boolean; 摘要: string; 会话id: string }> {
-  const 会话 = 新建会话(标题(任务), 会话权限(任务))
-  const 档位 = 任务.权限档 || 读取设置().操作询问级别
-  let 确认次数 = 0
+  const 会话 = 新建会话(标题(任务))
+  const 允许工作区写入 = 任务.能力 === '工作区工具'
   let 运行错误 = ''
   const 超时 = setTimeout(() => {
     try {
@@ -146,22 +119,9 @@ async function 代理执行(任务: 定时任务): Promise<{ ok: boolean; 摘要
     await 运行对话(
       { conversationId: 会话.id, text: `〔定时任务 ${任务.标题}〕\n${任务.提示词}`, attachments: [] },
       {
-        工具白名单: 无人值守工具白名单(档位),
-        // 任务自选档位必须真的接管本轮：否则工具/硬阻断读到的是全局档，任务选 ROOT 也名不副实
-        权限档位: 档位,
-        确认处理: async (请求) => {
-          // 完全访问 / ROOT 档下定时任务与交互式对话同一语义，不额外拦
-          if (档位 === '全部' || 档位 === 'ROOT') return true
-          // 无人值守的定时任务不允许自行开启/写入自我改造：这类操作必须由用户在界面确认
-          if (请求.title.includes('自我改造') || 请求.title.includes('神识源码')) return false
-          const 工具 = String(请求.类别 || '')
-          if (无人值守拒绝工具.has(工具)) {
-            运行错误 = `定时任务无人值守，已拒绝高风险工具 ${工具}`
-            return false
-          }
-          确认次数 += 1
-          return true
-        },
+        工具白名单: 无人值守工具白名单(任务.能力),
+        执行场景: '定时任务',
+        允许工作区写入,
         错误回调: (信息) => {
           运行错误 = 信息
         }
@@ -172,8 +132,7 @@ async function 代理执行(任务: 定时任务): Promise<{ ok: boolean; 摘要
   }
   const 文本 = 最后回答(会话.id)
   if (!文本.trim() && 运行错误) return { ok: false, 摘要: 运行错误, 会话id: 会话.id }
-  const 摘要 = 文本 || (确认次数 > 0 ? `模型执行了 ${确认次数} 次工具操作，但没有留下最终说明` : '模型没有返回内容')
-  return { ok: Boolean(文本.trim()), 摘要, 会话id: 会话.id }
+  return { ok: Boolean(文本.trim()), 摘要: 文本 || '模型没有返回内容', 会话id: 会话.id }
 }
 
 /**
@@ -190,17 +149,6 @@ export async function 执行定时任务(
   const 开始 = Date.now()
   调度观测.最近任务 = 任务.标题
   调度观测.最近结果 = ''
-  const 档位 = 任务.权限档 || 读取设置().操作询问级别
-  // ROOT 档无人值守也允许任何操作，但每次运行前先留一个源码级回滚点：
-  // 能力不打折，出事仍能“回到某个改造版本”。
-  let 源码快照 = ''
-  if (档位 === 'ROOT') {
-    try {
-      源码快照 = 创建改造版本(`定时任务·${任务.标题}`).id
-    } catch {
-      源码快照 = ''
-    }
-  }
   // 不先看 last_status：租约失效的“运行中”也要允许原子接管；活跃租约会拒绝重复触发。
   if (!尝试标记运行中(任务.id)) {
     return { ok: false, message: '这条任务正在另一处执行，已跳过重复触发', 会话id: 任务.会话id }
@@ -247,27 +195,6 @@ export async function 执行定时任务(
     }
   }
   通知(任务, 结果.ok, 结果.摘要)
-  // ROOT 定时任务运行留痕：哪条任务、谁触发、耗时、回滚点，一条都不少
-  if (档位 === 'ROOT') {
-    try {
-      追加审计({
-        类型: '系统',
-        主体: '系统',
-        动作: 'ROOT定时任务',
-        目标: 任务.标题,
-        结果: 结果.ok ? '成功' : '失败',
-        摘要: {
-          档位: 'ROOT',
-          来源: 选项.手动 ? '手动' : '自动',
-          回滚点: 源码快照 || '源码不可用，未留快照',
-          会话: 结果.会话id,
-          耗时毫秒: Date.now() - 开始
-        }
-      })
-    } catch {
-      // 审计写失败不改变任务结果
-    }
-  }
   调度观测.最近结果 = `${结果.ok ? '成功' : '失败'}：${结果.摘要}`.slice(0, 300)
   return {
     ok: 结果.ok,

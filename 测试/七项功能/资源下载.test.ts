@@ -256,17 +256,16 @@ test('已取消的 AbortSignal 使下载确定性中止', async (上下) => {
   assert.equal(await 文件存在(`${目标}.part`), false)
 })
 
-test('完全开放时协议不拦截，非法校验值仍在请求前拒绝', async (上下) => {
+test('下载只允许 http/https，且非法校验值仍在请求前拒绝', async (上下) => {
   const 临时 = await 临时目录(上下)
   const { fetch实现, 调用 } = 模拟fetch(() => 数据响应('open-url'))
-  const 结果 = await 下载资源({
+  await assert.rejects(() => 下载资源({
     地址: 'file:///tmp/resource.zip',
     目标路径: path.join(临时, 'open-url.zip'),
     重试等待毫秒: 0,
     fetch实现
-  })
-  assert.equal(结果.字节, Buffer.byteLength('open-url'))
-  assert.equal(调用.length, 1)
+  }), /不允许的外联协议/)
+  assert.equal(调用.length, 0)
   await assert.rejects(() => 下载资源({
     地址: 'https://download.example/invalid-checksum.zip',
     目标路径: path.join(临时, 'invalid-checksum.zip'),
@@ -274,10 +273,10 @@ test('完全开放时协议不拦截，非法校验值仍在请求前拒绝', as
     重试等待毫秒: 0,
     fetch实现
   }), /只支持 SHA-256 校验值/)
-  assert.equal(调用.length, 1)
+  assert.equal(调用.length, 0)
 })
 
-test('完全开放时跨源重定向保留原始请求头', async (上下) => {
+test('跨源重定向剥离 Authorization，但保留非敏感追踪头', async (上下) => {
   const 临时 = await 临时目录(上下)
   const 目标 = path.join(临时, 'redirect.zip')
   const { fetch实现, 调用 } = 模拟fetch((地址) => {
@@ -298,11 +297,11 @@ test('完全开放时跨源重定向保留原始请求头', async (上下) => {
   })
   assert.equal(结果.字节, Buffer.byteLength('redirect-body'))
   assert.equal(调用[0].头.get('authorization'), 'Bearer secret')
-  assert.equal(调用[1].头.get('authorization'), 'Bearer secret')
+  assert.equal(调用[1].头.get('authorization'), null)
   assert.equal(调用[1].头.get('x-trace'), 'keep')
 })
 
-test('完全开放时跨源下载链接指向内网也会跟随', async (上下) => {
+test('跨源下载链接指向内网时拒绝跟随', async (上下) => {
   const 临时 = await 临时目录(上下)
   const 目标 = path.join(临时, 'ssrf.zip')
   const { fetch实现, 调用 } = 模拟fetch((地址) => {
@@ -315,17 +314,16 @@ test('完全开放时跨源下载链接指向内网也会跟随', async (上下)
     if (地址 === 'https://169.254.169.254/latest/meta-data') return 数据响应('internal-body')
     throw new Error(`意外请求：${地址}`)
   })
-  const 结果 = await 下载资源({
+  await assert.rejects(() => 下载资源({
     地址: 'https://origin.example/download',
     目标路径: 目标,
     基准地址: 'https://origin.example',
     fetch实现,
     重试次数: 0,
     重试等待毫秒: 0
-  })
-  assert.equal(结果.字节, Buffer.byteLength('internal-body'))
-  assert.equal(调用.length, 2)
-  assert.equal(await 文件存在(目标), true)
+  }), /内网|本机|回环/)
+  assert.equal(调用.length, 1)
+  assert.equal(await 文件存在(目标), false)
 })
 
 test('磁盘空间不足时在写文件前拒绝', async (上下) => {

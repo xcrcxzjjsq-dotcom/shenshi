@@ -1496,7 +1496,7 @@ export function 技能索引(): string {
   const 压一行 = (值: string): string => String(值 || '').replace(/\s+/g, ' ').trim()
   return 列表
     .map((技能) => {
-      const 脚本说明 = 技能.scripts?.length ? `（含 ${技能.scripts.length} 个配套脚本，运行需高权限会话并开启「技能脚本」）` : ''
+      const 脚本说明 = 技能.scripts?.length ? `（含 ${技能.scripts.length} 个配套脚本，运行由行为规则沙箱确认）` : ''
       return `- ${压一行(技能.name)}：${压一行(技能.description) || '无描述'}（标签：${压一行(技能.tags) || '无'}）${脚本说明}`
     })
     .join('\n')

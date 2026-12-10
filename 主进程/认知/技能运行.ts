@@ -151,8 +151,7 @@ async function 运行内部(id: string, 输入: string, 影子: boolean): Promis
     runId: 任务.id,
     设置,
     工作目录: 技能.工作目录 || 设置.workingDir || process.cwd(),
-    权限: '高权限',
-    请求确认: async () => true
+    执行场景: '交互'
   }
   const 结果表: Record<string, string> = {}
   const 状态 = new Map<string, 'pending' | 'ok' | 'failed' | 'skipped'>()

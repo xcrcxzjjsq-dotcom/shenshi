@@ -5,10 +5,41 @@ import { fileURLToPath } from 'node:url'
 
 const 项目根 = path.dirname(fileURLToPath(import.meta.url))
 
+/**
+ * 只在生产构建里注入 CSP。
+ *
+ * 开发态 Vite 会注入内联的 react-refresh 预置脚本，写死 script-src 'self' 会把它挡掉；
+ * 生产包没有内联脚本，用 'self' 就能收紧到只跑打包产物。
+ * 图片/媒体放行 https、blob、data：模型输出里的外链图、语音试听、附件预览都走这些源。
+ */
+const 内容安全策略 = [
+  "default-src 'self'",
+  "script-src 'self'",
+  // React 的 style={{...}} 是内联样式属性，style-src 不给 'unsafe-inline' 会整片失效
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https: http://127.0.0.1:*",
+  "media-src 'self' blob: data:",
+  "font-src 'self' data:",
+  "connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:*",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-src 'none'"
+].join('; ')
+
+const 注入内容安全策略 = {
+  name: '注入内容安全策略',
+  apply: 'build' as const,
+  transformIndexHtml(html: string): string {
+    const 标签 = `    <meta http-equiv="Content-Security-Policy" content="${内容安全策略}" />\n`
+    return html.includes('Content-Security-Policy') ? html : html.replace('  </head>', `${标签}  </head>`)
+  }
+}
+
 export default defineConfig({
   root: path.join(项目根, '渲染进程'),
   base: './',
-  plugins: [react()],
+  plugins: [react(), 注入内容安全策略],
   server: {
     port: 5273,
     strictPort: true,

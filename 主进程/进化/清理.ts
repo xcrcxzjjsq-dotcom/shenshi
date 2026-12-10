@@ -14,7 +14,7 @@ export function 清理进化测试数据(): 操作结果 & { 归档目录?: stri
   const 数据根 = path.dirname(进化目录())
   const 时间 = new Date().toISOString().replace(/[:.]/g, '-')
   const 归档目录 = path.join(数据根, '进化归档', `清零-${时间}`)
-  const 项目 = ['候选', '基因', '工具', '自博弈', '记忆链', '验证报告', '审计', '策略', '进化场', '目标']
+  const 项目 = ['候选', '基因', '工具', '自博弈', '记忆链', '验证报告', '审计', '策略', '进化场', '目标', '议题']
   let 移动 = 0
   const 失败: string[] = []
   const 搬 = (源: string, 目标: string, 名: string): void => {

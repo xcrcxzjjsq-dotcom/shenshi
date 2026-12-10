@@ -45,12 +45,21 @@ const 运行时: 重排运行时 = {
 
 let 最近错误 = ''
 
+/** 下载/安装的重排模型统一放数据目录，换机器后重新下载一次即可恢复 */
+export function 重排模型目录(): string {
+  const 目录 = path.join(数据目录(), '模型', '重排')
+  fs.mkdirSync(目录, { recursive: true })
+  return 目录
+}
+
 /** 随安装包分发的默认中文重排模型；没有安装其它重排模型时直接使用 */
 export function 内置重排模型文件(): string {
   const 文件名 = 'bge-reranker-base-q4_k_m.gguf'
   const 资源 = (process as unknown as { resourcesPath?: string }).resourcesPath || ''
   const 应用目录 = 资源 ? path.dirname(资源) : process.cwd()
   const 候选 = [
+    // 设置页按需下载到数据目录的副本优先于随包资源
+    path.join(重排模型目录(), 文件名),
     资源 ? path.join(资源, '模型', '重排', 文件名) : '',
     path.join(应用目录, '资源', '模型', '重排', 文件名),
     path.join(process.cwd(), '资源', '模型', '重排', 文件名)
@@ -70,7 +79,7 @@ function 内置重排候选(): 重排候选 | null {
   if (!文件) return null
   return {
     id: '内置-bge-reranker-base',
-    名称: 'BGE Reranker Base（内置）',
+    名称: 'BGE Reranker Base（本机）',
     模型标识: 'bge-reranker-base',
     本地文件: 文件
   }
@@ -242,7 +251,7 @@ export async function 确保重排模型(指定id = ''): Promise<{ 模型id: str
   if (!模型可用(模型)) {
     最近错误 = 指定id
       ? `指定的重排模型不可用：${指定id}`
-      : '没有可用的重排模型：安装包缺少内置重排模型，且「设置 → 模型」中未安装本地重排模型'
+      : '没有可用的重排模型：点开「设置 → 模型组件」下载 BGE Reranker，或在「模型」页导入本地重排模型'
     throw new Error(最近错误)
   }
   if (运行时.子进程 && 运行时.模型id === 模型.id) return { 模型id: 运行时.模型id, 模型名: 运行时.模型名 }

@@ -6,7 +6,7 @@ import { 获取数据库 } from './数据库'
 import { 默认工作目录, 旧默认工作目录, 数据目录 } from '../基础/路径'
 import { 安装目录 } from '../基础/数据根'
 import { 读取密钥, 保存密钥, 解密密钥材料, 删除密钥, 密钥键 } from './密钥仓库'
-import type { 应用设置, 搜索提供方, AI权限, AI操作询问级别, 模型运行器, 自有网关设置, 自有网关文件夹权限, 外部市场配置, 进化设置, 认知设置, 上下文摘要策略 } from '../../共享/类型'
+import type { 应用设置, 搜索提供方, 模型运行器, 自有网关设置, 自有网关文件夹权限, 外部市场配置, 进化设置, 认知设置, 上下文摘要策略 } from '../../共享/类型'
 import { 默认自有网关设置, 默认进化设置, 默认认知设置 } from '../../共享/类型'
 
 const 设置键 = 'settings'
@@ -48,6 +48,13 @@ const 默认外部市场: 外部市场配置[] = [
  * 安装目录不可写（如 Program Files）时回退到数据根目录\知识库，保证打包后开箱可用。
  */
 function 默认知识库目录(): string {
+  // 生产 release 目录必须保持只读；独立发布根由启动器注入 XM_RELEASE_ROOT。
+  // 此时知识库跟数据根走，避免应用一启动就往签名过的 release 里写“知识库”。
+  if (String(process.env.XM_RELEASE_ROOT || '').trim()) {
+    const 独立发布回退 = path.join(数据目录(), '知识库')
+    fs.mkdirSync(独立发布回退, { recursive: true })
+    return 独立发布回退
+  }
   const 首选 = path.join(安装目录(), '知识库')
   try {
     fs.mkdirSync(首选, { recursive: true })
@@ -70,8 +77,6 @@ export function 默认设置(): 应用设置 {
     contextMessages: 24,
     workingDir: 默认工作目录(),
     编码工作区目录: '',
-    defaultPermission: '高权限',
-    操作询问级别: '全部',
     快捷键: {
       主窗口: 'Ctrl+Alt+Space',
       语音输入: 'Ctrl+Alt+Shift+V',
@@ -115,7 +120,6 @@ export function 默认设置(): 应用设置 {
     视频等待分钟: 15,
     程序更新源: 'https://github.com/xcrcxzjjsq-dotcom/xiaom-desktop/releases/latest/download',
     systemPromptExtra: '',
-    selfModifyRequireApproval: true,
     selfModifySourceDir: '',
     selfModifyAllowedPaths: [
       '主进程',
@@ -156,6 +160,7 @@ export function 默认设置(): 应用设置 {
     界面动画: true,
     界面阴影: false,
     Mica效果: false,
+    透明效果: false,
     锁屏运行: false,
     防止系统休眠: false,
     网络代理: '',
@@ -238,6 +243,7 @@ export function 归一化自有网关设置(值: unknown): 自有网关设置 {
       网关自动路由: 布尔(常规.网关自动路由, 默认.常规.网关自动路由),
       聊天显示工具调用: 布尔(常规.聊天显示工具调用, 默认.常规.聊天显示工具调用),
       聊天显示思考: 布尔(常规.聊天显示思考, 默认.常规.聊天显示思考),
+      聊天聚合过程: 布尔(常规.聊天聚合过程, 默认.常规.聊天聚合过程),
       聊天显示跟进推荐: 布尔(常规.聊天显示跟进推荐, 默认.常规.聊天显示跟进推荐),
       聊天显示区块导航: 布尔(常规.聊天显示区块导航, 默认.常规.聊天显示区块导航),
       多条消息跟进: 常规.多条消息跟进 === '引导' ? '引导' : '队列',
@@ -302,18 +308,7 @@ export function 归一化自有网关设置(值: unknown): 自有网关设置 {
   }
 }
 
-/** 权限值归一化，非法值一律回落到标准 */
-export function 合法权限(值: unknown): AI权限 {
-  if (值 === '只读' || 值 === '标准' || 值 === '高权限') return 值
-  return '标准'
-}
-
-/** 操作询问级别归一化；旧用户和历史数据默认按需，不改变原有确认习惯 */
-export function 合法操作询问级别(值: unknown): AI操作询问级别 {
-  if (值 === '始终' || 值 === '按需' || 值 === '全部' || 值 === 'ROOT') return 值
-  return '按需'
-}
-
+/** 归一化设置：把数据库/旧版本里的缺失字段补齐到当前默认值 */
 /** 长会话压缩策略归一化；旧数据没有该字段时回落到自动 */
 export function 合法上下文摘要策略(值: unknown): 上下文摘要策略 {
   if (值 === '自动' || 值 === '仅本机' || 值 === '模型优先' || 值 === '关闭') return 值
@@ -381,7 +376,13 @@ export function 归一化进化设置(值: unknown): 进化设置 {
     验证严格度: 源.验证严格度 === '严格' ? '严格' : '标准',
     沙箱网络: 布尔(源.沙箱网络, 默认进化设置.沙箱网络),
     候选预算: 预算,
-    回写源码根: 布尔(源.回写源码根, 默认进化设置.回写源码根)
+    回写源码根: 布尔(源.回写源码根, 默认进化设置.回写源码根),
+    发布自治: 源.发布自治 === '自动' || 源.发布自治 === '建议' || 源.发布自治 === '手动' ? 源.发布自治 : 默认进化设置.发布自治,
+    发布观察秒: Math.max(10, Math.min(86_400, Math.trunc(Number(源.发布观察秒) || 默认进化设置.发布观察秒))),
+    发布每日预算: Math.max(1, Math.min(10, Math.trunc(Number(源.发布每日预算) || 默认进化设置.发布每日预算))),
+    发布自动回滚: 布尔(源.发布自动回滚, 默认进化设置.发布自动回滚),
+    发布根: String(源.发布根 || '').trim().slice(0, 500),
+    发布源码根: String(源.发布源码根 || '').trim().slice(0, 500)
   }
 }
 
@@ -430,8 +431,6 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     编码工作区目录: String(合并.编码工作区目录 ?? '').trim()
       ? path.resolve(String(合并.编码工作区目录).trim())
       : '',
-    defaultPermission: 合法权限(合并.defaultPermission),
-    操作询问级别: 合法操作询问级别(合并.操作询问级别),
     快捷键: {
       主窗口: String(合并.快捷键?.主窗口 || 默认.快捷键.主窗口).trim().slice(0, 80) || 默认.快捷键.主窗口,
       语音输入: String(合并.快捷键?.语音输入 || 默认.快捷键.语音输入).trim().slice(0, 80) || 默认.快捷键.语音输入,
@@ -476,7 +475,6 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     视频等待分钟: Math.max(1, Math.min(60, Math.round(Number(合并.视频等待分钟) || 默认.视频等待分钟))),
     程序更新源: String(合并.程序更新源 ?? '').trim(),
     systemPromptExtra: String(合并.systemPromptExtra ?? ''),
-    selfModifyRequireApproval: 布尔(合并.selfModifyRequireApproval, 默认.selfModifyRequireApproval),
     selfModifySourceDir: String(合并.selfModifySourceDir ?? '').trim(),
     selfModifyAllowedPaths: String(合并.selfModifyAllowedPaths ?? 默认.selfModifyAllowedPaths)
       .split(/\r?\n/)
@@ -510,6 +508,7 @@ export function 归一化设置(原始: Partial<应用设置> | null | undefined
     界面动画: 布尔(合并.界面动画, 默认.界面动画 ?? true),
     界面阴影: 布尔(合并.界面阴影, 默认.界面阴影 ?? false),
     Mica效果: 布尔(合并.Mica效果, 默认.Mica效果 ?? false),
+    透明效果: 布尔(合并.透明效果, 默认.透明效果 ?? false),
     网络代理模式: 合并.网络代理模式 === '跟随系统' || 合并.网络代理模式 === '手动' ? 合并.网络代理模式 : 默认.网络代理模式,
     网络代理绕过: String(合并.网络代理绕过 ?? 默认.网络代理绕过 ?? '').trim().slice(0, 1000),
     网络代理超时毫秒: 数字(合并.网络代理超时毫秒, 默认.网络代理超时毫秒 || 8000, 1000, 120000),
@@ -624,7 +623,7 @@ function 读取设置并落库(): 应用设置 {
     图像ApiKey: 图像密钥,
     视频ApiKey: 视频密钥
   })
-  // 已下线字段：旧聚合网关、参与聚合、全局默认运行器与细粒度工具权限。首次读取即落库清除。
+  // 已下线字段：旧聚合网关、旧四档权限、旧自改造确认开关。首次读取即落库清除。
   const 有下线字段 = [
     '默认模型运行器',
     '聚合网关启用',
@@ -633,11 +632,13 @@ function 读取设置并落库(): 应用设置 {
     '聚合网关每分钟请求',
     '聚合网关token上限',
     '聚合网关并发上限',
-    '工具权限'
+    '工具权限',
+    'defaultPermission',
+    '操作询问级别',
+    'selfModifyRequireApproval'
   ].some((键) => 键 in 原始)
   if (
     有下线字段 ||
-    原始.操作询问级别 === undefined ||
     原始.当前模型配置id === undefined ||
     原始.当前模型运行器 === undefined ||
     原始.运行模式 === undefined ||
@@ -679,6 +680,9 @@ function 写入设置(设置: 应用设置): void {
     delete 存储.searchApiKey
     delete 存储.图像ApiKey
     delete 存储.视频ApiKey
+    for (const 键 of ['defaultPermission', '操作询问级别', 'selfModifyRequireApproval', '工具权限']) {
+      delete (存储 as unknown as Record<string, unknown>)[键]
+    }
 
     库
       .prepare('INSERT INTO 设置表 (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')

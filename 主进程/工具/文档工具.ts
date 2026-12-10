@@ -17,18 +17,12 @@ function 落点(输入: string, 后缀: string, ctx: 工具上下文): { 路径:
   return { 路径: 绝对, 相对: 加后缀 }
 }
 
-async function 确认覆盖(路径: string, 相对: string, ctx: 工具上下文): Promise<string | null> {
+function 确认覆盖(路径: string, 相对: string): string | null {
   if (!fs.existsSync(路径)) return null
   const 信息 = fs.statSync(路径)
   if (信息.isDirectory()) return `${相对} 是目录，不能写成文件`
-  if (ctx.已通过入口确认) return null
-  const 同意 = await ctx.请求确认({
-    title: '覆盖已有文件',
-    detail: `路径：${相对}\n原文件大小：${信息.size} 字节`,
-    risk: '该文件已存在，生成后会覆盖原内容（不可恢复）',
-    kind: 'file'
-  })
-  return 同意 ? null : `⛔ 用户拒绝覆盖 ${相对}`
+  // 写入是否放行由行为规则沙箱在工具入口统一判定；工具内部不再各自弹窗
+  return null
 }
 
 function 完成(相对: string, 路径: string, 字节: number, 类型: string): 工具结果 {
@@ -47,7 +41,7 @@ const 行级 = (行: string): { 级: number; 文本: string } => {
 
 export async function 生成Word(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
   const { 路径, 相对 } = 落点(取文本(参数, 'path', true), '.docx', ctx)
-  const 拦截 = await 确认覆盖(路径, 相对, ctx)
+  const 拦截 = 确认覆盖(路径, 相对)
   if (拦截) return { ok: false, content: 拦截 }
   const 标题 = 取文本(参数, 'title')
   const 正文 = 取文本(参数, 'content')
@@ -83,7 +77,7 @@ export async function 生成Word(参数: Record<string, unknown>, ctx: 工具上
 
 export async function 生成Excel(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
   const { 路径, 相对 } = 落点(取文本(参数, 'path', true), '.xlsx', ctx)
-  const 拦截 = await 确认覆盖(路径, 相对, ctx)
+  const 拦截 = 确认覆盖(路径, 相对)
   if (拦截) return { ok: false, content: 拦截 }
   const 原始表 = Array.isArray(参数.sheets) ? 参数.sheets : []
   const 表们 = 原始表
@@ -125,7 +119,7 @@ export async function 生成Excel(参数: Record<string, unknown>, ctx: 工具�
 
 export async function 生成PPT(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
   const { 路径, 相对 } = 落点(取文本(参数, 'path', true), '.pptx', ctx)
-  const 拦截 = await 确认覆盖(路径, 相对, ctx)
+  const 拦截 = 确认覆盖(路径, 相对)
   if (拦截) return { ok: false, content: 拦截 }
   const 标题 = 取文本(参数, 'title') || '演示文稿'
   const 原始页 = Array.isArray(参数.slides) ? 参数.slides : []
@@ -175,7 +169,7 @@ export async function 生成PPT(参数: Record<string, unknown>, ctx: 工具上�
 
 export async function 生成PDF(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
   const { 路径, 相对 } = 落点(取文本(参数, 'path', true), '.pdf', ctx)
-  const 拦截 = await 确认覆盖(路径, 相对, ctx)
+  const 拦截 = 确认覆盖(路径, 相对)
   if (拦截) return { ok: false, content: 拦截 }
   const 标题 = 取文本(参数, 'title')
   const 正文 = 取文本(参数, 'content')

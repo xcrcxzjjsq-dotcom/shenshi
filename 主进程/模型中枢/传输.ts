@@ -237,7 +237,7 @@ export async function* 流式请求(
   工具: unknown[],
   信号?: AbortSignal,
   会话id?: string,
-  选项: { 记录用量?: boolean; 技能?: string } = {}
+  选项: { 记录用量?: boolean; 技能?: string; runId?: string } = {}
 ): AsyncGenerator<补全事件> {
   const 地址 = 补全地址(目标.baseUrl, 目标.路径)
   const 模型名 = 目标.模型 || '未命名模型'
@@ -693,6 +693,7 @@ export async function* 流式请求(
     if (选项.记录用量 !== false) {
       记录模型用量({
         conversationId: 会话id,
+        runId: 选项.runId,
         model: 模型名,
         provider: 目标.本地 ? '本地运行时' : 接口名(目标.baseUrl),
         promptTokens: 输入token,

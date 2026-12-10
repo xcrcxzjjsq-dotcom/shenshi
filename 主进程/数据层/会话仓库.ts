@@ -1,7 +1,6 @@
 import crypto from 'node:crypto'
 import { 获取数据库 } from './数据库'
-import { 合法权限 } from './设置仓库'
-import type { 会话, AI权限, 项目 } from '../../共享/类型'
+import type { 会话, 项目, 会话分叉信息 } from '../../共享/类型'
 
 interface 会话行 {
   id: string
@@ -11,8 +10,8 @@ interface 会话行 {
   pinned: number
   archived?: number | null
   tags?: string | null
-  permission?: string | null
   project_id?: string | null
+  branch_json?: string | null
   preview?: string | null
 }
 
@@ -39,6 +38,26 @@ function 预览文本(原文: string | null | undefined): string {
   return 一行.slice(0, 48)
 }
 
+/** 分叉信息只在分支会话上出现；坏 JSON 直接当普通会话，不能让侧栏整体报错 */
+function 解析分叉信息(原值: string | null | undefined): 会话分叉信息 | null {
+  if (!原值) return null
+  try {
+    const 值 = JSON.parse(原值) as Record<string, unknown>
+    const 源会话id = String(值.源会话id || '').trim()
+    if (!源会话id) return null
+    return {
+      源会话id,
+      源标题: String(值.源标题 || '原会话'),
+      步骤序号: Math.max(0, Number(值.步骤序号) || 0),
+      消息id: String(值.消息id || ''),
+      运行id: String(值.运行id || '') || undefined,
+      时间: Number(值.时间) || 0
+    }
+  } catch {
+    return null
+  }
+}
+
 function 映射(行: 会话行): 会话 {
   return {
     id: 行.id,
@@ -49,8 +68,8 @@ function 映射(行: 会话行): 会话 {
     preview: 预览文本(行.preview),
     archived: Boolean(行.archived),
     tags: String(行.tags ?? ''),
-    permission: 合法权限(行.permission),
-    项目id: String(行.project_id ?? '')
+    项目id: String(行.project_id ?? ''),
+    分叉信息: 解析分叉信息(行.branch_json)
   }
 }
 
@@ -148,17 +167,24 @@ export function 列出会话(): 会话[] {
   return 行.map(映射)
 }
 
-export function 新建会话(标题?: string, 权限: AI权限 = '标准', 项目id = ''): 会话 {
+export function 新建会话(标题?: string, 项目id = ''): 会话 {
   const 库 = 获取数据库()
   const 现有 = 库.prepare('SELECT COUNT(*) AS n FROM 会话表').get() as { n: number }
   const 名称 = (标题 && 标题.trim()) || `新对话 ${现有.n + 1}`
   const 时间 = Date.now()
   const id = crypto.randomUUID()
-  const 会话权限 = 合法权限(权限)
   库
-    .prepare('INSERT INTO 会话表 (id, title, created_at, updated_at, pinned, permission, project_id) VALUES (?, ?, ?, ?, 0, ?, ?)')
-    .run(id, 名称, 时间, 时间, 会话权限, 项目id || '')
-  return { id, title: 名称, createdAt: 时间, updatedAt: 时间, pinned: 0, permission: 会话权限, 项目id: 项目id || '' }
+    .prepare('INSERT INTO 会话表 (id, title, created_at, updated_at, pinned, project_id) VALUES (?, ?, ?, ?, 0, ?)')
+    .run(id, 名称, 时间, 时间, 项目id || '')
+  return { id, title: 名称, createdAt: 时间, updatedAt: 时间, pinned: 0, 项目id: 项目id || '' }
+}
+
+/** 给分支会话写入来源提示；只影响展示，不参与消息上下文 */
+export function 设置会话分叉信息(id: string, 信息: 会话分叉信息 | null): void {
+  if (!id) return
+  获取数据库()
+    .prepare('UPDATE 会话表 SET branch_json = ? WHERE id = ?')
+    .run(信息 ? JSON.stringify(信息) : '', id)
 }
 
 export function 重命名会话(id: string, 标题: string): void {
@@ -220,21 +246,6 @@ export function 设置置顶(id: string, 置顶: boolean): void {
   获取数据库()
     .prepare('UPDATE 会话表 SET pinned = ? WHERE id = ?')
     .run(置顶 ? 1 : 0, id)
-}
-
-/** 设置单个会话的执行档位；工具执行统一按完全访问 */
-export function 设置会话权限(id: string, 权限: AI权限): void {
-  获取数据库()
-    .prepare('UPDATE 会话表 SET permission = ?, updated_at = ? WHERE id = ?')
-    .run(合法权限(权限), Date.now(), id)
-}
-
-/** 读取会话权限；会话不存在时按标准处理，写入前的会话存在性由消息仓库单独拦截 */
-export function 取会话权限(id: string): AI权限 {
-  const 行 = 获取数据库()
-    .prepare('SELECT permission FROM 会话表 WHERE id = ?')
-    .get(id) as { permission?: string | null } | undefined
-  return 合法权限(行?.permission)
 }
 
 /** 刷新会话更新时间并顺带按首条用户消息自动命名 */

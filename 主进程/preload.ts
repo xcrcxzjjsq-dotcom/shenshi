@@ -1,14 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
-  神识接口,
+ 神识接口,
   聊天事件,
   自改造事件,
-  确认请求,
   应用设置,
   附件内容,
   发送请求,
   导出格式,
-  AI权限,
   技能写入,
   专家个性写入,
   专家团写入,
@@ -23,11 +21,13 @@ import type {
   用量概览,
   提醒条目,
   任务运行记录,
+  执行轨迹,
   任务统计,
   任务模板,
   任务域任务,
   工具卡片,
   工具评测结果,
+  工具评测批次,
   操作结果,
   启动状态,
   自有网关状态,
@@ -36,6 +36,7 @@ import type {
   语音转写状态,
   语音合成结果,
   语音合成状态,
+  模型组件概览,
   缓存信息,
   清除缓存结果,
   任务状态事件,
@@ -43,6 +44,7 @@ import type {
   内置网页状态
 } from '../共享/类型'
 import type { 推荐反馈输入 } from '../共享/跟进推荐'
+import type { 用户确认请求 } from '../共享/安全'
 
 function 订阅<T>(频道: string, 回调: (数据: T) => void): () => void {
   const 监听 = (_事件: unknown, 数据: T) => 回调(数据)
@@ -64,6 +66,10 @@ const 接口: 神识接口 = {
     最近: (条数?: number) => ipcRenderer.invoke('审计:最近', 条数),
     校验: () => ipcRenderer.invoke('审计:校验'),
     打开目录: () => ipcRenderer.invoke('审计:打开目录') as Promise<boolean>
+  },
+  用户确认: {
+    答复: (id: string, 答复: import('../共享/安全').用户确认答复) =>
+      ipcRenderer.invoke('用户确认:答复', id, 答复) as Promise<void>
   },
   设置: {
     读取: () => ipcRenderer.invoke('设置:读取') as Promise<应用设置>,
@@ -89,7 +95,6 @@ const 接口: 神识接口 = {
     列表: () => ipcRenderer.invoke('会话:列表'),
     新建: (标题?: string, 项目id?: string) => ipcRenderer.invoke('会话:新建', 标题, 项目id),
     重命名: (id: string, 标题: string) => ipcRenderer.invoke('会话:重命名', id, 标题) as Promise<void>,
-    设置权限: (id: string, 权限: AI权限) => ipcRenderer.invoke('会话:设置权限', id, 权限) as Promise<void>,
     删除: (id: string) => ipcRenderer.invoke('会话:删除', id) as Promise<void>,
     删除多个: (ids: string[]) => ipcRenderer.invoke('会话:删除多个', ids) as Promise<void>,
     归档: (id: string, 归档: boolean) => ipcRenderer.invoke('会话:归档', id, 归档) as Promise<void>,
@@ -100,6 +105,13 @@ const 接口: 神识接口 = {
     移到项目: (id: string, 项目id: string) => ipcRenderer.invoke('会话:移到项目', id, 项目id) as Promise<void>,
     分叉: (id: string, 消息id: string) =>
       ipcRenderer.invoke('会话:分叉', id, 消息id) as Promise<{
+        ok: boolean
+        会话id?: string
+        复制条数?: number
+        message?: string
+      }>,
+    分叉步骤: (id: string, 运行id: string, 步骤id: string) =>
+      ipcRenderer.invoke('会话:分叉步骤', id, 运行id, 步骤id) as Promise<{
         ok: boolean
         会话id?: string
         复制条数?: number
@@ -166,6 +178,9 @@ const 接口: 神识接口 = {
   模型中枢: {
     概览: (强制?: boolean) => ipcRenderer.invoke('模型中枢:概览', Boolean(强制)),
     发现: () => ipcRenderer.invoke('模型中枢:发现'),
+    组件概览: () => ipcRenderer.invoke('模型中枢:组件概览') as Promise<模型组件概览>,
+    下载组件: (id: string) => ipcRenderer.invoke('模型中枢:下载组件', id) as Promise<操作结果>,
+    删除组件: (id: string) => ipcRenderer.invoke('模型中枢:删除组件', id) as Promise<操作结果>,
     保存供应商: (输入) => ipcRenderer.invoke('模型中枢:保存供应商', 输入),
     删除供应商: (id: string) => ipcRenderer.invoke('模型中枢:删除供应商', id),
     凭据列表: (供应商id: string) => ipcRenderer.invoke('模型中枢:凭据列表', 供应商id),
@@ -262,6 +277,7 @@ const 接口: 神识接口 = {
     回滚工作区: (会话id: string) => ipcRenderer.invoke('任务:回滚工作区', 会话id),
     回滚工作区文件: (会话id: string, 相对路径: string) => ipcRenderer.invoke('任务:回滚工作区文件', 会话id, 相对路径),
     按会话: (会话id: string, 上限?: number) => ipcRenderer.invoke('任务:按会话', 会话id, 上限),
+    轨迹: (ids: string[]) => ipcRenderer.invoke('任务:轨迹', ids) as Promise<执行轨迹[]>,
     详情: (id: string) => ipcRenderer.invoke('任务:详情', id) as Promise<任务运行记录 | null>,
     统计: () => ipcRenderer.invoke('任务:统计') as Promise<任务统计>,
     模板: () => ipcRenderer.invoke('任务:模板') as Promise<任务模板[]>,
@@ -295,8 +311,9 @@ const 接口: 神识接口 = {
   },
   工具: {
     清单: () => ipcRenderer.invoke('工具:清单') as Promise<工具卡片[]>,
-    评测: () => ipcRenderer.invoke('工具:评测') as Promise<工具评测结果[]>,
-    最近评测: () => ipcRenderer.invoke('工具:最近评测') as Promise<工具评测结果[]>
+    评测: (用例名?: string[]) => ipcRenderer.invoke('工具:评测', 用例名) as Promise<工具评测结果[]>,
+    最近评测: () => ipcRenderer.invoke('工具:最近评测') as Promise<工具评测结果[]>,
+    评测批次: (上限?: number) => ipcRenderer.invoke('工具:评测批次', 上限) as Promise<工具评测批次[]>
   },
   浏览器: {
     打开: (地址?: string, 边界?: { x: number; y: number; width: number; height: number }) =>
@@ -455,14 +472,14 @@ const 接口: 神识接口 = {
       ipcRenderer.invoke('市场:技能搜索', 市场id, 关键词, 分类, 选项),
     技能安装: (市场id: string, 条目id: string, 展示?: unknown) =>
       ipcRenderer.invoke('市场:技能安装', 市场id, 条目id, 展示),
-    专家搜索: (市场id: string, 关键词: string, 分类?: string) =>
-      ipcRenderer.invoke('市场:专家搜索', 市场id, 关键词, 分类),
+    专家搜索: (市场id: string, 关键词: string, 分类?: string, 选项?: unknown) =>
+      ipcRenderer.invoke('市场:专家搜索', 市场id, 关键词, 分类, 选项),
     专家安装: (市场id: string, 条目id: string, 展示?: unknown) =>
       ipcRenderer.invoke('市场:专家安装', 市场id, 条目id, 展示),
     专家团安装: (市场id: string, 条目id: string, 展示?: unknown) =>
       ipcRenderer.invoke('市场:专家团安装', 市场id, 条目id, 展示),
-    插件搜索: (市场id: string, 关键词: string, 筛选?: string) =>
-      ipcRenderer.invoke('市场:插件搜索', 市场id, 关键词, 筛选),
+    插件搜索: (市场id: string, 关键词: string, 筛选?: string, 选项?: unknown) =>
+      ipcRenderer.invoke('市场:插件搜索', 市场id, 关键词, 筛选, 选项),
     插件安装: (市场id: string, 条目id: string, 启用?: boolean, 条目?: unknown, 展示?: unknown) =>
       ipcRenderer.invoke('市场:插件安装', 市场id, 条目id, 启用, 条目, 展示)
   },
@@ -546,12 +563,24 @@ const 接口: 神识接口 = {
   进化: {
     状态: () =>
       ipcRenderer.invoke('进化.状态') as Promise<import('../共享/类型').进化状态>,
+    重建源码副本: () =>
+      ipcRenderer.invoke('进化.源码副本重建') as Promise<import('../共享/类型').进化源码副本状态>,
     跑闭环: (选项?: { 严格?: boolean; 失败轨迹?: string; 回写?: boolean }) =>
       ipcRenderer.invoke('进化.跑闭环', 选项) as Promise<import('../共享/类型').进化闭环结果>,
     跑进化场: (选项?: { 失败轨迹?: string; 候选数?: number; 严格?: boolean; 回写?: boolean; 预算?: number }) =>
       ipcRenderer.invoke('进化.进化场', 选项) as Promise<import('../共享/类型').进化进化场结果>,
-    按目标进化: (目标: string, 选项?: { 候选数?: number; 严格?: boolean; 回写?: boolean; 预算?: number }) =>
-      ipcRenderer.invoke('进化.目标', 目标, 选项) as Promise<import('../共享/类型').进化目标记录>,
+    按目标进化: (
+      目标: string,
+      选项?: {
+        候选数?: number
+        严格?: boolean
+        回写?: boolean
+        预算?: number
+        来源?: '手动' | '诊断' | '评测' | '巡检' | '议题'
+        基线?: import('../共享/类型').进化实验基线
+        议题id?: string
+      }
+    ) => ipcRenderer.invoke('进化.目标', 目标, 选项) as Promise<import('../共享/类型').进化目标记录>,
     快照: () =>
       ipcRenderer.invoke('进化.快照') as Promise<import('../共享/类型').改造版本[]>,
     回滚: (id: string) =>
@@ -573,7 +602,27 @@ const 接口: 神识接口 = {
     巡检: (选项?: import('../共享/巡检').巡检选项) =>
       ipcRenderer.invoke('进化.巡检', 选项) as Promise<import('../共享/巡检').巡检结果>,
     巡检最近: () =>
-      ipcRenderer.invoke('进化.巡检最近') as Promise<import('../共享/巡检').巡检结果 | null>
+      ipcRenderer.invoke('进化.巡检最近') as Promise<import('../共享/巡检').巡检结果 | null>,
+    议题: (输入: import('../共享/类型').进化议题输入) =>
+      ipcRenderer.invoke('进化.议题', 输入) as Promise<import('../共享/类型').进化议题[]>,
+    议题列表: (上限?: number) =>
+      ipcRenderer.invoke('进化.议题列表', 上限) as Promise<import('../共享/类型').进化议题[]>,
+    议题标记: (
+      id: string,
+      选项: { 状态: '待处理' | '已转目标' | '已忽略'; 目标id?: string; 说明?: string }
+    ) => ipcRenderer.invoke('进化.议题标记', id, 选项) as Promise<import('../共享/类型').进化议题 | null>,
+    议题复测: (id: string, 输入: import('../共享/类型').进化议题输入) =>
+      ipcRenderer.invoke('进化.议题复测', id, 输入) as Promise<import('../共享/类型').进化议题 | null>
+  },
+  发布: {
+    状态: () => ipcRenderer.invoke('发布.状态') as Promise<import('../共享/类型').发布状态>,
+    触发: (输入?: import('../共享/类型').发布触发输入) =>
+      ipcRenderer.invoke('发布.触发', 输入) as Promise<import('../共享/类型').发布决策>,
+    应用: (id: string) => ipcRenderer.invoke('发布.应用', id) as Promise<import('../共享/类型').操作结果>,
+    取消: (id: string) => ipcRenderer.invoke('发布.取消', id) as Promise<import('../共享/类型').操作结果>,
+    回滚: (原因?: string) => ipcRenderer.invoke('发布.回滚', 原因) as Promise<import('../共享/类型').操作结果>,
+    记录效果: (id: string) =>
+      ipcRenderer.invoke('发布.记录效果', id) as Promise<import('../共享/类型').发布效果 | null>
   },
   系统: {
     总线统计: () => ipcRenderer.invoke('系统:总线统计') as Promise<import('../共享/类型').总线通道统计[]>,
@@ -672,8 +721,9 @@ const 接口: 神识接口 = {
   事件: {
     聊天: (回调: (事件: 聊天事件) => void) => 订阅<聊天事件>('聊天:事件', 回调),
     通知声音: (回调: (声音: string) => void) => 订阅<string>('通知:声音', 回调),
-    确认: (回调: (请求: 确认请求) => void) => 订阅<确认请求>('确认:请求', 回调),
-    确认取消: (回调: (数据: { id: string; 会话id: string }) => void) => 订阅<{ id: string; 会话id: string }>('确认:取消', 回调),
+    确认: (回调: (请求: 用户确认请求) => void) => 订阅<用户确认请求>('用户确认:请求', 回调),
+    确认取消: (回调: (数据: { id: string; 会话id?: string }) => void) =>
+      订阅<{ id: string; 会话id?: string }>('用户确认:取消', 回调),
     自改造: (回调: (事件: 自改造事件) => void) => 订阅<自改造事件>('自改造:事件', 回调),
     快速提问: (回调: (文本: string) => void) => 订阅<string>('快速提问', 回调),
     提醒: (回调: (条目: 提醒条目) => void) => 订阅<提醒条目>('提醒:到期', 回调),
@@ -694,8 +744,6 @@ const 接口: 神识接口 = {
     市场安装进度: (回调: (进度: import('../共享/类型').市场安装进度) => void) =>
       订阅<import('../共享/类型').市场安装进度>('市场:安装进度', 回调)
   },
-  确认回复: (id: string, 同意: boolean, 范围?: '一次' | '本会话') =>
-    ipcRenderer.invoke('确认:回复', id, 同意, 范围 ?? '一次') as Promise<void>,
   /** 结构化提问回答：供 ask_user_question 工具的弹窗回传 */
   结构化提问回复: (id: string, 回答: string | string[], 自定义输入?: string) =>
     ipcRenderer.invoke('结构化提问:回复', id, 回答, 自定义输入) as Promise<void>,
@@ -717,7 +765,9 @@ const 编排: import('../共享/编排').编排接口 = {
     启动: (定义id: string, 来源?: string, 输入?: string) =>
       ipcRenderer.invoke('编排:运行启动', 定义id, 来源, 输入),
     列表: (上限?: number) => ipcRenderer.invoke('编排:运行列表', 上限),
-    停止: (运行id: string) => ipcRenderer.invoke('编排:运行停止', 运行id)
+    停止: (运行id: string) => ipcRenderer.invoke('编排:运行停止', 运行id),
+    审批: (运行id: string, 节点id: string, 通过: boolean, 理由?: string) =>
+      ipcRenderer.invoke('编排:运行审批', 运行id, 节点id, 通过, 理由)
   },
   工具清单: () => ipcRenderer.invoke('编排:工具清单'),
   悬赏: {

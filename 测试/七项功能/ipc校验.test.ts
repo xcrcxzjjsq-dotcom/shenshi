@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { 校验通道参数 } from '../../主进程/注册/校验'
 
-test('设置保存只接受合法档位与字符串密钥字段', () => {
-  assert.doesNotThrow(() => 校验通道参数('设置:保存', [{ 操作询问级别: '始终', searchApiKey: '' }]))
-  assert.throws(() => 校验通道参数('设置:保存', [{ 操作询问级别: '随便' }]), /不在允许范围/)
+test('设置保存只接受合法的密钥与路径字段', () => {
+  assert.doesNotThrow(() => 校验通道参数('设置:保存', [{ workingDir: 'D:\\工作区', searchApiKey: '' }]))
+  assert.throws(() => 校验通道参数('设置:保存', [{ workingDir: 123 }]), /必须是字符串/)
   assert.throws(() => 校验通道参数('设置:保存', [{ searchApiKey: 123 }]), /必须是字符串/)
   assert.throws(() => 校验通道参数('设置:保存', [null]), /必须是对象/)
 })

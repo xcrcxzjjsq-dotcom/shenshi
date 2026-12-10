@@ -77,8 +77,8 @@ export function 净化目录名(名称: string): string {
   return 结果.slice(0, 60) || 'run'
 }
 
-export function 创建影子会话(标题: string, 权限: '只读' | '标准' | '高权限' = '只读') {
-  return 新建会话(`${影子会话前缀}${标题}`.slice(0, 120), 权限)
+export function 创建影子会话(标题: string) {
+  return 新建会话(`${影子会话前缀}${标题}`.slice(0, 120))
 }
 
 export function 销毁影子会话(会话id: string): void {

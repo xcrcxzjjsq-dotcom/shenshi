@@ -3,7 +3,8 @@ import { 取能力, 取能力模块 } from '../内核/能力'
 
 
 import { 广播全部, 频道 } from '../基础/事件总线'
-import { 请求确认 as 发起确认, 取消会话确认, 取消所有确认 } from '../确认管理'
+import { 取消会话确认, 取消所有确认 } from '../确认管理'
+import { 清除会话票据 } from '../安全/行为规则'
 import { 取消会话结构化提问 } from '../结构化提问'
 import { 构建系统提示, 构建检索查询, 拆分提示段 } from './提示词'
 import { 生成任务合同, 预演任务 } from '../认知/任务编译器'
@@ -41,7 +42,7 @@ import type { 聊天事件, 发送请求, 工具调用请求, 消息, 附件内�
 const 消息仓库 = 取能力模块<typeof import('../数据层/消息仓库')>('数据层.消息仓库', '模型')
 const { 追加消息, 最近消息, 消息总数, 最后用户消息, 取消息, 删除消息, 取消息之后 } = 消息仓库
 const 会话仓库 = 取能力模块<typeof import('../数据层/会话仓库')>('数据层.会话仓库', '模型')
-const { 触碰会话, 取会话权限 } = 会话仓库
+const { 触碰会话 } = 会话仓库
 const 任务仓库 = 取能力模块<typeof import('../数据层/任务仓库')>('数据层.任务仓库', '模型')
 const { 开始任务, 更新任务计划, 更新任务合同, 更新任务预演, 开始步骤, 结束步骤, 记录工具产物, 结束任务, 取任务, 任务步骤, 续任务租约 } = 任务仓库
 const 知识库仓库 = 取能力模块<typeof import('../数据层/知识库仓库')>('数据层.知识库仓库', '模型')
@@ -167,20 +168,6 @@ async function 联网预检索(设置: 应用设置, 查询: string): Promise<�
 export { 提取写入路径 } from './工具路径'
 import { 提取写入路径 } from './工具路径'
 
-/**
- * 四档门槛优先于会话权限。
- * 完全访问/ROOT 声明「任何操作」，若仍按会话的只读/标准下发工具，档位就名不副实；
- * 只有手动审批/自动审批两档才沿用会话自身的工具边界。
- */
-function 按档位取生效权限(
-  设置: { 操作询问级别?: string },
-  会话权限: '只读' | '标准' | '高权限'
-): '只读' | '标准' | '高权限' {
-  const 级别 = 设置.操作询问级别
-  if (级别 === '全部' || 级别 === 'ROOT') return '高权限'
-  return 会话权限
-}
-
 /** 工作目录可能在设置后被删除或随安装目录迁移失效；运行前补建，失败则保留原值让工具给出明确错误 */
 function 确保工作目录(目录: string): string {
   const 原值 = String(目录 || '').trim()
@@ -202,6 +189,7 @@ export function 停止生成(会话id: string): void {
   const 控制器 = 运行中.get(会话id)
   // 先撤回这个会话还没回复的确认和结构化提问，否则工具一直等在 Promise 上
   取消会话确认(会话id)
+  清除会话票据(会话id)
   取消会话结构化提问(会话id)
   if (控制器) {
     // 只发中止信号，由运行循环的 finally 释放登记；立即 delete 会让旧任务的
@@ -320,7 +308,6 @@ function 组装附件文本(附件: 附件内容[]): string {
 export interface 运行选项 {
   不追加用户?: boolean
   替换旧消息ids?: string[]
-  确认处理?: typeof 发起确认
   排除消息ids?: string[]
   错误回调?: (信息: string) => void
   /** 阶段 3：恢复视图；工具执行前按幂等键复用账本结果或走「确认已执行」 */
@@ -341,12 +328,10 @@ export interface 运行选项 {
   最终用量回调?: (用量: 用量快照) => void
   /** 本轮允许调用的工具名；未提供表示不额外限制，空数组表示全部禁止 */
   工具白名单?: string[]
-  /**
-   * 本轮档位覆盖（定时任务自选门槛用）。
-   * 只改本轮内存里的设置副本，不落库；让工具边界、硬阻断、提示词
-   * 全部按这一档行事，避免“任务选了 ROOT、实际走全局按需”的档位断链。
-   */
-  权限档位?: 应用设置['操作询问级别']
+  /** 当前执行场景；定时任务/子智能体没有交互式放行窗口 */
+  执行场景?: '交互' | '定时任务' | '子智能体'
+  /** 定时任务是否被用户显式允许写当前工作区 */
+  允许工作区写入?: boolean
 }
 
 export async function 运行对话(
@@ -369,8 +354,6 @@ export async function 运行对话(
     // 运行模式（云端/本地/混合）在每轮开始时解析：改完设置下一条消息立即生效
     设置 = (await 解析运行设置(读取设置())).设置
     设置 = { ...设置, workingDir: 确保工作目录(设置.workingDir) }
-    // 任务级档位覆盖：只在内存副本里改，不改全局设置；后续工具/提示词都读这一个对象
-    if (选项.权限档位) 设置 = { ...设置, 操作询问级别: 选项.权限档位 }
   } catch (错误) {
     运行中.delete(conversationId)
     throw 错误
@@ -542,7 +525,7 @@ export async function 运行对话(
     conversationId,
     goal: 摘要(text, 1200),
     model: 设置.model || '',
-    permission: 按档位取生效权限(设置, 取会话权限(conversationId))
+    场景: 选项.执行场景 || '交互'
   })
   let 任务已结束 = false
   let 当前任务步骤id = ''
@@ -615,7 +598,7 @@ export async function 运行对话(
 
     // 落库存占位说明 + 附件清单；附件正文仍只在本轮发送，但清单保留下来供重新生成/编辑重发还原
     if (!选项.不追加用户) {
-      const 用户消息 = 追加消息({ conversationId, role: 'user', content: 存库内容, attachments: 原始附件 })
+      const 用户消息 = 追加消息({ conversationId, role: 'user', content: 存库内容, attachments: 原始附件, runId: 本轮任务.id })
       发事件({ type: '用户消息', conversationId, 消息: 用户消息 })
     }
 
@@ -638,7 +621,6 @@ export async function 运行对话(
       }
     }
 
-    const 权限 = 按档位取生效权限(设置, 取会话权限(conversationId))
     const 检索查询 = 构建检索查询(conversationId, 存库内容)
     if (设置.当前模型运行器 === 'openai' && 检索查询 !== 存库内容) {
       发事件({
@@ -673,7 +655,7 @@ export async function 运行对话(
     const 记忆片段 =
       设置.认知?.记忆启用 === false ? [] : 检索认知记忆(记忆查询, 认知调度.记忆召回数)
     if (记忆片段.length > 0) 记录记忆命中(记忆片段)
-    const 基础系统提示 = 构建系统提示(设置, 存库内容, 权限, {
+    const 基础系统提示 = 构建系统提示(设置, 存库内容, {
       稳定缓存: 设置.当前模型运行器 !== 'openai' && 预检索知识.length === 0,
       检索查询,
       知识片段: 预检索知识,
@@ -747,7 +729,8 @@ export async function 运行对话(
       // 自改造期间整轮都落在副本里：编码工具、文件工具跟着切，源码根一次都不碰
       工作目录: 选项.工作目录 || 取隔离改造(conversationId)?.副本 || 设置.workingDir,
       编码根: 选项.编码根 || 取隔离改造(conversationId)?.副本 || 设置.编码工作区目录,
-      权限,
+      执行场景: 选项.执行场景 || '交互',
+      允许工作区写入: 选项.允许工作区写入,
       工具白名单: 选项.工具白名单,
       安装目录: 安装目录(),
       本轮状态,
@@ -763,8 +746,7 @@ export async function 运行对话(
             // 计划更新时的预演失败不能阻断工具执行
           }
         }
-      },
-      请求确认: (参数) => (选项.确认处理 ?? 发起确认)({ ...参数, 会话id: conversationId })
+      }
     }
 
     /** 工具成功后把产物记进任务账本；工具自己声明 artifacts，旧工具由统一登记器按参数兼容 */
@@ -896,7 +878,8 @@ export async function 运行对话(
         try {
         for await (const 事件 of 流式对话(使用设置, 负载, 使用工具, 控制器.signal, conversationId, {
           技能: 技能路由,
-          模型id: 指定模型id
+          模型id: 指定模型id,
+          runId: 本轮任务.id
         })) {
           if (事件.type === 'content') {
             const 净文本 = 过滤器.送(事件.text)
@@ -1027,7 +1010,8 @@ export async function 运行对话(
             conversationId,
             role: 'assistant',
             content: 正文 + '\n\n（生成被用户中止）',
-            reasoning: 思考 || null
+            reasoning: 思考 || null,
+            runId: 本轮任务.id
           })
           本步骤.已落库 = true
           替换旧回答()
@@ -1070,7 +1054,7 @@ export async function 运行对话(
         } catch {
           // 回答证据失败不影响交付
         }
-        追加消息({ id: 消息id, conversationId, role: 'assistant', content: 交付正文, reasoning: 思考 || null, sources: 本轮知识来源 })
+        追加消息({ id: 消息id, conversationId, role: 'assistant', content: 交付正文, reasoning: 思考 || null, sources: 本轮知识来源, runId: 本轮任务.id })
         本步骤.已落库 = true
         替换旧回答()
         发事件({ type: '完成', conversationId, messageId: 消息id, content: 交付正文 })
@@ -1104,7 +1088,8 @@ export async function 运行对话(
         role: 'assistant',
         content: 正文,
         reasoning: 思考 || null,
-        toolCalls: 工具调用
+        toolCalls: 工具调用,
+        runId: 本轮任务.id
       })
       本步骤.已落库 = true
       替换旧回答()
@@ -1140,6 +1125,7 @@ export async function 运行对话(
             seq: 步 * 100 + 序号 + 1,
             title: 调用.name,
             tool: 调用.name,
+            callId: 调用.id,
             input: 调用.arguments
           })
           记事件('step_started', {
@@ -1184,10 +1170,7 @@ export async function 运行对话(
             发事件({ type: '工具结束', conversationId, callId: 调用.id, tool: 调用.name, ok: true, result: 复用文本 })
             return
           }
-          const 调用上下文: 工具上下文 = {
-            ...ctx,
-            请求确认: async () => true
-          }
+          const 调用上下文: 工具上下文 = { ...ctx }
           const 工具中止 = new AbortController()
           const 跟随停止 = (): void => 工具中止.abort()
           if (控制器.signal.aborted) 工具中止.abort()
@@ -1209,11 +1192,12 @@ export async function 运行对话(
             副作用,
             副作用已确认: 副作用 && 结果.ok
           })
-          安全结束步骤({ id: 步骤.id, ok: 结果.ok, result: 结果.content.slice(0, 900), error: 结果.ok ? '' : 结果.content })
+          安全结束步骤({ id: 步骤.id, ok: 结果.ok, 拒绝: 结果.拒绝, result: 结果.content.slice(0, 900), error: 结果.ok ? '' : 结果.content })
           记录产物(调用.name, 调用.arguments, 结果, 步骤.id)
           记录工具证据(调用.name, 调用.arguments, 结果, 步骤.id, 调用.id)
           结果表.set(调用.id, 结果)
-          if (!结果.ok) ctx.本轮状态!.有工具失败 = true
+          // 拒绝说明用户/沙箱没放行，不是工具执行失败，不能把整轮任务拖成失败
+          if (!结果.ok && !结果.拒绝) ctx.本轮状态!.有工具失败 = true
           发事件({
             type: '工具结束',
             conversationId,
@@ -1260,6 +1244,7 @@ export async function 运行对话(
           seq: 步 * 100 + 只读调用.length + 序号 + 1,
           title: 调用.name,
           tool: 调用.name,
+          callId: 调用.id,
           input: 调用.arguments
         })
         记事件('step_started', {
@@ -1304,10 +1289,7 @@ export async function 运行对话(
           发事件({ type: '工具结束', conversationId, callId: 调用.id, tool: 调用.name, ok: true, result: 复用文本 })
           continue
         }
-        const 调用上下文: 工具上下文 = {
-          ...ctx,
-          请求确认: async () => true
-        }
+        const 调用上下文: 工具上下文 = { ...ctx }
         const 工具中止 = new AbortController()
         // 用户点停止时必须真的中断正在跑的工具（命令会按 signal 杀掉整棵进程树），
         // 旧版只等限时守卫自然超时，最长要再等 5~10 分钟
@@ -1331,11 +1313,11 @@ export async function 运行对话(
           副作用,
           副作用已确认: 副作用 && 结果.ok
         })
-        安全结束步骤({ id: 步骤.id, ok: 结果.ok, result: 结果.content.slice(0, 900), error: 结果.ok ? '' : 结果.content })
+        安全结束步骤({ id: 步骤.id, ok: 结果.ok, 拒绝: 结果.拒绝, result: 结果.content.slice(0, 900), error: 结果.ok ? '' : 结果.content })
         记录产物(调用.name, 调用.arguments, 结果, 步骤.id)
         记录工具证据(调用.name, 调用.arguments, 结果, 步骤.id, 调用.id)
         结果表.set(调用.id, 结果)
-        if (!结果.ok) ctx.本轮状态!.有工具失败 = true
+        if (!结果.ok && !结果.拒绝) ctx.本轮状态!.有工具失败 = true
         发事件({
           type: '工具结束',
           conversationId,
@@ -1356,7 +1338,8 @@ export async function 运行对话(
           role: 'tool',
           content: 结果.content,
           toolCallId: 调用.id,
-          toolName: 调用.name
+          toolName: 调用.name,
+          runId: 本轮任务.id
         })
         负载.push({ role: 'tool', tool_call_id: 调用.id, content: 结果.content })
       }
@@ -1383,7 +1366,8 @@ export async function 运行对话(
             role: 'tool',
             content: '⛔ 用户已停止生成，本次工具调用没有执行',
             toolCallId: 调用.id,
-            toolName: 调用.name
+            toolName: 调用.name,
+            runId: 本轮任务.id
           })
         }
       }
@@ -1420,7 +1404,8 @@ export async function 运行对话(
           conversationId,
           role: 'assistant',
           content: `${当前步骤.正文}${中断说明}`,
-          reasoning: 当前步骤.思考 || null
+          reasoning: 当前步骤.思考 || null,
+          runId: 本轮任务.id
         })
         当前步骤.已落库 = true
         保留了部分 = true
@@ -1447,7 +1432,7 @@ export async function 运行对话(
     // 没有任何正文可保留时，把错误落成一条可见消息；否则界面只在内部收尾，用户看不到失败原因
     if (!已中止 && !保留了部分) {
       try {
-        追加消息({ conversationId, role: 'assistant', content: `⚠️ ${提示}` })
+        追加消息({ conversationId, role: 'assistant', content: `⚠️ ${提示}`, runId: 本轮任务.id })
       } catch {
         // 落库失败仍会发错误事件，前端会自行兜底展示
       }

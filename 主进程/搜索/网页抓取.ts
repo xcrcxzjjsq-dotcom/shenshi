@@ -131,10 +131,10 @@ interface 安全地址 {
  * 解析域名的全部 A/AAAA 记录。只要任意一条记录落在本机/私网/链路本地，
  * 就拒绝整个域名，避免攻击者用多记录 DNS 或 DNS rebinding 混入内网地址。
  */
-async function 解析安全地址(网址: URL): Promise<安全地址> {
+async function 解析安全地址(网址: URL, 允许内网 = false): Promise<安全地址> {
   const 主机 = 网址.hostname.replace(/^\[|\]$/g, '')
   if (!主机) throw new Error('网址缺少主机名')
-  if (是私网主机(主机)) {
+  if (!允许内网 && 是私网主机(主机)) {
     throw new Error(`拒绝抓取本机或内网地址（${主机}），避免被诱导探测内网服务`)
   }
 
@@ -147,7 +147,7 @@ async function 解析安全地址(网址: URL): Promise<安全地址> {
   if (记录.length === 0) throw new Error(`域名没有可用的 A/AAAA 记录（${主机}）`)
 
   for (const 项 of 记录) {
-    if (是私网主机(项.address)) {
+    if (!允许内网 && 是私网主机(项.address)) {
       throw new Error(`域名 ${主机} 解析到了本机或内网地址（${项.address}），已拒绝抓取`)
     }
   }
@@ -210,10 +210,10 @@ function 请求一次(网址: URL, 安全: 安全地址, 超时毫秒: number): 
 }
 
 /** 手动跟随最多 5 次重定向，每一跳都重新解析并校验 IP */
-async function 请求网页(起始: URL, 超时毫秒: number): Promise<{ 响应: 抓取响应; 最终网址: URL }> {
+async function 请求网页(起始: URL, 超时毫秒: number, 允许内网 = false): Promise<{ 响应: 抓取响应; 最终网址: URL }> {
   let 当前 = 起始
   for (let 跳 = 0; 跳 <= 5; 跳 += 1) {
-    const 安全 = await 解析安全地址(当前)
+    const 安全 = await 解析安全地址(当前, 允许内网)
     const 响应 = await 请求一次(当前, 安全, 超时毫秒)
     const 跳转码 = [301, 302, 303, 307, 308].includes(响应.status)
     if (!跳转码) return { 响应, 最终网址: 当前 }
@@ -270,7 +270,7 @@ async function 读取受限文本(响应: 抓取响应): Promise<{ 文本: strin
 }
 
 /** 统一校验协议、元数据地址和字面内网地址 */
-function 校验网址(地址: string): URL {
+function 校验网址(地址: string, 允许内网 = false): URL {
   const 原文 = String(地址 || '').trim()
   if (!原文) throw new Error('网址不能为空')
   let 解析: URL
@@ -285,16 +285,16 @@ function 校验网址(地址: string): URL {
   if (是元数据地址(解析.hostname)) {
     throw new Error('拒绝抓取云厂商元数据地址（169.254.169.254）')
   }
-  if (是内网网址(解析.toString())) {
+  if (!允许内网 && 是内网网址(解析.toString())) {
     throw new Error(`拒绝抓取本机或内网地址（${解析.hostname}），避免被诱导探测内网服务`)
   }
   return 解析
 }
 
 /** 抓取网页并转成可读文本 */
-export async function 抓取网页(地址: string, 最大字符 = 20000, 超时毫秒 = 30000): Promise<网页内容> {
-  const 解析 = 校验网址(地址)
-  const { 响应, 最终网址 } = await 请求网页(解析, 超时毫秒)
+export async function 抓取网页(地址: string, 最大字符 = 20000, 超时毫秒 = 30000, 允许内网 = false): Promise<网页内容> {
+  const 解析 = 校验网址(地址, 允许内网)
+  const { 响应, 最终网址 } = await 请求网页(解析, 超时毫秒, 允许内网)
 
   if (!响应.ok) throw new Error(`抓取失败：HTTP ${响应.status}`)
 
@@ -329,10 +329,11 @@ export async function 抓取网页(地址: string, 最大字符 = 20000, 超时�
 export async function 抓取原始文本(
   地址: string,
   最大字符 = 200000,
-  超时毫秒 = 30000
+  超时毫秒 = 30000,
+  允许内网 = false
 ): Promise<{ url: string; text: string; contentType: string; truncated: boolean }> {
-  const 解析 = 校验网址(地址)
-  const { 响应, 最终网址 } = await 请求网页(解析, 超时毫秒)
+  const 解析 = 校验网址(地址, 允许内网)
+  const { 响应, 最终网址 } = await 请求网页(解析, 超时毫秒, 允许内网)
   if (!响应.ok) throw new Error(`抓取失败：HTTP ${响应.status}`)
   const 类型 = (响应.headers.get('content-type') ?? '').toLowerCase()
   const { 文本: 原始 } = await 读取受限文本(响应)

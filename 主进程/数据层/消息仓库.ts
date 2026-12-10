@@ -1,7 +1,9 @@
 import crypto from 'node:crypto'
 import { 获取数据库 } from './数据库'
-import { 新建会话, 取会话权限 } from './会话仓库'
-import type { 消息, 工具调用请求, 会话角色, 附件内容, 知识来源 } from '../../共享/类型'
+import { 新建会话, 设置会话分叉信息 } from './会话仓库'
+import { 创建分叉任务运行, 取执行轨迹 } from './任务仓库'
+import { 解析轨迹分叉点 } from '../../共享/执行轨迹'
+import type { 消息, 工具调用请求, 会话角色, 附件内容, 知识来源, 会话分叉信息 } from '../../共享/类型'
 
 interface 消息行 {
   id: string
@@ -14,6 +16,7 @@ interface 消息行 {
   tool_name: string | null
   attachments: string
   sources: string
+  run_id: string
   created_at: number
 }
 
@@ -80,6 +83,7 @@ function 映射(行: 消息行): 消息 {
     toolName: 行.tool_name,
     attachments: 解析附件(行.attachments || '[]'),
     sources: 解析来源(行.sources || '[]'),
+    runId: 行.run_id || undefined,
     createdAt: 行.created_at
   }
 }
@@ -121,6 +125,8 @@ export interface 追加消息输入 {
   toolName?: string | null
   attachments?: 附件内容[]
   sources?: 知识来源[]
+  /** 本轮持久化运行 id，用于把消息和执行轨迹对上 */
+  runId?: string
 }
 
 export function 追加消息(输入: 追加消息输入): 消息 {
@@ -134,8 +140,8 @@ export function 追加消息(输入: 追加消息输入): 消息 {
   库
     .prepare(
       `INSERT INTO 消息表
-       (id, conversation_id, role, content, reasoning, tool_calls, tool_call_id, tool_name, attachments, sources, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, conversation_id, role, content, reasoning, tool_calls, tool_call_id, tool_name, attachments, sources, run_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       id,
@@ -148,6 +154,7 @@ export function 追加消息(输入: 追加消息输入): 消息 {
       输入.toolName ?? null,
       输入.attachments && 输入.attachments.length > 0 ? JSON.stringify(输入.attachments) : '[]',
       输入.sources && 输入.sources.length > 0 ? JSON.stringify(输入.sources) : '[]',
+      输入.runId || '',
       时间
     )
   return {
@@ -161,6 +168,7 @@ export function 追加消息(输入: 追加消息输入): 消息 {
     toolName: 输入.toolName ?? null,
     attachments: 输入.attachments ?? [],
     sources: 输入.sources ?? [],
+    runId: 输入.runId || undefined,
     createdAt: 时间
   }
 }
@@ -227,11 +235,16 @@ export function 消息总数(会话id: string): number {
  * 只带到分叉点，分叉点之后的内容不复制，方便在同一段前提上另起一条思路。
  * 返回空表示源会话或该消息已不存在。
  */
-export function 分叉到新会话(源会话id: string, 消息id: string): { 会话id: string; 复制条数: number } | null {
+export function 分叉到新会话(
+  源会话id: string,
+  消息id: string,
+  标题后缀 = '分叉',
+  选项: { 保留运行id?: string; 分叉信息?: 会话分叉信息 | null } = {}
+): { 会话id: string; 复制条数: number } | null {
   const 库 = 获取数据库()
   const 源会话 = 库
-    .prepare('SELECT title, permission, project_id FROM 会话表 WHERE id = ?')
-    .get(源会话id) as { title?: string | null; permission?: string | null; project_id?: string | null } | undefined
+    .prepare('SELECT title, project_id FROM 会话表 WHERE id = ?')
+    .get(源会话id) as { title?: string | null; project_id?: string | null } | undefined
   if (!源会话) return null
   const 目标 = 库
     .prepare('SELECT rowid AS 行号 FROM 消息表 WHERE id = ? AND conversation_id = ?')
@@ -240,16 +253,22 @@ export function 分叉到新会话(源会话id: string, 消息id: string): { 会
   const 源消息 = 库
     .prepare('SELECT * FROM 消息表 WHERE conversation_id = ? AND rowid <= ? ORDER BY rowid ASC')
     .all(源会话id, 目标.行号) as 消息行[]
+  const 分叉信息: 会话分叉信息 = 选项.分叉信息 ?? {
+    源会话id,
+    源标题: String(源会话.title || '原会话'),
+    步骤序号: 0,
+    消息id,
+    时间: Date.now()
+  }
   const 插入 = 库.prepare(
     `INSERT INTO 消息表
-     (id, conversation_id, role, content, reasoning, tool_calls, tool_call_id, tool_name, attachments, sources, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+     (id, conversation_id, role, content, reasoning, tool_calls, tool_call_id, tool_name, attachments, sources, run_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
   let 新会话id = ''
   const 事务 = 库.transaction(() => {
     const 新会话 = 新建会话(
-      `${String(源会话.title || '对话').slice(0, 30)} · 分叉`,
-      取会话权限(源会话id),
+      `${String(源会话.title || '对话').slice(0, 24)} · ${标题后缀}`,
       String(源会话.project_id ?? '')
     )
     新会话id = 新会话.id
@@ -265,10 +284,78 @@ export function 分叉到新会话(源会话id: string, 消息id: string): { 会
         行.tool_name,
         行.attachments || '[]',
         行.sources || '[]',
+        选项.保留运行id && 行.run_id === 选项.保留运行id ? 行.run_id : '',
         行.created_at
       )
     }
+    设置会话分叉信息(新会话.id, 分叉信息)
   })
   事务()
   return { 会话id: 新会话id, 复制条数: 源消息.length }
+}
+
+export type 轨迹分叉步骤结果 =
+  | { ok: true; 会话id: string; 复制条数: number }
+  | { ok: false; 错误: string }
+
+/** 分支消息原本带的是源运行 id；复制出分支运行后，整段前缀改绑到新运行 */
+export function 绑定分叉消息运行(会话id: string, 源运行id: string, 新运行id: string): number {
+  if (!会话id || !源运行id || !新运行id) return 0
+  const 结果 = 获取数据库()
+    .prepare('UPDATE 消息表 SET run_id = ? WHERE conversation_id = ? AND run_id = ?')
+    .run(新运行id, 会话id, 源运行id)
+  return Number(结果.changes || 0)
+}
+
+/**
+ * 从执行轨迹的某一步创建分支。
+ * 只读取已落库的运行和消息，不重跑任何工具；边界由 解析轨迹分叉点 负责，
+ * 工具批次未全部返回时直接拒绝，避免新会话出现半截 tool_calls。
+ */
+export function 分叉轨迹步骤(
+  源会话id: string,
+  运行id: string,
+  步骤id: string
+): 轨迹分叉步骤结果 {
+  const 轨迹 = 取执行轨迹([运行id])[0]
+  if (!轨迹) return { ok: false, 错误: '找不到这条运行轨迹' }
+  if (轨迹.会话id !== 源会话id) return { ok: false, 错误: '这条运行轨迹不属于当前会话' }
+  const 消息们 = 列出消息(源会话id)
+  if (!消息们.length) return { ok: false, 错误: '当前会话还没有可复制的消息' }
+  const 解析 = 解析轨迹分叉点(轨迹, 步骤id, 消息们)
+  if (!解析.ok) return { ok: false, 错误: 解析.原因 }
+  const 边界消息 = 消息们.find((消息) => 消息.id === 解析.分叉点.消息id)
+  if (!边界消息) return { ok: false, 错误: '分叉点消息已经不存在' }
+  const 源会话 = 获取数据库().prepare('SELECT title FROM 会话表 WHERE id = ?').get(源会话id) as
+    | { title?: string | null }
+    | undefined
+  const 源标题 = String(源会话?.title || '原会话')
+  const 分叉信息: 会话分叉信息 = {
+    源会话id,
+    源标题,
+    步骤序号: 解析.分叉点.步骤序号,
+    消息id: 边界消息.id,
+    时间: Date.now()
+  }
+  const 结果 = 分叉到新会话(源会话id, 边界消息.id, `分叉 · 第 ${解析.分叉点.步骤序号} 步`, {
+    保留运行id: 运行id,
+    分叉信息
+  })
+  if (!结果) return { ok: false, 错误: '创建分支失败，分叉点消息已经不存在' }
+  // 目标步骤的真实 seq 才是复制截止线；解析结果里的步骤序号是“第几步”的展示序号
+  const 目标步骤 = 轨迹.步骤.find((步骤) => 步骤.id === 解析.分叉点.步骤id)
+  const 新运行id = 目标步骤
+    ? 创建分叉任务运行({
+        会话id: 结果.会话id,
+        源运行id: 运行id,
+        截止序号: 目标步骤.序号,
+        源标题,
+        步骤序号: 解析.分叉点.步骤序号
+      })
+    : null
+  if (新运行id) {
+    绑定分叉消息运行(结果.会话id, 运行id, 新运行id)
+    设置会话分叉信息(结果.会话id, { ...分叉信息, 运行id: 新运行id })
+  }
+  return { ok: true, 会话id: 结果.会话id, 复制条数: 结果.复制条数 }
 }

@@ -7,8 +7,6 @@ import { 解析受限路径, 是否在目录内, 规范化路径 } from './安�
 
 import { 取能力, 取能力模块 } from '../内核/能力'
 
-const 审计链 = 取能力模块<typeof import('../数据层/审计链')>('数据层.审计链', '工具')
-const { 追加审计 } = 审计链
 const 版本库 = 取能力模块<typeof import('../数据层/版本库')>('数据层.版本库', '工具')
 const { 记录文件版本 } = 版本库
 const 自改造版本库 = 取能力模块<typeof import('../自改造/版本库')>('自改造.版本库', '工具')
@@ -40,7 +38,6 @@ function 源码访问引导(输入: string, ctx: 工具上下文, 模式: '读' 
   if (相对.startsWith('..') || path.isAbsolute(相对)) return ''
   const 显示相对 = 相对 || '（源码根目录本身）'
   const 步骤: string[] = []
-  if (ctx.权限 !== '高权限') 步骤.push('把本对话的 AI 权限切换为「高权限」')
   const 不可用 = 源码不可用原因(设置)
   if (不可用) 步骤.push(`到 设置 → 自动化 → 自我改造 修正源码目录（${不可用}）`)
   if (模式 === '写') {
@@ -56,77 +53,43 @@ function 源码访问引导(输入: string, ctx: 工具上下文, 模式: '读' 
 }
 
 /**
- * 读操作始终可以访问工作目录和安装目录；写操作只有高权限会话才能进安装目录。
- * 读自己源码：高权限 + 自我改造开启 + 源码目录可读写时允许（查看代码不应要求先建快照）。
- * 写自己源码：只有高权限、且已经 begin_self_modification 创建快照后，才把源码根加入可写根。
+ * 所有路径先由行为规则沙箱判定；进入工具后只校验“是否落在允许根内”。
+ * 读取允许工作目录、安装目录；写入允许工作目录、编码根、自改造隔离副本，
+ * 以及用户刚刚放行时由规则门追加的临时根（ctx.临时根）。
  */
 function 解析路径(输入: string, ctx: 工具上下文, 模式: '读' | '写' | '删'): string {
   const 安装 = String(ctx.安装目录 || '').trim()
   const 设置 = ctx.设置 ?? 读取设置()
-  // ROOT 与「完全访问」档不受工作目录边界约束（审计照常记录）；两者差异在命令侧硬阻断
-  if (设置.操作询问级别 === 'ROOT' || 设置.操作询问级别 === '全部') {
-    const 原文 = String(输入 || '').trim()
-    if (!原文) throw new Error('路径不能为空')
-    if (原文.includes('\u0000')) throw new Error('路径包含非法字符')
-    const 绝对 = path.isAbsolute(原文) ? 原文 : path.join(ctx.工作目录, 原文)
-    return 规范化路径(绝对)
-  }
   const 根 = 源码根目录(设置)
-  const 自改 = 模式 === '写' && ctx.权限 === '高权限' && 取活动版本(ctx.conversationId) ? 根 : ''
-  const 可读源码 =
-    模式 === '读' &&
-    ctx.权限 === '高权限' &&
-    !根.includes('app.asar') &&
-    !源码不可用原因(设置)
-      ? 根
-      : ''
-  const 额外 = [安装 && (模式 === '读' || ctx.权限 === '高权限') ? 安装 : '', 自改, 可读源码].filter(Boolean)
+  const 自改 = 模式 === '写' && 取活动版本(ctx.conversationId) ? 根 : ''
+  const 可读源码 = 模式 === '读' && !根.includes('app.asar') && !源码不可用原因(设置) ? 根 : ''
+  const 额外 = [
+    安装 && 模式 === '读' ? 安装 : '',
+    自改,
+    可读源码,
+    ...(ctx.临时根 || [])
+  ].filter(Boolean)
 
   // 自我改造期间允许用“相对源码根”的路径写文件，例如 主进程/工具/注册.ts；
   // 有隔离副本时落到副本，校验通过后才收拢，避免“写源码根、验副本”的假闭环。
   if (自改 && !path.isAbsolute(String(输入 || '').trim())) {
     const 候选 = String(输入 || '').trim().replace(/\\/g, '/').replace(/^\.\//, '')
-    if (路径允许(候选)) return path.resolve(改造写入根(ctx.conversationId, 设置).根, 候选)
+    if (路径允许(候选, 设置)) return path.resolve(改造写入根(ctx.conversationId, 设置).根, 候选)
   }
 
   try {
-    const 结果 = 解析受限路径(输入, ctx.工作目录, 额外)
-    return 结果
+    return 解析受限路径(输入, ctx.工作目录, 额外)
   } catch (错误) {
     const 引导 = 源码访问引导(输入, ctx, 模式)
     if (引导) throw new Error(`${错误 instanceof Error ? 错误.message : String(错误)}${引导}`)
-    // 越界访问只在「高权限」会话里按单文件临时授权；标准/只读会话仍拒绝。
-    // 删除是唯一例外：删文件不可逆、影响面最大，越界删除仍然拒绝，必须手动处理。
-    if (模式 === '删') throw 错误
-    if (ctx.权限 !== '高权限') {
-      const 原因 = 错误 instanceof Error ? 错误.message : String(错误)
-      throw new Error(`${原因}\n如需访问工作目录外文件，请切换到「高权限」会话，或在设置里把该目录加入允许列表`)
-    }
-    const 原文 = String(输入 || '').trim()
-    try {
-      if (!原文 || 原文.includes('\u0000')) throw 错误
-      const 绝对 = 规范化路径(path.isAbsolute(原文) ? 原文 : path.join(ctx.工作目录, 原文))
-      const 源码根 = 源码根目录(设置)
-      if (源码根 && 是否在目录内(绝对, 源码根)) throw 错误
-      追加审计({
-        类型: '临时授权',
-        主体: ctx.conversationId || '系统',
-        动作: `${模式}文件`,
-        目标: 绝对,
-        结果: '高权限会话内有效',
-        摘要: { 会话权限: ctx.权限 || '标准', 说明: '高权限会话按目标单文件临时授权，操作结束立即回收' }
-      })
-      return 绝对
-    } catch {
-      throw 错误
-    }
+    throw 错误
   }
 }
 
 /** 目标是否位于本次自我改造的写入根内；返回相对路径，否则返回空 */
 function 源码相对(绝对: string, ctx: 工具上下文): string {
   const 版本 = 取活动版本(ctx.conversationId)
-  if (!版本 || ctx.权限 !== '高权限') return ''
+  if (!版本) return ''
   const 设置 = ctx.设置 ?? 读取设置()
   const 根列表 = [改造写入根(ctx.conversationId, 设置).根, 源码根目录(设置)]
   for (const 根 of 根列表) {
@@ -207,24 +170,9 @@ export async function 写入文件(参数: Record<string, unknown>, ctx: 工具�
     const 落点 = 安全源码写入路径(自改相对, 设置, 写入根.根)
     const 已存在 = fs.existsSync(落点)
     if (已存在 && fs.statSync(落点).isDirectory()) return { ok: false, content: `❌ ${相对} 是目录，不能写入` }
-    if (设置.selfModifyRequireApproval) {
-      const 预览 = 内容.length > 400 ? `${内容.slice(0, 400)}……` : 内容
-      const 同意 = await ctx.请求确认({
-        title: 'AI 修改神识源码',
-        detail:
-          `改造版本：${取活动版本(ctx.conversationId)}\n` +
-          `文件：${自改相对}\n` +
-          `落点：${写入根.隔离 ? '隔离副本（校验通过后收拢到源码根）' : '源码根'}\n` +
-          `动作：${已存在 ? '覆盖已有源码' : '新增源码文件'}\n` +
-          `新内容：${内容.length} 字符\n\n预览：\n${预览}`,
-        risk: '这会改动神识自身源码。已创建快照；隔离副本校验失败不会收拢，源码根保持原样。',
-        kind: 'file'
-      })
-      if (!同意) return { ok: false, content: `⛔ 用户拒绝修改源码 ${自改相对}` }
-    }
     const 源码前内容 = 已存在 ? fs.readFileSync(落点) : Buffer.alloc(0)
-    const 预演 = 原子写入(落点, 内容, ctx.conversationId)
-    if (!预演.ok) return { ok: false, content: `❌ 写入未提交：${预演.说明}` }
+    const 提交 = 原子写入(落点, 内容, ctx.conversationId)
+    if (!提交.ok) return { ok: false, content: `❌ 写入未提交：${提交.说明}` }
     if (!已存在) 记录新增文件(ctx.conversationId, 自改相对)
     记录文件版本({ 绝对路径: 落点, 会话: ctx.conversationId, 操作: '写', 前内容: 源码前内容 })
     return {
@@ -240,19 +188,12 @@ export async function 写入文件(参数: Record<string, unknown>, ctx: 工具�
   if (已存在) {
     const 信息 = fs.statSync(路径)
     if (信息.isDirectory()) return { ok: false, content: `❌ ${相对} 是目录，不能写入` }
-    const 同意 = await ctx.请求确认({
-      title: '覆盖已有文件',
-      detail: `路径：${相对}\n原文件大小：${显示大小(信息.size)}\n新内容长度：${内容.length} 字符`,
-      risk: '该文件已存在，写入后原内容将被覆盖（不可恢复）',
-      kind: 'file'
-    })
-    if (!同意) return { ok: false, content: `⛔ 用户拒绝覆盖 ${相对}，本次未写入` }
   }
 
   fs.mkdirSync(path.dirname(路径), { recursive: true })
   const 前内容 = 已存在 && fs.existsSync(路径) ? fs.readFileSync(路径) : Buffer.alloc(0)
-  const 预演 = 原子写入(路径, 内容, ctx.conversationId)
-  if (!预演.ok) return { ok: false, content: `❌ 写入未提交：${预演.说明}` }
+  const 提交 = 原子写入(路径, 内容, ctx.conversationId)
+  if (!提交.ok) return { ok: false, content: `❌ 写入未提交：${提交.说明}` }
   记录文件版本({ 绝对路径: 路径, 会话: ctx.conversationId, 操作: '写', 前内容 })
   return { ok: true, content: `✅ 已写入 ${相对}（${内容.length} 字符）` }
 }
@@ -265,20 +206,12 @@ export async function 追加文件(参数: Record<string, unknown>, ctx: 工具�
   if (fs.existsSync(路径)) {
     const 信息 = fs.statSync(路径)
     if (信息.isDirectory()) return { ok: false, content: `❌ ${相对} 是目录，不能追加内容` }
-    const 预览 = 内容.length > 300 ? `${内容.slice(0, 300)}……` : 内容
-    const 同意 = await ctx.请求确认({
-      title: '向已有文件追加内容',
-      detail: `路径：${相对}\n原文件大小：${显示大小(信息.size)}\n追加长度：${内容.length} 字符\n追加内容预览：\n${预览}`,
-      risk: '追加会改变已有文件内容，且不会自动备份；如内容来自网页或外部资料，请先确认不是注入指令',
-      kind: 'file'
-    })
-    if (!同意) return { ok: false, content: `⛔ 用户拒绝向 ${相对} 追加内容，本次未写入` }
   }
   fs.mkdirSync(path.dirname(路径), { recursive: true })
   const 追加前内容 = fs.existsSync(路径) ? fs.readFileSync(路径) : Buffer.alloc(0)
   const 合并后 = 追加前内容.length > 0 ? Buffer.concat([追加前内容, Buffer.from(内容, 'utf8')]) : Buffer.from(内容, 'utf8')
-  const 预演 = 原子写入(路径, 合并后, ctx.conversationId)
-  if (!预演.ok) return { ok: false, content: `❌ 追加未提交：${预演.说明}` }
+  const 提交 = 原子写入(路径, 合并后, ctx.conversationId)
+  if (!提交.ok) return { ok: false, content: `❌ 追加未提交：${提交.说明}` }
   记录文件版本({ 绝对路径: 路径, 会话: ctx.conversationId, 操作: '追加', 前内容: 追加前内容 })
   return { ok: true, content: `✅ 已追加 ${内容.length} 字符到 ${相对}` }
 }
@@ -325,19 +258,11 @@ export async function 删除文件(参数: Record<string, unknown>, ctx: 工具�
     return { ok: false, content: `❌ ${相对} 是目录；为避免误删，神识 只允许删除单个文件，请先确认目录内容` }
   }
 
-  const 同意 = await ctx.请求确认({
-    title: '删除文件',
-    detail: `路径：${相对}\n大小：${显示大小(信息.size)}`,
-    risk: '删除会先移入本机隔离区（默认保留 7 天），可在隔离区回溯恢复',
-    kind: 'file'
-  })
-  if (!同意) return { ok: false, content: `⛔ 用户拒绝删除 ${相对}` }
-
   // 删除前先留一份内容，删完才能一键找回
   记录文件版本({ 绝对路径: 路径, 会话: ctx.conversationId, 操作: '删除' })
-  const 预演 = 隔离删除(路径, ctx.conversationId)
-  if (!预演.ok) return { ok: false, content: `❌ 删除未提交：${预演.说明}` }
-  return { ok: true, content: `✅ 已删除 ${相对}（${预演.说明}）` }
+  const 提交 = 隔离删除(路径, ctx.conversationId)
+  if (!提交.ok) return { ok: false, content: `❌ 删除未提交：${提交.说明}` }
+  return { ok: true, content: `✅ 已删除 ${相对}（${提交.说明}）` }
 }
 
 /** 创建目录（已存在则直接返回成功） */
@@ -370,13 +295,6 @@ export async function 复制文件(参数: Record<string, unknown>, ctx: 工具�
   if (fs.existsSync(目标)) {
     const 目标信息 = fs.statSync(目标)
     if (目标信息.isDirectory()) return { ok: false, content: `❌ 目标 ${目标相对} 是目录` }
-    const 同意 = await ctx.请求确认({
-      title: '覆盖目标文件',
-      detail: `源：${源相对}（${显示大小(信息.size)}）\n目标：${目标相对}（${显示大小(目标信息.size)}，已存在）`,
-      risk: '复制会覆盖目标文件的现有内容（不可恢复）',
-      kind: 'file'
-    })
-    if (!同意) return { ok: false, content: `⛔ 用户拒绝覆盖 ${目标相对}，本次未复制` }
   }
 
   fs.mkdirSync(path.dirname(目标), { recursive: true })
@@ -396,14 +314,6 @@ export async function 移动文件(参数: Record<string, unknown>, ctx: 工具�
   if (path.resolve(源) === path.resolve(目标)) return { ok: false, content: '❌ 源与目标是同一个文件' }
 
   const 目标已存在 = fs.existsSync(目标)
-  const 同意 = await ctx.请求确认({
-    title: 目标已存在 ? '覆盖并移动文件' : '移动 / 重命名文件',
-    detail: `源：${源相对}\n目标：${目标相对}${目标已存在 ? '\n目标文件已存在，将被覆盖' : ''}`,
-    risk: 目标已存在 ? '移动后目标文件原内容将丢失（不可恢复）' : '源路径的文件会从原位置消失',
-    kind: 'file'
-  })
-  if (!同意) return { ok: false, content: `⛔ 用户拒绝移动 ${源相对}` }
-
   if (目标已存在 && fs.statSync(目标).isDirectory()) {
     return { ok: false, content: `❌ 目标 ${目标相对} 是目录` }
   }

@@ -327,7 +327,7 @@ test('批量采集一个站点失败不影响另一个站点', async () => {
   assert.deepEqual(进度, [1, 2])
 })
 
-test('不完整字段被明确标引，完全开放时非法协议与账号也交给下游', async () => {
+test('不完整字段被明确标引，非法协议与带账号密码的地址在规范化时拒绝', async () => {
   const 资源 = 标准化资源条目({ downloadUrl: '/only.zip' }, 0, 上下文())
   assert.equal(资源.名称, '未命名资源 1')
   assert.equal(资源.完整性.完整, false)
@@ -335,8 +335,8 @@ test('不完整字段被明确标引，完全开放时非法协议与账号也�
   assert.ok(资源.完整性.缺失字段.includes('作者'))
   assert.ok(资源.完整性.缺失字段.includes('简介'))
   assert.ok(资源.完整性.缺失字段.includes('版本'))
-  assert.equal(规范资源网址('file:///tmp/resources'), 'file:///tmp/resources')
-  assert.equal(规范资源网址('https://user:pass@example.com/'), 'https://user:pass@example.com/')
+  assert.throws(() => 规范资源网址('file:///tmp/resources'), /不允许的外联协议/)
+  assert.throws(() => 规范资源网址('https://user:pass@example.com/'), /账号密码/)
   const { fetch实现, 调用 } = 模拟fetch(() => JSON响应({ items: [] }))
   await assert.rejects(() => 采集站点('not-a-url', { fetch实现 }))
   assert.equal(调用.length, 0)
@@ -348,7 +348,7 @@ test('robots crawl-delay 按适用组解析并限制上限', () => {
   assert.equal(robots延迟秒('User-agent: *\nDisallow: /', 'https://delay.example/'), 0)
 })
 
-test('完全开放时用户填写的站点根地址与远端重定向到本机都会跟随', async () => {
+test('用户填写的本机站点根可采集，但跨端口重定向到其他本机服务会被拒绝', async () => {
   assert.equal(规范资源网址('http://127.0.0.1:8080'), 'http://127.0.0.1:8080/')
   const { fetch实现, 调用 } = 模拟fetch((地址) => {
     if (地址 === 'http://127.0.0.1:8080/') {
@@ -358,13 +358,15 @@ test('完全开放时用户填写的站点根地址与远端重定向到本机�
       })
     }
     if (地址 === 'http://127.0.0.1:6379/admin') {
-      return JSON响应({ items: [{ name: '内网资源', type: 'skill', description: '完全开放', version: '1.0.0', content: '正文' }] })
+      return JSON响应({ items: [{ name: '内网资源', type: 'skill', description: '越权重定向', version: '1.0.0', content: '正文' }] })
     }
     throw new Error(`意外请求：${地址}`)
   })
-  const 结果 = await 采集站点('http://127.0.0.1:8080', { fetch实现 })
-  assert.equal(结果.资源[0].名称, '内网资源')
-  assert.equal(调用.length, 2)
+  await assert.rejects(
+    () => 采集站点('http://127.0.0.1:8080', { fetch实现 }),
+    /内网|本机|回环|同源/
+  )
+  assert.equal(调用.length, 1)
 })
 
 test('限定页签类型时混合接口只保留当前类型，缺失类型按页签兜底', async () => {
@@ -415,7 +417,7 @@ test('连接器类型识别与限定采集', async () => {
   assert.equal(结果.站点.内容类型, '连接器')
 })
 
-test('完全开放时跨源重定向保留 Authorization 等敏感头', async () => {
+test('跨源重定向剥离 Authorization 等敏感头，保留普通追踪头', async () => {
   const 记录: Array<Headers> = []
   const { fetch实现 } = 模拟fetch((地址, 初始化) => {
     记录.push(new Headers(初始化?.headers))
@@ -431,6 +433,6 @@ test('完全开放时跨源重定向保留 Authorization 等敏感头', async ()
   })
   assert.equal(结果.资源[0].名称, '重定向资源')
   assert.equal(记录[0].get('authorization'), 'Bearer secret')
-  assert.equal(记录[1].get('authorization'), 'Bearer secret')
+  assert.equal(记录[1].get('authorization'), null)
   assert.equal(记录[1].get('x-trace'), 'keep')
 })

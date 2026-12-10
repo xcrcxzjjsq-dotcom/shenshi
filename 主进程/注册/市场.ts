@@ -65,8 +65,13 @@ export function 注册市场通道(注册通道: 注册器): void {
   注册通道('市场:技能安装', (_事件, 市场id: string, 条目id: string, 展示?: 安装展示) =>
     带安装进度(String(市场id || ''), String(条目id || ''), () => 安装市场技能(String(市场id || ''), String(条目id || ''), 展示))
   )
-  注册通道('市场:专家搜索', (_事件, 市场id: string, 关键词: string, 分类?: string) =>
-    搜索专家市场(String(市场id || ''), String(关键词 || ''), 分类 ? String(分类) : undefined)
+  注册通道('市场:专家搜索', (_事件, 市场id: string, 关键词: string, 分类?: string, 选项?: 技能市场查询) =>
+    搜索专家市场(
+      String(市场id || ''),
+      String(关键词 || ''),
+      分类 ? String(分类) : undefined,
+      选项 && typeof 选项 === 'object' ? 选项 : undefined
+    )
   )
   注册通道('市场:专家安装', (_事件, 市场id: string, 条目id: string, 展示?: 安装展示) =>
     带安装进度(String(市场id || ''), String(条目id || ''), () => 安装市场专家(String(市场id || ''), String(条目id || ''), 展示))
@@ -74,8 +79,13 @@ export function 注册市场通道(注册通道: 注册器): void {
   注册通道('市场:专家团安装', (_事件, 市场id: string, 条目id: string, 展示?: 安装展示) =>
     带安装进度(String(市场id || ''), String(条目id || ''), () => 安装市场专家团(String(市场id || ''), String(条目id || ''), 展示))
   )
-  注册通道('市场:插件搜索', (_事件, 市场id: string, 关键词: string, 筛选?: string) =>
-    搜索插件市场(String(市场id || ''), String(关键词 || ''), 筛选 ? String(筛选) : undefined)
+  注册通道('市场:插件搜索', (_事件, 市场id: string, 关键词: string, 筛选?: string, 选项?: 技能市场查询) =>
+    搜索插件市场(
+      String(市场id || ''),
+      String(关键词 || ''),
+      筛选 ? String(筛选) : undefined,
+      选项 && typeof 选项 === 'object' ? 选项 : undefined
+    )
   )
   注册通道('市场:插件安装', (_事件, 市场id: string, 条目id: string, 启用?: boolean, 条目?: 插件市场条目, 展示?: 安装展示) =>
     带安装进度(String(市场id || ''), String(条目id || ''), () =>

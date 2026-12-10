@@ -14,6 +14,10 @@ import { 写进化JSON, 进化目录 } from './数据'
 
 export interface 进化场输入 {
   失败轨迹: string
+  /** 目标驱动时的原始目标；只用于生成真实代码候选，不写进源码 */
+  目标?: string
+  /** 源码副本根；真实代码候选读取当前文件用 */
+  源码根?: string
   /** 一次生成多少个候选；受设置预算约束 */
   候选数?: number
   预算?: number
@@ -24,7 +28,7 @@ export interface 进化场输入 {
 }
 
 export interface 进化场依赖 {
-  生成种群(失败轨迹: string, 数量: number): 进化候选[]
+  生成种群(失败轨迹: string, 数量: number, 选项?: { 目标?: string; 源码根?: string }): 进化候选[]
   评估(候选: 进化候选): 进化世界模型推演
   /** 只跑确定性门，不创建快照、不写源码；用于并行预检 */
   预检(候选: 进化候选): Promise<进化验证结果>
@@ -51,7 +55,10 @@ export async function 执行进化场(输入: 进化场输入, 依赖: 进化场
   const 预算 = Math.max(1, Math.min(8, Math.trunc(Number(输入?.预算) || 3)))
   const 数量 = Math.max(1, Math.min(预算, Math.trunc(Number(输入?.候选数) || 预算)))
   const 场id = `场-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`
-  const 候选们 = 依赖.生成种群(String(输入?.失败轨迹 || '').trim(), 数量)
+  const 候选们 = 依赖.生成种群(String(输入?.失败轨迹 || '').trim(), 数量, {
+    目标: String(输入?.目标 || '').trim() || undefined,
+    源码根: String(输入?.源码根 || '').trim() || undefined
+  })
   if (候选们.length === 0) throw new Error('进化场没有生成任何候选')
 
   const 预检们 = await Promise.all(

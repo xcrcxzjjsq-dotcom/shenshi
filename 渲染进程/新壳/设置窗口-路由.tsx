@@ -61,6 +61,8 @@ export function 路由页(属性: 页面属性) {
   const [错误, 设错误] = useState('')
   const [忙, 设忙] = useState('')
   const [版本, 设版本] = useState(0)
+  const 部分 = 属性.部分
+  const 是 = (名: string) => !部分 || 部分 === 名
 
   const 刷新 = async () => {
     设错误('')
@@ -131,6 +133,7 @@ export function 路由页(属性: 页面属性) {
   const 运行中 = Boolean(状态?.运行中)
   return (
     <>
+      {是('网关聊天') ? (
       <卡
         标题="网关聊天"
         说明="打开后，云端对话统一交给本机网关转发；自动路由开启时由网关选模型，关闭时固定使用当前模型。"
@@ -169,7 +172,9 @@ export function 路由页(属性: 页面属性) {
         </div>
         {错误 ? <div className="x-设置空">操作失败：{错误}</div> : null}
       </卡>
+      ) : null}
 
+      {是('自动路由') ? (
       <卡
         标题="路由策略"
         说明="规则分类直接参与路由；影子分类只写日志，不改变线上选择。当前不做硬预算拦截，预算只观测。"
@@ -197,7 +202,9 @@ export function 路由页(属性: 页面属性) {
         />
         <div className="x-路由注">网关观测：{路由?.observation?.enabled ? `开启，请求、流式会话、Provider 事件与路由决策保留 ${路由.observation.retention_days} 天` : '已关闭'}</div>
       </卡>
+      ) : null}
 
+      {是('决策日志') ? (
       <卡
         标题="最近路由决策"
         说明={`按 request_id 记录本轮意图、影子意图、候选与实际结果；共 ${决策.length} 条。`}
@@ -223,6 +230,7 @@ export function 路由页(属性: 页面属性) {
           </div>
         )}
       </卡>
+      ) : null}
     </>
   )
 }

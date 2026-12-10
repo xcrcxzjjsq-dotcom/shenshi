@@ -8,6 +8,8 @@ const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取
 export interface 用量写入 {
   createdAt?: number
   conversationId?: string
+  /** 本轮任务运行 id；后台标题/摘要等非对话请求为空 */
+  runId?: string
   model: string
   provider?: string
   promptTokens: number
@@ -98,14 +100,15 @@ export function 记录模型用量(记录: 用量写入): void {
     获取数据库()
       .prepare(
         `INSERT INTO 模型用量表
-          (created_at, day, conversation_id, model, provider, prompt_tokens, completion_tokens,
+          (created_at, day, conversation_id, run_id, model, provider, prompt_tokens, completion_tokens,
            total_tokens, duration_ms, retry_count, status, estimated, error)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         时间,
         本地日期(new Date(时间)),
         String(记录.conversationId || '').slice(0, 120),
+        String(记录.runId || '').slice(0, 120),
         String(记录.model || '未命名模型').slice(0, 200),
         String(记录.provider || '').slice(0, 200),
         输入,

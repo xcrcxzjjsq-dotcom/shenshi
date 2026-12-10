@@ -14,10 +14,15 @@ interface 密钥行 {
   明文: string
 }
 
-/** 密钥以明文入库，不再依赖系统凭据加密 */
+/** 优先使用系统凭据加密；系统不可用时才回退同行明文，保证换机后仍能登录 */
 function 加密明文(文本: string): { 密文: string; 明文: string } {
   if (!文本) return { 密文: '', 明文: '' }
-  return { 密文: '', 明文: 文本 }
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return { 密文: '', 明文: 文本 }
+    return { 密文: safeStorage.encryptString(文本).toString('base64'), 明文: '' }
+  } catch {
+    return { 密文: '', 明文: 文本 }
+  }
 }
 
 /** 解密数据库里的密钥材料；密文优先，系统加密不可用或解出空值时回落同行明文 */
@@ -62,7 +67,20 @@ export function 删除密钥(键: string): void {
   获取数据库().prepare('DELETE FROM 密钥表 WHERE 键 = ?').run(键)
 }
 
-/** 安全门槛已清除：不再把历史明文补加密，恒返回 0 */
+/** 把历史明文补加密；系统凭据不可用时保持原样，返回实际迁移条数 */
 export function 迁移明文密钥(): number {
-  return 0
+  if (!safeStorage.isEncryptionAvailable()) return 0
+  const 行们 = 获取数据库().prepare("SELECT 键, 明文 FROM 密钥表 WHERE 明文 <> ''").all() as Array<{ 键: string; 明文: string }>
+  let 数 = 0
+  const 更新 = 获取数据库().prepare('UPDATE 密钥表 SET 密文 = ?, 明文 = ?, 更新时间 = ? WHERE 键 = ?')
+  for (const 行 of 行们) {
+    try {
+      const 密文 = safeStorage.encryptString(行.明文).toString('base64')
+      更新.run(密文, '', Date.now(), 行.键)
+      数 += 1
+    } catch {
+      // 单条失败不影响其它密钥；下次启动会再试
+    }
+  }
+  return 数
 }

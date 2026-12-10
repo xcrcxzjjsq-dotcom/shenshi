@@ -34,6 +34,7 @@ import { 自改造模块 } from './自改造/模块'
 import { 搜索模块 } from './搜索/模块'
 import { 推理后端模块 } from './推理后端/模块'
 import { 进化全部模块 } from './进化/模块'
+import { 发布模块 } from './发布/模块'
 
 export async function 组装内核(): Promise<内核> {
   const 实例 = new 内核()
@@ -58,7 +59,8 @@ export async function 组装内核(): Promise<内核> {
     自改造模块,
     搜索模块,
     推理后端模块,
-    ...进化全部模块
+    ...进化全部模块,
+    发布模块
   ])
   // 启动钩子内部可能要用容器派发能力（如「维护」调沙箱的清理），
   // 所以要在启动前就把宿主挂上；启动失败时退出清理仍能读到它并收尾。

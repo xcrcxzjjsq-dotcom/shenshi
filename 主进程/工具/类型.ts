@@ -1,4 +1,4 @@
-import type { 应用设置, AI权限 } from '../../共享/类型'
+import type { 应用设置 } from '../../共享/类型'
 import type { 智能体命令沙箱 } from '../../共享/智能体'
 
 /** 工具成功写出的真实文件/目录；由工具自己声明，代理循环统一登记 */
@@ -16,17 +16,10 @@ export interface 工具结果 {
   sandbox?: 智能体命令沙箱
   /** 限时守卫已判定超时，但底层工具仍未确认结束；界面/账本应提示不要重试 */
   stillRunning?: boolean
-}
-
-export interface 确认参数 {
-  title: string
-  detail: string
-  risk: string
-  kind: 'command' | 'file' | 'other'
-  /** 触发确认的工具名；用于「本会话都允许」归类 */
-  类别?: string
-  /** 由代理循环注入，停止该会话时撤回待确认 */
-  会话id?: string
+  /** 沙箱/用户拒绝，工具没有真正执行；账本单独记，不按工具失败计分 */
+  拒绝?: boolean
+  /** 行为规则沙箱放行后追加的临时根，只在本次工具调用内有效 */
+  临时根?: string[]
 }
 
 export interface 工具上下文 {
@@ -37,12 +30,16 @@ export interface 工具上下文 {
   编码根?: string
   设置: 应用设置
   工作目录: string
-  /** 本会话的 AI 权限；旧调用不传时按标准处理 */
-  权限?: AI权限
-  /** 神识 安装目录；高权限会话可写，普通会话只读 */
+  /** 神识 安装目录；只读，不允许 AI 写入 */
   安装目录?: string
-  /** 「始终询问」入口已确认后，本次工具内部不再重复弹出同一操作的确认 */
-  已通过入口确认?: boolean
+  /** 当前执行场景；定时任务与子智能体没有交互式放行窗口 */
+  执行场景?: '交互' | '定时任务' | '子智能体'
+  /** 定时任务是否被用户显式允许写当前工作区；其它外部路径仍拒绝 */
+  允许工作区写入?: boolean
+  /** 行为规则沙箱为本次调用追加的临时根；只在当前工具调用内有效 */
+  临时根?: string[]
+  /** 用户已明确放行本机/内网 HTTP 抓取；只在当前工具调用内有效 */
+  允许内网?: boolean
   /** 本轮执行状态：载入过的技能、是否出现工具失败，供结束/catch 回写成败 */
   本轮状态?: {
     载入技能: string[]
@@ -54,7 +51,6 @@ export interface 工具上下文 {
   工具白名单?: string[]
   /** 限时守卫超时/用户中止时传入；长命令应监听并杀掉进程树 */
   signal?: AbortSignal
-  请求确认(请求: 确认参数): Promise<boolean>
 }
 
 export function 取文本(参数: Record<string, unknown>, 键: string, 必填 = false): string {
@@ -78,4 +74,3 @@ export function 取布尔(参数: Record<string, unknown>, 键: string, 默认�
   if (值 === 'false' || 值 === '0') return false
   return 默认值
 }
-

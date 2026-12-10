@@ -43,7 +43,7 @@ export function 设置主页(属性: 主页属性) {
     <div className="x-设置主页">
       <section className="x-设置主页设备" aria-label="本机与应用信息">
         <span className="x-设置主页徽" aria-hidden="true">
-          <神识标识 尺寸={44} />
+          <神识标识 尺寸={64} />
         </span>
         <div className="x-设置主页设备文">
           <h2>{主机}</h2>

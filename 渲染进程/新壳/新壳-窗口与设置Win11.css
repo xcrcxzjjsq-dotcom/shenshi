@@ -1,0 +1,3629 @@
+/*
+ * 由以下样式按原导入顺序合并（层叠顺序不可改）：
+ * 新壳-侧栏收件箱.css、新壳-窗口控制.css、新壳-设置Win11-调色板.css、新壳-设置Win11.css、新壳-知识库Win11.css
+ * 新增样式请写进对应主题文件，不要再建“第 N 次整改”文件。
+ */
+
+/**
+ * 对话侧栏收件箱与扁平按钮。
+ *
+ * 这一层最后加载，只处理本轮明确要求的侧栏动作：
+ * - 新建任务 / 新建工作 / 计划任务、归档 / 收件箱 / 批量、聊天对话 / 工作项目
+ * - 去掉胶囊边框、彩色底和胶囊形计数，选中只保留中性文字与一条细线
+ * - 把收件箱入口放到批量旁边；收件箱本身沿用工作台消息视图，独立时不再显示工作台栏目轨
+ */
+
+/* ---------- 顶部动作：文字按钮，不再包胶囊 ---------- */
+:root:root:root:root body .x-神识动作区 {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 2px 10px !important;
+  padding: 8px 10px 8px !important;
+}
+
+:root:root:root:root body .x-神识动作 {
+  justify-content: flex-start !important;
+  height: 32px !important;
+  padding: 0 2px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ui-ink-3) !important;
+  font-weight: 400 !important;
+  gap: 7px !important;
+}
+
+:root:root:root:root body .x-神识动作:first-child {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink) !important;
+  font-weight: 600;
+}
+
+:root:root:root:root body .x-神识动作:hover,
+:root:root:root:root body .x-神识动作:focus-visible {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink) !important;
+  box-shadow: none !important;
+  outline: none;
+}
+
+:root:root:root:root body .x-神识动作符 {
+  width: 18px !important;
+  height: 18px !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: currentColor !important;
+}
+
+/* ---------- 聊天对话 / 工作项目：平面页签，选中不带色块 ---------- */
+:root:root:root:root body .x-神识视图切换 {
+  gap: 8px !important;
+  padding: 7px 10px 0 !important;
+  border-bottom: 1px solid var(--ui-line) !important;
+}
+
+:root:root:root:root body .x-神识视图切换 > button {
+  height: 32px !important;
+  padding: 0 0 1px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ui-ink-3) !important;
+  font-weight: 400 !important;
+}
+
+:root:root:root:root body .x-神识视图切换 > button:hover {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink-2) !important;
+}
+
+:root:root:root:root body .x-神识视图切换 > button[data-选='是'] {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: inset 0 -1px 0 var(--ui-line-strong) !important;
+  color: var(--ui-ink) !important;
+  font-weight: 600;
+}
+
+:root:root:root:root body .x-神识视图切换 > button[data-选='是']::after {
+  display: none !important;
+}
+
+:root:root:root:root body .x-神识页签数,
+:root:root:root:root body .x-侧栏脚数 {
+  min-width: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink-3) !important;
+  line-height: inherit !important;
+}
+
+/* ---------- 底部：归档 / 收件箱 / 批量，三个扁平入口 ---------- */
+:root:root:root:root body .x-归档入口壳 {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px !important;
+}
+
+:root:root:root:root body .x-归档入口,
+:root:root:root:root body .x-批量入口,
+:root:root:root:root body .x-收件箱入口 {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: 0;
+  height: 30px !important;
+  padding: 0 3px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ui-ink-3) !important;
+  font-size: 11px !important;
+  line-height: 28px !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-归档入口壳 > button,
+:root:root:root:root body .x-神识列表 .x-归档入口,
+:root:root:root:root body .x-神识列表 .x-批量入口,
+:root:root:root:root body .x-神识列表 .x-收件箱入口 {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-归档入口 {
+  justify-content: flex-start;
+  margin-right: auto !important;
+}
+
+:root:root:root:root body .x-归档入口 span,
+:root:root:root:root body .x-批量入口 span,
+:root:root:root:root body .x-收件箱入口 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:root:root:root:root body .x-归档入口 svg,
+:root:root:root:root body .x-批量入口 svg,
+:root:root:root:root body .x-收件箱入口 svg {
+  flex: 0 0 auto;
+  opacity: 0.8;
+}
+
+:root:root:root:root body .x-归档入口:hover,
+:root:root:root:root body .x-批量入口:hover,
+:root:root:root:root body .x-收件箱入口:hover,
+:root:root:root:root body .x-归档入口:focus-visible,
+:root:root:root:root body .x-批量入口:focus-visible,
+:root:root:root:root body .x-收件箱入口:focus-visible {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink) !important;
+  box-shadow: none !important;
+  outline: none;
+}
+
+:root:root:root:root body .x-归档入口[data-开='是'] {
+  background: transparent !important;
+  color: var(--ui-ink) !important;
+}
+
+:root:root:root:root body .x-归档入口:disabled,
+:root:root:root:root body .x-批量入口:disabled {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink-3) !important;
+  opacity: 0.42;
+}
+
+/* ---------- 批量条：同样不画胶囊 ---------- */
+:root:root:root:root body .x-批量头 button,
+:root:root:root:root body .x-批量钮 button {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-批量头 button:hover,
+:root:root:root:root body .x-批量钮 button:hover:not(:disabled) {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink) !important;
+}
+
+:root:root:root:root body .x-批量钮 button {
+  height: 28px !important;
+  color: var(--ui-ink-3) !important;
+}
+
+:root:root:root:root body .x-批量钮 button[data-危='是'] {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-vermilion) !important;
+}
+
+/* ---------- 空态里的「新建工作 / 新建任务」也不做胶囊 ---------- */
+:root:root:root:root body .x-侧栏空态 > button {
+  height: 26px !important;
+  margin-top: 2px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink-2) !important;
+  font-weight: 600;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-侧栏空态 > button:hover {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink) !important;
+}
+
+/* ---------- 收件箱独立页：不显示工作台栏目轨 ---------- */
+:root:root:root:root body .x-工作台[data-收件='是'] .x-台面 {
+  padding-left: clamp(24px, 4vw, 56px) !important;
+  padding-right: clamp(24px, 4vw, 56px) !important;
+}
+
+:root:root:root:root body .x-收件箱刷新 {
+  margin-left: auto;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--ui-ink-3) !important;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-收件箱刷新:hover {
+  color: var(--ui-ink) !important;
+}
+
+:root:root:root:root body .x-收件箱刷新:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ============================================================
+   无边框主窗：常驻 Windows 11 风格标题栏按钮
+   顶部 32px 既是拖动带，也是最小化 / 最大化 / 关闭的安放区。
+   ============================================================ */
+
+:root:root:root:root body .x-壳 {
+  padding-top: 32px !important;
+}
+
+.x-拖拽带 {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 32px;
+  z-index: 290;
+  -webkit-app-region: drag;
+}
+
+.x-窗口控制 {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 300;
+  display: flex;
+  height: 32px;
+  align-items: stretch;
+  -webkit-app-region: no-drag;
+}
+
+.x-窗口控制钮 {
+  display: inline-flex;
+  width: 46px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ui-ink, var(--x-字));
+  cursor: pointer;
+  transition: background-color 90ms ease, color 90ms ease;
+  -webkit-app-region: no-drag;
+}
+
+.x-窗口控制钮:hover {
+  background: color-mix(in srgb, var(--ui-ink, var(--x-字)) 8%, transparent);
+}
+
+.x-窗口控制钮:active {
+  background: color-mix(in srgb, var(--ui-ink, var(--x-字)) 14%, transparent);
+}
+
+.x-窗口控制钮:focus-visible {
+  outline: 2px solid var(--x-主);
+  outline-offset: -3px;
+}
+
+.x-窗口控制钮-关闭:hover,
+.x-窗口控制钮-关闭:active {
+  background: var(--x-红-10);
+  color: var(--x-白-01);
+}
+
+.x-窗口控制图 {
+  position: relative;
+  display: block;
+  width: 10px;
+  height: 10px;
+  color: currentColor;
+}
+
+.x-窗口控制图-最小化::before {
+  content: '';
+  position: absolute;
+  top: 4.6px;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: currentColor;
+}
+
+.x-窗口控制图-最大化::before {
+  content: '';
+  position: absolute;
+  inset: 0.5px;
+  border: 1px solid currentColor;
+  border-radius: 1px;
+}
+
+.x-窗口控制图-还原::before,
+.x-窗口控制图-还原::after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border: 1px solid currentColor;
+  border-radius: 1px;
+}
+
+.x-窗口控制图-还原::before {
+  top: 2.5px;
+  left: 0;
+}
+
+.x-窗口控制图-还原::after {
+  top: 0;
+  left: 2.5px;
+  background: var(--x-面);
+}
+
+.x-窗口控制图-关闭::before,
+.x-窗口控制图-关闭::after {
+  content: '';
+  position: absolute;
+  top: 4.5px;
+  left: 0;
+  width: 10px;
+  height: 1px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+
+.x-窗口控制图-关闭::after {
+  transform: rotate(-45deg);
+}
+
+/* 全局去线规则 `:root:root:root body *::before { border-color: transparent !important }`
+   会把最大化 / 还原图标的方框边框抹成透明；这里用更高特异度把颜色还给图标。 */
+:root:root:root:root body .x-窗口控制图-最大化::before,
+:root:root:root:root body .x-窗口控制图-还原::before,
+:root:root:root:root body .x-窗口控制图-还原::after {
+  border-color: currentColor !important;
+}
+
+@media (max-height: 790px) {
+  :root:root:root:root body .x-壳 {
+    padding-top: 28px !important;
+  }
+  .x-拖拽带,
+  .x-窗口控制 {
+    height: 28px;
+  }
+  .x-窗口控制钮 {
+    height: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .x-窗口控制钮 {
+    transition: none;
+  }
+}
+
+/* Windows 11 设置式界面令牌：只给设置抽屉使用，避免影响主界面。 */
+:root {
+  --x-w11-字体: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --x-w11-底: #f3f3f3;
+  --x-w11-侧: #f3f3f3;
+  --x-w11-卡: #fbfbfb;
+  --x-w11-卡悬: #f5f5f5;
+  --x-w11-线: #e5e5e5;
+  --x-w11-线强: #d6d6d6;
+  --x-w11-字: #1b1b1b;
+  --x-w11-次: #5f5f5f;
+  --x-w11-弱: #8a8a8a;
+  --x-w11-选中: #e7e7e7;
+  --x-w11-悬: #ededed;
+  --x-w11-控制: #fbfbfb;
+  --x-w11-控制悬: #f5f5f5;
+  --x-w11-蓝: #0067c0;
+  --x-w11-蓝深: #005a9e;
+  --x-w11-蓝浅: #e5f1fb;
+  --x-w11-危险: #c42b1c;
+  --x-w11-白: #ffffff;
+  --x-w11-黑: #000000;
+  --x-w11-遮罩: rgba(0, 0, 0, 0.3);
+  --x-w11-阴影: rgba(0, 0, 0, 0.08);
+  --x-w11-徽底: #ffffff;
+  --x-w11-徽线: #e5e5e5;
+  --x-w11-预览浅底: #f3f3f3;
+  --x-w11-预览浅侧: #eaeaea;
+  --x-w11-预览浅卡: #ffffff;
+  --x-w11-预览浅线: #d8d8d8;
+  --x-w11-预览深底: #1f1f1f;
+  --x-w11-预览深侧: #191919;
+  --x-w11-预览深卡: #2d2d2d;
+  --x-w11-预览深线: #4a4a4a;
+  --x-w11-图标-蓝: #0078d4;
+  --x-w11-图标-青: #038387;
+  --x-w11-图标-绿: #498205;
+  --x-w11-图标-橙: #ca5010;
+  --x-w11-图标-紫: #8764b8;
+  --x-w11-图标-粉: #c239b3;
+  --x-w11-图标-黄: #986f0b;
+}
+
+:root[data-主题='深色'] {
+  --x-w11-底: #202020;
+  --x-w11-侧: #202020;
+  --x-w11-卡: #2b2b2b;
+  --x-w11-卡悬: #323232;
+  --x-w11-线: #3d3d3d;
+  --x-w11-线强: #4d4d4d;
+  --x-w11-字: #f5f5f5;
+  --x-w11-次: #c8c8c8;
+  --x-w11-弱: #9a9a9a;
+  --x-w11-选中: #383838;
+  --x-w11-悬: #333333;
+  --x-w11-控制: #2d2d2d;
+  --x-w11-控制悬: #373737;
+  --x-w11-蓝: #4cc2ff;
+  --x-w11-蓝深: #6fd0ff;
+  --x-w11-蓝浅: #1b3a4a;
+  --x-w11-危险: #ff99a4;
+  --x-w11-遮罩: rgba(0, 0, 0, 0.5);
+  --x-w11-阴影: rgba(0, 0, 0, 0.35);
+  --x-w11-徽底: #2b2b2b;
+  --x-w11-徽线: #4a4a4a;
+  --x-w11-图标-蓝: #60cdff;
+  --x-w11-图标-青: #4cc2ff;
+  --x-w11-图标-绿: #6ccb5f;
+  --x-w11-图标-橙: #ffb86b;
+  --x-w11-图标-紫: #b99aff;
+  --x-w11-图标-粉: #f472d0;
+  --x-w11-图标-黄: #fce100;
+}
+
+/* ============================================================
+   Windows 11 设置式外观
+   仅作用于 .x-设置抽屉；保留原有设置页面、保存链路与键盘语义。
+   结构：账户 + 搜索 + 扁平导航，右侧浅灰页面 + 白色分组卡片。
+   ============================================================ */
+
+:root:root:root:root body .x-设置抽屉 {
+  width: min(1180px, calc(100vw - 64px)) !important;
+  border-left: 1px solid var(--x-w11-线) !important;
+  border-radius: 12px 0 0 12px !important;
+  background: var(--x-w11-底) !important;
+  box-shadow: -12px 0 32px var(--x-w11-阴影) !important;
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置窗,
+:root:root:root:root body .x-设置抽屉 .x-设置窗体,
+:root:root:root:root body .x-设置抽屉 .x-设置主 {
+  background: var(--x-w11-底) !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置窗 {
+  box-shadow: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+:root:root:root:root body .x-设置抽屉遮罩 {
+  background: var(--x-w11-遮罩) !important;
+  backdrop-filter: blur(2px) !important;
+}
+
+/* ---------- 左栏：账户、搜索、扁平导航 ---------- */
+:root:root:root:root body .x-设置抽屉 .x-设置侧 {
+  display: flex !important;
+  width: 300px !important;
+  min-width: 300px !important;
+  flex: 0 0 300px !important;
+  gap: 0 !important;
+  padding: 14px 10px 12px !important;
+  border-right: 0 !important;
+  background: var(--x-w11-侧) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置账户 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px 16px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置账户徽 {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--x-w11-徽线);
+  border-radius: 50%;
+  background: var(--x-w11-徽底);
+  overflow: hidden;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置账户徽 .x-神识标识 {
+  width: 30px;
+  height: 30px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置账户文 {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置账户文 b {
+  color: var(--x-w11-字);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置账户文 span {
+  color: var(--x-w11-次);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-侧搜索 {
+  height: 32px;
+  margin: 0 6px 12px;
+  padding: 0 10px;
+  border: 1px solid var(--x-w11-线强);
+  border-radius: 4px;
+  background: var(--x-w11-控制);
+  box-shadow: none;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-侧搜索:focus-within {
+  border-color: var(--x-w11-蓝);
+  box-shadow: inset 0 -2px 0 var(--x-w11-蓝);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-侧搜索图标,
+:root:root:root:root body .x-设置抽屉 .x-侧搜索 input::placeholder {
+  color: var(--x-w11-弱);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-侧搜索 input {
+  color: var(--x-w11-字);
+  font-family: var(--x-w11-字体);
+  font-size: 12.5px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-侧搜索清 {
+  border-radius: 4px;
+  color: var(--x-w11-次);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-侧搜索清:hover {
+  background: var(--x-w11-悬);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置侧滚 {
+  padding: 0 2px;
+  scrollbar-width: thin;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置组 {
+  display: block;
+  gap: 0;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置组名 {
+  display: none;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置导航项 {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--x-w11-字);
+  text-align: left;
+  cursor: pointer;
+  transition: background 90ms ease;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置导航项:hover {
+  border-color: transparent;
+  background: var(--x-w11-悬);
+  transform: none;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-选='是'] {
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--x-w11-字);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置导航点 {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  box-shadow: none;
+  color: var(--x-w11-次);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置导航点 svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-图标='主页'] .x-设置导航点 { color: var(--x-w11-图标-蓝); }
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-图标='通用'] .x-设置导航点 { color: var(--x-w11-图标-蓝); }
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-图标='个性化'] .x-设置导航点 { color: var(--x-w11-图标-粉); }
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-图标='快捷键'] .x-设置导航点 { color: var(--x-w11-图标-黄); }
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-图标='云模型'] .x-设置导航点 { color: var(--x-w11-图标-蓝); }
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-图标='本地AI'] .x-设置导航点 { color: var(--x-w11-图标-紫); }
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-图标='网关'] .x-设置导航点 { color: var(--x-w11-图标-青); }
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-图标='知识库'] .x-设置导航点 { color: var(--x-w11-图标-绿); }
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-图标='智能体'] .x-设置导航点 { color: var(--x-w11-图标-橙); }
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-图标='对话'] .x-设置导航点 { color: var(--x-w11-图标-紫); }
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-图标='运行环境'] .x-设置导航点 { color: var(--x-w11-图标-蓝); }
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-图标='数据'] .x-设置导航点 { color: var(--x-w11-图标-黄); }
+
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-选='是'] .x-设置导航点 {
+  color: var(--x-w11-字);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置导航名 {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置导航项[data-选='是'] .x-设置导航名 {
+  font-weight: 600;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-侧返回 {
+  display: flex;
+  height: 38px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--x-w11-次);
+  font-family: var(--x-w11-字体);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-侧返回:hover {
+  background: var(--x-w11-悬);
+  color: var(--x-w11-字);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-侧空 {
+  color: var(--x-w11-次);
+  font-size: 12px;
+}
+
+/* ---------- 右侧：页面标题、滚动区与卡片 ---------- */
+:root:root:root:root body .x-设置抽屉 .x-设置主 {
+  min-width: 0;
+  flex: 1;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置工具栏 {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置位置 {
+  min-width: 0;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置位置 b {
+  display: block;
+  margin: 0;
+  color: var(--x-w11-字);
+  font-weight: 600;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置位置 span {
+  display: block;
+  color: var(--x-w11-次);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置工具钮组 {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置圆钮 {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--x-w11-次);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置圆钮:hover {
+  background: var(--x-w11-悬) !important;
+  color: var(--x-w11-字);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置恢复 {
+  height: 32px;
+  border: 1px solid var(--x-w11-线强) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-控制) !important;
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置恢复:hover:not(:disabled) {
+  background: var(--x-w11-控制悬) !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置恢复:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-窗口钮 {
+  display: inline-flex !important;
+  width: 32px !important;
+  height: 32px !important;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--x-w11-次) !important;
+  font-size: 14px;
+  line-height: 1;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-窗口钮:hover {
+  background: var(--x-w11-悬) !important;
+  color: var(--x-w11-字) !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主滚动 {
+  background: var(--x-w11-底) !important;
+  background-image: none !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置页身 {
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-组 {
+  width: 100%;
+  max-width: none;
+  margin: 0 0 24px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-组题 {
+  display: flex;
+  gap: 12px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-组题文 {
+  min-width: 0;
+  flex: 1;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-组题名 {
+  margin: 0;
+  color: var(--x-w11-字);
+  font-family: var(--x-w11-字体);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-组题说 {
+  margin: 2px 0 0;
+  color: var(--x-w11-次);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-组题右 {
+  flex: 0 0 auto;
+  padding-top: 0;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-组折叠 {
+  width: 26px;
+  height: 26px;
+  margin-top: -3px;
+  border-radius: 4px;
+  color: var(--x-w11-次);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-组折叠:hover {
+  background: var(--x-w11-悬);
+  color: var(--x-w11-字);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-组卡 {
+  overflow: hidden;
+  border: 1px solid var(--x-w11-线) !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-行 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-组卡 > .x-行,
+:root:root:root:root body .x-设置抽屉 .x-组卡 > .x-设置行 {
+  position: relative;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-组卡 > .x-行 + .x-行,
+:root:root:root:root body .x-设置抽屉 .x-组卡 > .x-行 + .x-设置行,
+:root:root:root:root body .x-设置抽屉 .x-组卡 > .x-设置行 + .x-行,
+:root:root:root:root body .x-设置抽屉 .x-组卡 > div + .x-行 {
+  border-top: 0 !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-组卡 > .x-行 + .x-行::before,
+:root:root:root:root body .x-设置抽屉 .x-组卡 > .x-行 + .x-设置行::before,
+:root:root:root:root body .x-设置抽屉 .x-组卡 > .x-设置行 + .x-行::before,
+:root:root:root:root body .x-设置抽屉 .x-组卡 > div + .x-行::before {
+  position: absolute;
+  top: 0;
+  right: 20px;
+  left: 20px;
+  height: 1px;
+  background: var(--x-w11-线) !important;
+  background-image: none !important;
+  content: '';
+  pointer-events: none;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-行图标 {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  background: transparent;
+  color: var(--x-w11-次);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-行图标 svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-行文案 {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-行标题 {
+  color: var(--x-w11-字);
+  font-family: var(--x-w11-字体);
+  line-height: 20px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-行说明 {
+  font-family: var(--x-w11-字体);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-行控件 {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-行恢复 {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--x-w11-弱);
+  font-size: 12px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-行恢复:hover {
+  background: var(--x-w11-悬);
+  color: var(--x-w11-字);
+}
+
+/* ---------- 行内控件：Windows 11 的轻边框与蓝色开关 ---------- */
+:root:root:root:root body .x-设置抽屉 .x-设置主滚动 select,
+:root:root:root:root body .x-设置抽屉 .x-设置主滚动 textarea,
+:root:root:root:root body .x-设置抽屉 .x-设置主滚动 input[type='text'],
+:root:root:root:root body .x-设置抽屉 .x-设置主滚动 input[type='number'],
+:root:root:root:root body .x-设置抽屉 .x-设置主滚动 input[type='search'],
+:root:root:root:root body .x-设置抽屉 .x-设置主滚动 input[type='password'] {
+  min-height: 32px;
+  border: 1px solid var(--x-w11-线强) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-控制) !important;
+  box-shadow: none !important;
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体);
+  font-size: 12.5px !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主滚动 select:focus,
+:root:root:root:root body .x-设置抽屉 .x-设置主滚动 textarea:focus,
+:root:root:root:root body .x-设置抽屉 .x-设置主滚动 input:focus {
+  border-color: var(--x-w11-蓝) !important;
+  outline: 1px solid var(--x-w11-蓝);
+  outline-offset: -1px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-行控件 .x-设置选择 {
+  min-width: 148px;
+  max-width: 220px;
+  height: 32px;
+  padding: 0 28px 0 10px;
+  border-radius: 4px !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-开关 {
+  width: 40px !important;
+  min-width: 40px;
+  height: 20px !important;
+  flex: 0 0 40px;
+  border: 1px solid var(--x-w11-弱) !important;
+  border-radius: 999px !important;
+  background: var(--x-w11-弱) !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-开关[data-开='是'] {
+  border-color: var(--x-w11-蓝) !important;
+  background: var(--x-w11-蓝) !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-开关::after {
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  background: var(--x-w11-白);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-开关[data-开='是']::after {
+  background: var(--x-w11-白);
+  transform: translateX(20px);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主滚动 [class*='分段'] {
+  display: inline-flex;
+  height: 30px;
+  padding: 0 !important;
+  overflow: hidden;
+  border: 1px solid var(--x-w11-线强) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-控制) !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主滚动 [class*='分段'] button {
+  height: 28px;
+  padding: 0 10px;
+  border: 0 !important;
+  border-right: 1px solid var(--x-w11-线) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--x-w11-次) !important;
+  font-family: var(--x-w11-字体);
+  font-size: 12px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主滚动 [class*='分段'] button:last-child {
+  border-right: 0 !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主滚动 [class*='分段'] button[data-选='是'] {
+  background: var(--x-w11-卡) !important;
+  box-shadow: inset 0 0 0 1px var(--x-w11-线强);
+  color: var(--x-w11-字) !important;
+  font-weight: 600;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置页身 .x-按钮,
+:root:root:root:root body .x-设置抽屉 .x-设置页身 .x-小钮 {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--x-w11-线强) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-控制) !important;
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体);
+  font-size: 12px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置页身 .x-按钮:hover:not(:disabled),
+:root:root:root:root body .x-设置抽屉 .x-设置页身 .x-小钮:hover:not(:disabled) {
+  background: var(--x-w11-控制悬) !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置页身 .x-按钮:disabled,
+:root:root:root:root body .x-设置抽屉 .x-设置页身 .x-小钮:disabled {
+  opacity: 0.45;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-行设置钮 {
+  height: 28px;
+  padding: 0 2px 0 4px;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--x-w11-蓝) !important;
+  font-family: var(--x-w11-字体);
+  font-size: 12px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-行设置钮:hover {
+  background: transparent !important;
+  color: var(--x-w11-蓝深) !important;
+  text-decoration: underline;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-行设置角 {
+  color: currentColor;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置提示条 {
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-卡) !important;
+  box-shadow: 0 4px 14px var(--x-w11-阴影) !important;
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置提示条[data-类型='错误'] {
+  border-color: var(--x-w11-危险) !important;
+  color: var(--x-w11-危险) !important;
+}
+
+/* ---------- 设置主页 ---------- */
+:root:root:root:root body .x-设置抽屉 .x-设置主页 {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页设备 {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 112px;
+  padding: 20px 22px;
+  border: 1px solid var(--x-w11-线);
+  border-radius: 8px;
+  background: var(--x-w11-卡);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页徽 {
+  display: inline-flex;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--x-w11-徽线);
+  border-radius: 8px;
+  background: var(--x-w11-徽底);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页设备文 {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页设备文 h2 {
+  margin: 0;
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--x-w11-字);
+  font-family: var(--x-w11-字体);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页设备文 p {
+  margin: 2px 0 6px;
+  color: var(--x-w11-次);
+  font-family: var(--x-w11-字体);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页链接 {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--x-w11-蓝);
+  font-family: var(--x-w11-字体);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页链接:hover {
+  color: var(--x-w11-蓝深);
+  text-decoration: underline;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页设备状态 {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  margin-left: auto;
+  border-left: 1px solid var(--x-w11-线);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页状态项 {
+  display: flex;
+  min-width: 132px;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 18px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--x-w11-字);
+  text-align: left;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页状态项 + .x-设置主页状态项 {
+  border-left: 1px solid var(--x-w11-线);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页状态项:hover {
+  background: var(--x-w11-悬);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页状态图标 {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  color: var(--x-w11-图标-蓝);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页状态图标[data-色='绿'] {
+  color: var(--x-w11-图标-绿);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页状态文 {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页状态文 b {
+  color: var(--x-w11-字);
+  font-family: var(--x-w11-字体);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页状态文 small {
+  color: var(--x-w11-次);
+  font-family: var(--x-w11-字体);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页网格 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: start;
+  gap: 18px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页卡 {
+  overflow: hidden;
+  border: 1px solid var(--x-w11-线);
+  border-radius: 8px;
+  background: var(--x-w11-卡);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页卡头 {
+  padding: 18px 20px 12px;
+  border-bottom: 1px solid var(--x-w11-线);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页卡头 h3 {
+  margin: 0;
+  color: var(--x-w11-字);
+  font-family: var(--x-w11-字体);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页卡头 p {
+  margin: 3px 0 0;
+  color: var(--x-w11-次);
+  font-family: var(--x-w11-字体);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页列表 {
+  display: flex;
+  flex-direction: column;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页项 {
+  display: flex;
+  width: 100%;
+  min-height: 64px;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  border: 0;
+  background: transparent;
+  color: var(--x-w11-字);
+  text-align: left;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页项 + .x-设置主页项 {
+  border-top: 1px solid var(--x-w11-线);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页项:hover {
+  background: var(--x-w11-卡悬);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页项图标 {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  color: var(--x-w11-次);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页项文 {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页项文 b {
+  color: var(--x-w11-字);
+  font-family: var(--x-w11-字体);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页项文 small {
+  overflow: hidden;
+  color: var(--x-w11-次);
+  font-family: var(--x-w11-字体);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页项角 {
+  flex: 0 0 auto;
+  color: var(--x-w11-次);
+  font-family: var(--x-w11-字体);
+  font-size: 18px;
+  line-height: 1;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页外观体 {
+  padding: 16px 20px 18px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页主题格 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页主题 {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px;
+  border: 1px solid var(--x-w11-线);
+  border-radius: 4px;
+  background: var(--x-w11-控制);
+  color: var(--x-w11-字);
+  font-family: var(--x-w11-字体);
+  text-align: left;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页主题:hover {
+  background: var(--x-w11-控制悬);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页主题[data-选='是'] {
+  box-shadow: inset 0 0 0 1px var(--x-w11-蓝);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览 {
+  display: flex;
+  height: 62px;
+  overflow: hidden;
+  border: 1px solid var(--x-w11-预览浅线);
+  border-radius: 3px;
+  background: var(--x-w11-预览浅底);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览侧 {
+  display: flex;
+  width: 34%;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 6px;
+  border-right: 1px solid var(--x-w11-预览浅线);
+  background: var(--x-w11-预览浅侧);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览侧 i {
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--x-w11-预览浅线);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览侧 i:last-child {
+  width: 62%;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览主 {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 7px;
+  background: var(--x-w11-预览浅卡);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览主 i {
+  display: block;
+  border-radius: 1px;
+  background: var(--x-w11-预览浅线);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览主 i:nth-child(1) {
+  width: 58%;
+  height: 4px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览主 i:nth-child(2) {
+  width: 100%;
+  height: 17px;
+  background: var(--x-w11-预览浅侧);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览主 i:nth-child(3) {
+  width: 74%;
+  height: 12px;
+  background: var(--x-w11-预览浅侧);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='深色'] {
+  border-color: var(--x-w11-预览深线);
+  background: var(--x-w11-预览深底);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='深色'] .x-设置主页预览侧 {
+  border-right-color: var(--x-w11-预览深线);
+  background: var(--x-w11-预览深侧);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='深色'] .x-设置主页预览侧 i {
+  background: var(--x-w11-预览深线);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='深色'] .x-设置主页预览主 {
+  background: var(--x-w11-预览深卡);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='深色'] .x-设置主页预览主 i {
+  background: var(--x-w11-预览深线);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='深色'] .x-设置主页预览主 i:nth-child(2),
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='深色'] .x-设置主页预览主 i:nth-child(3) {
+  background: var(--x-w11-预览深侧);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='跟随系统'] {
+  border-color: var(--x-w11-预览浅线);
+  background: linear-gradient(135deg, var(--x-w11-预览浅底) 0 50%, var(--x-w11-预览深底) 50% 100%);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='跟随系统'] .x-设置主页预览侧 {
+  border-right-color: var(--x-w11-预览浅线);
+  background: linear-gradient(135deg, var(--x-w11-预览浅侧) 0 50%, var(--x-w11-预览深侧) 50% 100%);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='跟随系统'] .x-设置主页预览主 {
+  background: linear-gradient(135deg, var(--x-w11-预览浅卡) 0 50%, var(--x-w11-预览深卡) 50% 100%);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='跟随系统'] .x-设置主页预览侧 i {
+  background: var(--x-w11-预览浅线);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='跟随系统'] .x-设置主页预览主 i {
+  background: var(--x-w11-预览浅线);
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页主题名 {
+  display: block;
+  overflow: hidden;
+  color: var(--x-w11-字);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页选中 {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--x-w11-蓝);
+  color: var(--x-w11-白);
+  font-size: 11px;
+  line-height: 1;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页色彩行 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--x-w11-线);
+  color: var(--x-w11-字);
+  font-family: var(--x-w11-字体);
+  font-size: 13px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页色彩行 .x-设置选择 {
+  width: 148px;
+  min-width: 148px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页更多 {
+  width: 100%;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--x-w11-线);
+  color: var(--x-w11-字);
+  font-size: 12.5px;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页更多 span {
+  color: var(--x-w11-次);
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* 全局去线规则带 !important，这里同层恢复 W11 的细边框。 */
+:root:root:root:root body .x-设置抽屉 .x-侧搜索,
+:root:root:root:root body .x-设置抽屉 .x-设置主页设备,
+:root:root:root:root body .x-设置抽屉 .x-设置主页卡,
+:root:root:root:root body .x-设置抽屉 .x-设置主页卡头,
+:root:root:root:root body .x-设置抽屉 .x-设置主页项 + .x-设置主页项,
+:root:root:root:root body .x-设置抽屉 .x-设置主页设备状态,
+:root:root:root:root body .x-设置抽屉 .x-设置主页状态项 + .x-设置主页状态项,
+:root:root:root:root body .x-设置抽屉 .x-设置主页主题,
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览,
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览侧,
+:root:root:root:root body .x-设置抽屉 .x-设置主页色彩行,
+:root:root:root:root body .x-设置抽屉 .x-设置主页更多 {
+  border-color: var(--x-w11-线) !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置账户徽 {
+  border-color: var(--x-w11-徽线) !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-侧搜索 {
+  border-color: var(--x-w11-线强) !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页主题[data-选='是'] {
+  border-color: var(--x-w11-蓝) !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='深色'],
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='深色'] .x-设置主页预览侧 {
+  border-color: var(--x-w11-预览深线) !important;
+}
+
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='跟随系统'],
+:root:root:root:root body .x-设置抽屉 .x-设置主页预览[data-预览='跟随系统'] .x-设置主页预览侧 {
+  border-color: var(--x-w11-预览浅线) !important;
+}
+
+/* ---------- 窄窗口：保持可读，避免把桌面版硬挤扁 ---------- */
+@media (max-width: 1100px) {
+  :root:root:root:root body .x-设置抽屉 .x-设置主页网格 {
+    grid-template-columns: 1fr;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置主页设备 {
+    flex-wrap: wrap;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置主页设备状态 {
+    width: 100%;
+    padding: 10px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--x-w11-线);
+    border-top-color: var(--x-w11-线) !important;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置主页状态项 {
+    flex: 1;
+  }
+}
+
+@media (max-width: 980px) {
+  :root:root:root:root body .x-设置抽屉 {
+    width: min(100vw - 32px, 960px) !important;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置侧 {
+    width: 260px !important;
+    min-width: 260px !important;
+    flex-basis: 260px !important;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置主页设备状态 {
+    border-left: 0;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置主页状态项 {
+    min-width: 0;
+    padding: 4px 10px;
+  }
+}
+
+@media (max-width: 760px) {
+  :root:root:root:root body .x-设置抽屉 {
+    width: 100vw !important;
+    border-left: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置窗体 {
+    flex-direction: column;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置侧 {
+    width: 100% !important;
+    min-width: 0 !important;
+    flex: 0 0 auto !important;
+    padding: 10px 12px 8px !important;
+    border-bottom: 1px solid var(--x-w11-线);
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置账户 {
+    padding: 0 4px 8px;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置账户徽 {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置账户徽 .x-神识标识 {
+    width: 24px;
+    height: 24px;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-侧搜索 {
+    margin: 0 0 4px;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置侧滚 {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置组 {
+    display: flex;
+    gap: 2px;
+    margin: 0;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置导航项 {
+    width: auto;
+    min-width: max-content;
+    min-height: 34px;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-侧返回 {
+    display: none;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置主页设备 {
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 16px;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置主页设备状态 {
+    width: 100%;
+    margin-left: 0;
+    border-top: 1px solid var(--x-w11-线);
+    border-left: 0;
+    padding-top: 10px;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置主页状态项 {
+    flex: 1;
+    padding: 4px 0;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置主页外观体 {
+    padding: 14px 16px 16px;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置主页主题格 {
+    gap: 8px;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-设置主页预览 {
+    height: 52px;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-行 {
+    align-items: flex-start;
+    padding: 12px 16px;
+  }
+
+  :root:root:root:root body .x-设置抽屉 .x-行控件 {
+    max-width: 50%;
+  }
+}
+
+/**
+ * 知识库统一页：知识文档 / 任务产物 / 待办共用一条签条。
+ *
+ * 目的：知识库是唯一知识入口，产物和待办不再各自占用一个底部页面；
+ * 同时把内嵌的产物、待办视图从独立页面样式还原为同一页内容。
+ */
+
+.x-壳 .x-知识库页 > .x-知识库头 {
+  margin-bottom: 0;
+  padding-bottom: 8px;
+  border-bottom: 0;
+}
+
+.x-壳 .x-知识库签条 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 0 0 4px;
+  border-bottom: 1px solid var(--ui-line-strong);
+}
+
+.x-壳 .x-知识库签条 .x-资源签 {
+  flex: 1 1 auto;
+  border-bottom: 0;
+}
+
+.x-壳 .x-知识库工条 {
+  padding: 12px 0 0;
+}
+
+.x-壳 .x-知识库工条 .x-知识搜 {
+  width: 100%;
+  max-width: 520px;
+}
+
+.x-壳 .x-知识库页 > .x-资源页.x-嵌入 {
+  flex: 0 0 auto;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.x-壳 .x-知识库页 > .x-资源页.x-嵌入 .x-资源工具条 {
+  padding-top: 0;
+}
+
+.x-壳 .x-知识库页 > .x-成长.x-嵌入 {
+  flex: 0 0 auto;
+  background: transparent;
+}
+
+.x-壳 .x-知识库页 > .x-成长.x-嵌入 .x-成长体 {
+  overflow: visible;
+  padding-bottom: 0;
+}
+
+.x-壳 .x-知识库页 .x-成长页 {
+  width: 100%;
+}
+
+@media (max-width: 760px) {
+  .x-壳 .x-知识库签条 {
+    align-items: flex-start;
+  }
+}
+
+/**
+ * 知识库：Windows 11 设置式界面。
+ *
+ * 只作用于 .x-知识库Win11，复用设置页的 --x-w11-* 令牌；
+ * 文档、产物、待办三个页签的数据与行为保持不变；外部资料在知识文档内以卡片管理。
+ */
+
+:root:root:root:root body .x-知识库Win11 {
+  width: 100% !important;
+  max-width: 1440px !important;
+  height: 100% !important;
+  margin: 0 auto !important;
+  padding: 24px 32px 96px !important;
+  overflow-y: auto !important;
+  background: var(--x-w11-底) !important;
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体) !important;
+  scrollbar-gutter: stable;
+}
+
+.x-知识库Win11 *,
+.x-知识库Win11 *::before,
+.x-知识库Win11 *::after {
+  box-sizing: border-box;
+}
+
+/* ---------- 页头 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-知识库头 {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0 0 8px !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库头文 {
+  min-width: 0;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库眉 {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  margin: 0 0 6px !important;
+  padding: 2px 8px;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px;
+  background: var(--x-w11-控制) !important;
+  color: var(--x-w11-次) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.02em !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库头 h1 {
+  margin: 0 0 6px !important;
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 28px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.02em !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库头 p {
+  max-width: 760px;
+  margin: 0 !important;
+  color: var(--x-w11-次) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 12.5px !important;
+  line-height: 1.6 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库头钮 {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资源次钮,
+:root:root:root:root body .x-知识库Win11 .x-资源主钮 {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px !important;
+  border-radius: 4px !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资源次钮 {
+  border: 1px solid var(--x-w11-线强) !important;
+  background: var(--x-w11-卡) !important;
+  color: var(--x-w11-字) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资源次钮:hover {
+  border-color: var(--x-w11-线强) !important;
+  background: var(--x-w11-卡悬) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资源主钮 {
+  border: 1px solid var(--x-w11-蓝) !important;
+  background: var(--x-w11-蓝) !important;
+  color: var(--x-w11-卡) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资源主钮:hover {
+  border-color: var(--x-w11-蓝深) !important;
+  background: var(--x-w11-蓝深) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资源次钮:disabled,
+:root:root:root:root body .x-知识库Win11 .x-资源主钮:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---------- 页签 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-知识库签条 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 16px !important;
+  padding: 0 !important;
+  border-bottom: 1px solid var(--x-w11-线) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库签条 .x-资源签 {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 22px;
+  flex-wrap: wrap;
+  border: 0 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库签条 .x-资源签 button {
+  position: relative;
+  display: inline-flex;
+  height: 36px;
+  align-items: center;
+  padding: 0 2px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--x-w11-次) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库签条 .x-资源签 button::after {
+  position: absolute;
+  right: 2px;
+  bottom: -1px;
+  left: 2px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+  content: "";
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库签条 .x-资源签 button:hover {
+  color: var(--x-w11-字) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库签条 .x-资源签 button[data-选="是"] {
+  background: transparent !important;
+  color: var(--x-w11-字) !important;
+  font-weight: 600 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库签条 .x-资源签 button[data-选="是"]::after {
+  background: var(--x-w11-蓝) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库签条 .x-资源签 button:focus-visible {
+  outline: 2px solid var(--x-w11-蓝);
+  outline-offset: 2px;
+}
+
+/* ---------- 知识概览 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-知识库概览卡,
+:root:root:root:root body .x-知识库Win11 .x-知识库能力卡 {
+  overflow: hidden;
+  margin: 0 0 14px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 8px !important;
+  background: var(--x-w11-卡) !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库概览头,
+:root:root:root:root body .x-知识库Win11 .x-知识库能力头 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px 10px !important;
+  border-bottom: 1px solid var(--x-w11-线) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库概览头 strong,
+:root:root:root:root body .x-知识库Win11 .x-知识库能力头 strong {
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库概览头 span,
+:root:root:root:root body .x-知识库Win11 .x-知识库能力头 span {
+  color: var(--x-w11-弱) !important;
+  font-size: 11.5px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库统计 {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 0 !important;
+  overflow: visible !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库统计项 {
+  display: flex !important;
+  min-height: 76px;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 18px !important;
+  border: 0 !important;
+  border-right: 1px solid var(--x-w11-线) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库统计项:last-child {
+  border-right: 0 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库统计项 strong {
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 24px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  letter-spacing: -0.02em !important;
+  font-variant-numeric: tabular-nums;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库统计项 span {
+  color: var(--x-w11-弱) !important;
+  font-size: 11px !important;
+  line-height: 1.3 !important;
+  letter-spacing: 0 !important;
+}
+
+/* ---------- 检索能力 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-知识库能力卡 .x-知识库嵌入 {
+  display: flex !important;
+  min-height: 56px;
+  align-items: center;
+  gap: 12px;
+  margin: 0 !important;
+  padding: 10px 18px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--x-w11-线) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库能力头 + .x-知识库嵌入 {
+  border-top: 0 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库能力卡 .x-知识库嵌入:hover {
+  background: var(--x-w11-卡悬) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库嵌入标 {
+  display: inline-flex !important;
+  width: 26px !important;
+  height: 26px !important;
+  flex: 0 0 26px !important;
+  align-items: center;
+  justify-content: center;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: color-mix(in srgb, var(--x-w11-图标-绿) 12%, transparent) !important;
+  color: var(--x-w11-图标-绿) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库嵌入[data-可用="否"] .x-知识库嵌入标 {
+  background: color-mix(in srgb, var(--x-w11-图标-橙) 12%, transparent) !important;
+  color: var(--x-w11-图标-橙) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库嵌入文 {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库嵌入文 strong {
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库嵌入文 span {
+  overflow: visible;
+  color: var(--x-w11-次) !important;
+  font-size: 11.5px !important;
+  line-height: 1.5 !important;
+  white-space: normal !important;
+  text-overflow: clip !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库嵌入钮 {
+  flex: none;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库小字 {
+  color: var(--x-w11-弱) !important;
+  font-size: 11.5px !important;
+  line-height: 1.6 !important;
+}
+
+/* ---------- 产物、待办的内嵌搜索 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-知识库工条 {
+  position: relative;
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  margin: 0 0 14px !important;
+  padding: 0 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库工条::before {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--x-w11-弱);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+  transform: translateY(-58%);
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库工条::after {
+  position: absolute;
+  top: calc(50% + 4px);
+  left: 23px;
+  width: 6px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--x-w11-弱);
+  content: "";
+  pointer-events: none;
+  transform: rotate(45deg);
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库工条 .x-知识搜 {
+  width: 360px !important;
+  max-width: 100% !important;
+  height: 32px !important;
+  flex: 0 1 360px !important;
+  margin-left: 0 !important;
+  padding: 0 10px 0 34px !important;
+  border: 1px solid var(--x-w11-线强) !important;
+  border-radius: 4px !important;
+  outline: none !important;
+  background: var(--x-w11-控制) !important;
+  box-shadow: none !important;
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 12px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库工条 .x-知识搜:focus {
+  border-color: var(--x-w11-蓝) !important;
+  box-shadow: inset 0 -2px 0 var(--x-w11-蓝) !important;
+}
+
+/* ---------- 内嵌：任务产物 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-资源页.x-嵌入 {
+  display: flex !important;
+  flex-direction: column;
+  gap: 0 !important;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资源页.x-嵌入 .x-资源段题 {
+  margin: 0 !important;
+  padding: 14px 18px 10px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-bottom: 0 !important;
+  border-radius: 8px 8px 0 0 !important;
+  background: var(--x-w11-卡) !important;
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资料产物列 {
+  display: flex !important;
+  flex-direction: column;
+  gap: 0 !important;
+  overflow: hidden;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 0 0 8px 8px !important;
+  background: var(--x-w11-卡) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资源页.x-嵌入 .x-资源空 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  margin: 0 !important;
+  padding: 44px 24px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-top: 0 !important;
+  border-radius: 0 0 8px 8px !important;
+  background: var(--x-w11-卡) !important;
+  text-align: center;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资源页.x-嵌入 .x-资源空标 {
+  display: inline-flex;
+  width: 60px;
+  height: 60px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 3px;
+  border-radius: 14px;
+  background: var(--x-w11-蓝浅) !important;
+  color: var(--x-w11-蓝) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资源页.x-嵌入 .x-资源空 strong {
+  color: var(--x-w11-字) !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资源页.x-嵌入 .x-资源空 > span:not(.x-资源空标) {
+  max-width: 520px;
+  color: var(--x-w11-次) !important;
+  font-size: 11.5px !important;
+  line-height: 1.65 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资料产物 {
+  display: flex !important;
+  align-items: center;
+  gap: 12px !important;
+  padding: 12px 18px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--x-w11-线) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资料产物:first-child {
+  border-top: 0 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资料产物:hover {
+  border-color: var(--x-w11-线) !important;
+  background: var(--x-w11-卡悬) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资料图 {
+  display: grid !important;
+  width: 38px !important;
+  height: 38px !important;
+  flex: 0 0 38px !important;
+  place-items: center;
+  border-radius: 6px !important;
+  background: var(--x-w11-蓝浅) !important;
+  color: var(--x-w11-蓝) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资料文 strong {
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资料文 span {
+  color: var(--x-w11-弱) !important;
+  font-size: 11px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资料态 {
+  padding: 1px 7px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-控制) !important;
+  color: var(--x-w11-次) !important;
+  font-size: 10.5px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资料态[data-态="成功"] {
+  border-color: color-mix(in srgb, var(--x-w11-图标-绿) 35%, var(--x-w11-线)) !important;
+  background: color-mix(in srgb, var(--x-w11-图标-绿) 8%, var(--x-w11-卡)) !important;
+  color: var(--x-w11-图标-绿) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资料态[data-态="失败"] {
+  border-color: color-mix(in srgb, var(--x-w11-危险) 35%, var(--x-w11-线)) !important;
+  background: color-mix(in srgb, var(--x-w11-危险) 8%, var(--x-w11-卡)) !important;
+  color: var(--x-w11-危险) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资料态[data-态="已停止"] {
+  border-color: var(--x-w11-线) !important;
+  background: var(--x-w11-控制) !important;
+  color: var(--x-w11-弱) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资料钮 {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资料钮 button {
+  height: 26px;
+  padding: 0 8px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-卡) !important;
+  color: var(--x-w11-次) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 11px !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-资料钮 button:hover {
+  border-color: var(--x-w11-线强) !important;
+  background: var(--x-w11-卡悬) !important;
+  color: var(--x-w11-字) !important;
+}
+
+/* ---------- 内嵌：待办 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-成长.x-嵌入 {
+  display: block !important;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  background: transparent !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长.x-嵌入 .x-成长体,
+:root:root:root:root body .x-知识库Win11 .x-成长.x-嵌入 .x-成长体.x-滚动 {
+  max-height: none !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长.x-嵌入 .x-成长页 {
+  display: flex;
+  width: 100% !important;
+  flex-direction: column;
+  gap: 12px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长.x-嵌入 .x-成长空 {
+  margin: 0 !important;
+  padding: 44px 24px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 8px !important;
+  background: var(--x-w11-卡) !important;
+  color: var(--x-w11-次) !important;
+  font-size: 12px !important;
+  line-height: 1.65 !important;
+  text-align: center;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长工具条 {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 !important;
+  padding: 14px 18px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 8px !important;
+  background: var(--x-w11-卡) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长工具条 > .x-小字 {
+  color: var(--x-w11-字) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长卡 {
+  display: flex !important;
+  flex-direction: column;
+  gap: 8px !important;
+  margin: 0 !important;
+  padding: 14px 18px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 8px !important;
+  background: var(--x-w11-卡) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长卡:hover {
+  border-color: var(--x-w11-线) !important;
+  background: var(--x-w11-卡) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长卡.x-成长表单 {
+  gap: 10px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长表单行 {
+  display: flex !important;
+  align-items: center;
+  gap: 8px !important;
+  flex-wrap: wrap;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长表单 .x-输入小,
+:root:root:root:root body .x-知识库Win11 .x-成长表单行 .x-输入小 {
+  height: 32px !important;
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 0 10px !important;
+  border: 1px solid var(--x-w11-线强) !important;
+  border-radius: 4px !important;
+  outline: none !important;
+  background: var(--x-w11-控制) !important;
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 12px !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长表单 .x-输入小:focus,
+:root:root:root:root body .x-知识库Win11 .x-成长表单行 .x-输入小:focus {
+  border-color: var(--x-w11-蓝) !important;
+  box-shadow: inset 0 -2px 0 var(--x-w11-蓝) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长表单 .x-按钮 {
+  height: 32px !important;
+  padding: 0 14px !important;
+  border: 1px solid var(--x-w11-蓝) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-蓝) !important;
+  color: var(--x-w11-卡) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长卡.x-成长表单 > .x-输入小 {
+  flex: none;
+  width: 100%;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长卡头 {
+  display: flex;
+  align-items: center;
+  gap: 8px !important;
+  min-width: 0;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-徽标 {
+  flex: none;
+  padding: 1px 7px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-控制) !important;
+  color: var(--x-w11-次) !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-徽标[data-态="好"] {
+  border-color: color-mix(in srgb, var(--x-w11-图标-绿) 35%, var(--x-w11-线)) !important;
+  background: color-mix(in srgb, var(--x-w11-图标-绿) 8%, var(--x-w11-卡)) !important;
+  color: var(--x-w11-图标-绿) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-徽标[data-态="拒"] {
+  border-color: color-mix(in srgb, var(--x-w11-危险) 35%, var(--x-w11-线)) !important;
+  background: color-mix(in srgb, var(--x-w11-危险) 8%, var(--x-w11-卡)) !important;
+  color: var(--x-w11-危险) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-徽标[data-态="具"] {
+  border-color: var(--x-w11-线) !important;
+  background: var(--x-w11-控制) !important;
+  color: var(--x-w11-次) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-徽标[data-态="已逾期"] {
+  border-color: color-mix(in srgb, var(--x-w11-危险) 35%, var(--x-w11-线)) !important;
+  background: color-mix(in srgb, var(--x-w11-危险) 8%, var(--x-w11-卡)) !important;
+  color: var(--x-w11-危险) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长题 {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.45 !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长右 {
+  flex: none;
+  color: var(--x-w11-弱) !important;
+  font-size: 11px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长卡 > .x-小字:not(.x-成长右) {
+  color: var(--x-w11-次) !important;
+  font-size: 11.5px !important;
+  line-height: 1.65 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长脚 {
+  display: flex !important;
+  align-items: center;
+  gap: 8px !important;
+  padding-top: 10px;
+  border-top: 1px solid var(--x-w11-线);
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长脚 > .x-小字 {
+  margin-right: auto;
+  color: var(--x-w11-弱) !important;
+  font-size: 10.5px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长脚 .x-按钮 {
+  height: 26px !important;
+  padding: 0 9px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-卡) !important;
+  color: var(--x-w11-次) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 11px !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-成长脚 .x-按钮:hover {
+  border-color: var(--x-w11-线强) !important;
+  background: var(--x-w11-卡悬) !important;
+  color: var(--x-w11-字) !important;
+}
+
+/* ---------- 索引进度 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-知识库进度 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 16px !important;
+  padding: 11px 14px !important;
+  border: 1px solid color-mix(in srgb, var(--x-w11-蓝) 35%, var(--x-w11-线)) !important;
+  border-radius: 6px !important;
+  background: var(--x-w11-蓝浅) !important;
+  color: var(--x-w11-蓝) !important;
+  font-size: 11.5px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库进度 strong {
+  color: var(--x-w11-蓝) !important;
+  font-weight: 600 !important;
+}
+
+/* ---------- 主布局 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-知识库布局 {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 320px !important;
+  gap: 24px !important;
+  align-items: start !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库主列,
+:root:root:root:root body .x-知识库Win11 .x-知识库侧列 {
+  min-width: 0;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库侧列 {
+  display: flex !important;
+  flex-direction: column;
+  gap: 16px !important;
+}
+
+/* ---------- 文档区 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档区 {
+  overflow: hidden;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 8px !important;
+  background: var(--x-w11-卡) !important;
+  box-shadow: none !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档区头 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 10px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档区头 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档区头 strong {
+  color: var(--x-w11-字) !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档区头 span {
+  color: var(--x-w11-弱) !important;
+  font-size: 11.5px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档区标 {
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px;
+  background: var(--x-w11-控制) !important;
+  color: var(--x-w11-次) !important;
+  font-size: 10.5px !important;
+  white-space: nowrap;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库工具条 {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px !important;
+  flex-wrap: wrap;
+  margin: 0 !important;
+  padding: 0 18px 12px !important;
+  border-bottom: 1px solid var(--x-w11-线) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库筛选 {
+  display: flex;
+  min-width: 0;
+  gap: 6px !important;
+  overflow-x: auto;
+  padding: 0 !important;
+  scrollbar-width: thin;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库筛选 button {
+  display: inline-flex;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-控制) !important;
+  color: var(--x-w11-次) !important;
+  font-size: 11.5px !important;
+  font-weight: 500;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库筛选 button:hover {
+  background: var(--x-w11-控制悬) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库筛选 button[data-选="是"] {
+  border-color: var(--x-w11-蓝) !important;
+  background: var(--x-w11-蓝浅) !important;
+  color: var(--x-w11-蓝) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库筛选 button span {
+  margin: 0 !important;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库搜索壳 {
+  display: flex;
+  width: 280px;
+  max-width: 100%;
+  height: 32px;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 0 10px;
+  border: 1px solid var(--x-w11-线强) !important;
+  border-radius: 4px;
+  background: var(--x-w11-控制) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库搜索壳:focus-within {
+  border-color: var(--x-w11-蓝) !important;
+  box-shadow: inset 0 -2px 0 var(--x-w11-蓝) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库搜索图标 {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--x-w11-弱);
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库搜索图标 svg {
+  width: 14px;
+  height: 14px;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库搜索 {
+  width: 100% !important;
+  height: 30px !important;
+  flex: 1;
+  min-width: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 12px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库搜索::placeholder {
+  color: var(--x-w11-弱);
+}
+
+/* ---------- 空状态 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-知识库空 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px 20px 20px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  text-align: center;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库空图 {
+  display: inline-flex;
+  width: 52px;
+  height: 52px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+  border-radius: 14px;
+  background: var(--x-w11-蓝浅) !important;
+  color: var(--x-w11-蓝) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库空图 svg {
+  width: 30px;
+  height: 30px;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库空 strong {
+  color: var(--x-w11-字) !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库空 > span:not(.x-知识库空图) {
+  max-width: 420px;
+  color: var(--x-w11-次) !important;
+  font-size: 12px !important;
+  line-height: 1.6 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库空 > button {
+  margin-top: 8px;
+}
+
+/* ---------- 文档列表 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档列 {
+  display: flex;
+  flex-direction: column;
+  gap: 0 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档 {
+  padding: 14px 18px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--x-w11-线) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: background 120ms ease !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档:first-child {
+  border-top: 0 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档:hover,
+:root:root:root:root body .x-知识库Win11 .x-知识库文档[data-展开="是"] {
+  border-color: var(--x-w11-线) !important;
+  background: var(--x-w11-卡悬) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档头 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库类型 {
+  display: inline-flex !important;
+  width: 32px !important;
+  height: 20px !important;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-控制) !important;
+  color: var(--x-w11-次) !important;
+  font-size: 8px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库类型[data-类型="markdown"] { color: var(--x-w11-图标-绿) !important; }
+:root:root:root:root body .x-知识库Win11 .x-知识库类型[data-类型="pdf"] { color: var(--x-w11-危险) !important; }
+:root:root:root:root body .x-知识库Win11 .x-知识库类型[data-类型="docx"] { color: var(--x-w11-蓝) !important; }
+:root:root:root:root body .x-知识库Win11 .x-知识库类型[data-类型="xlsx"] { color: var(--x-w11-图标-绿) !important; }
+:root:root:root:root body .x-知识库Win11 .x-知识库类型[data-类型="code"] { color: var(--x-w11-图标-青) !important; }
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档题 {
+  overflow: hidden;
+  flex: 1;
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库日期 {
+  flex: none;
+  color: var(--x-w11-弱) !important;
+  font-size: 11px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档摘要 {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 7px 0 6px !important;
+  color: var(--x-w11-次) !important;
+  font-size: 12px !important;
+  line-height: 1.6 !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库摘要行 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 7px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库摘要源 {
+  padding: 1px 7px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-控制) !important;
+  color: var(--x-w11-弱) !important;
+  font-size: 10px !important;
+  line-height: 1.6 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库摘要源[data-源="模型"] {
+  border-color: var(--x-w11-蓝) !important;
+  color: var(--x-w11-蓝) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文钮 {
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--x-w11-蓝) !important;
+  font-size: 11.5px !important;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文钮:hover {
+  text-decoration: underline;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文钮:disabled {
+  color: var(--x-w11-弱) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库标签行 {
+  display: flex;
+  align-items: center;
+  gap: 6px !important;
+  flex-wrap: wrap;
+  margin: 0 0 7px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库标签 {
+  padding: 1px 7px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-控制) !important;
+  color: var(--x-w11-次) !important;
+  font-size: 10px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档元 {
+  display: flex;
+  gap: 12px !important;
+  flex-wrap: wrap;
+  color: var(--x-w11-弱) !important;
+  font-size: 11px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档元 span {
+  overflow: hidden;
+  max-width: 300px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档钮 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px !important;
+  padding-top: 10px !important;
+  border-top: 1px solid var(--x-w11-线) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档钮 button,
+:root:root:root:root body .x-知识库Win11 .x-知识库文档钮 select {
+  height: 26px;
+  padding: 0 8px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-卡) !important;
+  color: var(--x-w11-次) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 11px !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档钮 button:hover,
+:root:root:root:root body .x-知识库Win11 .x-知识库文档钮 select:hover {
+  border-color: var(--x-w11-线强) !important;
+  background: var(--x-w11-卡悬) !important;
+  color: var(--x-w11-字) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档钮 select {
+  max-width: 130px;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档钮 .x-知识库危险 {
+  margin-left: auto;
+  color: var(--x-w11-危险) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文档钮 .x-知识库危险:hover {
+  border-color: var(--x-w11-危险) !important;
+  background: color-mix(in srgb, var(--x-w11-危险) 8%, var(--x-w11-卡)) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库片段 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px !important;
+  padding: 10px 12px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px;
+  background: var(--x-w11-控制) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库片段序 {
+  flex: none;
+  padding-top: 1px;
+  color: var(--x-w11-蓝) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库片段文 {
+  color: var(--x-w11-次) !important;
+  font-size: 11.5px !important;
+  line-height: 1.65 !important;
+  white-space: pre-wrap;
+}
+
+/* ---------- 右侧卡片 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-知识库卡 {
+  padding: 0 18px 16px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 8px !important;
+  background: var(--x-w11-卡) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库卡:hover {
+  border-color: var(--x-w11-线) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库卡头 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 -18px 12px !important;
+  padding: 14px 18px 10px !important;
+  border-bottom: 1px solid var(--x-w11-线) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库卡头 strong {
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库卡头 span {
+  color: var(--x-w11-弱) !important;
+  font-size: 11px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库目录 {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 0 10px !important;
+  padding: 8px 10px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-控制) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库目录 span {
+  color: var(--x-w11-弱) !important;
+  font-size: 10.5px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库目录 strong {
+  overflow: hidden;
+  color: var(--x-w11-次) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库卡钮 {
+  display: flex;
+  gap: 8px !important;
+  flex-wrap: wrap;
+  margin: 0 0 10px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库卡钮 .x-资源次钮 {
+  height: 30px;
+  padding: 0 11px !important;
+  font-size: 11.5px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库召回卡 {
+  min-height: 0;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库召回条 {
+  display: flex;
+  gap: 8px !important;
+  margin: 8px 0 10px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库召回条 .x-知识库搜索 {
+  width: auto !important;
+  height: 32px !important;
+  flex: 1;
+  min-width: 0;
+  padding: 0 10px !important;
+  border: 1px solid var(--x-w11-线强) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-控制) !important;
+  font-size: 12px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库召回条 .x-知识库搜索:focus {
+  border-color: var(--x-w11-蓝) !important;
+  box-shadow: inset 0 -2px 0 var(--x-w11-蓝) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库召回条 .x-资源主钮 {
+  height: 32px;
+  flex: none;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库召回果 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px !important;
+  max-height: 420px;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库召回项 {
+  padding: 10px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-控制) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库召回通道 {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库通道 {
+  padding: 1px 6px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px !important;
+  background: var(--x-w11-卡) !important;
+  color: var(--x-w11-次) !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库通道[data-通道="语义"] { color: var(--x-w11-蓝) !important; }
+:root:root:root:root body .x-知识库Win11 .x-知识库通道[data-通道="FTS"] { color: var(--x-w11-图标-绿) !important; }
+:root:root:root:root body .x-知识库Win11 .x-知识库通道[data-通道="概念"] { color: var(--x-w11-图标-橙) !important; }
+:root:root:root:root body .x-知识库Win11 .x-知识库通道[data-通道="重排"] { color: var(--x-w11-图标-紫) !important; }
+
+:root:root:root:root body .x-知识库Win11 .x-知识库召回头 strong {
+  color: var(--x-w11-字) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库召回头 span {
+  color: var(--x-w11-蓝) !important;
+  font-size: 10.5px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库召回项 p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 5px 0 0 !important;
+  color: var(--x-w11-次) !important;
+  font-size: 11px !important;
+  line-height: 1.55 !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* ---------- 连接器 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-知识库连接器列 {
+  display: grid;
+  gap: 9px;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库连接器 {
+  display: grid;
+  gap: 5px;
+  padding: 10px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 5px !important;
+  background: var(--x-w11-控制) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库连接器头 strong {
+  color: var(--x-w11-字) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库连接器类型,
+:root:root:root:root body .x-知识库Win11 .x-知识库连接器停 {
+  padding: 0 6px !important;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 4px !important;
+  color: var(--x-w11-弱) !important;
+  font-size: 10px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库连接器摘,
+:root:root:root:root body .x-知识库Win11 .x-知识库连接器状 {
+  color: var(--x-w11-弱) !important;
+  font-size: 10.5px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库连接器钮 button {
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--x-w11-蓝) !important;
+  font-size: 11px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库连接器钮 .x-知识库危险 {
+  color: var(--x-w11-危险) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库同步全部 {
+  width: 100%;
+  margin-top: 10px;
+}
+
+/* ---------- 弹层 ---------- */
+
+:root:root:root:root body .x-知识库Win11 .x-知识库遮罩 {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: var(--x-w11-遮罩) !important;
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库弹 {
+  display: grid;
+  gap: 14px;
+  width: min(560px, calc(100vw - 56px));
+  max-height: min(760px, calc(100vh - 56px));
+  margin: 0;
+  padding: 0 22px 20px !important;
+  overflow: auto;
+  border: 1px solid var(--x-w11-线) !important;
+  border-radius: 8px !important;
+  background: var(--x-w11-卡) !important;
+  box-shadow: 0 16px 40px var(--x-w11-阴影) !important;
+  color: var(--x-w11-字);
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库连接器弹 {
+  width: min(720px, calc(100vw - 56px));
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库弹头 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -22px;
+  padding: 20px 22px 14px;
+  border-bottom: 1px solid var(--x-w11-线);
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库弹头 div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库弹头 strong {
+  color: var(--x-w11-字) !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库弹头 span {
+  color: var(--x-w11-次) !important;
+  font-size: 11.5px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库弹关 {
+  width: 32px !important;
+  height: 32px !important;
+  border: 1px solid transparent !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--x-w11-次) !important;
+  font-size: 18px !important;
+  line-height: 1 !important;
+  cursor: pointer;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库弹关:hover {
+  background: var(--x-w11-控制悬) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库字段 {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库字段 > span {
+  color: var(--x-w11-次) !important;
+  font-size: 11.5px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库字段行 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库路径行 {
+  display: flex;
+  gap: 8px;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库路径行 .x-输入 {
+  flex: 1;
+  min-width: 0;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-输入 {
+  height: 32px !important;
+  padding: 0 10px !important;
+  border: 1px solid var(--x-w11-线强) !important;
+  border-radius: 4px !important;
+  outline: none !important;
+  background: var(--x-w11-控制) !important;
+  box-shadow: none !important;
+  color: var(--x-w11-字) !important;
+  font-family: var(--x-w11-字体) !important;
+  font-size: 12px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-输入:focus {
+  border-color: var(--x-w11-蓝) !important;
+  box-shadow: inset 0 -2px 0 var(--x-w11-蓝) !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库文本域 {
+  height: auto !important;
+  min-height: 84px;
+  padding: 8px 10px !important;
+  resize: vertical;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库开关 {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 8px;
+  color: var(--x-w11-字) !important;
+  font-size: 12px !important;
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库开关 input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--x-w11-蓝);
+}
+
+:root:root:root:root body .x-知识库Win11 .x-知识库弹底 {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--x-w11-线);
+}
+
+/* ---------- 窄窗口 ---------- */
+
+@media (max-width: 1100px) {
+  :root:root:root:root body .x-知识库Win11 .x-知识库布局 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库侧列 {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px !important;
+  }
+}
+
+@media (max-width: 900px) {
+  :root:root:root:root body .x-知识库Win11 .x-知识库统计 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库统计项:nth-child(3n) {
+    border-right: 0 !important;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库统计项:nth-child(n + 4) {
+    border-top: 1px solid var(--x-w11-线) !important;
+  }
+}
+
+@media (max-width: 760px) {
+  :root:root:root:root body .x-知识库Win11 {
+    padding: 20px 16px 88px !important;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库头 {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库头 h1 {
+    font-size: 24px !important;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库头钮 {
+    justify-content: flex-start;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库签条 .x-资源签 {
+    gap: 18px;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库统计 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库统计项:nth-child(3n) {
+    border-right: 1px solid var(--x-w11-线) !important;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库统计项:nth-child(2n) {
+    border-right: 0 !important;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库统计项:nth-child(n + 3) {
+    border-top: 1px solid var(--x-w11-线) !important;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库工具条 {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库搜索壳 {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库侧列 {
+    display: flex !important;
+    flex-direction: column;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库文档区头 {
+    align-items: center;
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库字段行 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root:root:root:root body .x-知识库Win11 .x-知识库遮罩 {
+    padding: 12px;
+  }
+}

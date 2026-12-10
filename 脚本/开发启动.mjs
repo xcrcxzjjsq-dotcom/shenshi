@@ -10,7 +10,7 @@ const 项目根 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 console.log('[神识] 编译主进程（tsc）…')
 execSync('npx tsc -p tsconfig.main.json', { cwd: 项目根, stdio: 'inherit' })
 
-const 服务 = await createServer({ configFile: path.join(项目根, 'vite.config.ts') })
+const 服务 = await createServer({ configFile: path.join(项目根, 'vite.config.mts') })
 await 服务.listen()
 
 const 地址 = 服务.resolvedUrls?.local?.[0] ?? 'http://127.0.0.1:5273/'

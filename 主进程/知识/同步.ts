@@ -9,6 +9,7 @@ import { 取能力模块 } from '../内核/能力'
 import { 抽正文, 收集, 解析后缀, 文本后缀 } from './扫描'
 import { 冲掉HTML, Notion文本, 解析订阅源 } from './订阅解析'
 import { Notion页面标题, Notion属性文本, Notion块文本 } from './Notion解析'
+import { 同步IMA } from './IMA同步'
 import type { 知识嵌入器 } from '../数据层/知识库仓库'
 import type {
   知识连接器,
@@ -222,6 +223,7 @@ async function 执行同步(
 ): Promise<number> {
   if (连接器.类型 === 'rss') return 同步订阅源(连接器, 嵌入, 摘要器)
   if (连接器.类型 === 'notion') return 同步Notion(连接器, 嵌入, 摘要器)
+  if (连接器.类型 === 'ima') return 同步IMA(连接器, 嵌入, 摘要器)
   if (连接器.类型 === 'obsidian') return 同步本地目录(连接器, String(连接器.配置.vaultPath || ''), 嵌入, 摘要器)
   return 同步本地目录(连接器, String(连接器.配置.watchPath || ''), 嵌入, 摘要器)
 }

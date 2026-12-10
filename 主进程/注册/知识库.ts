@@ -197,7 +197,7 @@ export function 注册知识库通道(注册通道: 注册器): void {
   注册通道('知识库:连接器列表', () => 列连接器())
   注册通道(
     '知识库:保存连接器',
-    (
+    async (
       _事件,
       输入: {
         id?: string
@@ -206,9 +206,9 @@ export function 注册知识库通道(注册通道: 注册器): void {
         启用: boolean
         配置: 知识连接器配置
       }
-    ): 知识连接器 => {
+    ): Promise<知识连接器> => {
       if (!输入 || typeof 输入 !== 'object') throw new Error('连接器参数无效')
-      const 已存 = 保存连接器({
+      const 已存 = await 保存连接器({
         id: 输入.id ? String(输入.id) : undefined,
         名称: String(输入.名称 || ''),
         类型: 输入.类型,

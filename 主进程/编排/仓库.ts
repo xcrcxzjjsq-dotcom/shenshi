@@ -16,6 +16,7 @@ import type {
   编排版本,
   修为记录
 } from '../../共享/编排'
+import { 归整中断运行 } from './恢复'
 
 // 数据库能力经内核派发，调用方 '编排'
 const 获取数据库 = 取能力<typeof import('../数据层/数据库').获取数据库>('数据层.数据库', '编排')
@@ -328,6 +329,39 @@ export function 取运行(id: string): 编排运行 | null {
   建编排表()
   const 行 = 获取数据库().prepare('SELECT * FROM 编排运行 WHERE id = ?').get(id) as Record<string, unknown> | undefined
   return 行 ? 读运行行(行) : null
+}
+
+/**
+ * 启动时清掉上个进程留下的悬挂运行。
+ *
+ * 审批等待只在主进程内存里，应用重启后原来的 Promise 已经不存在；
+ * 不清理的话运行记录会永久停在「运行中」，自动派单还会被「执行中」的悬赏卡住。
+ * 这里只改「运行中」的运行，已结束的历史记录不动。
+ */
+export function 清理中断运行(原因 = '应用重启'): { 运行数: number; 悬赏数: number } {
+  建编排表()
+  const 库 = 获取数据库()
+  const 现在 = Date.now()
+  const 行们 = 库.prepare("SELECT id, 节点结果, 日志 FROM 编排运行 WHERE 状态 = '运行中'").all() as Array<{
+    id: string
+    节点结果: string
+    日志: string
+  }>
+  let 运行数 = 0
+  for (const 行 of 行们) {
+    const 归整 = 归整中断运行(解析<Record<string, 编排节点结果>>(行.节点结果, {}), 解析<string[]>(行.日志, []), 现在, 原因)
+    const 结果 = 库
+      .prepare(
+        "UPDATE 编排运行 SET 状态 = '已停止', 节点结果 = ?, 日志 = ?, 结束时间 = ? WHERE id = ? AND 状态 = '运行中'"
+      )
+      .run(JSON.stringify(归整.节点结果), JSON.stringify(归整.日志), 现在, 行.id)
+    运行数 += Number(结果.changes || 0)
+  }
+  // 派单先写「执行中」再跑图，运行 id 要等图结束才回填；重启时这些单没有收尾机会。
+  const 悬赏 = 库
+    .prepare("UPDATE 悬赏单 SET 状态 = '失败', 驳回理由 = ?, 更新时间 = ? WHERE 状态 = '执行中'")
+    .run('应用重启，派单执行被中断，可重新派单', 现在)
+  return { 运行数, 悬赏数: Number(悬赏.changes || 0) }
 }
 
 /* ------------------------------ 悬赏 ------------------------------ */

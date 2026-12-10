@@ -1,8 +1,8 @@
 /**
- * 主窗口内的设置抽屉。
+ * 主窗口内的 Windows 11 设置式全窗口。
  *
- * 不再创建独立 BrowserWindow：设置从主窗口右侧滑入，覆盖主内容但保留底层页面；
- * 左侧三组导航 + 右侧内容区，所有修改即时保存并广播。
+ * 不创建独立 BrowserWindow：设置覆盖主窗口全部内容，顶部是返回/标题/居中搜索，
+ * 左侧账户与扁平导航，右侧页面标题 + 卡内标题的白色分组卡；所有修改即时保存并广播。
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { 桥 } from '../接口/桥接'
@@ -41,14 +41,16 @@ import type { MCP连接日志项 } from '../../共享/推理'
 
 import { 通用页, 个性化页, 快捷键页 } from './设置窗口-基础'
 import { 智能体页 } from './设置窗口-智能'
-import { 模型页, 数据页, 应用页 } from './设置窗口-数据'
+import { 数据页, 应用页 } from './设置窗口-数据'
 import { 知识库设置页 } from './设置窗口-知识库'
+import { 模型组件页 } from './设置窗口-模型组件'
 import { 运行环境页, 安全页 } from './设置窗口-安全环境'
 import { 路由页 } from './设置窗口-路由'
 import { 设置主页 } from './设置窗口-主页'
 import { 模型中枢页 } from './模型中枢页'
+import { 二级页列表 } from './设置/二级页'
 import { 神识标识 } from './神识标识'
-import { 设置页, 解析设置页, 导航项们, 组顺序, 应用字号, 当前字号, 实际主题, 取皮肤, 页面默认键, 行默认键, 取路径值 } from './设置窗口-共享'
+import { 设置页, 解析设置位置, 二级页表, 导航项们, 应用字号, 当前字号, 实际主题, 取皮肤, 页面默认键, 行默认键, 取路径值 } from './设置窗口-共享'
 export { 设置索引 } from './设置窗口-安全环境'
 
 /** 左侧导航图标：与页面语义一一对应，取不到名字时退回圆点 */
@@ -62,6 +64,7 @@ const 导航图标: Record<string, 设置图标名> = {
   权限: '运行环境',
   云模型: '模型',
   本地AI: '模型',
+  模型组件: '模型',
   网关: '模型',
   知识库: '数据',
   运行环境: '运行环境',
@@ -76,9 +79,10 @@ export function 设置窗口(属性: {
   const 抽屉引用 = useRef<HTMLDivElement>(null)
   const 设置滚动引用 = useRef<HTMLDivElement>(null)
   const 前焦点 = useRef<HTMLElement | null>(null)
-  const 缓存页 = 解析设置页(读设置缓存('x-设置页-W11', ''))
-  const 初始页 = 解析设置页(属性.初始页) || 缓存页 || '主页'
-  const [页, 设页] = useState<设置页>(初始页)
+  const 缓存位置 = 解析设置位置(读设置缓存('x-设置页-W11', ''))
+  const 初始位置 = 解析设置位置(属性.初始页) || 缓存位置 || { 页: '主页', 子页: '' }
+  const [页, 设页] = useState<设置页>(初始位置.页)
+  const [子页, 设子页] = useState(初始位置.子页)
   const [设置值, 设设置值] = useState<应用设置 | null>(null)
   const [默认设置值, 设默认设置值] = useState<应用设置 | null>(null)
   const [设置读取中, 设设置读取中] = useState(true)
@@ -92,6 +96,29 @@ export function 设置窗口(属性: {
   const [系统深色, 设系统深色] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
   const [提示, 设提示] = useState<{ 类型: '成功' | '错误'; 文本: string } | null>(null)
   const [搜索, 设搜索] = useState('')
+  const 当前子页 = 二级页表[页].find((项) => 项.id === 子页) || null
+  const 当前标题 = 当前子页?.名 || 页
+  const 搜索词 = 搜索.trim().toLowerCase()
+  const 搜索项: Array<{ 页: 设置页; 子页: string; 名: string; 说明: string; 池: string }> = []
+  for (const 项 of 导航项们) {
+    搜索项.push({
+      页: 项.id,
+      子页: '',
+      名: 项.显示名 || 项.id,
+      说明: 项.说明,
+      池: [项.id, 项.显示名 || '', 项.说明, ...项.关键词].join(' ').toLowerCase()
+    })
+    for (const 子 of 二级页表[项.id]) {
+      搜索项.push({
+        页: 项.id,
+        子页: 子.id,
+        名: 子.名,
+        说明: `${项.显示名 || 项.id} · ${子.说明}`,
+        池: `${项.id} ${项.显示名 || ''} ${子.名} ${子.说明} ${项.关键词.join(' ')}`.toLowerCase()
+      })
+    }
+  }
+  const 搜索结果 = 搜索词 ? 搜索项.filter((项) => 项.池.includes(搜索词)).slice(0, 8) : []
 
   /** 把主题与四项外观开关写到根节点，所有窗口共用同一套 data 属性 */
   const 应用界面外观 = (设置值: 应用设置, 深色: boolean) => {
@@ -106,6 +133,7 @@ export function 设置窗口(属性: {
     根.dataset.动画 = 设置值.界面动画 === false ? '关' : '开'
     根.dataset.阴影 = 设置值.界面阴影 ? '开' : '关'
     根.dataset.mica = 设置值.Mica效果 ? '开' : '关'
+    根.dataset.透明 = 设置值.透明效果 && !设置值.Mica效果 ? '开' : '关'
     根.style.colorScheme = 实际 === '深色' ? 'dark' : 'light'
     // 浅色主题的窗口底色必须是纯白，避免透明窗口露出桌面造成四角发灰
     根.style.setProperty('--x-窗体底', 实际 === '深色' ? '#16181d' : '#ffffff')
@@ -173,7 +201,7 @@ export function 设置窗口(属性: {
   useEffect(() => {
     if (!设置值) return
     应用界面外观(设置值, 系统深色)
-  }, [设置值?.主题, 设置值?.界面圆角, 设置值?.界面动画, 设置值?.界面阴影, 设置值?.Mica效果, 系统深色])
+  }, [设置值?.主题, 设置值?.界面圆角, 设置值?.界面动画, 设置值?.界面阴影, 设置值?.Mica效果, 设置值?.透明效果, 系统深色])
 
   useEffect(() => {
     前焦点.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -184,6 +212,8 @@ export function 设置窗口(属性: {
       if (事件.key === 'Escape') {
         // 二级设置弹窗打开时，Esc 只关弹窗，不把整个设置窗一起关掉
         if (document.querySelector('.x-设弹遮罩')) return
+        // 设置搜索框里的 Esc 只清空搜索词，由输入框自己的 onKeyDown 处理
+        if (document.activeElement instanceof HTMLInputElement && document.activeElement.closest('.x-W11搜索')) return
         事件.preventDefault()
         事件.stopPropagation()
         关闭()
@@ -241,8 +271,11 @@ export function 设置窗口(属性: {
 
   useEffect(() => {
     const 取消定位 = 桥.设置窗口.在定位((选项) => {
-      const 目标 = 解析设置页(选项.页)
-      if (目标) 设页(目标)
+      const 目标 = 解析设置位置(选项.页)
+      if (目标) {
+        设页(目标.页)
+        设子页(目标.子页)
+      }
       if (选项.模型id) {
         // 同一个模型再次点「前往配置」也要重新打开弹窗：先清空再延迟写回
         设定位模型id('')
@@ -267,11 +300,11 @@ export function 设置窗口(属性: {
 
   const 提示信息 = (类型: '成功' | '错误', 文本: string) => 设提示({ 类型, 文本 })
 
-  const 保存 = async (补丁: Partial<应用设置>) => {
+  const 保存 = async (补丁: Partial<应用设置>, 成功文本 = '已保存并立即生效') => {
     try {
       const 新值 = await 桥.设置.保存(补丁)
       设设置值(新值)
-      设提示({ 类型: '成功', 文本: '已保存并立即生效' })
+      设提示({ 类型: '成功', 文本: 成功文本 })
       await 桥.设置窗口.广播变更()
       // 同窗口里的常驻组件（如对话头的额度胶囊）不必等轮询，立即重算
       window.dispatchEvent(new CustomEvent('神识:设置已保存'))
@@ -292,7 +325,7 @@ export function 设置窗口(属性: {
       return
     }
     const 确认恢复 = await 确认(
-      `把「${页}」这一页的 ${路径们.length} 项恢复为默认？本页填写的 Key 会一并清空，其他页不受影响。`,
+      `把「${页}」分类下的 ${路径们.length} 项恢复为默认？本页填写的 Key 会一并清空，其他分类不受影响。`,
       { 危险: true, 确认文字: '恢复默认' }
     )
     if (!确认恢复) return
@@ -324,15 +357,29 @@ export function 设置窗口(属性: {
     if (路径们.includes('界面字号')) 应用字号(String(默认设置值.界面字号 || '标准'))
   }
 
-  const 跳页 = (名: string) => {
-    const 目标 = 解析设置页(名)
-    if (目标) 设页(目标)
+  const 跳页 = (名: string, 目标子页?: string) => {
+    const 位置 = 解析设置位置(名)
+    if (!位置) return
+    设页(位置.页)
+    设子页(目标子页 ?? 位置.子页)
+  }
+
+  const 返回 = () => {
+    if (子页) {
+      设子页('')
+      return
+    }
+    if (页 !== '主页') {
+      设页('主页')
+      return
+    }
+    属性.on关闭?.()
   }
 
   useEffect(() => {
-    写设置缓存('x-设置页-W11', 页)
+    写设置缓存('x-设置页-W11', 子页 ? `${页}:${子页}` : 页)
     if (设置滚动引用.current) 设置滚动引用.current.scrollTop = 0
-  }, [页])
+  }, [页, 子页])
 
   const 渲染页 = () => {
     if (!设置值) {
@@ -345,18 +392,27 @@ export function 设置窗口(属性: {
     const 公共 = {
       设: 设置值,
       保存,
-      提示: 提示信息
+      提示: 提示信息,
+      部分: 当前子页?.id
     }
+
+    if (页 === '主页') {
+      return (
+        <设置主页
+          {...公共}
+          应用={应用信息值}
+          数据根={数据根值}
+          去页={(目标) => 跳页(目标)}
+        />
+      )
+    }
+
+    const 子页们 = 二级页表[页]
+    if (子页们.length > 0 && !当前子页) {
+      return <二级页列表 项们={子页们} 去={(id) => 跳页(页, id)} />
+    }
+
     switch (页) {
-      case '主页':
-        return (
-          <设置主页
-            {...公共}
-            应用={应用信息值}
-            数据根={数据根值}
-            去页={(目标) => 跳页(目标)}
-          />
-        )
       case '通用':
         return <通用页 {...公共} />
       case '个性化':
@@ -371,7 +427,7 @@ export function 设置窗口(属性: {
         return (
           <>
             <智能体页 {...公共} />
-            <安全页 {...公共} />
+            {当前子页?.id === 'MCP 与沙盒' ? <安全页 {...公共} /> : null}
           </>
         )
       case '运行环境':
@@ -380,13 +436,34 @@ export function 设置窗口(属性: {
         return <模型中枢页 视图="云" />
       case '本地AI':
         return <模型中枢页 视图="本地" />
+      case '模型组件':
+        return <模型组件页 {...公共} />
       case '网关':
         return <路由页 {...公共} />
       case '数据':
         return (
           <>
-            <数据页 {...公共} 应用={应用信息值} 数据根={数据根值} 数据根读取错误={数据根读取错误} 刷新数据={async () => { await 刷新数据根(); await 刷新应用() }} />
-            <应用页 {...公共} 应用={应用信息值} 应用读取错误={应用读取错误} 刷新应用={刷新应用} />
+            {当前子页?.id !== '程序信息' ? (
+              <数据页
+                {...公共}
+                应用={应用信息值}
+                数据根={数据根值}
+                数据根读取错误={数据根读取错误}
+                刷新数据={async () => {
+                  await 刷新数据根()
+                  await 刷新应用()
+                }}
+              />
+            ) : null}
+            {当前子页?.id === '数据库与更新' || 当前子页?.id === '程序信息' ? (
+              <应用页
+                {...公共}
+                部分={当前子页?.id === '数据库与更新' ? '更新' : '程序信息'}
+                应用={应用信息值}
+                应用读取错误={应用读取错误}
+                刷新应用={刷新应用}
+              />
+            ) : null}
           </>
         )
     }
@@ -394,112 +471,122 @@ export function 设置窗口(属性: {
 
   return (
     <div
-      className="x-设置抽屉遮罩"
+      className="x-设置抽屉遮罩 x-W11全窗遮罩"
       role="presentation"
       onMouseDown={(事件) => {
         if (事件.target === 事件.currentTarget) 属性.on关闭?.()
       }}
     >
-      <section className="x-设置抽屉" data-页={页} role="dialog" aria-modal="true" aria-label="设置" ref={抽屉引用}>
+      <section className="x-设置抽屉 x-W11全窗" data-页={页} role="dialog" aria-modal="true" aria-label="设置" ref={抽屉引用}>
         <div className="x-设置窗">
+          <div className="x-W11标题栏">
+            <button
+              type="button"
+              className="x-W11返回"
+              aria-label={子页 ? '返回分类' : '返回应用'}
+              title={子页 ? '返回分类' : '返回应用'}
+              onClick={返回}
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M12.25 4.25 6.5 10l5.75 5.75" />
+              </svg>
+            </button>
+            <span className="x-W11标题">设置</span>
+            <div className="x-W11搜索" data-开={搜索词 ? '是' : '否'}>
+              <span className="x-W11搜索图" aria-hidden="true"><设置图标 名="搜索" 尺寸={14} /></span>
+              <input
+                type="search"
+                value={搜索}
+                placeholder="查找设置"
+                aria-label="查找设置"
+                onChange={(事件) => 设搜索(事件.target.value)}
+                onKeyDown={(事件) => {
+                  if (事件.key === 'Enter' && 搜索结果[0]) {
+                    事件.preventDefault()
+                    跳页(搜索结果[0].页, 搜索结果[0].子页)
+                    设搜索('')
+                  }
+                  if (事件.key === 'Escape' && 搜索) {
+                    事件.preventDefault()
+                    事件.stopPropagation()
+                    设搜索('')
+                  }
+                }}
+              />
+              {搜索 ? (
+                <button type="button" className="x-W11搜索清" aria-label="清空搜索" onClick={() => 设搜索('')}>✕</button>
+              ) : null}
+              {搜索词 ? (
+                <div className="x-W11搜索面板" role="listbox" aria-label="设置搜索结果">
+                  {搜索结果.length ? 搜索结果.map((项) => (
+                    <button
+                      key={`${项.页}:${项.子页}:${项.名}`}
+                      type="button"
+                      className="x-W11搜索项"
+                      role="option"
+                      onClick={() => {
+                        跳页(项.页, 项.子页)
+                        设搜索('')
+                      }}
+                    >
+                      <span className="x-W11搜索项图" aria-hidden="true">
+                        <设置图标 名={导航图标[项.页] || '点'} 尺寸={16} />
+                      </span>
+                      <span className="x-W11搜索项文">
+                        <b>{项.名}</b>
+                        <small>{项.说明}</small>
+                      </span>
+                    </button>
+                  )) : <div className="x-W11搜索空">没有匹配的设置</div>}
+                </div>
+              ) : null}
+            </div>
+          </div>
           <div className="x-设置窗体">
             <aside className="x-设置侧">
               <div className="x-设置账户" aria-label="当前应用">
                 <span className="x-设置账户徽" aria-hidden="true">
-                  <神识标识 尺寸={34} />
+                  <神识标识 尺寸={60} />
                 </span>
                 <span className="x-设置账户文">
                   <b>神识</b>
                   <span>本机 · 单用户</span>
                 </span>
               </div>
-              <label className="x-侧搜索">
-                <span className="x-侧搜索图标" aria-hidden="true"><设置图标 名="搜索" 尺寸={14} /></span>
-                <input
-                  type="search"
-                  value={搜索}
-                  placeholder="搜索设置…"
-                  aria-label="搜索设置"
-                  onChange={(事件) => 设搜索(事件.target.value)}
-                />
-                {搜索 ? (
-                  <button type="button" className="x-侧搜索清" aria-label="清空搜索" onClick={() => 设搜索('')}>✕</button>
-                ) : null}
-              </label>
               <div className="x-设置侧滚">
-                {组顺序.map((组) => {
-                  const 词 = 搜索.trim().toLowerCase()
-                  const 项们 = 导航项们
-                    .filter((项) => 项.组 === 组)
-                    .filter((项) => {
-                      if (!词) return true
-                      const 池 = [项.id, 项.显示名 || '', 项.说明 || '', ...((项.关键词 as string[] | undefined) || [])].join(' ').toLowerCase()
-                      return 池.includes(词)
-                    })
-                  if (!项们.length) return null
-                  return (
-                    <div key={组} className="x-设置组" data-组={组}>
-                      <span className="x-设置组名">{组}</span>
-                      {项们.map((项) => (
-                        <button
-                          key={项.id}
-                          type="button"
-                          className="x-设置导航项"
-                          data-选={页 === 项.id ? '是' : '否'}
-                          data-图标={项.id}
-                          aria-current={页 === 项.id ? 'page' : undefined}
-                          onClick={() => 跳页(项.id)}
-                        >
-                          <span className="x-设置导航点" aria-hidden="true">
-                            <设置图标 名={导航图标[项.id] || '点'} />
-                          </span>
-                          <b className="x-设置导航名">{项.显示名 || 项.id}</b>
-                        </button>
-                      ))}
-                    </div>
-                  )
-                })}
-                {搜索.trim() && !导航项们.some((项) => {
-                  const 词 = 搜索.trim().toLowerCase()
-                  return [项.id, 项.显示名 || '', 项.说明 || '', ...((项.关键词 as string[] | undefined) || [])].join(' ').toLowerCase().includes(词)
-                }) ? (
-                  <p className="x-侧空">没有匹配「{搜索.trim()}」的设置</p>
-                ) : null}
+                <div className="x-设置组">
+                  {导航项们.map((项) => (
+                    <button
+                      key={项.id}
+                      type="button"
+                      className="x-设置导航项"
+                      data-选={页 === 项.id ? '是' : '否'}
+                      data-图标={项.id}
+                      aria-current={页 === 项.id ? 'page' : undefined}
+                      onClick={() => 跳页(项.id)}
+                    >
+                      <span className="x-设置导航点" aria-hidden="true">
+                        <设置图标 名={导航图标[项.id] || '点'} />
+                      </span>
+                      <b className="x-设置导航名">{项.显示名 || 项.id}</b>
+                    </button>
+                  ))}
+                </div>
               </div>
-              <button type="button" className="x-侧返回" onClick={() => 属性.on关闭?.()}>
-                <span className="x-侧返回箭" aria-hidden="true">←</span>
-                <span>返回应用</span>
-              </button>
             </aside>
 
             <main className="x-设置主">
               <div className="x-设置工具栏">
                 <div className="x-设置位置">
-                  <b>{导航项们.find((项) => 项.id === 页)?.显示名 || 页}</b>
-                  <span>{导航项们.find((项) => 项.id === 页)?.说明 || ''}</span>
-                </div>
-                <div className="x-设置工具钮组">
-                  <button
-                    type="button"
-                    className="x-设置圆钮"
-                    title="重新读取本机设置"
-                    aria-label="重新读取本机设置"
-                    onClick={() => {
-                      void 刷新设置()
-                    }}
-                  >
-                    ⟳
-                  </button>
-                  <button
-                    type="button"
-                    className="x-设置恢复"
-                    disabled={!默认设置值 || !(页面默认键[页] || []).length}
-                    title="只恢复当前页的配置，其他页保持不变"
-                    onClick={() => void 恢复本页()}
-                  >
-                    恢复本页
-                  </button>
-                  <button type="button" className="x-窗口钮" aria-label="关闭设置" onClick={() => 属性.on关闭?.()}>✕</button>
+                  {当前子页 ? (
+                    <div className="x-W11面包屑">
+                      <button type="button" onClick={() => 设子页('')}>{页}</button>
+                      <span aria-hidden="true">›</span>
+                      <b>{当前子页.名}</b>
+                    </div>
+                  ) : (
+                    <b>{当前标题}</b>
+                  )}
                 </div>
               </div>
               <div ref={设置滚动引用} className="x-设置主滚动">
@@ -515,6 +602,19 @@ export function 设置窗口(属性: {
                   >
                     {渲染页()}
                   </逐项默认上下文.Provider>
+                  {(!二级页表[页]?.length || 当前子页) && (页面默认键[页] || []).length > 0 ? (
+                    <div className="x-W11页脚">
+                      <button
+                        type="button"
+                        className="x-W11重置"
+                        disabled={!默认设置值}
+                        title={`恢复整个「${页}」分类的配置，其他分类保持不变`}
+                        onClick={() => void 恢复本页()}
+                      >
+                        恢复「{页}」默认值
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               </div>
             </main>

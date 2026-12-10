@@ -323,6 +323,10 @@ function 专家卡(项: 专家市场条目, 序: number): 市场卡 {
 
 function 法宝卡(项: 插件市场条目, 序: number): 市场卡 {
   const 类 = 包类文案(项.包类型)
+  const 形态 = 项.安装形态 || (项.可添加 ? 'MCP' : 'DSH')
+  const 分类 = 项.分类?.length
+    ? [...项.分类]
+    : [类, 形态 === 'DSH' ? 'DSH 插件' : 项.传输 === 'http' ? '远程' : '本地']
   return {
     键: `${项.市场id}_${项.id}`,
     标识: 项.id,
@@ -330,8 +334,8 @@ function 法宝卡(项: 插件市场条目, 序: number): 市场卡 {
     简介: 项.简介,
     作者: 项.作者,
     版本: 项.版本,
-    分类: [类, 项.传输 === 'http' ? '远程' : '本地'].filter((值, 序号, 组) => 组.indexOf(值) === 序号),
-    标签: 项.环境变量 || [],
+    分类: 分类.filter((值, 序号, 组) => 值 && 组.indexOf(值) === 序号),
+    标签: 项.标签?.length ? 项.标签 : 项.环境变量 || [],
     下载量: 0,
     星标: 0,
     来源: 项.来源,
@@ -497,6 +501,8 @@ export function 能力面(属性: {
   const [排序, 设排序] = useState<排序>('综合')
   const [分类, 设分类] = useState('')
   const [选市场, 设选市场] = useState('')
+  // 每个页签记住上次浏览的市场；切回法宝时不再被重置到排首的 MCP Registry
+  const 市场记忆 = useRef<Partial<Record<能力页签, string>>>({})
   const [看已安装, 设看已安装] = useState(false)
   const [显示数, 设显示数] = useState(48)
   const [个性们, 设个性们] = useState<专家个性信息[]>([])
@@ -531,6 +537,7 @@ export function 能力面(属性: {
   const [市场说明, 设市场说明] = useState('')
   const [市场总数, 设市场总数] = useState(0)
   const [下一页, 设下一页] = useState<number | null>(null)
+  const [市场分类们, 设市场分类们] = useState<string[]>([])
   const [详情, 设详情] = useState<市场卡 | null>(null)
   const 详情下载数 = 详情?.热度?.下载量 ?? 详情?.下载量 ?? 0
   const 详情星序数 = 详情?.热度?.星标 ?? 详情?.星标 ?? 0
@@ -581,11 +588,20 @@ export function 能力面(属性: {
     设显示数(48)
   }, [查询, 看已安装, 选市场, 页签])
 
+  const 记住市场 = (id: string) => {
+    设选市场(id)
+    if (id) 市场记忆.current[页签] = id
+  }
+
   const 切换页签 = (项: 能力页签) => {
+    const 候选 =
+      市场们.find((市场) => 市场.id === 市场记忆.current[项] && 市场属于页签(市场, 项)) ||
+      市场们.find((市场) => 市场属于页签(市场, 项))
+    市场记忆.current[项] = 候选?.id || ''
     设页签(项)
     设排序('综合')
     设分类('')
-    设选市场(市场们.find((市场) => 市场属于页签(市场, 项))?.id || '')
+    设选市场(候选?.id || '')
     设看已安装(false)
     设查询('')
     设详情(null)
@@ -667,7 +683,7 @@ export function 能力面(属性: {
 
   const 页签市场们 = 市场们.filter((项) => 市场属于页签(项, 页签))
   const 当前市场 = 页签市场们.find((项) => 项.id === 选市场)
-  const 全部分类 = [...new Set(市场条目.flatMap((项) => 项.分类).filter(Boolean))].sort((甲, 乙) =>
+  const 全部分类 = [...new Set([...市场分类们, ...市场条目.flatMap((项) => 项.分类)].filter(Boolean))].sort((甲, 乙) =>
     甲.localeCompare(乙, 'zh-CN')
   )
 
@@ -677,7 +693,13 @@ export function 能力面(属性: {
       if (选市场) 设选市场('')
       return
     }
-    if (!页签市场们.some((项) => 项.id === 选市场)) 设选市场(页签市场们[0].id)
+    if (!页签市场们.some((项) => 项.id === 选市场)) {
+      const 目标 = 页签市场们.find((项) => 项.id === 市场记忆.current[页签])?.id || 页签市场们[0].id
+      设选市场(目标)
+      市场记忆.current[页签] = 目标
+    } else {
+      市场记忆.current[页签] = 选市场
+    }
     // 市场列表刷新后校正选项；不依赖数组身份
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [市场们, 页签])
@@ -711,7 +733,14 @@ export function 能力面(属性: {
           ...项,
           名称: 译.名称 || 项.名称,
           简介: 译.简介 || 项.简介,
-          分类: (译.分类?.length ? 译.分类 : 项.分类).map((类) => 中文分类(类)),
+          分类: (页签 === '法宝' || 页签 === '客卿'
+            ? 项.分类?.length
+              ? 项.分类
+              : 译.分类 || []
+            : 译.分类?.length
+              ? 译.分类
+              : 项.分类
+          ).map((类) => 中文分类(类)),
           标签: (译.标签?.length ? 译.标签 : 项.标签).map((签) => 中文分类(签))
         }
       })
@@ -727,6 +756,7 @@ export function 能力面(属性: {
     卡们: 市场卡[]
     总数: number
     下页: number | null
+    可选分类?: string[]
   }
 
   const 搜索一个市场 = async (市场: 外部市场配置, 词: string, 页码: number): Promise<市场搜索包> => {
@@ -738,12 +768,24 @@ export function 能力面(属性: {
         下页: typeof 结果.下页 === 'number' ? 结果.下页 : null
       }
     }
+    // 只有 SkillHub 的分类键能直接下推到源站；MCP Registry 的筛选仍是包类型，不能混用中文分类
+    const 源分类 = 市场.协议 === 'SkillHub' ? 分类 || undefined : undefined
     if (页签 === '客卿') {
-      const 结果 = await 桥.市场.专家搜索(市场.id, 词)
-      return { 卡们: 结果.条目.map(专家卡), 总数: 结果.总数, 下页: null }
+      const 结果 = await 桥.市场.专家搜索(市场.id, 词, 源分类, { 页码 })
+      return {
+        卡们: 结果.条目.map(专家卡),
+        总数: 结果.总数,
+        下页: typeof 结果.下页 === 'number' ? 结果.下页 : null,
+        可选分类: 结果.可选分类
+      }
     }
-    const 结果 = await 桥.市场.插件搜索(市场.id, 词)
-    return { 卡们: 结果.条目.map(法宝卡), 总数: 结果.总数, 下页: null }
+    const 结果 = await 桥.市场.插件搜索(市场.id, 词, 源分类, { 页码 })
+    return {
+      卡们: 结果.条目.map(法宝卡),
+      总数: 结果.总数,
+      下页: typeof 结果.下页 === 'number' ? 结果.下页 : null,
+      可选分类: 结果.可选分类
+    }
   }
 
   /** 原站文本先上屏，中文化在后台完成后再按条目键合并，避免切换市场被 3.5 秒翻译拖住 */
@@ -776,6 +818,7 @@ export function 能力面(属性: {
       设市场说明(页签 === '客卿' ? '还没有外接客卿市场，点「添加市场」接入第一个标准 JSON 客卿市场。' : `还没有${页签文案[页签].市场}，点「添加市场」接入第一个。`)
       设市场总数(0)
       设下一页(null)
+      设市场分类们([])
       return
     }
     设市场载入(true)
@@ -786,10 +829,12 @@ export function 能力面(属性: {
       const 错误们: string[] = []
       let 总数 = 0
       let 下页: number | null = null
+      let 可选分类: string[] = []
       for (let 序号 = 0; 序号 < 结果们.length; 序号 += 1) {
         const 结果 = 结果们[序号]
         if (结果.status === 'fulfilled') {
           新卡.push(...结果.value.卡们)
+          可选分类.push(...(结果.value.可选分类 || []))
           if (当前市场 && 目标们.length === 1) {
             总数 = 结果.value.总数
             下页 = 结果.value.下页
@@ -802,6 +847,7 @@ export function 能力面(属性: {
         ? [...市场条目, ...新卡].filter((项, 序, 全部) => 全部.findIndex((值) => 值.键 === 项.键) === 序)
         : 新卡
       设市场条目(合并)
+      设市场分类们([...new Set(可选分类.filter(Boolean))])
       if (追加) 设显示数((旧) => Math.max(旧, 合并.length))
       else 设显示数(48)
       void 后台本地化(合并, 代)
@@ -842,7 +888,7 @@ export function 能力面(属性: {
     return () => window.clearTimeout(定时)
     // 查询词、市场、页签变化时重新聚合；刷新后的市场对象也允许重搜
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [查询, 页签, 选市场, 看已安装, 市场们, 排序])
+  }, [查询, 页签, 选市场, 看已安装, 市场们, 排序, 分类])
 
   const 切换技能 = async (技能: 技能信息) => {
     if (切换中) return
@@ -1127,10 +1173,20 @@ export function 能力面(属性: {
         if (!项.插件) throw new Error('法宝条目已失效，请刷新市场后重试')
         const 结果 = await 桥.市场.插件安装(项.市场id, 项.标识, 启用, 项.插件, 展示)
         await 刷新()
-        设提示(`${结果.message}${启用 ? '；已启用' : '；默认停用，可在已安装里开启'}`)
+        if (结果.技能) {
+          设提示(`${结果.message}；可在「功法」页随时启停。`)
+          切换页签('功法')
+          设看已安装(true)
+        } else {
+          设提示(`${结果.message}${启用 ? '；已启用' : '；默认停用，可在已安装里开启'}`)
+          设详情(null)
+          设看已安装(true)
+        }
       }
-      设详情(null)
-      设看已安装(true)
+      if (页签 !== '法宝') {
+        设详情(null)
+        设看已安装(true)
+      }
     } catch (错误) {
       设提示(`安装${页签文案[页签].条目}失败：${错误文本(错误)}`)
     } finally {
@@ -1178,6 +1234,7 @@ export function 能力面(属性: {
   const 已安装此条 = (项: 市场卡): boolean => {
     if (页签 === '功法') return 技能们.some((技能) => 技能.installed && 同名(技能.name, 项.名称))
     if (页签 === '客卿') return 个性们.some((客卿) => 客卿.类型 === '专家' && 同名(客卿.名称, 项.名称))
+    if (项.插件?.安装形态 === '技能') return 技能们.some((技能) => 技能.installed && 同名(技能.name, 项.名称))
     return 插件们.some((法宝) => 同名(法宝.名称, 项.名称))
   }
 
@@ -1330,7 +1387,7 @@ export function 能力面(属性: {
       const 新 = 结果.find((项) => 项.id === 市场编辑.id) || 结果.find((项) => 项.名称 === 市场编辑.名称)
       设市场编辑(null)
       设看已安装(false)
-      if (新) 设选市场(新.id)
+      if (新) 记住市场(新.id)
       设提示('市场已保存。')
     } catch (错误) {
       设市场测试结果(`保存市场失败：${错误文本(错误)}`)
@@ -1358,7 +1415,10 @@ export function 能力面(属性: {
     try {
       const 结果 = await 桥.市场.删除(项.id)
       设市场们(结果)
-      if (选市场 === 项.id) 设选市场('')
+      if (选市场 === 项.id) {
+        设选市场('')
+        delete 市场记忆.current[页签]
+      }
       设市场管理开(false)
       设提示(`已删除市场「${项.名称}」。`)
     } catch (错误) {
@@ -1527,7 +1587,7 @@ export function 能力面(属性: {
                 设客卿子(项)
                 设看已安装(false)
                 设查询('')
-                设选市场(市场们.find((市场) => 市场属于页签(市场, '客卿'))?.id || '')
+                记住市场(市场们.find((市场) => 市场属于页签(市场, '客卿'))?.id || '')
                 设分类('')
                 设详情(null)
               }}
@@ -1553,7 +1613,7 @@ export function 能力面(属性: {
                 <span className="x-内库市场标">市场</span>
                 <div className="x-内库市场签">
                   {页签市场们.map((项) => (
-                    <button key={项.id} type="button" data-选={选市场 === 项.id ? '是' : '否'} onClick={() => 设选市场(项.id)}>
+                    <button key={项.id} type="button" data-选={选市场 === 项.id ? '是' : '否'} onClick={() => { 记住市场(项.id); 设分类(''); }}>
                       {项.名称}
                     </button>
                   ))}
@@ -1625,6 +1685,19 @@ export function 能力面(属性: {
                   const 下载数 = 项.热度?.下载量 ?? 项.下载量
                   const 星序数 = 项.热度?.星标 ?? 项.星标
                   const 有热度数据 = 下载数 > 0 || 星序数 > 0
+                  const 安装形态 = 项.插件?.安装形态
+                  const 状态文 =
+                    安装形态 === 'DSH'
+                      ? '需 DSH 宿主'
+                      : 已装
+                        ? 页签 === '法宝' && 安装形态 === '技能'
+                          ? '已导入功法'
+                          : '已安装'
+                        : 安装形态 === '技能'
+                          ? '可导入技能'
+                          : 项.可安装
+                            ? '可安装'
+                            : '不可安装'
                   return (
                     <article
                       key={项.键}
@@ -1645,7 +1718,15 @@ export function 能力面(属性: {
                           type="button"
                           className="x-内库装"
                           aria-label={已装 ? '已安装' : `安装${项.名称}`}
-                          title={已装 ? '已安装到本机' : 项.可安装 ? '点击安装到本机' : 项.原因 || '当前不可安装'}
+                          title={
+                            已装
+                              ? '已安装到本机'
+                              : 项.可安装
+                                ? 安装形态 === '技能'
+                                  ? '将仓库根目录 SKILL.md 导入本机功法库'
+                                  : '点击安装到本机'
+                                : 项.原因 || '当前不可安装'
+                          }
                           disabled={Boolean(安装中) || 已装 || !项.可安装}
                           onClick={(事件) => {
                             事件.stopPropagation()
@@ -1671,7 +1752,7 @@ export function 能力面(属性: {
                           </>
                         ) : (
                           <span className="x-内库可装" data-可={已装 ? '已装' : 项.可安装 ? '是' : '否'}>
-                            {已装 ? '已安装' : 项.可安装 ? '可安装' : '不可安装'}
+                            {状态文}
                           </span>
                         )}
                       </div>
@@ -1761,7 +1842,7 @@ export function 能力面(属性: {
                   <p>{技能.description || '没有功法说明。'}</p>
                   <div className="x-内库标签行">
                     <span className="x-内库源标" data-源={来源文案(技能.来源)}>{来源文案(技能.来源)}</span>
-                    {技能.scripts?.length ? <span className="x-内库标签" title="需要开启「技能脚本」并在高权限会话里运行">含脚本 {技能.scripts.length}</span> : null}
+                    {技能.scripts?.length ? <span className="x-内库标签" title="需要开启「技能脚本」，运行时由行为规则沙箱逐次确认">含脚本 {技能.scripts.length}</span> : null}
                     {拆标签(技能.tags).map((项) => <span key={项} className="x-内库标签">{项}</span>)}
                   </div>
                   <div className="x-资源卡脚">
@@ -2048,8 +2129,9 @@ export function 能力面(属性: {
                 <div className="x-内库详情段">
                   <strong>连接方式</strong>
                   <dl>
-                    <div><dt>传输</dt><dd>{详情.插件.传输 === 'http' ? '远程 HTTP' : '本地进程'}</dd></div>
+                    <div><dt>传输</dt><dd>{详情.插件.安装形态 === '技能' ? '导入为本机技能' : 详情.插件.传输 === 'http' ? '远程 HTTP' : '本地进程'}</dd></div>
                     <div><dt>包类型</dt><dd>{详情.插件.包类型 || '工具'}</dd></div>
+                    <div><dt>安装形态</dt><dd>{详情.插件.安装形态 === 'DSH' ? `需 ${详情.插件.宿主 || 'DSH'} 宿主` : 详情.插件.安装形态 === '技能' ? '技能型插件' : 'MCP 法宝'}</dd></div>
                     <div><dt>环境变量</dt><dd>{详情.插件.环境变量.length ? 详情.插件.环境变量.join('、') : '无'}</dd></div>
                   </dl>
                 </div>
@@ -2070,6 +2152,10 @@ export function 能力面(属性: {
               ) : 页签 === '功法' || 页签 === '客卿' ? (
                 <button type="button" className="x-内库添加" disabled={Boolean(安装中) || !详情.可安装} onClick={() => void 安装市场条目(详情)}>
                   {安装中 === 详情.键 ? '安装中…' : `一键安装${页签文案[页签].条目}`}
+                </button>
+              ) : 详情.插件?.安装形态 === '技能' ? (
+                <button type="button" className="x-内库添加" disabled={Boolean(安装中) || !详情.可安装} onClick={() => void 安装市场条目(详情)}>
+                  {安装中 === 详情.键 ? '导入中…' : '导入为技能并启用'}
                 </button>
               ) : (
                 <>
@@ -2356,7 +2442,7 @@ export function 能力面(属性: {
                   类型={网站市场类型}
                   on完成={(结果: 外部市场接入结果) => {
                     设市场们(结果.市场)
-                    设选市场(结果.配置.id)
+                    记住市场(结果.配置.id)
                     设网站市场类型(null)
                   }}
                 />

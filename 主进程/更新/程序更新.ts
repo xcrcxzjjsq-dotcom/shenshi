@@ -47,8 +47,11 @@ function 校验更新地址(原文: string, 字段: string): URL {
   } catch {
     throw new Error(`${字段}不是合法 URL`)
   }
-  // 不强制 https，也不限制账号密码：更新源允许任意可访问地址
-  return 网址
+  if (网址.username || 网址.password) throw new Error(`${字段}不能包含账号密码`)
+  if (网址.protocol === 'https:') return 网址
+  const 本机 = ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(网址.hostname.toLowerCase())
+  if (网址.protocol === 'http:' && 本机) return 网址
+  throw new Error(`${字段}必须使用 https；只有本机回环地址允许 http 调试`)
 }
 
 function 结果(部分: Partial<更新检查结果> & { ok: boolean; message: string }): 更新检查结果 {

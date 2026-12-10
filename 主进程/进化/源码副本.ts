@@ -21,6 +21,91 @@ const 当前目录 = (): string => path.join(副本根目录(), '当前')
 const 状态文件 = (): string => path.join(副本根目录(), '状态.json')
 const 基线文件 = (): string => path.join(副本根目录(), '基线.json')
 
+/**
+ * 副本顶层允许存在的东西 = 子工作区白名单的顶层段 + 依赖链接 + 构建配置。
+ * 旧版本副本是整树复制（发布包/资源/网关/技能模板 全进），复用前必须按这张表清掉，
+ * 否则一个副本能占 3 GB，而且 状态.json 只统计白名单，账面和磁盘对不上。
+ */
+const 副本允许顶层 = new Set([
+  '主进程',
+  '渲染进程',
+  '共享',
+  '脚本',
+  '测试',
+  '资源',
+  'node_modules',
+  'package.json',
+  'package-lock.json',
+  'tsconfig.json',
+  'tsconfig.main.json',
+  'tsconfig.test.json',
+  'vite.config.ts',
+  'vite.config.mts'
+])
+
+/** 删除时不跟随 junction / 符号链接，避免递归穿透到真实依赖目录 */
+function 安全删除项(路径: string): void {
+  let 信息: fs.Stats
+  try {
+    信息 = fs.lstatSync(路径)
+  } catch {
+    return
+  }
+  if (信息.isSymbolicLink()) {
+    try {
+      fs.rmdirSync(路径)
+    } catch {
+      fs.unlinkSync(路径)
+    }
+    return
+  }
+  fs.rmSync(路径, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
+}
+
+/** 资源只带构建/校验真正会用到的子目录；整包 资源 有 300 MB+ 模型和运行时 */
+const 副本允许资源子目录 = new Set(['沙箱', '语法'])
+
+/** 把副本收敛回白名单；返回被清掉的顶层项名，失败项单独列出 */
+function 清理非白名单项(目录: string): { 已清理: string[]; 失败: string[] } {
+  let 条目: fs.Dirent[]
+  try {
+    条目 = fs.readdirSync(目录, { withFileTypes: true })
+  } catch {
+    return { 已清理: [], 失败: [] }
+  }
+  const 已清理: string[] = []
+  const 失败: string[] = []
+  for (const 项 of 条目) {
+    if (!副本允许顶层.has(项.name)) {
+      try {
+        安全删除项(path.join(目录, 项.name))
+        已清理.push(项.name)
+      } catch {
+        失败.push(项.name)
+      }
+      continue
+    }
+    if (项.name !== '资源' || !项.isDirectory()) continue
+    // 资源下面只留 沙箱/语法，模型、运行时、图标一律不进副本
+    let 子项: fs.Dirent[] = []
+    try {
+      子项 = fs.readdirSync(path.join(目录, '资源'), { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const 子 of 子项) {
+      if (副本允许资源子目录.has(子.name)) continue
+      try {
+        安全删除项(path.join(目录, '资源', 子.name))
+        已清理.push(`资源/${子.name}`)
+      } catch {
+        失败.push(`资源/${子.name}`)
+      }
+    }
+  }
+  return { 已清理, 失败 }
+}
+
 interface 副本元数据 {
   源根: string
   创建时间: number
@@ -37,8 +122,18 @@ interface 副本基线 {
 }
 
 const 源码目录 = ['主进程', '渲染进程', '共享', '脚本']
-const 源码文件 = ['package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.main.json', 'tsconfig.test.json', 'vite.config.ts']
-const 额外目录 = ['docs/audit', '测试', '资源/沙箱']
+const 源码文件 = [
+  'package.json',
+  'package-lock.json',
+  'tsconfig.json',
+  'tsconfig.main.json',
+  'tsconfig.test.json',
+  'vite.config.ts',
+  'vite.config.mts',
+  '资源/神识标识.svg',
+  '资源/神识标识.png'
+]
+const 额外目录 = ['docs/audit', '测试', '资源/沙箱', '资源/语法']
 const 额外文件 = ['资源/神识标识.svg']
 const 不复制 = new Set(['node_modules', '.git', 'dist-main', 'dist-renderer', '发布包', '设置', '数据', '测试数据', '测试工作区'])
 
@@ -269,7 +364,23 @@ export function 读取源码副本状态(): 进化源码副本状态 {
 /** 首次使用时创建源码副本；已存在且结构完整时直接复用 */
 export function 确保源码副本(强制 = false): 进化源码副本状态 {
   const 现有 = 读取源码副本状态()
-  if (现有.存在 && !强制) return 现有
+  if (现有.存在 && !强制) {
+    // 旧版本副本是整树复制，复用前先收敛到白名单，避免几百 MB 的发布包/模型一直躺着
+    const 清理 = 清理非白名单项(当前目录())
+    if (清理.已清理.length > 0 || 清理.失败.length > 0) {
+      追加进化审计('进化.源码副本', '收敛白名单', 清理.失败.length ? '部分失败' : '完成', {
+        已清理: 清理.已清理.join('、'),
+        失败: 清理.失败.join('、')
+      })
+      return {
+        ...现有,
+        说明:
+          `复用副本；已清理白名单外残留 ${清理.已清理.length} 项` +
+          (清理.失败.length ? `，${清理.失败.length} 项被占用未清（${清理.失败.join('、')}）` : '')
+      }
+    }
+    return 现有
+  }
   const 源根 = 读取源根()
   if (!源根 || 源根.includes('app.asar')) {
     return {
@@ -300,6 +411,8 @@ export function 确保源码副本(强制 = false): 进化源码副本状态 {
     }>('智能体.子工作区', '进化')
     const 复制 = 子工作区.创建子工作区(源根, 目录)
     复制额外文件(目录)
+    // 子工作区白名单之外的东西一律不进副本；这一步同时兜住旧副本遗留
+    清理非白名单项(目录)
     const 扫描 = 扫描哈希(目录)
     const 元数据 = 写元数据(源根, 扫描, 强制 ? Date.now() : undefined)
     写进化JSON(基线文件(), {
@@ -322,6 +435,18 @@ export function 确保源码副本(强制 = false): 进化源码副本状态 {
   } catch (错误) {
     return { ...现有, 可用: false, 说明: `源码副本创建失败：${错误文本(错误)}` }
   }
+}
+
+/** 显式从当前生产源码重建副本；会丢弃副本内未回写的候选补丁，调用方必须先确认。 */
+export function 重建源码副本(): 进化源码副本状态 {
+  const 结果 = 确保源码副本(true)
+  追加进化审计('进化.源码副本', '重建', 结果.可用 ? '完成' : '失败', {
+    源根: 结果.源根,
+    文件数: 结果.文件数,
+    字节: 结果.字节,
+    说明: 结果.说明
+  })
+  return 结果
 }
 
 /** 闭环前使用：副本存在但基线已落后当前源码时，自动重建到当前源码 */

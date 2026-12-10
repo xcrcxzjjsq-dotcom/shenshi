@@ -32,9 +32,17 @@ export const 内置本地工具: 本地工具清单项[] = [
     tools: ['read_file', 'write_file', 'append_file', 'list_directory', 'delete_file', 'create_directory', 'copy_file', 'move_file', 'search_files']
   },
   {
+    id: 'system-tools',
+    name: '系统检测',
+    description: '只读检测本机 CPU、内存、显卡、硬盘与系统版本；不执行任意命令，不修改系统。',
+    tags: '系统, 硬件, 检测',
+    icon: '▦',
+    tools: ['system_info']
+  },
+  {
     id: 'shell-tools',
     name: '命令执行',
-    description: '在工作目录内执行本机命令，直接以当前用户权限运行，不弹确认、不限路径。',
+    description: '在工作目录内执行本机命令；必须经行为规则沙箱确认和 AppContainer/Job 执行沙箱，启动器缺失时拒绝执行。',
     tags: '命令, 终端, 自动化',
     icon: '⌘',
     tools: ['run_command']
@@ -102,6 +110,13 @@ function 初始化标记(): string {
   return path.join(数据子目录('插件'), '.本地工具库已初始化')
 }
 
+/** 内置工具库版本：新增内置工具组时递增，只在升级时补写缺失清单，不复活用户已删除的项 */
+const 内置工具库版本 = 2
+
+function 版本标记(): string {
+  return path.join(数据子目录('插件'), '.内置工具库版本')
+}
+
 function 清单文件(目录: string, id: string): string {
   return path.join(目录, `${path.basename(String(id || ''))}.json`)
 }
@@ -110,16 +125,52 @@ function 序列化清单(项: 本地工具清单项): string {
   return `${JSON.stringify(项, null, 2)}\n`
 }
 
-/** 首次运行写入内置源清单；之后只由安装/卸载/彻底删除改变，不会自动复活 */
+/** 历史上曾经写入用户清单的旧安全语义；升级时只替换这几条已知旧文案，保留用户改过的名称 */
+const 过期内置文案: Record<string, string> = {
+  'shell-tools': '在工作目录内执行本机命令，直接以当前用户权限运行，不弹确认、不限路径。'
+}
+
+function 修正过期内置文案(源目录: string): void {
+  for (const 项 of 内置本地工具) {
+    const 旧文案 = 过期内置文案[项.id]
+    if (!旧文案) continue
+    const 文件 = 清单文件(源目录, 项.id)
+    if (!fs.existsSync(文件)) continue
+    const 清单 = 读取清单(源目录, 项.id)
+    if (!清单 || 清单.description !== 旧文案) continue
+    fs.writeFileSync(文件, 序列化清单({ ...清单, description: 项.description, tags: 项.tags, icon: 项.icon }), 'utf-8')
+  }
+}
+
+/** 首次运行写入内置源清单；升级时只补写新增的内置组，不复活用户已删除的旧组 */
 export function 确保本地工具库(): void {
   const 标记 = 初始化标记()
   const 源目录 = 工具库目录()
   工具安装目录()
-  if (fs.existsSync(标记)) return
-  for (const 项 of 内置本地工具) {
-    fs.writeFileSync(清单文件(源目录, 项.id), 序列化清单(项), 'utf-8')
+  修正过期内置文案(源目录)
+  if (!fs.existsSync(标记)) {
+    // 老版本可能已经写过清单但没有标记文件：保留用户改过的名称/说明，只补新增组
+    const 已有清单 = fs.existsSync(源目录) && fs.readdirSync(源目录).some((名) => 名.endsWith('.json'))
+    for (const 项 of 内置本地工具) {
+      const 文件 = 清单文件(源目录, 项.id)
+      if (!已有清单 || !fs.existsSync(文件)) fs.writeFileSync(文件, 序列化清单(项), 'utf-8')
+    }
+    fs.writeFileSync(标记, String(Date.now()), 'utf-8')
+    fs.writeFileSync(版本标记(), String(内置工具库版本), 'utf-8')
+    return
   }
-  fs.writeFileSync(标记, String(Date.now()), 'utf-8')
+  let 已装版本 = 0
+  try {
+    已装版本 = Number(fs.readFileSync(版本标记(), 'utf-8')) || 0
+  } catch {
+    已装版本 = 0
+  }
+  if (已装版本 >= 内置工具库版本) return
+  for (const 项 of 内置本地工具) {
+    const 文件 = 清单文件(源目录, 项.id)
+    if (!fs.existsSync(文件)) fs.writeFileSync(文件, 序列化清单(项), 'utf-8')
+  }
+  fs.writeFileSync(版本标记(), String(内置工具库版本), 'utf-8')
 }
 
 interface 安装状态 {

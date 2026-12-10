@@ -19,6 +19,17 @@
   ${EndIf}
 !macroend
 
+; 升级迁移旧数据时，单个文件被占用不应让整个安装失败。
+; 先复制到临时目录，失败就丢弃临时副本并保留旧数据；新安装使用空设置启动，
+; 不把半份数据库当成可用数据。
+!macro XM_CopyTreeBestEffort XM_SOURCE XM_DEST XM_ERROR
+  nsExec::ExecToLog '"$SYSDIR\robocopy.exe" "${XM_SOURCE}" "${XM_DEST}" /E /XJ /R:0 /W:0 /NFL /NDL /NJH /NJS /NP'
+  Pop $0
+  ${If} $0 >= 8
+    DetailPrint "${XM_ERROR}"
+  ${EndIf}
+!macroend
+
 !ifndef BUILD_UNINSTALLER
   !ifdef APP_FILENAME
     !undef APP_FILENAME
@@ -48,7 +59,11 @@ Var /GLOBAL XM_OLD_INSTALL_DIR
 ; Remember the previous installation path before electron-builder removes the old version.
 !macro customInit
   ; 后台执行器也是 神识.exe，不先结束会锁住安装目录里的 exe，导致覆盖安装失败。
-  nsExec::ExecToLog 'taskkill /F /IM 神识.exe'
+  ; /T 连同网关、Python、语音等子进程一起结束，避免 resources 下的文件被占用。
+  nsExec::ExecToLog 'taskkill /F /T /IM 神识.exe'
+  nsExec::ExecToLog 'taskkill /F /T /IM xiaom-gateway.exe'
+  nsExec::ExecToLog 'taskkill /F /T /IM llama-server.exe'
+  nsExec::ExecToLog 'taskkill /F /T /IM whisper-cli.exe'
   Sleep 800
   StrCpy $XM_OLD_INSTALL_DIR ""
   ReadRegStr $R0 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
@@ -74,13 +89,26 @@ Var /GLOBAL XM_OLD_INSTALL_DIR
 ; If the user chooses a different install directory, carry the old local data over
 ; before the new app starts, so an upgrade never looks like a fresh empty install.
 !macro customInstall
+  ; 把真实安装目录写回稳定注册表键。preInit 只写默认目录，用户改到别处或
+  ; 静默安装用 /D= 指定目录后，下一次覆盖安装必须能读回同一个路径。
+  WriteRegStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "$INSTDIR"
+
   ${If} $XM_OLD_INSTALL_DIR != ""
   ${AndIf} $XM_OLD_INSTALL_DIR != $INSTDIR
   ${AndIf} ${FileExists} "$XM_OLD_INSTALL_DIR\设置\*.*"
     ; 缓存是可重建数据，升级跨目录迁移时不复制 Chromium 缓存，避免大目录拖慢安装或文件占用导致失败
     RMDir /r "$XM_OLD_INSTALL_DIR\设置\缓存"
-    CreateDirectory "$INSTDIR\设置"
-    !insertmacro XM_CopyTree "$XM_OLD_INSTALL_DIR\设置" "$INSTDIR\设置" "旧版数据迁移失败，已停止安装以保护数据。原数据仍在：$XM_OLD_INSTALL_DIR\设置"
+    StrCpy $R3 "$INSTDIR\设置.迁移中"
+    RMDir /r "$R3"
+    CreateDirectory "$R3"
+    !insertmacro XM_CopyTreeBestEffort "$XM_OLD_INSTALL_DIR\设置" "$R3" "旧版数据迁移未完成，安装继续；旧数据仍保留：$XM_OLD_INSTALL_DIR\设置"
+    ${If} $0 >= 8
+      RMDir /r "$R3"
+      DetailPrint "旧数据迁移失败，已丢弃临时副本；新安装将使用空设置。旧数据仍在：$XM_OLD_INSTALL_DIR\设置"
+    ${Else}
+      RMDir /r "$INSTDIR\设置"
+      Rename "$R3" "$INSTDIR\设置"
+    ${EndIf}
   ${EndIf}
 
   ${If} $XM_OLD_INSTALL_DIR != ""
@@ -88,10 +116,30 @@ Var /GLOBAL XM_OLD_INSTALL_DIR
   ${AndIf} ${FileExists} "$XM_OLD_INSTALL_DIR\数据位置.json"
     CopyFiles /SILENT "$XM_OLD_INSTALL_DIR\数据位置.json" "$INSTDIR\数据位置.json"
     ${IfNot} ${FileExists} "$INSTDIR\数据位置.json"
-      MessageBox MB_ICONSTOP "数据位置文件迁移失败，已停止安装以保护数据。原文件仍在：$XM_OLD_INSTALL_DIR\数据位置.json"
-      Abort
+      DetailPrint "数据位置文件迁移失败，安装继续；原文件仍在：$XM_OLD_INSTALL_DIR\数据位置.json"
     ${EndIf}
   ${EndIf}
+
+  ; 安装包内置的是应用根本身，自治入口由启动器接管。
+  ; electron-builder 已创建默认快捷方式，这里覆盖为启动器，保证首次安装也走
+  ; “校验指针 → 启动 → 观察期 → 自动回滚”链路，而不是绕过发布层直接开 app。
+  ${If} ${FileExists} "$INSTDIR\发布包\自治\神识启动器.exe"
+    StrCpy $appExe "$INSTDIR\发布包\自治\神识启动器.exe"
+    StrCpy $launchLink "$INSTDIR\发布包\自治\神识启动器.exe"
+    ${If} $newStartMenuLink != ""
+      CreateShortCut "$newStartMenuLink" "$INSTDIR\发布包\自治\神识启动器.exe" "" "$INSTDIR\发布包\自治\神识启动器.exe" 0 "" "" "${APP_DESCRIPTION}"
+      ClearErrors
+      WinShell::SetLnkAUMI "$newStartMenuLink" "${APP_ID}"
+    ${EndIf}
+    ${IfNot} ${isNoDesktopShortcut}
+      CreateShortCut "$newDesktopLink" "$INSTDIR\发布包\自治\神识启动器.exe" "" "$INSTDIR\发布包\自治\神识启动器.exe" 0 "" "" "${APP_DESCRIPTION}"
+      ClearErrors
+      WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
+    ${EndIf}
+  ${EndIf}
+  ; 能走到这里说明安装主体与快捷方式已完成；静默安装时 nsExec 的返回码
+  ; 会被 NSIS 当成安装器退出码，显式归零，避免 CI 把成功安装判成失败。
+  SetErrorLevel 0
 !macroend
 !endif
 
@@ -114,7 +162,11 @@ Var /GLOBAL XM_OLD_INSTALL_DIR
 
 !macro customRemoveFiles
   ; 卸载/覆盖前先结束前台与常驻后台的 神识.exe，释放安装目录文件句柄。
-  nsExec::ExecToLog 'taskkill /F /IM 神识.exe'
+  ; 网关、Python 与本地模型运行时是独立进程，只杀 神识.exe 会留下它们锁住 resources。
+  nsExec::ExecToLog 'taskkill /F /T /IM 神识.exe'
+  nsExec::ExecToLog 'taskkill /F /T /IM xiaom-gateway.exe'
+  nsExec::ExecToLog 'taskkill /F /T /IM llama-server.exe'
+  nsExec::ExecToLog 'taskkill /F /T /IM whisper-cli.exe'
   Sleep 800
 
   ; 用户在卸载器里明确选择删除用户数据：直接清理，不再走 staging 保留流程。

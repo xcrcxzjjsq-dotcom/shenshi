@@ -318,7 +318,7 @@ export async function* 中枢流式对话(
   工具: unknown[],
   信号?: AbortSignal,
   会话id?: string,
-  选项: { 记录用量?: boolean; 技能?: string; 模型id?: string; 空闲超时毫秒?: number } = {}
+  选项: { 记录用量?: boolean; 技能?: string; 模型id?: string; 空闲超时毫秒?: number; runId?: string } = {}
 ): AsyncGenerator<补全事件> {
   const 指定 = 选项.模型id ? 读取模型(选项.模型id) : null
   const 网关可用 = 指定 ? false : await 确保网关聊天可用(设置)
@@ -370,7 +370,8 @@ export async function* 中枢流式对话(
       const 目标 = { ...解析.目标, 空闲超时毫秒: 选项.空闲超时毫秒 ?? 解析.目标.空闲超时毫秒 }
       for await (const 事件 of 流式请求(目标, 消息, 工具, 信号, 会话id, {
         记录用量: 选项.记录用量,
-        技能: 选项.技能
+        技能: 选项.技能,
+        runId: 选项.runId
       })) {
         if (事件.type !== 'status') 已产出内容 = true
         yield 事件

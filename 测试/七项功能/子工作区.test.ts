@@ -24,6 +24,7 @@ test('子工作区复制构建/测试必需的资源白名单，不复制 node_m
     fs.writeFileSync(path.join(源, '测试', '示例.test.ts'), 'test("a", () => {})')
     fs.writeFileSync(path.join(源, 'package.json'), '{}')
     fs.writeFileSync(path.join(源, 'tsconfig.test.json'), '{}')
+    fs.writeFileSync(path.join(源, 'vite.config.mts'), 'export default {}')
     fs.mkdirSync(path.join(源, 'node_modules'), { recursive: true })
     fs.writeFileSync(path.join(源, 'node_modules', '巨无霸.js'), '不要复制')
 
@@ -33,6 +34,7 @@ test('子工作区复制构建/测试必需的资源白名单，不复制 node_m
     assert.ok(fs.existsSync(path.join(目标, '资源', '沙箱', '启动器.cs')))
     assert.ok(fs.existsSync(path.join(目标, '测试', '示例.test.ts')))
     assert.ok(fs.existsSync(path.join(目标, 'tsconfig.test.json')))
+    assert.ok(fs.existsSync(path.join(目标, 'vite.config.mts')))
     // node_modules 是复用依赖的 junction，不是整树复制；通过链接仍能读到源依赖。
     assert.equal(fs.lstatSync(path.join(目标, 'node_modules')).isSymbolicLink(), true)
   } finally {
