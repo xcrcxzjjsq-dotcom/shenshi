@@ -37,10 +37,27 @@
   !define APP_FILENAME "神识"
 !endif
 
-; 卸载器与覆盖安装共用 customRemoveFiles；默认保留数据，只有用户在卸载器里明确选择“是”才删除
+; 卸载器与覆盖安装共用 customRemoveFiles；默认保留数据，只有用户明确选择删除才清理
 ; 只在卸载器编译时声明：安装器不会插入这段逻辑，声明在安装器里会触发“变量未使用”警告。
 !ifdef BUILD_UNINSTALLER
   Var /GLOBAL XM_DELETE_USER_DATA
+
+  ; 在 un.onInit 阶段、进度页出现之前询问，避免 MessageBox 被“正在解除安装”
+  ; 页面盖住，用户只看到一个永远不动的进度条。
+  !macro customUnInit
+    StrCpy $XM_DELETE_USER_DATA "0"
+    ${IfNot} ${isUpdated}
+    ${AndIfNot} ${Silent}
+      MessageBox MB_YESNOCANCEL|MB_ICONQUESTION|MB_TOPMOST|MB_SETFOREGROUND "卸载神识前，是否同时删除用户数据？$\r$\n$\r$\n选择「是」：删除软件目录内的设置、对话、知识库、索引与缓存，以及系统用户目录下的旧缓存。$\r$\n选择「否」（推荐）：把设置和知识库备份到安装目录旁边的“神识数据保留”文件夹，安装目录会被彻底删除；重新安装时自动恢复。$\r$\n选择「取消」：退出卸载。$\r$\n$\r$\n如果你曾把数据位置改到其他文件夹，那个文件夹不会被自动删除，请卸载后手动处理。" IDYES xmDeleteUserData IDNO xmKeepUserData
+      Abort
+    xmDeleteUserData:
+      StrCpy $XM_DELETE_USER_DATA "1"
+      Goto xmUninstallChoiceDone
+    xmKeepUserData:
+      StrCpy $XM_DELETE_USER_DATA "0"
+    xmUninstallChoiceDone:
+    ${EndIf}
+  !macroend
 !endif
 
 !ifndef BUILD_UNINSTALLER
@@ -93,6 +110,40 @@ Var /GLOBAL XM_OLD_INSTALL_DIR
   ; 静默安装用 /D= 指定目录后，下一次覆盖安装必须能读回同一个路径。
   WriteRegStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "$INSTDIR"
 
+  ; 上次“保留数据卸载”会把数据放在安装目录旁边的“神识数据保留”。全新安装到
+  ; 同一位置时恢复；如果安装目录已经有设置（覆盖安装/用户已有数据），绝不覆盖。
+  StrCpy $R4 "$INSTDIR\..\神识数据保留"
+  ${If} ${FileExists} "$R4\设置\*.*"
+  ${AndIfNot} ${FileExists} "$INSTDIR\设置\*.*"
+    ClearErrors
+    Rename "$R4\设置" "$INSTDIR\设置"
+    IfErrors 0 dataRestored
+      !insertmacro XM_CopyTreeBestEffort "$R4\设置" "$INSTDIR\设置" "保留数据恢复未完成，安装继续；备份仍在：$R4\设置"
+      ${If} $0 < 8
+        RMDir /r "$R4\设置"
+      ${EndIf}
+  dataRestored:
+  ${EndIf}
+  ${If} ${FileExists} "$R4\知识库\*.*"
+  ${AndIfNot} ${FileExists} "$INSTDIR\知识库\*.*"
+    ClearErrors
+    Rename "$R4\知识库" "$INSTDIR\知识库"
+    IfErrors 0 knowledgeRestored
+      !insertmacro XM_CopyTreeBestEffort "$R4\知识库" "$INSTDIR\知识库" "保留知识库恢复未完成，安装继续；备份仍在：$R4\知识库"
+      ${If} $0 < 8
+        RMDir /r "$R4\知识库"
+      ${EndIf}
+  knowledgeRestored:
+  ${EndIf}
+  ${If} ${FileExists} "$R4\数据位置.json"
+  ${AndIfNot} ${FileExists} "$INSTDIR\数据位置.json"
+    CopyFiles /SILENT "$R4\数据位置.json" "$INSTDIR\数据位置.json"
+    ${If} ${FileExists} "$INSTDIR\数据位置.json"
+      Delete "$R4\数据位置.json"
+    ${EndIf}
+  ${EndIf}
+  RMDir "$R4"
+
   ${If} $XM_OLD_INSTALL_DIR != ""
   ${AndIf} $XM_OLD_INSTALL_DIR != $INSTDIR
   ${AndIf} ${FileExists} "$XM_OLD_INSTALL_DIR\设置\*.*"
@@ -143,140 +194,150 @@ Var /GLOBAL XM_OLD_INSTALL_DIR
 !macroend
 !endif
 
-; 只在真正卸载时询问；覆盖安装/静默卸载保持默认保留数据，避免更新时误删。
-; 自定义数据位置（安装目录外的数据根）不会被 NSIS 自动删除，提示里明确告知用户。
+; customUnInit 已在进度页之前完成询问并写入 XM_DELETE_USER_DATA，
+; 这里不再弹第二个 MessageBox（覆盖安装/静默卸载默认保留数据）。
 !macro customUnInstall
-  StrCpy $XM_DELETE_USER_DATA "0"
-  ${IfNot} ${isUpdated}
-  ${AndIfNot} ${Silent}
-    MessageBox MB_YESNOCANCEL|MB_ICONQUESTION "卸载神识前，是否同时删除用户数据？$\r$\n$\r$\n选择「是」：删除软件目录内的设置、对话、知识库、索引与缓存，以及系统用户目录下的旧缓存。$\r$\n选择「否」：保留用户数据，方便以后重装恢复。$\r$\n选择「取消」：退出卸载。$\r$\n$\r$\n如果你曾把数据位置改到其他文件夹，那个文件夹不会被自动删除，请卸载后手动处理。" IDYES xmDeleteUserData IDNO xmKeepUserData
-    Abort
-  xmDeleteUserData:
-    StrCpy $XM_DELETE_USER_DATA "1"
-    Goto xmUninstallChoiceDone
-  xmKeepUserData:
-    StrCpy $XM_DELETE_USER_DATA "0"
-  xmUninstallChoiceDone:
-  ${EndIf}
 !macroend
 
-!macro customRemoveFiles
-  ; 卸载/覆盖前先结束前台与常驻后台的 神识.exe，释放安装目录文件句柄。
-  ; 网关、Python 与本地模型运行时是独立进程，只杀 神识.exe 会留下它们锁住 resources。
+; 结束安装目录内的所有进程。只按映像名杀会漏掉 python/node，也可能误杀
+; 用户自己的同名进程，所以先用 taskkill 结束已知主进程，再按可执行文件路径
+; 清理安装目录内的残留子进程。
+!macro XM_KillInstalledProcesses
   nsExec::ExecToLog 'taskkill /F /T /IM 神识.exe'
   nsExec::ExecToLog 'taskkill /F /T /IM xiaom-gateway.exe'
   nsExec::ExecToLog 'taskkill /F /T /IM llama-server.exe'
   nsExec::ExecToLog 'taskkill /F /T /IM whisper-cli.exe'
-  Sleep 800
+  nsExec::ExecToLog "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Get-Process -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '$INSTDIR*' } | Stop-Process -Force -ErrorAction SilentlyContinue\""
+  Sleep 1200
+  ; 第一次结束时可能还有子进程在退出，再补一刀并短暂等待。
+  nsExec::ExecToLog 'taskkill /F /T /IM 神识.exe'
+  nsExec::ExecToLog 'taskkill /F /T /IM xiaom-gateway.exe'
+  Sleep 600
+!macroend
 
-  ; 用户在卸载器里明确选择删除用户数据：直接清理，不再走 staging 保留流程。
-  ; 安装目录外的自定义数据根不在这里处理，卸载提示已告知用户手动删除。
-  ${If} $XM_DELETE_USER_DATA == "1"
-    RMDir /r "$INSTDIR\设置"
-    RMDir /r "$INSTDIR\知识库"
-    Delete "$INSTDIR\数据位置.json"
-    RMDir /r "$APPDATA\神识"
-    ; Electron 实际 userData 目录取 package.json 的 name（xiaom-desktop），
-    ; 旧版/改名前的缓存也可能落在中文目录，两处都清，避免“删了还有残留”。
-    RMDir /r "$APPDATA\xiaom-desktop"
-    RMDir /r "$INSTDIR"
-    CreateDirectory "$INSTDIR"
+; 普通目录删除：cmd 的 rd /s /q 避免 NSIS RMDir /r 走 Shell 删除时弹出
+; 回收站进度、被占用文件卡在 99% 或留下半截目录。
+!macro XM_RemoveTree XM_PATH
+  nsExec::ExecToLog 'cmd /c rd /s /q "${XM_PATH}"'
+  Sleep 300
+  ${If} ${FileExists} "${XM_PATH}\*.*"
+    Sleep 1200
+    nsExec::ExecToLog 'cmd /c rd /s /q "${XM_PATH}"'
+  ${EndIf}
+!macroend
+
+; 带 AppContainer ACL 的数据目录删除：Chromium 的 设置\缓存\Cache\Cache_Data
+; 等目录会被渲染进程加上专有 ACL，普通 rd 会 Access denied。先 takeown 并
+; 给当前用户显式授予完全控制（不能用 icacls /reset，实测会把目录 ACL 清空），
+; 再删除。只对 设置/知识库 使用，不要对安装根目录用。
+!macro XM_RemoveDataTree XM_PATH
+  ${If} ${FileExists} "${XM_PATH}\*.*"
+    nsExec::ExecToLog 'cmd /c rd /s /q "${XM_PATH}"'
+    Sleep 300
+    ${If} ${FileExists} "${XM_PATH}\*.*"
+      nsExec::ExecToLog 'takeown /f "${XM_PATH}" /r /d y'
+      nsExec::ExecToLog 'cmd /c icacls "${XM_PATH}" /grant "%USERNAME%:(OI)(CI)F" /t /c /q'
+      nsExec::ExecToLog 'cmd /c rd /s /q "${XM_PATH}"'
+      Sleep 800
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+!macro customRemoveFiles
+  ; 覆盖安装时不要把数据搬到备份目录：旧版卸载器若因文件占用/权限导致
+  ; robocopy 返回 8，会直接 Abort，把整个更新卡死在“数据备份失败”。
+  ; 更新场景保留安装目录，由新安装器直接覆盖文件，数据原地保留。
+  ${If} ${isUpdated}
     Goto xmRemoveDone
   ${EndIf}
 
-  ; Keep the unified data folder and the data-location file during uninstall/update.
-  ; Only use $R0-$R2: customRemoveFiles is also compiled into the installer, and extra
-  ; registers can break the installer's own state.
-  StrCpy $R0 "$INSTDIR\设置"
-  StrCpy $R1 "$INSTDIR\..\小M数据保留"
-  StrCpy $R2 "$INSTDIR\数据位置.json"
+  ; un.onInit 会 SetOutPath $INSTDIR，当前目录会锁住安装目录根，导致
+  ; rd 删完文件却无法删除空目录。先切到 TEMP 再删。
+  SetOutPath "$TEMP"
+  !insertmacro XM_KillInstalledProcesses
 
-  ; 缓存可重建；先删掉安装目录内的 Chromium 缓存，避免升级/卸载时因文件占用卡住数据目录搬迁
-  RMDir /r "$R0\缓存"
+  ; 用户在卸载器里明确选择删除用户数据：直接清理，不再走备份流程。
+  ; 安装目录外的自定义数据根不在这里处理，卸载提示已告知用户手动删除。
+  ${If} $XM_DELETE_USER_DATA == "1"
+    ; 先单独清理数据目录：设置\缓存 下有 AppContainer ACL，需要 takeown。
+    !insertmacro XM_RemoveDataTree "$INSTDIR\设置"
+    !insertmacro XM_RemoveDataTree "$INSTDIR\知识库"
+    !insertmacro XM_RemoveTree "$INSTDIR"
+    ; 旧版本/上一次卸载可能留下的数据备份也一并清掉，避免重装时又被恢复回来。
+    !insertmacro XM_RemoveDataTree "$LOCALAPPDATA\神识数据保留"
+    !insertmacro XM_RemoveDataTree "$INSTDIR\..\神识数据保留"
+    !insertmacro XM_RemoveDataTree "$APPDATA\神识"
+    ; Electron 实际 userData 目录取 package.json 的 name（xiaom-desktop），
+    ; 旧版/改名前的缓存也可能落在中文目录，两处都清，避免“删了还有残留”。
+    !insertmacro XM_RemoveDataTree "$APPDATA\xiaom-desktop"
+    ${If} ${FileExists} "$INSTDIR\*.*"
+      MessageBox MB_ICONSTOP "神识 安装目录删除未完成，仍有文件被占用或被权限保护。请重启电脑后重新运行卸载程序。"
+      Abort
+    ${EndIf}
+    Goto xmRemoveDone
+  ${EndIf}
 
-  ; An existing staging folder may be the only copy left after an interrupted uninstall.
-  ; Never delete it; stop so the user can recover it manually.
-  IfFileExists "$R1\*.*" 0 stagingReady
-    MessageBox MB_ICONSTOP "发现上次未恢复的神识数据保留目录：$R1。为避免覆盖数据，已停止卸载，请先手动处理该目录。"
-    Abort
-  stagingReady:
+  ; 保留数据卸载：把 设置/知识库 移到安装目录旁边的固定备份目录，再彻底删除
+  ; 安装目录。同一分区内用 Rename 移动，速度是瞬间的，也不会像 robocopy
+  ; 那样因 Chromium 缓存里的长路径/占用文件返回 8 而把卸载卡死。
+  StrCpy $R1 "$INSTDIR\..\神识数据保留"
   CreateDirectory "$R1"
 
-  IfFileExists "$R0\*.*" 0 noData
-    ClearErrors
-    Rename "$R0" "$R1\设置"
-    IfErrors 0 dataMoved
-      !insertmacro XM_CopyTree "$R0" "$R1\设置" "神识 数据复制失败，已停止卸载以保护数据。请关闭占用文件的程序后重试。"
-      RMDir /r "$R0"
-      Goto dataMoved
-  dataMoved:
-  noData:
-
-  ; 默认知识库现在位于安装目录\知识库；覆盖安装/保留数据卸载时必须一起搬走，
-  ; 否则下面的 RMDir /r $INSTDIR 会把知识库文档直接删掉。
-  StrCpy $R0 "$INSTDIR\知识库"
-  IfFileExists "$R0\*.*" 0 noKnowledge
-    ClearErrors
-    Rename "$R0" "$R1\知识库"
-    IfErrors 0 knowledgeMoved
-      !insertmacro XM_CopyTree "$R0" "$R1\知识库" "神识 知识库数据复制失败，已停止卸载以保护数据。请关闭占用文件的程序后重试。"
-      RMDir /r "$R0"
-      Goto knowledgeMoved
-  knowledgeMoved:
-  noKnowledge:
-
-  IfFileExists "$R2" 0 noLocator
-    CopyFiles /SILENT "$R2" "$R1\数据位置.json"
-    IfFileExists "$R1\数据位置.json" 0 locatorFailed
-    Delete "$R2"
-    Goto noLocator
-  locatorFailed:
-    MessageBox MB_ICONSTOP "神识 数据位置文件复制失败，已停止卸载以保护数据。"
+  ${If} ${FileExists} "$R1\设置\*.*"
+    MessageBox MB_ICONSTOP "发现上次保留的数据：$R1\设置。为避免覆盖，已停止卸载，请先手动处理该目录。"
     Abort
-  noLocator:
+  ${EndIf}
+  ${If} ${FileExists} "$R1\知识库\*.*"
+    MessageBox MB_ICONSTOP "发现上次保留的知识库：$R1\知识库。为避免覆盖，已停止卸载，请先手动处理该目录。"
+    Abort
+  ${EndIf}
 
-  RMDir /r $INSTDIR
-  CreateDirectory $INSTDIR
-
-  IfFileExists "$R1\设置\*.*" 0 noRestoreData
+  ${If} ${FileExists} "$INSTDIR\设置\*.*"
     ClearErrors
-    Rename "$R1\设置" "$INSTDIR\设置"
-    IfErrors 0 dataRestored
-      !insertmacro XM_CopyTree "$R1\设置" "$INSTDIR\设置" "神识 数据恢复失败，数据仍保留在 $R1，请手动恢复。"
-      IfFileExists "$INSTDIR\设置\*.*" 0 restoreFailed
-      RMDir /r "$R1\设置"
-  dataRestored:
-    Goto restoreKnowledge
-  restoreFailed:
-    MessageBox MB_ICONSTOP "神识 数据恢复失败，数据仍保留在 $R1，请手动恢复。"
-  noRestoreData:
-  restoreKnowledge:
-    IfFileExists "$R1\知识库\*.*" 0 noRestoreKnowledge
+    Rename "$INSTDIR\设置" "$R1\设置"
+    IfErrors 0 dataMoved
+      ; 刚退出的子进程可能还握着句柄，结束一次后再重试。
+      !insertmacro XM_KillInstalledProcesses
       ClearErrors
-      Rename "$R1\知识库" "$INSTDIR\知识库"
-      IfErrors 0 knowledgeRestored
-        !insertmacro XM_CopyTree "$R1\知识库" "$INSTDIR\知识库" "神识 知识库恢复失败，数据仍保留在 $R1，请手动恢复。"
-        IfFileExists "$INSTDIR\知识库\*.*" 0 knowledgeRestoreFailed
-        RMDir /r "$R1\知识库"
-    knowledgeRestored:
-      Goto restoreLocator
-    knowledgeRestoreFailed:
-      MessageBox MB_ICONSTOP "神识 知识库恢复失败，数据仍保留在 $R1，请手动恢复。"
-  noRestoreKnowledge:
-  restoreLocator:
+      Rename "$INSTDIR\设置" "$R1\设置"
+      IfErrors 0 dataMoved
+        MessageBox MB_ICONSTOP "神识 数据移动失败，已停止卸载以保护数据。请关闭占用文件的程序后重试。"
+        Abort
+  dataMoved:
+  ${EndIf}
 
-  IfFileExists "$R1\数据位置.json" 0 cleanupStaging
-    CopyFiles /SILENT "$R1\数据位置.json" "$INSTDIR\数据位置.json"
-  cleanupStaging:
-  ; If data still remains in staging, restore failed: keep it.
-  IfFileExists "$R1\设置\*.*" 0 checkKnowledgeStaging
-    Goto keepStaging
-  checkKnowledgeStaging:
-  IfFileExists "$R1\知识库\*.*" 0 removeStaging
-    Goto keepStaging
-  removeStaging:
-    Delete "$R1\数据位置.json"
-    RMDir /r "$R1"
-  keepStaging:
+  ${If} ${FileExists} "$INSTDIR\知识库\*.*"
+    ClearErrors
+    Rename "$INSTDIR\知识库" "$R1\知识库"
+    IfErrors 0 knowledgeMoved
+      !insertmacro XM_KillInstalledProcesses
+      ClearErrors
+      Rename "$INSTDIR\知识库" "$R1\知识库"
+      IfErrors 0 knowledgeMoved
+        MessageBox MB_ICONSTOP "神识 知识库移动失败，已停止卸载以保护数据。请关闭占用文件的程序后重试。"
+        Abort
+  knowledgeMoved:
+  ${EndIf}
+
+  ${If} ${FileExists} "$INSTDIR\数据位置.json"
+    CopyFiles /SILENT "$INSTDIR\数据位置.json" "$R1\数据位置.json"
+    ${IfNot} ${FileExists} "$R1\数据位置.json"
+      MessageBox MB_ICONSTOP "神识 数据位置文件备份失败，已停止卸载以保护数据。"
+      Abort
+    ${EndIf}
+  ${EndIf}
+
+  ; 删除安装目录本身。若仍有文件被占用，rd 会失败；再结束一次进程后重试，
+  ; 仍失败就明确报错，避免卸载器“显示完成但软件还在”。
+  !insertmacro XM_RemoveTree "$INSTDIR"
+  ${If} ${FileExists} "$INSTDIR\神识.exe"
+    !insertmacro XM_KillInstalledProcesses
+    !insertmacro XM_RemoveTree "$INSTDIR"
+  ${EndIf}
+  ${If} ${FileExists} "$INSTDIR\神识.exe"
+    MessageBox MB_ICONSTOP "神识 安装目录仍有文件被占用，卸载未完成。请重启电脑后重新运行卸载程序。"
+    Abort
+  ${EndIf}
+
   xmRemoveDone:
 !macroend

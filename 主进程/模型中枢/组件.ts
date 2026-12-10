@@ -176,17 +176,38 @@ async function 下载文件(定义: 组件定义, 目标: string): Promise<void>
   for (const 地址 of 定义.来源) {
     let 已写 = 0
     const 哈希 = crypto.createHash('sha256')
+    let 静默超时 = false
+    let 总超时 = false
+    let 静默计时: ReturnType<typeof setTimeout> | undefined
+    let 总计时: ReturnType<typeof setTimeout> | undefined
     try {
       状态.进度 = 1
+      const 控制 = new AbortController()
+      const 静默设定 = () => {
+        静默计时 = setTimeout(() => {
+          静默超时 = true
+          控制.abort()
+        }, 30_000)
+      }
+      静默设定()
+      总计时 = setTimeout(() => {
+        总超时 = true
+        控制.abort()
+      }, 60 * 60_000)
+      const 续命 = () => {
+        if (静默计时) clearTimeout(静默计时)
+        静默设定()
+      }
       const 响应 = await fetch(地址, {
         headers: { 'User-Agent': 'Shenshi-ModelPack/1.19.0' },
-        signal: AbortSignal.timeout(30 * 60_000)
+        signal: 控制.signal
       })
       if (!响应.ok || !响应.body) throw new Error(`HTTP ${响应.status}`)
       const 总字节 = Number(响应.headers.get('content-length')) || 0
       const 文件 = fs.createWriteStream(临时)
       try {
         for await (const 块 of 响应.body as unknown as AsyncIterable<Uint8Array>) {
+          续命()
           const 缓冲 = Buffer.from(块)
           已写 += 缓冲.length
           哈希.update(缓冲)
@@ -206,12 +227,21 @@ async function 下载文件(定义: 组件定义, 目标: string): Promise<void>
       状态.进度 = 100
       return
     } catch (错误) {
-      最后错误 = 错误 instanceof Error ? 错误.message : String(错误)
+      最后错误 = 静默超时
+        ? '连接 30 秒没有收到数据，已切换下载源'
+        : 总超时
+          ? '下载超过 60 分钟，已停止'
+          : 错误 instanceof Error
+            ? 错误.message
+            : String(错误)
       try {
         if (fs.existsSync(临时)) fs.unlinkSync(临时)
       } catch {
         // 清不掉半截文件时下一次覆盖写
       }
+    } finally {
+      if (静默计时) clearTimeout(静默计时)
+      if (总计时) clearTimeout(总计时)
     }
   }
   throw new Error(`下载失败：${最后错误}`)

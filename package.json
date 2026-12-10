@@ -87,7 +87,7 @@
     "appId": "com.xiaom.desktop",
     "productName": "神识",
     "artifactName": "ShenShi-Setup-${version}.${ext}",
-    "compression": "maximum",
+    "compression": "normal",
     "afterPack": "脚本/打包后处理.cjs",
     "copyright": "Copyright © 2026 萧楚燃",
     "directories": {

@@ -50,7 +50,9 @@ export function 模型组件页(属性: 页面属性) {
     }
   }, [])
 
-  const 忙 = Boolean(概览?.下载中 || 语音?.安装中)
+  // 动作本身也要驱动轮询：刚点下载时概览还是旧的「未下载」，只靠概览.下载中
+  // 会让进度条一直停在「下载中…」，看不到真实百分比。
+  const 忙 = Boolean(概览?.下载中 || 语音?.安装中 || 动作)
   useEffect(() => {
     if (!忙) return
     const 定时 = window.setInterval(() => void 刷新(), 800)
