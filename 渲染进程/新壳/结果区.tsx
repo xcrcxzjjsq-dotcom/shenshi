@@ -39,6 +39,8 @@ import type { 变更差异模式 } from './变更差异'
 import { 源代码面板 } from './源代码面板'
 import { 创建工作区运行时服务 } from './工作区运行时'
 import type { 工作区运行时键 } from './工作区运行时'
+import { 页面路径条 } from './页面路径条'
+import type { 路径段 } from './页面路径条'
 
 const 浏览嵌面 = lazy(() => import('./浏览页').then((模块) => ({ default: 模块.浏览面 })))
 const 编码嵌面 = lazy(() => import('./编码').then((模块) => ({ default: 模块.编码面 })))
@@ -2159,6 +2161,12 @@ export function 结果区(属性: 结果区属性) {
     设视图(块默认视图[块])
   }
 
+  /** 路径条回到某块时同时回到块内默认视图，避免只换块名、内容仍停在旧视图 */
+  function 回块(块: 右栏块): void {
+    切块(块)
+    设视图(块默认视图[块])
+  }
+
   function 块按键(事件: { key: string; preventDefault: () => void; currentTarget: HTMLButtonElement }, 块: 右栏块): void {
     const 位 = 块顺序.indexOf(块)
     let 下 = -1
@@ -2172,6 +2180,15 @@ export function 结果区(属性: 结果区属性) {
     钮们?.[下]?.focus()
     切块(块顺序[下])
   }
+
+  const 结果路径: 路径段[] = [
+    {
+      名: 块名[当前块],
+      去: 当前块 === 'Tools' && !视图 ? undefined : () => 回块(当前块),
+      当前: 当前块 !== 'Tools' || !视图
+    },
+    ...(当前块 === 'Tools' && 视图 ? [{ 名: 视图, 当前: true }] : [])
+  ]
 
   return (
     <aside
@@ -2190,8 +2207,7 @@ export function 结果区(属性: 结果区属性) {
       {属性.隐藏头 ? null : (
         <header className="x-结果头-新 x-工具面板头">
           <div className="x-结果区名 x-工具面板题">
-            <span className="x-结果区名图"><图标 名="工具" 尺寸={15} /></span>
-            <strong>工具</strong>
+            <页面路径条 类="x-结果路径" 标签="工具面板路径" 段们={结果路径} />
           </div>
           <div className="x-结果头钮">
             <button

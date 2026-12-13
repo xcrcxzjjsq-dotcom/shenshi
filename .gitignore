@@ -42,6 +42,8 @@ dist-renderer/
 Thumbs.db
 
 # 构建日志、测试配置与临时快照（可重新生成）
+/m14-home.png
+/m15-*.png
 构建日志/
 .测试输出/
 更新签名/临时/

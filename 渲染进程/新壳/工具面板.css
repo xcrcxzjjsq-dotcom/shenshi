@@ -4536,3 +4536,27 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* 结果区路径条：复用全站层级语义，压进 42px 标题头；末段即当前视图，不再加粗 */
+.x-结果区名 .x-结果路径 {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 18px;
+}
+.x-结果路径 .x-路径段 {
+  flex: 0 1 auto;
+}
+.x-结果路径 .x-路径段:last-child b {
+  color: var(--x-字);
+}
+.x-工具面板头 .x-结果区名 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.x-结果区名 .x-结果路径 {
+  flex: 1 1 auto;
+}
+.x-结果路径 .x-路径段 {
+  flex: 0 0 auto;
+}
