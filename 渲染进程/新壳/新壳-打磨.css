@@ -1,18 +1,15 @@
+@layer x-基础, x-覆盖, x-优先;
 /*
+  本文件由 脚本/样式分层.mjs 装入 x-基础 / x-覆盖 / x-优先 三层；层序见 样式层.css。
+ */@layer x-基础 {/*
  * 由以下样式按原导入顺序合并（层叠顺序不可改）：
  * 新壳-打磨.css
  * 新增样式请写进对应主题文件，不要再建“第 N 次整改”文件。
- */
-
-/* ============================================================
+ *//* ============================================================
    神识 · 细节打磨层
    只补三类东西：载入 / 失败 / 空状态的一致性，提示语义，以及少量布局细节。
    不覆盖主题令牌，不重新设计界面；最后加载，用于收口。
-   ============================================================ */
-
-/* ------------------------------ 状态卡 ------------------------------ */
-
-.x-状态卡 {
+   ============================================================ *//* ------------------------------ 状态卡 ------------------------------ */.x-状态卡 {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -22,19 +19,13 @@
   background: var(--x-面2);
   color: var(--x-次);
   box-shadow: var(--x-影小);
-}
-
-.x-状态卡[data-态='错'] {
+}.x-状态卡[data-态='错'] {
   background: var(--x-危浅);
   color: var(--x-字);
-}
-
-.x-状态卡[data-紧凑='是'] {
+}.x-状态卡[data-紧凑='是'] {
   min-height: 0;
   padding: 12px 14px;
-}
-
-.x-状态徽 {
+}.x-状态徽 {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
@@ -47,31 +38,23 @@
   font-weight: 700;
   line-height: 1;
   box-shadow: var(--x-影小);
-}
-
-.x-状态文 {
+}.x-状态文 {
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
   flex-direction: column;
   gap: 3px;
-}
-
-.x-状态文 strong {
+}.x-状态文 strong {
   color: var(--x-字);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.5;
-}
-
-.x-状态文 span {
+}.x-状态文 span {
   color: var(--x-次);
   font-size: 12px;
   line-height: 1.62;
   overflow-wrap: anywhere;
-}
-
-.x-状态重试 {
+}.x-状态重试 {
   flex: 0 0 auto;
   height: 30px;
   padding: 0 15px;
@@ -83,23 +66,14 @@
   cursor: pointer;
   box-shadow: var(--x-影小);
   transition: background 0.16s ease, transform 0.16s ease;
-}
-
-.x-状态重试:hover:not(:disabled) {
+}.x-状态重试:hover:not(:disabled) {
   background: var(--x-块);
-}
-
-.x-状态重试:active:not(:disabled) {
+}.x-状态重试:active:not(:disabled) {
   transform: translateY(1px);
-}
-
-.x-状态重试:disabled {
+}.x-状态重试:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-
-/* 载入三点：只在读取时轻呼吸，不抢内容的注意力 */
-.x-载入点 {
+}/* 载入三点：只在读取时轻呼吸，不抢内容的注意力 */.x-载入点 {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -110,26 +84,18 @@
   border-radius: 999px;
   background: var(--x-面);
   box-shadow: var(--x-影小);
-}
-
-.x-载入点 i {
+}.x-载入点 i {
   width: 4px;
   height: 4px;
   border-radius: 50%;
   background: var(--x-主);
   opacity: 0.35;
   animation: x-载入呼吸 1.15s ease-in-out infinite;
-}
-
-.x-载入点 i:nth-child(2) {
+}.x-载入点 i:nth-child(2) {
   animation-delay: 0.16s;
-}
-
-.x-载入点 i:nth-child(3) {
+}.x-载入点 i:nth-child(3) {
   animation-delay: 0.32s;
-}
-
-@keyframes x-载入呼吸 {
+}@keyframes x-载入呼吸 {
   0%,
   100% {
     opacity: 0.28;
@@ -139,38 +105,23 @@
     opacity: 1;
     transform: translateY(-2px);
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
+}@media (prefers-reduced-motion: reduce) {
   .x-载入点 i {
     animation: none;
     opacity: 0.72;
   }
-}
-
-/* 资源页按钮：短标签只排一行，不允许被 flex 压成两行 */
-.x-资源次钮,
+}/* 资源页按钮：短标签只排一行，不允许被 flex 压成两行 */.x-资源次钮,
 .x-资源主钮 {
   flex: 0 0 auto;
   white-space: nowrap;
-}
-
-/* 页头的次级操作落在浅灰页底上，需要白面才看得出是按钮 */
-.x-页头操作 .x-资源次钮,
+}/* 页头的次级操作落在浅灰页底上，需要白面才看得出是按钮 */.x-页头操作 .x-资源次钮,
 .x-资源动作 .x-资源次钮 {
   background: var(--x-面);
   box-shadow: var(--x-影小);
-}
-
-.x-页头操作 .x-资源次钮:hover,
+}.x-页头操作 .x-资源次钮:hover,
 .x-资源动作 .x-资源次钮:hover {
   background: var(--x-面2);
-}
-
-/* ------------------------------ 提示语义 ------------------------------ */
-
-/* 设置页卡片内的局部读取失败：保留已加载内容，同时给出可见的重试入口 */
-.x-设置读取提示 {
+}/* ------------------------------ 提示语义 ------------------------------ *//* 设置页卡片内的局部读取失败：保留已加载内容，同时给出可见的重试入口 */.x-设置读取提示 {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -181,73 +132,47 @@
   color: var(--x-危);
   font-size: 12px;
   line-height: 1.5;
-}
-
-.x-设置读取提示 > span {
+}.x-设置读取提示 > span {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.x-设置读取提示 button {
+}.x-设置读取提示 button {
   flex: 0 0 auto;
-}
-
-/* 知识库集合筛选：给第二排集合片一个明确用途标签，避免和召回范围混读 */
-.x-知识集合标签 {
+}/* 知识库集合筛选：给第二排集合片一个明确用途标签，避免和召回范围混读 */.x-知识集合标签 {
   flex: 0 0 auto;
   margin-right: 2px;
   color: var(--x-次);
   font-size: 12px;
-}
-
-/* 成长页搜索框落在灰色页底上时，灰底控件几乎看不见，补成可识别的白面 */
-.x-成长搜索 {
+}/* 成长页搜索框落在灰色页底上时，灰底控件几乎看不见，补成可识别的白面 */.x-成长搜索 {
   background: var(--x-面);
   box-shadow: var(--x-影小);
-}
-
-.x-成长搜索:focus {
+}.x-成长搜索:focus {
   background: var(--x-面);
-}
-
-.x-资源提示[data-态='错'],
+}.x-资源提示[data-态='错'],
 .x-成长提示[data-态='错'],
 .x-工作台提示[data-态='错'],
 .x-连接器提示[data-态='错'],
 .x-浏览提示[data-态='错'] {
   background: var(--x-危浅);
   color: var(--x-危);
-}
-
-.x-任务栏提示[data-态='错'] {
+}.x-任务栏提示[data-态='错'] {
   color: var(--x-危);
   font-weight: 500;
-}
-
-.x-定时提示 {
+}.x-定时提示 {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.x-定时提示[data-态='错'] {
+}.x-定时提示[data-态='错'] {
   color: var(--x-危);
-}
-
-.x-资源提示[data-态='成'],
+}.x-资源提示[data-态='成'],
 .x-成长提示[data-态='成'],
 .x-工作台提示[data-态='成'] {
   background: var(--x-主浅);
   color: var(--x-主);
-}
-
-.x-工作台提示 {
+}.x-工作台提示 {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.x-工作台提示 button {
+}.x-工作台提示 button {
   flex: 0 0 auto;
   height: 24px;
   padding: 0 10px;
@@ -258,37 +183,22 @@
   font-size: 11px;
   cursor: pointer;
   box-shadow: var(--x-影小);
-}
-
-/* ------------------------------ 空状态 ------------------------------ */
-
-.x-资源空,
+}/* ------------------------------ 空状态 ------------------------------ */.x-资源空,
 .x-成长空,
 .x-工作台空 {
   border: 0;
   background: var(--x-面2);
   box-shadow: var(--x-影小);
-}
-
-.x-资源空.x-状态空 {
+}.x-资源空.x-状态空 {
   min-height: 0;
-}
-
-.x-工作台空 {
+}.x-工作台空 {
   box-shadow: none;
-}
-
-/* 会话列表首次读取：给一行明确进度，不要先喊“还没有任务” */
-.x-任务空搜[data-态='读'] {
+}/* 会话列表首次读取：给一行明确进度，不要先喊“还没有任务” */.x-任务空搜[data-态='读'] {
   color: var(--x-次);
-}
-
-.x-任务空搜[data-态='错'] {
+}.x-任务空搜[data-态='错'] {
   gap: 6px;
   color: var(--x-危);
-}
-
-.x-任务空搜 button {
+}.x-任务空搜 button {
   min-height: 24px;
   padding: 2px 9px;
   border: 0;
@@ -296,29 +206,21 @@
   background: var(--x-面);
   color: var(--x-主);
   box-shadow: var(--x-影小);
-}
-
-/* 对话载入中的呼吸条：空态模板不应在数据回来前先闪一下 */
-.x-会话载入 {
+}/* 对话载入中的呼吸条：空态模板不应在数据回来前先闪一下 */.x-会话载入 {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 96px;
   margin: 18px 0;
-}
-
-.x-会话载入::before {
+}.x-会话载入::before {
   content: '';
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--x-主);
   animation: x-载入呼吸 1.15s ease-in-out infinite;
-}
-
-/* 状态卡在窄窗口里换行，按钮不挤压文字 */
-@media (max-width: 820px) {
+}/* 状态卡在窄窗口里换行，按钮不挤压文字 */@media (max-width: 820px) {
   .x-状态卡 {
     align-items: flex-start;
     flex-wrap: wrap;
@@ -327,26 +229,15 @@
   .x-状态重试 {
     margin-left: 40px;
   }
-}
-
-/* 深色主题下错误卡仍然以亮度区分，不再加描边 */
-:root[data-主题='深色'] .x-状态卡 {
+}/* 深色主题下错误卡仍然以亮度区分，不再加描边 */:root[data-主题='深色'] .x-状态卡 {
   background: var(--x-面2);
-}
-
-:root[data-主题='深色'] .x-状态卡[data-态='错'] {
+}:root[data-主题='深色'] .x-状态卡[data-态='错'] {
   background: var(--x-危浅);
-}
-
-:root[data-主题='深色'] .x-状态重试,
+}:root[data-主题='深色'] .x-状态重试,
 :root[data-主题='深色'] .x-状态徽,
 :root[data-主题='深色'] .x-载入点 {
   background: var(--x-块);
-}
-
-/* ------------------------------ 统一确认框 ------------------------------ */
-
-.x-确认罩 {
+}/* ------------------------------ 统一确认框 ------------------------------ */.x-确认罩 {
   position: fixed;
   inset: 0;
   z-index: 90;
@@ -357,9 +248,7 @@
   background: var(--x-蓝-80);
   backdrop-filter: blur(2px);
   animation: x-确认淡入 140ms ease;
-}
-
-.x-确认框 {
+}.x-确认框 {
   width: min(420px, 92vw);
   display: flex;
   flex-direction: column;
@@ -369,16 +258,12 @@
   border-radius: 16px;
   background: var(--x-面);
   box-shadow: 0 24px 60px var(--x-蓝-81);
-}
-
-.x-确认题 {
+}.x-确认题 {
   font-size: 16px;
   font-weight: 600;
   line-height: 1.5;
   color: var(--x-字);
-}
-
-.x-确认文 {
+}.x-确认文 {
   margin: 0;
   max-height: 40vh;
   overflow: auto;
@@ -387,51 +272,35 @@
   color: var(--x-次);
   white-space: pre-wrap;
   word-break: break-word;
-}
-
-.x-确认钮 {
+}.x-确认钮 {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
-}
-
-.x-确认钮 .x-按钮[data-危险='是'] {
+}.x-确认钮 .x-按钮[data-危险='是'] {
   border-color: var(--x-红-07);
   background: var(--x-红-08);
   color: var(--x-红-09);
-}
-
-.x-确认钮 .x-按钮[data-危险='是']:hover {
+}.x-确认钮 .x-按钮[data-危险='是']:hover {
   border-color: transparent;
   background: var(--x-红-10);
   color: var(--x-白-01);
-}
-
-:root[data-主题='深色'] .x-确认钮 .x-按钮[data-危险='是'] {
+}:root[data-主题='深色'] .x-确认钮 .x-按钮[data-危险='是'] {
   border-color: var(--x-红-11);
   background: var(--x-红-12);
   color: var(--x-红-13);
-}
-
-:root[data-主题='深色'] .x-确认钮 .x-按钮[data-危险='是']:hover {
+}:root[data-主题='深色'] .x-确认钮 .x-按钮[data-危险='是']:hover {
   border-color: transparent;
   background: var(--x-红-14);
   color: var(--x-白-01);
-}
-
-@keyframes x-确认淡入 {
+}@keyframes x-确认淡入 {
   from {
     opacity: 0;
   }
   to {
     opacity: 1;
   }
-}
-
-/* ------------------------------ 全局提示条 ------------------------------ */
-
-.x-提示层 {
+}/* ------------------------------ 全局提示条 ------------------------------ */.x-提示层 {
   position: fixed;
   z-index: 85;
   right: 18px;
@@ -441,9 +310,7 @@
   gap: 8px;
   width: min(360px, calc(100vw - 36px));
   pointer-events: none;
-}
-
-.x-提示条 {
+}.x-提示条 {
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -457,17 +324,11 @@
   color: var(--x-字);
   pointer-events: auto;
   animation: x-提示入 180ms ease;
-}
-
-.x-提示条[data-态='成'] {
+}.x-提示条[data-态='成'] {
   border-color: color-mix(in srgb, var(--x-主) 34%, transparent);
-}
-
-.x-提示条[data-态='错'] {
+}.x-提示条[data-态='错'] {
   border-color: color-mix(in srgb, var(--x-危) 40%, transparent);
-}
-
-.x-提示徽 {
+}.x-提示徽 {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -480,23 +341,15 @@
   color: var(--x-白-01);
   font-size: 11px;
   font-weight: 700;
-}
-
-.x-提示条[data-态='成'] .x-提示徽 {
+}.x-提示条[data-态='成'] .x-提示徽 {
   background: var(--x-主);
-}
-
-.x-提示条[data-态='错'] .x-提示徽 {
+}.x-提示条[data-态='错'] .x-提示徽 {
   background: var(--x-危);
-}
-
-.x-提示文 {
+}.x-提示文 {
   flex: 1 1 auto;
   min-width: 0;
   word-break: break-word;
-}
-
-.x-提示关闭 {
+}.x-提示关闭 {
   flex: 0 0 auto;
   padding: 0 2px;
   border: 0;
@@ -505,13 +358,9 @@
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
-}
-
-.x-提示关闭:hover {
+}.x-提示关闭:hover {
   color: var(--x-字);
-}
-
-@keyframes x-提示入 {
+}@keyframes x-提示入 {
   from {
     opacity: 0;
     transform: translateY(6px);
@@ -520,9 +369,7 @@
     opacity: 1;
     transform: none;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
+}@media (prefers-reduced-motion: reduce) {
   .x-提示条 {
     animation: none;
   }
@@ -530,11 +377,7 @@
   .x-确认罩 {
     animation: none;
   }
-}
-
-/* ------------------------------ 首启接入向导 ------------------------------ */
-
-.x-向导罩 {
+}/* ------------------------------ 首启接入向导 ------------------------------ */.x-向导罩 {
   position: fixed;
   inset: 0;
   z-index: 92;
@@ -544,9 +387,7 @@
   padding: 24px;
   background: var(--x-蓝-83);
   backdrop-filter: blur(3px);
-}
-
-.x-向导框 {
+}.x-向导框 {
   display: flex;
   flex-direction: column;
   width: min(560px, 94vw);
@@ -556,49 +397,37 @@
   border-radius: 18px;
   background: var(--x-面);
   box-shadow: 0 30px 80px var(--x-蓝-84);
-}
-
-.x-向导头 {
+}.x-向导头 {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   padding: 18px 18px 12px;
   border-bottom: 1px solid var(--x-线);
-}
-
-.x-向导题 {
+}.x-向导题 {
   font-size: 16px;
   font-weight: 600;
   color: var(--x-字);
-}
-
-.x-向导副 {
+}.x-向导副 {
   margin: 6px 0 0;
   font-size: 12px;
   line-height: 1.5;
   color: var(--x-弱);
-}
-
-.x-向导体 {
+}.x-向导体 {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   gap: 12px;
   padding: 16px 18px;
   overflow: auto;
-}
-
-.x-向导签 {
+}.x-向导签 {
   display: inline-flex;
   align-self: flex-start;
   gap: 6px;
   padding: 3px;
   border-radius: 10px;
   background: var(--x-块);
-}
-
-.x-向导签 button {
+}.x-向导签 button {
   padding: 6px 12px;
   border: 0;
   border-radius: 8px;
@@ -606,21 +435,15 @@
   color: var(--x-次);
   font-size: 13px;
   cursor: pointer;
-}
-
-.x-向导签 button[data-选='是'] {
+}.x-向导签 button[data-选='是'] {
   background: var(--x-面);
   color: var(--x-字);
   box-shadow: 0 1px 3px var(--x-蓝-85);
-}
-
-.x-向导列 {
+}.x-向导列 {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.x-向导项 {
+}.x-向导项 {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -630,33 +453,23 @@
   background: var(--x-面2);
   text-align: left;
   cursor: pointer;
-}
-
-.x-向导项[data-选='是'] {
+}.x-向导项[data-选='是'] {
   border-color: var(--x-主);
   box-shadow: inset 0 0 0 1px var(--x-主);
-}
-
-.x-向导项名 {
+}.x-向导项名 {
   font-size: 14px;
   font-weight: 600;
   color: var(--x-字);
-}
-
-.x-向导项注 {
+}.x-向导项注 {
   font-size: 12px;
   line-height: 1.5;
   color: var(--x-次);
-}
-
-.x-向导空 {
+}.x-向导空 {
   margin: 0;
   font-size: 12px;
   line-height: 1.6;
   color: var(--x-次);
-}
-
-.x-向导链 {
+}.x-向导链 {
   align-self: flex-start;
   padding: 0;
   border: 0;
@@ -664,30 +477,22 @@
   color: var(--x-主);
   font-size: 12px;
   cursor: pointer;
-}
-
-.x-向导错 {
+}.x-向导错 {
   margin: 0;
   font-size: 12px;
   line-height: 1.6;
   color: var(--x-危);
-}
-
-.x-向导表 {
+}.x-向导表 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-}
-
-.x-向导表 label {
+}.x-向导表 label {
   display: flex;
   flex-direction: column;
   gap: 5px;
   font-size: 12px;
   color: var(--x-次);
-}
-
-.x-向导表 input {
+}.x-向导表 input {
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--x-线);
@@ -695,69 +500,51 @@
   background: var(--x-面2);
   color: var(--x-字);
   font-size: 13px;
-}
-
-.x-向导摘要 {
+}.x-向导摘要 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px 14px;
   padding: 12px;
   border-radius: 12px;
   background: var(--x-块);
-}
-
-.x-向导摘要 span {
+}.x-向导摘要 span {
   display: flex;
   flex-direction: column;
   gap: 2px;
   font-size: 12px;
   color: var(--x-次);
-}
-
-.x-向导摘要 b {
+}.x-向导摘要 b {
   font-size: 13px;
   font-weight: 600;
   color: var(--x-字);
-}
-
-.x-向导说明 {
+}.x-向导说明 {
   margin: 0;
   padding-left: 18px;
   font-size: 12px;
   line-height: 1.7;
   color: var(--x-次);
-}
-
-.x-向导脚 {
+}.x-向导脚 {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   padding: 12px 18px 16px;
   border-top: 1px solid var(--x-线);
-}
-
-@media (max-width: 560px) {
+}@media (max-width: 560px) {
   .x-向导表,
   .x-向导摘要 {
     grid-template-columns: 1fr;
   }
-}
-/* ------------------------------ 审计区（软件内核不可篡改分区） ------------------------------ */
-.x-设置读取提示[data-态='成'] {
+}/* ------------------------------ 审计区（软件内核不可篡改分区） ------------------------------ */.x-设置读取提示[data-态='成'] {
   background: var(--x-成浅);
   color: var(--x-成);
-}
-
-.x-审计列表 {
+}.x-审计列表 {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin-top: 10px;
   max-height: 280px;
   overflow: auto;
-}
-
-.x-审计行 {
+}.x-审计行 {
   display: grid;
   grid-template-columns: 46px 84px 58px minmax(0, 1fr) auto;
   align-items: center;
@@ -766,53 +553,37 @@
   border-radius: 8px;
   font-size: 12px;
   color: var(--x-次);
-}
-
-.x-审计行:hover {
+}.x-审计行:hover {
   background: var(--x-面2);
-}
-
-.x-审计序,
+}.x-审计序,
 .x-审计时间 {
   color: var(--x-弱);
   font-variant-numeric: tabular-nums;
-}
-
-.x-审计类型 {
+}.x-审计类型 {
   color: var(--x-字);
-}
-
-.x-审计动作 {
+}.x-审计动作 {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--x-字);
-}
-
-.x-审计动作 em {
+}.x-审计动作 em {
   margin-left: 6px;
   font-style: normal;
   font-size: 11px;
   color: var(--x-弱);
-}
-
-.x-审计结果 {
+}.x-审计结果 {
   padding: 1px 6px;
   border-radius: 6px;
   font-size: 11px;
   background: var(--x-危浅);
   color: var(--x-危);
-}
-
-.x-审计结果[data-成='是'] {
+}.x-审计结果[data-成='是'] {
   background: var(--x-成浅);
   color: var(--x-成);
-}
-
-/* 时间点回溯：每行末尾两个回退按钮 */
-.x-版本钮 {
+}/* 时间点回溯：每行末尾两个回退按钮 */.x-版本钮 {
   display: flex;
   flex: 0 0 auto;
   gap: 6px;
+}
 }

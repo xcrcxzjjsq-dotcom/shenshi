@@ -1,33 +1,28 @@
+@layer x-基础, x-覆盖, x-优先;
 /*
+  本文件由 脚本/样式分层.mjs 装入 x-基础 / x-覆盖 / x-优先 三层；层序见 样式层.css。
+ */
+
+@layer x-基础 {/*
  * 由以下样式按原导入顺序合并（层叠顺序不可改）：
  * 新壳-交互.css
  * 新增样式请写进对应主题文件，不要再建“第 N 次整改”文件。
- */
-
-/* 七项对话能力：主提问、轮播、动态 UI、跟进推荐、提示词增强、任务通知、浮窗入口 */
-
-.x-交互内容 {
+ *//* 七项对话能力：主提问、轮播、动态 UI、跟进推荐、提示词增强、任务通知、浮窗入口 */.x-交互内容 {
   display: grid;
   gap: 10px;
   min-width: 0;
-}
-
-.x-交互-主提问 {
+}.x-交互-主提问 {
   padding: 12px;
   border: 1px solid color-mix(in srgb, var(--x-主) 30%, var(--x-线));
   border-radius: 12px;
   background:
     radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--x-主) 10%, transparent), transparent 58%),
     var(--x-面2);
-}
-
-.x-交互-主提问头 {
+}.x-交互-主提问头 {
   display: flex;
   align-items: center;
   gap: 7px;
-}
-
-.x-交互-徽 {
+}.x-交互-徽 {
   display: inline-grid;
   place-items: center;
   width: 19px;
@@ -36,35 +31,25 @@
   background: var(--x-主);
   color: var(--x-白-01);
   font-size: 11px;
-}
-
-.x-交互-题 {
+}.x-交互-题 {
   color: var(--x-次);
   font-size: 11px;
   letter-spacing: 0.12em;
-}
-
-.x-交互-问题 {
+}.x-交互-问题 {
   margin: 8px 0 3px;
   color: var(--x-字);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.55;
-}
-
-.x-交互-说明 {
+}.x-交互-说明 {
   margin: 0 0 8px;
   color: var(--x-次);
   font-size: 12px;
   line-height: 1.6;
-}
-
-.x-交互-选项 {
+}.x-交互-选项 {
   display: grid;
   gap: 6px;
-}
-
-.x-交互-选项钮 {
+}.x-交互-选项钮 {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -78,17 +63,13 @@
   text-align: left;
   cursor: pointer;
   transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
-}
-
-.x-交互-选项钮:hover,
+}.x-交互-选项钮:hover,
 .x-交互-选项钮:focus-visible {
   border-color: var(--x-主线);
   background: var(--x-主浅);
   outline: none;
   transform: translateX(2px);
-}
-
-.x-交互-选项序 {
+}.x-交互-选项序 {
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
@@ -98,59 +79,41 @@
   background: var(--x-块);
   color: var(--x-次);
   font-size: 11px;
-}
-
-.x-交互-选项文 {
+}.x-交互-选项文 {
   display: grid;
   flex: 1;
   min-width: 0;
-}
-
-.x-交互-选项文 strong {
+}.x-交互-选项文 strong {
   font-size: 12px;
   font-weight: 600;
-}
-
-.x-交互-选项文 small {
+}.x-交互-选项文 small {
   margin-top: 2px;
   color: var(--x-弱);
   font-size: 11px;
   line-height: 1.45;
-}
-
-.x-交互-选项箭 {
+}.x-交互-选项箭 {
   flex: 0 0 auto;
   color: var(--x-弱);
   font-size: 11px;
-}
-
-.x-交互-脚注 {
+}.x-交互-脚注 {
   margin: 7px 0 0;
   color: var(--x-弱);
   font-size: 11px;
-}
-
-.x-交互-轮播 {
+}.x-交互-轮播 {
   min-width: 0;
   padding: 10px 10px 8px;
   border: 1px solid var(--x-线);
   border-radius: 12px;
   background: var(--x-面2);
   outline: none;
-}
-
-.x-交互-轮播:focus-visible {
+}.x-交互-轮播:focus-visible {
   border-color: var(--x-主线);
-}
-
-.x-交互-轮播头,
+}.x-交互-轮播头,
 .x-交互-轮播脚 {
   display: flex;
   align-items: center;
   gap: 7px;
-}
-
-.x-交互-轮播题 {
+}.x-交互-轮播题 {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -159,15 +122,11 @@
   letter-spacing: 0.06em;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.x-交互-轮播数 {
+}.x-交互-轮播数 {
   color: var(--x-弱);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-}
-
-.x-交互-轮播台 {
+}.x-交互-轮播台 {
   position: relative;
   min-height: 132px;
   margin: 7px 0 6px;
@@ -175,50 +134,34 @@
   border: 1px solid var(--x-线);
   border-radius: 10px;
   background: var(--x-面);
-}
-
-.x-交互-轮播页 {
+}.x-交互-轮播页 {
   min-height: 132px;
   padding: 12px 34px 13px;
   animation: x-轮播入 220ms ease both;
-}
-
-@keyframes x-轮播入 {
+}@keyframes x-轮播入 {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-.x-交互-轮播副 {
+}.x-交互-轮播副 {
   margin-bottom: 3px;
   color: var(--x-主);
   font-size: 11px;
   letter-spacing: 0.06em;
-}
-
-.x-交互-轮播页题 {
+}.x-交互-轮播页题 {
   margin: 0 0 7px;
   color: var(--x-字);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.45;
-}
-
-.x-交互-轮播正文 {
+}.x-交互-轮播正文 {
   color: var(--x-字);
   font-size: 12px;
   line-height: 1.7;
   overflow-wrap: anywhere;
-}
-
-.x-交互-轮播正文 > *:first-child {
+}.x-交互-轮播正文 > *:first-child {
   margin-top: 0;
-}
-
-.x-交互-轮播正文 > *:last-child {
+}.x-交互-轮播正文 > *:last-child {
   margin-bottom: 0;
-}
-
-.x-交互-轮播箭 {
+}.x-交互-轮播箭 {
   position: absolute;
   top: 50%;
   display: grid;
@@ -233,29 +176,18 @@
   font-size: 16px;
   cursor: pointer;
   transform: translateY(-50%);
-}
-
-.x-交互-轮播箭左 { left: 5px; }
-.x-交互-轮播箭右 { right: 5px; }
-
-.x-交互-轮播箭:hover,
+}.x-交互-轮播箭左 { left: 5px; }.x-交互-轮播箭右 { right: 5px; }.x-交互-轮播箭:hover,
 .x-交互-轮播箭:focus-visible {
   border-color: var(--x-主线);
   color: var(--x-主);
   outline: none;
-}
-
-.x-交互-轮播脚 {
+}.x-交互-轮播脚 {
   justify-content: space-between;
-}
-
-.x-交互-轮播点组 {
+}.x-交互-轮播点组 {
   display: inline-flex;
   gap: 4px;
   align-items: center;
-}
-
-.x-交互-轮播点 {
+}.x-交互-轮播点 {
   width: 14px;
   height: 4px;
   padding: 0;
@@ -264,21 +196,15 @@
   background: var(--x-线强);
   cursor: pointer;
   transition: width 180ms ease, background 180ms ease;
-}
-
-.x-交互-轮播点[data-选="是"] {
+}.x-交互-轮播点[data-选="是"] {
   width: 24px;
   background: var(--x-主);
-}
-
-.x-交互-轮播态 {
+}.x-交互-轮播态 {
   flex: 1;
   color: var(--x-弱);
   font-size: 11px;
   text-align: right;
-}
-
-.x-交互-轮播停 {
+}.x-交互-轮播停 {
   padding: 1px 5px;
   border: 0;
   background: transparent;
@@ -286,36 +212,24 @@
   font: inherit;
   font-size: 11px;
   cursor: pointer;
-}
-
-.x-交互-轮播停:hover { color: var(--x-主); }
-
-.x-动态卡组 {
+}.x-交互-轮播停:hover { color: var(--x-主); }.x-动态卡组 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-}
-
-.x-动态卡 {
+}.x-动态卡 {
   min-width: 0;
   padding: 10px 11px;
   border: 1px solid var(--x-线);
   border-radius: 11px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--x-面) 92%, transparent), var(--x-面2));
-}
-
-.x-动态卡[data-组件="指标卡"] {
+}.x-动态卡[data-组件="指标卡"] {
   background: linear-gradient(150deg, color-mix(in srgb, var(--x-主) 7%, var(--x-面)), var(--x-面2));
-}
-
-.x-动态卡头 {
+}.x-动态卡头 {
   display: flex;
   align-items: baseline;
   gap: 6px;
   min-width: 0;
-}
-
-.x-动态卡标 {
+}.x-动态卡标 {
   flex: 0 0 auto;
   padding: 1px 4px;
   border-radius: 4px;
@@ -323,9 +237,7 @@
   color: var(--x-主);
   font-size: 11px;
   letter-spacing: 0.08em;
-}
-
-.x-动态卡题 {
+}.x-动态卡题 {
   margin: 0;
   min-width: 0;
   overflow: hidden;
@@ -335,128 +247,90 @@
   line-height: 1.45;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.x-动态卡文 {
+}.x-动态卡文 {
   margin: 5px 0 0;
   color: var(--x-次);
   font-size: 12px;
   line-height: 1.6;
-}
-
-.x-动态卡签 {
+}.x-动态卡签 {
   display: flex;
   flex-wrap: wrap;
   gap: 3px;
   margin-top: 6px;
-}
-
-.x-动态卡签 span {
+}.x-动态卡签 span {
   padding: 1px 6px;
   border-radius: 10px;
   background: var(--x-块);
   color: var(--x-次);
   font-size: 11px;
-}
-
-.x-动态指标组 {
+}.x-动态指标组 {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
   margin-top: 7px;
-}
-
-.x-动态指标 {
+}.x-动态指标 {
   display: grid;
   min-width: 0;
   padding: 5px 7px;
   border: 1px solid var(--x-线);
   border-radius: 8px;
   background: color-mix(in srgb, var(--x-面) 82%, transparent);
-}
-
-.x-动态指标签 {
+}.x-动态指标签 {
   color: var(--x-弱);
   font-size: 11px;
-}
-
-.x-动态指标值 {
+}.x-动态指标值 {
   margin-top: 1px;
   color: var(--x-字);
   font-size: 16px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-}
-
-.x-动态指标变 {
+}.x-动态指标变 {
   margin-top: 1px;
   color: var(--x-主);
   font-size: 11px;
-}
-
-.x-动态步骤 {
+}.x-动态步骤 {
   display: grid;
   gap: 5px;
   margin: 7px 0 0;
   padding: 0;
   list-style: none;
-}
-
-.x-动态步骤项 {
+}.x-动态步骤项 {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-}
-
-.x-动态步骤点 {
+}.x-动态步骤点 {
   flex: 0 0 auto;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--x-线强);
-}
-
-.x-动态步骤项[data-态="进行中"] .x-动态步骤点 { background: var(--x-主); box-shadow: 0 0 0 3px var(--x-主浅); }
-.x-动态步骤项[data-态="完成"] .x-动态步骤点 { background: var(--x-绿-56); }
-.x-动态步骤项[data-态="失败"] .x-动态步骤点 { background: var(--x-危); }
-
-.x-动态步骤文 {
+}.x-动态步骤项[data-态="进行中"] .x-动态步骤点 { background: var(--x-主); box-shadow: 0 0 0 3px var(--x-主浅); }.x-动态步骤项[data-态="完成"] .x-动态步骤点 { background: var(--x-绿-56); }.x-动态步骤项[data-态="失败"] .x-动态步骤点 { background: var(--x-危); }.x-动态步骤文 {
   display: grid;
   flex: 1;
   min-width: 0;
-}
-
-.x-动态步骤文 strong {
+}.x-动态步骤文 strong {
   color: var(--x-字);
   font-size: 12px;
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.x-动态步骤文 small {
+}.x-动态步骤文 small {
   color: var(--x-弱);
   font-size: 11px;
   line-height: 1.4;
-}
-
-.x-动态步骤态 {
+}.x-动态步骤态 {
   flex: 0 0 auto;
   color: var(--x-弱);
   font-size: 11px;
-}
-
-.x-动态动作组 {
+}.x-动态动作组 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 5px;
   margin-top: 8px;
-}
-
-.x-动态动作 {
+}.x-动态动作 {
   padding: 3px 8px;
   border: 1px solid var(--x-线);
   border-radius: 7px;
@@ -467,27 +341,19 @@
   line-height: 1.5;
   text-decoration: none;
   cursor: pointer;
-}
-
-.x-动态动作[data-主="是"] {
+}.x-动态动作[data-主="是"] {
   border-color: var(--x-主线);
   background: var(--x-主浅);
   color: var(--x-主);
-}
-
-.x-动态动作:hover,
+}.x-动态动作:hover,
 .x-动态动作:focus-visible {
   border-color: var(--x-主线);
   color: var(--x-主);
   outline: none;
-}
-
-.x-动态动作态 {
+}.x-动态动作态 {
   color: var(--x-弱);
   font-size: 11px;
-}
-
-.x-交互降级 {
+}.x-交互降级 {
   display: grid;
   gap: 2px;
   padding: 6px 8px;
@@ -497,16 +363,11 @@
   color: var(--x-次);
   font-size: 11px;
   line-height: 1.5;
-}
-
-.x-交互降级 strong {
+}.x-交互降级 strong {
   color: var(--x-危);
   font-size: 11px;
   font-weight: 600;
-}
-
-/* 跟进推荐 */
-.x-推荐条 {
+}/* 跟进推荐 */.x-推荐条 {
   margin: 0 0 7px;
   padding: 7px 9px 8px;
   border: 1px solid color-mix(in srgb, var(--x-主线) 65%, var(--x-线));
@@ -515,35 +376,25 @@
     linear-gradient(100deg, color-mix(in srgb, var(--x-主) 5%, transparent), transparent 45%),
     var(--x-面2);
   box-shadow: var(--x-影小);
-}
-
-.x-推荐头 {
+}.x-推荐头 {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.x-推荐标 {
+}.x-推荐标 {
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--x-主);
   color: var(--x-白-01);
   font-size: 11px;
   letter-spacing: 0.08em;
-}
-
-.x-推荐题 {
+}.x-推荐题 {
   flex: 1;
   color: var(--x-次);
   font-size: 11px;
-}
-
-.x-推荐载 {
+}.x-推荐载 {
   color: var(--x-弱);
   font-size: 11px;
-}
-
-.x-推荐换 {
+}.x-推荐换 {
   padding: 1px 5px;
   border: 0;
   background: transparent;
@@ -551,11 +402,7 @@
   font: inherit;
   font-size: 11px;
   cursor: pointer;
-}
-
-.x-推荐换:disabled { color: var(--x-弱); cursor: default; }
-
-.x-推荐关 {
+}.x-推荐换:disabled { color: var(--x-弱); cursor: default; }.x-推荐关 {
   display: grid;
   place-items: center;
   width: 20px;
@@ -568,19 +415,13 @@
   font: inherit;
   font-size: 12px;
   cursor: pointer;
-}
-
-.x-推荐关:hover { background: var(--x-块); color: var(--x-字); }
-
-.x-推荐组 {
+}.x-推荐关:hover { background: var(--x-块); color: var(--x-字); }.x-推荐组 {
   display: flex;
   gap: 6px;
   margin-top: 6px;
   overflow-x: auto;
   scrollbar-width: thin;
-}
-
-.x-推荐卡 {
+}.x-推荐卡 {
   display: grid;
   flex: 1 1 0;
   min-width: 138px;
@@ -589,9 +430,7 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--x-面) 86%, transparent);
   overflow: hidden;
-}
-
-.x-推荐正文 {
+}.x-推荐正文 {
   display: grid;
   gap: 2px;
   padding: 6px 7px 4px;
@@ -601,17 +440,13 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-
-.x-推荐正文 strong {
+}.x-推荐正文 strong {
   overflow: hidden;
   font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.x-推荐正文 span {
+}.x-推荐正文 span {
   display: -webkit-box;
   overflow: hidden;
   color: var(--x-弱);
@@ -619,22 +454,16 @@
   line-height: 1.4;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-.x-推荐正文:hover,
+}.x-推荐正文:hover,
 .x-推荐正文:focus-visible {
   background: var(--x-主浅);
   outline: none;
-}
-
-.x-推荐脚 {
+}.x-推荐脚 {
   display: flex;
   align-items: center;
   gap: 5px;
   padding: 0 7px 5px;
-}
-
-.x-推荐源 {
+}.x-推荐源 {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -642,9 +471,7 @@
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.x-推荐采,
+}.x-推荐采,
 .x-推荐忽 {
   padding: 0;
   border: 0;
@@ -652,20 +479,12 @@
   font: inherit;
   font-size: 11px;
   cursor: pointer;
-}
-
-.x-推荐采 { color: var(--x-主); }
-.x-推荐忽 { color: var(--x-弱); }
-.x-推荐忽:hover { color: var(--x-字); }
-
-.x-推荐空,
+}.x-推荐采 { color: var(--x-主); }.x-推荐忽 { color: var(--x-弱); }.x-推荐忽:hover { color: var(--x-字); }.x-推荐空,
 .x-推荐错 {
   margin-top: 5px;
   color: var(--x-弱);
   font-size: 11px;
-}
-
-.x-推荐错 button {
+}.x-推荐错 button {
   margin-left: 4px;
   padding: 0;
   border: 0;
@@ -673,15 +492,11 @@
   color: var(--x-主);
   font: inherit;
   cursor: pointer;
-}
-
-.x-推荐折叠 {
+}.x-推荐折叠 {
   display: flex;
   justify-content: flex-end;
   margin: 0 0 4px;
-}
-
-.x-推荐折叠 button {
+}.x-推荐折叠 button {
   padding: 1px 7px;
   border: 1px solid var(--x-线);
   border-radius: 8px;
@@ -690,27 +505,17 @@
   font: inherit;
   font-size: 11px;
   cursor: pointer;
-}
-
-/* 跟进推荐落在消息流末尾：跟随消息列，间距交给 x-消息列的 gap */
-.x-消息列 .x-推荐条 {
+}/* 跟进推荐落在消息流末尾：跟随消息列，间距交给 x-消息列的 gap */.x-消息列 .x-推荐条 {
   margin: 0;
-}
-
-.x-消息列 .x-推荐折叠 {
+}.x-消息列 .x-推荐折叠 {
   margin: 0;
-}
-
-/* 简约跟进建议：只保留可采纳的小号文字 */
-.x-消息列 .x-推荐文字组 {
+}/* 简约跟进建议：只保留可采纳的小号文字 */.x-消息列 .x-推荐文字组 {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
   margin: -4px 0 4px 34px;
-}
-
-.x-推荐文字项 {
+}.x-推荐文字项 {
   max-width: min(620px, 100%);
   padding: 3px 0;
   overflow: hidden;
@@ -725,37 +530,23 @@
   white-space: nowrap;
   cursor: pointer;
   transition: color 120ms ease, transform 120ms ease, background 120ms ease;
-}
-
-.x-推荐文字项::after {
+}.x-推荐文字项::after {
   content: '  →';
   opacity: 0;
   transition: opacity 120ms ease;
-}
-
-.x-推荐文字项:hover,
+}.x-推荐文字项:hover,
 .x-推荐文字项:focus-visible {
   color: var(--x-主);
   transform: translateX(2px);
   background: var(--x-主浅);
-}
-
-.x-推荐文字项:hover::after,
-.x-推荐文字项:focus-visible::after { opacity: 1; }
-
-/* 输入区入口按钮 */
-.x-增强入口,
+}.x-推荐文字项:hover::after,
+.x-推荐文字项:focus-visible::after { opacity: 1; }/* 输入区入口按钮 */.x-增强入口,
 .x-浮窗入口 {
   white-space: nowrap;
-}
-
-.x-增强入口:disabled {
+}.x-增强入口:disabled {
   opacity: 0.45;
   cursor: default;
-}
-
-/* 提示词增强弹层 */
-.x-增强遮罩 {
+}/* 提示词增强弹层 */.x-增强遮罩 {
   position: fixed;
   inset: 0;
   z-index: 58;
@@ -765,9 +556,7 @@
   background: color-mix(in srgb, var(--x-绿-57) 34%, transparent);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-}
-
-.x-增强弹 {
+}.x-增强弹 {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   width: min(960px, calc(100vw - 56px));
@@ -777,9 +566,7 @@
   background: var(--x-面);
   box-shadow: 0 30px 90px var(--x-绿-58);
   overflow: hidden;
-}
-
-.x-增强头 {
+}.x-增强头 {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -787,23 +574,17 @@
   padding: 15px 17px 12px;
   border-bottom: 1px solid var(--x-线);
   background: linear-gradient(180deg, var(--x-面2), transparent);
-}
-
-.x-增强头 h3 {
+}.x-增强头 h3 {
   margin: 0;
   color: var(--x-字);
   font-size: 16px;
   font-weight: 650;
-}
-
-.x-增强头 p {
+}.x-增强头 p {
   margin: 4px 0 0;
   color: var(--x-次);
   font-size: 11px;
   line-height: 1.55;
-}
-
-.x-增强关 {
+}.x-增强关 {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
@@ -816,11 +597,7 @@
   font: inherit;
   font-size: 16px;
   cursor: pointer;
-}
-
-.x-增强关:hover { border-color: var(--x-线); background: var(--x-块); }
-
-.x-增强态 {
+}.x-增强关:hover { border-color: var(--x-线); background: var(--x-块); }.x-增强态 {
   display: grid;
   place-content: center;
   gap: 7px;
@@ -828,18 +605,12 @@
   padding: 24px;
   color: var(--x-次);
   text-align: center;
-}
-
-.x-增强态[data-态="错"] strong { color: var(--x-危); }
-
-.x-增强签 {
+}.x-增强态[data-态="错"] strong { color: var(--x-危); }.x-增强签 {
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 9px 17px 0;
-}
-
-.x-增强签 button {
+}.x-增强签 button {
   padding: 4px 10px;
   border: 1px solid var(--x-线);
   border-radius: 8px;
@@ -848,30 +619,22 @@
   font: inherit;
   font-size: 11px;
   cursor: pointer;
-}
-
-.x-增强签 button[data-选="是"] {
+}.x-增强签 button[data-选="是"] {
   border-color: var(--x-主线);
   background: var(--x-主浅);
   color: var(--x-主);
-}
-
-.x-增强耗时 {
+}.x-增强耗时 {
   flex: 1;
   color: var(--x-弱);
   font-size: 11px;
   text-align: right;
-}
-
-.x-增强对比 {
+}.x-增强对比 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
   min-height: 0;
   padding: 9px 17px 10px;
-}
-
-.x-增强侧 {
+}.x-增强侧 {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
@@ -879,9 +642,7 @@
   border-radius: 11px;
   background: var(--x-面2);
   overflow: hidden;
-}
-
-.x-增强侧头 {
+}.x-增强侧头 {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -890,11 +651,7 @@
   border-bottom: 1px solid var(--x-线);
   color: var(--x-次);
   font-size: 11px;
-}
-
-.x-增强侧头 small { color: var(--x-弱); font-size: 11px; }
-
-.x-增强原文 {
+}.x-增强侧头 small { color: var(--x-弱); font-size: 11px; }.x-增强原文 {
   max-height: 300px;
   padding: 9px 10px;
   overflow: auto;
@@ -903,9 +660,7 @@
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.x-增强编辑 {
+}.x-增强编辑 {
   width: 100%;
   min-height: 170px;
   max-height: 300px;
@@ -918,11 +673,7 @@
   line-height: 1.7;
   resize: none;
   outline: none;
-}
-
-.x-增强编辑:focus { box-shadow: inset 0 0 0 2px var(--x-主浅); }
-
-.x-增强警告 {
+}.x-增强编辑:focus { box-shadow: inset 0 0 0 2px var(--x-主浅); }.x-增强警告 {
   display: grid;
   gap: 3px;
   margin: 0 17px 7px;
@@ -933,9 +684,7 @@
   color: var(--x-次);
   font-size: 11px;
   line-height: 1.5;
-}
-
-.x-增强来源注 {
+}.x-增强来源注 {
   margin: 0 17px 7px;
   padding: 6px 9px;
   border: 1px solid var(--x-线);
@@ -944,68 +693,48 @@
   color: var(--x-弱);
   font-size: 11px;
   line-height: 1.5;
-}
-
-.x-增强警告 strong { color: var(--x-危); font-size: 11px; }
-
-.x-增强缺 {
+}.x-增强警告 strong { color: var(--x-危); font-size: 11px; }.x-增强缺 {
   display: flex;
   gap: 8px;
   align-items: baseline;
   margin: 0 17px 7px;
   color: var(--x-次);
   font-size: 11px;
-}
-
-.x-增强缺 strong { flex: 0 0 auto; color: var(--x-字); }
-
-.x-增强缺 ul {
+}.x-增强缺 strong { flex: 0 0 auto; color: var(--x-字); }.x-增强缺 ul {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.x-增强缺 li {
+}.x-增强缺 li {
   padding: 1px 6px;
   border-radius: 9px;
   background: var(--x-块);
   color: var(--x-弱);
-}
-
-.x-增强变更 {
+}.x-增强变更 {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   padding: 0 17px 10px;
-}
-
-.x-增强变更 span {
+}.x-增强变更 span {
   padding: 1px 6px;
   border-radius: 8px;
   background: var(--x-主浅);
   color: var(--x-主);
   font-size: 11px;
-}
-
-.x-增强脚 {
+}.x-增强脚 {
   display: flex;
   align-items: center;
   gap: 7px;
   padding: 10px 17px;
   border-top: 1px solid var(--x-线);
   background: var(--x-面2);
-}
-
-.x-增强脚注 {
+}.x-增强脚注 {
   flex: 1;
   color: var(--x-弱);
   font-size: 11px;
-}
-
-.x-增强取消,
+}.x-增强取消,
 .x-增强应用 {
   min-height: 32px;
   padding: 0 13px;
@@ -1013,24 +742,15 @@
   font: inherit;
   font-size: 12px;
   cursor: pointer;
-}
-
-.x-增强取消 {
+}.x-增强取消 {
   border: 1px solid var(--x-线);
   background: transparent;
   color: var(--x-次);
-}
-
-.x-增强应用 {
+}.x-增强应用 {
   border: 1px solid transparent;
   background: var(--x-主);
   color: var(--x-白-01);
-}
-
-.x-增强应用:disabled { opacity: 0.45; cursor: default; }
-
-/* 任务状态通知 */
-.x-任务通知组 {
+}.x-增强应用:disabled { opacity: 0.45; cursor: default; }/* 任务状态通知 */.x-任务通知组 {
   position: fixed;
   right: 20px;
   bottom: 20px;
@@ -1039,9 +759,7 @@
   gap: 7px;
   width: min(360px, calc(100vw - 32px));
   pointer-events: none;
-}
-
-.x-任务通知 {
+}.x-任务通知 {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1054,55 +772,39 @@
   -webkit-backdrop-filter: blur(16px) saturate(1.2);
   pointer-events: auto;
   animation: x-通知入 180ms ease both;
-}
-
-@keyframes x-通知入 {
+}@keyframes x-通知入 {
   from { opacity: 0; transform: translateY(8px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.x-任务通知[data-分类="紧急"] {
+}.x-任务通知[data-分类="紧急"] {
   border-color: color-mix(in srgb, var(--x-危) 40%, var(--x-线));
-}
-
-.x-任务通知点 {
+}.x-任务通知点 {
   flex: 0 0 auto;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--x-绿-56);
-}
-
-.x-任务通知[data-分类="紧急"] .x-任务通知点 {
+}.x-任务通知[data-分类="紧急"] .x-任务通知点 {
   background: var(--x-危);
   box-shadow: 0 0 0 3px var(--x-危浅);
-}
-
-.x-任务通知文 {
+}.x-任务通知文 {
   display: grid;
   flex: 1;
   min-width: 0;
   gap: 1px;
-}
-
-.x-任务通知文 strong {
+}.x-任务通知文 strong {
   overflow: hidden;
   color: var(--x-字);
   font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.x-任务通知文 span {
+}.x-任务通知文 span {
   overflow: hidden;
   color: var(--x-次);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.x-任务通知看 {
+}.x-任务通知看 {
   flex: 0 0 auto;
   padding: 1px 5px;
   border: 0;
@@ -1111,9 +813,7 @@
   font: inherit;
   font-size: 11px;
   cursor: pointer;
-}
-
-.x-任务通知关 {
+}.x-任务通知关 {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
@@ -1127,11 +827,7 @@
   font: inherit;
   font-size: 12px;
   cursor: pointer;
-}
-
-.x-任务通知关:hover { background: var(--x-块); }
-
-@media (max-width: 820px) {
+}.x-任务通知关:hover { background: var(--x-块); }@media (max-width: 820px) {
   .x-动态卡组 { grid-template-columns: 1fr; }
   .x-增强对比 { grid-template-columns: 1fr; }
   .x-增强原文,
@@ -1153,9 +849,7 @@
     max-height: 240px;
   }
   .x-任务通知组 { right: 10px; bottom: 10px; }
-}
-
-@media (max-width: 640px) {
+}@media (max-width: 640px) {
   .x-增强入口,
   .x-浮窗入口 {
     display: inline-flex;
@@ -1174,22 +868,19 @@
   }
   .x-交互-轮播页 { padding-left: 30px; padding-right: 30px; }
   .x-交互-选项箭 { display: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
+}@media (prefers-reduced-motion: reduce) {
   .x-交互-轮播页,
   .x-任务通知 { animation: none; }
   .x-交互-选项钮 { transition: none; }
-}
-
-/* ------------------------------ 键盘焦点 ------------------------------ */
-/* 不少控件历史上用 outline:none / 0 抹掉了默认焦点样式，键盘用户会丢失位置。
+}/* ------------------------------ 键盘焦点 ------------------------------ *//* 不少控件历史上用 outline:none / 0 抹掉了默认焦点样式，键盘用户会丢失位置。
    这里只在 :focus-visible（键盘导航或输入框聚焦）时统一补回焦点环；
-   鼠标点击按钮不会触发，不影响现有外观。 */
-:focus-visible {
-  outline-offset: 2px !important;
+   鼠标点击按钮不会触发，不影响现有外观。 */@media (prefers-reduced-motion: reduce) {
+  :focus-visible { transition: none; }
+}
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :focus-visible { transition: none; }
+@layer x-优先 {
+:focus-visible {
+  outline-offset: 2px;
+}
 }

@@ -5,7 +5,7 @@ import { 追加专家团运行记录 } from './专家团运行库'
 import { 读取团队累计, 追加累计用量 } from './专家团用量库'
 import { 取专家工具名 } from '../工具/注册'
 import type { 专家个性信息, 专家团信息, 专家团成员记录, 专家团运行记录 } from '../../共享/类型'
-import { 从消息取工具调用 } from '../智能体/Agent运行'
+import { 从消息取工具调用 } from '../../共享/工具调用'
 
 import { 取能力模块, 取能力对象 } from '../内核/能力'
 import type { AgentRun, AgentRunToolCall } from '../../共享/多智能体'

@@ -7,6 +7,7 @@ import { 当前动效偏好, 应用动效偏好, type 动效偏好 } from './新
 import { 错误边界 } from './组件/错误边界'
 import { 确认框宿主 } from './组件/确认框'
 import { 提示宿主, 提示 } from './组件/提示框'
+import './新壳/样式层.css'
 import './新壳/新壳-基础外壳.css'
 import './新壳/新壳-对话与工作台.css'
 import './新壳/新壳-导航与字体.css'

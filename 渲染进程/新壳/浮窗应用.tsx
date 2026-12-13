@@ -3,6 +3,7 @@ import { 桥 } from '../接口/桥接'
 import type { 消息 } from '../../共享/类型'
 import { 交互内容 } from './交互内容'
 import { Markdown文本 } from './Markdown内容'
+import './样式层.css'
 import './浮窗.css'
 import './新壳-交互层.css'
 

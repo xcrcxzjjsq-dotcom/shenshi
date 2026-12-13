@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { 浮窗浏览面 } from './浏览器浮窗'
 import { 提示 } from '../组件/提示框'
 import { 载入占位 } from './状态块'
+import './样式层.css'
 import './页浮窗.css'
 
 const 悬赏面 = lazy(() => import('./悬赏页').then((模块) => ({ default: 模块.悬赏面 })))

@@ -10,7 +10,7 @@ import type { 智能体子任务 } from '../../共享/多智能体'
 import { 数据根目录 } from '../基础/数据根'
 import { 取布尔, 取数字 } from './类型'
 import type { 工具上下文, 工具结果 } from './类型'
-import { 从消息取工具调用 } from '../智能体/Agent运行'
+import { 从消息取工具调用 } from '../../共享/工具调用'
 
 import { 取能力模块 } from '../内核/能力'
 const 消息仓库 = 取能力模块<typeof import('../数据层/消息仓库')>('数据层.消息仓库', '工具')

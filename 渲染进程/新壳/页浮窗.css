@@ -1,11 +1,7 @@
-/* 页面浮窗：无边框窗口里自绘一个圆角标题条，下面直接放主页面 */
-html,
-body,
-#root {
-  background: transparent !important;
-}
+@layer x-基础, x-覆盖, x-优先;
+/*  本文件由 脚本/样式分层.mjs 装入 x-基础 / x-覆盖 / x-优先 三层；层序见 样式层.css。  */
 
-.x-页浮窗 {
+@layer x-基础 {/* 页面浮窗：无边框窗口里自绘一个圆角标题条，下面直接放主页面 */.x-页浮窗 {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -16,9 +12,7 @@ body,
   color: var(--x-字);
   font-family: var(--x-字族, system-ui, sans-serif);
   box-shadow: 0 18px 48px color-mix(in srgb, var(--x-字) 16%, transparent);
-}
-
-.x-页浮窗头 {
+}.x-页浮窗头 {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -29,9 +23,7 @@ body,
   /* 不交给系统拖拽：有的机器上 app-region 拖不动，改由渲染层按住 + 主进程 setPosition */
   -webkit-app-region: no-drag;
   user-select: none;
-}
-
-.x-页浮窗题 {
+}.x-页浮窗题 {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -41,9 +33,7 @@ body,
   color: var(--x-次);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.x-页浮窗钮 {
+}.x-页浮窗钮 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -57,55 +47,39 @@ body,
   color: var(--x-次);
   cursor: pointer;
   -webkit-app-region: no-drag;
-}
-.x-页浮窗钮:hover { background: var(--x-块); color: var(--x-字); }
-
-.x-页浮窗体 {
+}.x-页浮窗钮:hover { background: var(--x-块); color: var(--x-字); }.x-页浮窗体 {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-}
-
-/* 浏览面靠 flex:1 撑满，浮窗内容区必须当 flex 容器，否则网页视口只剩 2px 高 */
-.x-页浮窗体-满 {
+}/* 浏览面靠 flex:1 撑满，浮窗内容区必须当 flex 容器，否则网页视口只剩 2px 高 */.x-页浮窗体-满 {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-}
-.x-页浮窗体-满 > .x-浏览面 {
+}.x-页浮窗体-满 > .x-浏览面 {
   flex: 1 1 auto;
   min-height: 0;
-}
-
-.x-页浮窗空 {
+}.x-页浮窗空 {
   display: flex;
   align-items: center;
   justify-content: center;
   height: 100%;
   font-size: 13px;
   color: var(--x-次);
-}
-
-/* 浮窗浏览器：工具条 + 给原生网页视图留的视口 */
-.x-浮窗浏览面 {
+}/* 浮窗浏览器：工具条 + 给原生网页视图留的视口 */.x-浮窗浏览面 {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
   background: var(--x-面);
-}
-
-.x-浮窗浏览条 {
+}.x-浮窗浏览条 {
   display: flex;
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
   padding: 7px 10px;
   border-bottom: 1px solid var(--x-线);
-}
-
-.x-浮窗浏览钮 {
+}.x-浮窗浏览钮 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -118,11 +92,7 @@ body,
   background: transparent;
   color: var(--x-次);
   cursor: pointer;
-}
-.x-浮窗浏览钮:hover:not(:disabled) { background: var(--x-块); color: var(--x-字); }
-.x-浮窗浏览钮:disabled { opacity: 0.35; cursor: default; }
-
-.x-浮窗浏览地址 {
+}.x-浮窗浏览钮:hover:not(:disabled) { background: var(--x-块); color: var(--x-字); }.x-浮窗浏览钮:disabled { opacity: 0.35; cursor: default; }.x-浮窗浏览地址 {
   flex: 1 1 auto;
   min-width: 0;
   height: 28px;
@@ -133,17 +103,21 @@ body,
   color: var(--x-字);
   font-size: 12.5px;
   outline: none;
-}
-.x-浮窗浏览地址:focus { border-color: var(--x-主); }
-
-.x-浮窗浏览视口 {
+}.x-浮窗浏览地址:focus { border-color: var(--x-主); }.x-浮窗浏览视口 {
   flex: 1 1 auto;
   min-height: 0;
-}
-
-.x-浮窗网页 {
+}.x-浮窗网页 {
   display: flex;
   width: 100%;
   height: 100%;
   border: 0 none;
+}
+}
+
+@layer x-优先 {
+html,
+body,
+#root {
+  background: transparent;
+}
 }
