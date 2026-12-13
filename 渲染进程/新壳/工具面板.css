@@ -4544,9 +4544,6 @@
   font-size: 12px;
   line-height: 18px;
 }
-.x-结果路径 .x-路径段 {
-  flex: 0 1 auto;
-}
 .x-结果路径 .x-路径段:last-child b {
   color: var(--x-字);
 }

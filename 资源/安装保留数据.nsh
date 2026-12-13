@@ -5,6 +5,8 @@
   !undef INSTALL_REGISTRY_KEY
 !endif
 !define INSTALL_REGISTRY_KEY "Software\ShenShi"
+; 卸载后安装信息会被清掉，保留数据目录另存一个稳定键，供默认目录重装时找回。
+!define PRESERVE_REG_KEY "Software\ShenShiPreserve"
 
 ; 迁移目录时不能用 xcopy 递归跟随 junction（例如
 ; 设置\数据\进化\源码副本\当前\node_modules 指向源码目录），否则会复制整个
@@ -62,6 +64,7 @@
 
 !ifndef BUILD_UNINSTALLER
 Var /GLOBAL XM_OLD_INSTALL_DIR
+Var /GLOBAL XM_PRESERVE_DIR
 
 ; 全新安装时注册表为空，electron-builder 默认的 per-user 目录探测会调用
 ; SHGetKnownFolderPath，在本机 NSIS 下触发 0xC0000005。安装前先写入中文默认目录，
@@ -88,6 +91,11 @@ Var /GLOBAL XM_OLD_INSTALL_DIR
     ReadRegStr $R0 HKCU "Software\8d3800ab-e8a3-578a-bdf9-eec6303c8c95" InstallLocation
   ${EndIf}
   StrCpy $XM_OLD_INSTALL_DIR "$R0"
+  ; 上一次“保留数据卸载”留下的目录可能不在本次安装目录旁边（例如卸载后
+  ; 默认装到 LOCALAPPDATA），用稳定键找回，避免用户重装后看到空数据。
+  StrCpy $XM_PRESERVE_DIR ""
+  ReadRegStr $R0 HKCU "${PRESERVE_REG_KEY}" "DataDir"
+  StrCpy $XM_PRESERVE_DIR "$R0"
   ; 安装模式页稍后还会重设 $INSTDIR；这里先给出中文默认值。
   StrCpy $INSTDIR "$LOCALAPPDATA\Programs\神识"
   ; 静默安装（/S）不会经过安装模式页和目录页：
@@ -113,6 +121,10 @@ Var /GLOBAL XM_OLD_INSTALL_DIR
   ; 上次“保留数据卸载”会把数据放在安装目录旁边的“神识数据保留”。全新安装到
   ; 同一位置时恢复；如果安装目录已经有设置（覆盖安装/用户已有数据），绝不覆盖。
   StrCpy $R4 "$INSTDIR\..\神识数据保留"
+  ${If} $XM_PRESERVE_DIR != ""
+  ${AndIf} ${FileExists} "$XM_PRESERVE_DIR\设置\*.*"
+    StrCpy $R4 "$XM_PRESERVE_DIR"
+  ${EndIf}
   ${If} ${FileExists} "$R4\设置\*.*"
   ${AndIfNot} ${FileExists} "$INSTDIR\设置\*.*"
     ClearErrors
@@ -266,6 +278,7 @@ Var /GLOBAL XM_OLD_INSTALL_DIR
     ; 旧版本/上一次卸载可能留下的数据备份也一并清掉，避免重装时又被恢复回来。
     !insertmacro XM_RemoveDataTree "$LOCALAPPDATA\神识数据保留"
     !insertmacro XM_RemoveDataTree "$INSTDIR\..\神识数据保留"
+    DeleteRegKey HKCU "${PRESERVE_REG_KEY}"
     !insertmacro XM_RemoveDataTree "$APPDATA\神识"
     ; Electron 实际 userData 目录取 package.json 的 name（xiaom-desktop），
     ; 旧版/改名前的缓存也可能落在中文目录，两处都清，避免“删了还有残留”。
@@ -326,6 +339,9 @@ Var /GLOBAL XM_OLD_INSTALL_DIR
       Abort
     ${EndIf}
   ${EndIf}
+
+  ; 记录保留目录，卸载器随后会删掉安装信息；默认目录重装时靠这个键找回。
+  WriteRegStr HKCU "${PRESERVE_REG_KEY}" "DataDir" "$R1"
 
   ; 删除安装目录本身。若仍有文件被占用，rd 会失败；再结束一次进程后重试，
   ; 仍失败就明确报错，避免卸载器“显示完成但软件还在”。
