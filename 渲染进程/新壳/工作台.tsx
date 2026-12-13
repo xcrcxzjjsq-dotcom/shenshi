@@ -23,7 +23,7 @@ function 时间(值: number): string {
 
 export function 工作台面(属性: {
   on打开会话: (会话id: string) => void
-  定位?: { 页: 任务页; 词?: string; 键: number }
+  定位?: { 页: 任务页; 词?: string; 运行id?: string; 键: number }
   on定位消费?: () => void
 }) {
   const [页, 设页] = useState<任务页>('运行记录')
@@ -202,7 +202,14 @@ export function 工作台面(属性: {
         {提示 ? <div className="x-工作台提示" data-态={提示态} role="status">{提示}</div> : null}
 
         {页 === '运行记录' ? <任务运行页 刷新键={定位键} on变更={() => void 刷新()} /> : null}
-        {页 === '编排' ? <画布 嵌入 on关闭={() => 设页('运行记录')} /> : null}
+        {页 === '编排' ? (
+          <画布
+            嵌入
+            初始定义id={属性.定位?.页 === '编排' ? 属性.定位?.词 : undefined}
+            初始运行id={属性.定位?.页 === '编排' ? 属性.定位?.运行id : undefined}
+            on关闭={() => 设页('运行记录')}
+          />
+        ) : null}
         {页 === '技能' ? <认知技能页 /> : null}
         {页 === '认知' ? <认知驾驶舱页 /> : null}
         {页 === '诊断' ? <诊断页 on打开会话={属性.on打开会话} /> : null}

@@ -132,6 +132,7 @@ export function 对话面(属性: {
   初会话?: string
   自动朗读?: boolean
   on去任务页?: () => void
+  on打开编排画布?: (定义id: string, 运行id?: string) => void
   on打开收件箱: () => void
   on当前会话?: (id: string) => void
   神识展开: boolean
@@ -2042,6 +2043,7 @@ export function 对话面(属性: {
             指定视图={模式指定视图}
             嵌入
             on打开任务页={属性.on去任务页}
+            on打开编排画布={属性.on打开编排画布}
             on打开会话={设当前}
             on选择工作区={() => void 选择任务目录()}
             on收起={() => { 设模式指定视图(null); 属性.on结果展开(false) }}

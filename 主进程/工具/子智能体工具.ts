@@ -10,6 +10,7 @@ import type { 智能体子任务 } from '../../共享/多智能体'
 import { 数据根目录 } from '../基础/数据根'
 import { 取布尔, 取数字 } from './类型'
 import type { 工具上下文, 工具结果 } from './类型'
+import { 从消息取工具调用 } from '../智能体/Agent运行'
 
 import { 取能力模块 } from '../内核/能力'
 const 消息仓库 = 取能力模块<typeof import('../数据层/消息仓库')>('数据层.消息仓库', '工具')
@@ -77,6 +78,7 @@ export async function 派生子智能体工具(参数: Record<string, unknown>, 
     // 子智能体运行时没有人可以点确认：只允许写自己的隔离工作区；
     // 删除、命令、桌面、外部 MCP 与自我改造由行为规则沙箱按“子智能体”场景直接拒绝。
     const 会话 = 创建影子会话(`${父runId}:${节点.id}`.slice(0, 60))
+    let 工具调用: ReturnType<typeof 从消息取工具调用> = []
     try {
       const { 运行对话 } = await import('../模型/代理循环')
       let 错误信息 = ''
@@ -91,14 +93,17 @@ export async function 派生子智能体工具(参数: Record<string, unknown>, 
           错误回调: (信息: string) => { 错误信息 = 信息 }
         }
       )
-      const 答复 = 最近消息(会话.id, 6)
+      const 最近 = 最近消息(会话.id, 80)
+      工具调用 = 从消息取工具调用(最近)
+      const 答复 = 最近
         .filter((项) => 项.role === 'assistant')
         .pop()
       const 摘要 = String(答复?.content || '').replace(/\s+/g, ' ').slice(0, 400)
-      if (!摘要) return { ok: false, 摘要: 错误信息 || '子智能体没有给出结论' }
-      return { ok: true, 摘要 }
+      if (!摘要) return { ok: false, 摘要: 错误信息 || '子智能体没有给出结论', 工具调用 }
+      return { ok: true, 摘要, 工具调用 }
     } catch (错误) {
-      return { ok: false, 摘要: `子智能体执行异常：${错误 instanceof Error ? 错误.message : String(错误)}` }
+      工具调用 = 从消息取工具调用(最近消息(会话.id, 80))
+      return { ok: false, 摘要: `子智能体执行异常：${错误 instanceof Error ? 错误.message : String(错误)}`, 工具调用 }
     } finally {
       销毁影子会话(会话.id)
     }

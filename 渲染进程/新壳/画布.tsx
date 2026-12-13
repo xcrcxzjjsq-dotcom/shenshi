@@ -52,7 +52,7 @@ function 状态色(状态?: 编排节点结果['状态']): string {
   return 'var(--x-线强)'
 }
 
-export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
+export function 画布(属性: { on关闭: () => void; 嵌入?: boolean; 初始定义id?: string; 初始运行id?: string }) {
   const [定义们, 设定义们] = useState<编排定义[]>([])
   const [定义id, 设定义id] = useState('')
   const [名称, 设名称] = useState('')
@@ -144,7 +144,14 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
     设版本们([])
     设待审批们([])
     void window.编排.运行.列表(30)
-      .then((列表) => 设运行们(列表.filter((项) => 项.定义id === 定义.id)))
+      .then((列表) => {
+        const 过滤 = 列表.filter((项) => 项.定义id === 定义.id)
+        设运行们(过滤)
+        const 目标 = 属性.初始运行id && 过滤.some((项) => 项.id === 属性.初始运行id) ? 属性.初始运行id : ''
+        设回放id(目标)
+        设回放进度(0)
+        设回放播放(false)
+      })
       .catch((原因) => 设提示(错误文本(原因)))
   }
 
@@ -170,7 +177,7 @@ export function 画布(属性: { on关闭: () => void; 嵌入?: boolean }) {
   }
 
   useEffect(() => {
-    void 刷新()
+    void 刷新(属性.初始定义id)
     void window.编排.工具清单().then(设工具清单).catch((原因) => 设提示(错误文本(原因)))
     const 停 = window.编排.事件((事件) => {
       if (!事件.运行id) return

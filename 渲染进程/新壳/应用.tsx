@@ -224,7 +224,7 @@ export function 新壳应用() {
   const [能力页签, 设能力页签] = useState<能力页签>('功法')
   const [能力定位, 设能力定位] = useState<{ 词: string; 键: number } | null>(null)
   const [Agents定位, 设Agents定位] = useState<{ 页签: Agents页签; 词?: string; 键: number } | null>(null)
-  const [任务定位, 设任务定位] = useState<{ 页: 任务页; 词?: string; 键: number } | undefined>(() => {
+  const [任务定位, 设任务定位] = useState<{ 页: 任务页; 词?: string; 运行id?: string; 键: number } | undefined>(() => {
     try {
       const 页 = new URLSearchParams(window.location.search).get('任务页') || ''
       return 页 === '技能' ? { 页, 键: Date.now() } : undefined
@@ -1011,8 +1011,8 @@ export function 新壳应用() {
     切面('对话')
   }
 
-  const 显示工作台 = (页: 任务页, 词?: string) => {
-    设任务定位({ 页, 词, 键: Date.now() })
+  const 显示工作台 = (页: 任务页, 词?: string, 运行id?: string) => {
+    设任务定位({ 页, 词, 运行id, 键: Date.now() })
     切面('工作台')
   }
 
@@ -1584,6 +1584,7 @@ export function 新壳应用() {
               初会话={初会话}
               自动朗读={自动朗读}
               on去任务页={() => 显示工作台('运行记录')}
+              on打开编排画布={(定义id, 运行id) => 显示工作台('编排', 定义id, 运行id)}
               on打开收件箱={() => 显示工作台('消息')}
               on当前会话={(id) => {
                 if (id && id !== 初会话) 设初会话(id)

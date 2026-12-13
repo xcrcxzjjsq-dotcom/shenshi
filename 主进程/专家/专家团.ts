@@ -5,9 +5,10 @@ import { 追加专家团运行记录 } from './专家团运行库'
 import { 读取团队累计, 追加累计用量 } from './专家团用量库'
 import { 取专家工具名 } from '../工具/注册'
 import type { 专家个性信息, 专家团信息, 专家团成员记录, 专家团运行记录 } from '../../共享/类型'
+import { 从消息取工具调用 } from '../智能体/Agent运行'
 
 import { 取能力模块, 取能力对象 } from '../内核/能力'
-import type { AgentRun } from '../../共享/多智能体'
+import type { AgentRun, AgentRunToolCall } from '../../共享/多智能体'
 const 消息仓库 = 取能力模块<typeof import('../数据层/消息仓库')>('数据层.消息仓库', '专家')
 const 子智能体 = 取能力模块<typeof import('../智能体/子智能体')>('智能体.子智能体', '专家')
 const Agent运行 = 取能力对象<ReturnType<typeof import('../智能体/Agent运行').取接口>>('智能体.Agent运行', '专家')
@@ -30,6 +31,7 @@ interface 单专家结果 {
   耗时ms: number
   工具数?: number
   工具列表?: string[]
+  工具调用?: AgentRunToolCall[]
   tokens?: number
   token预算?: number
   错误?: string
@@ -363,13 +365,14 @@ async function 问一位(
           .filter((名称): 名称 is string => Boolean(名称))
       )
     ]
+    const 工具调用 = 从消息取工具调用(最近)
     const 答复 = 最近
       .filter((项) => 项.role === 'assistant' && String(项.content || '').trim())
       .pop()
     const 摘要 = String(答复?.content || '').replace(/\s+/g, ' ').trim().slice(0, 600)
     const 是错误正文 = 摘要.includes('本轮生成失败') || 摘要.includes('本轮不标记成功')
     if (摘要 && !错误信息 && !是错误正文 && !超时 && !token耗尽 && !单人token耗尽 && !信号?.aborted && !工具被拒) {
-      return { id: 专家.id, 名称: 专家.名称, 角色, ok: true, 摘要, 耗时ms: Date.now() - 开始, 工具数, 工具列表, tokens: 已报token, ...(单人用量.token上限 > 0 ? { token预算: 单人用量.token上限 } : {}) }
+      return { id: 专家.id, 名称: 专家.名称, 角色, ok: true, 摘要, 耗时ms: Date.now() - 开始, 工具数, 工具列表, 工具调用, tokens: 已报token, ...(单人用量.token上限 > 0 ? { token预算: 单人用量.token上限 } : {}) }
     }
     const 原因 = token耗尽
       ? '团队 token 预算耗尽'
@@ -391,6 +394,7 @@ async function 问一位(
       耗时ms: Date.now() - 开始,
       工具数,
       工具列表,
+      工具调用,
       tokens: 已报token,
       ...(单人用量.token上限 > 0 ? { token预算: 单人用量.token上限 } : {}),
       错误: 原因
@@ -641,8 +645,11 @@ export async function 运行专家团(
   if (团长) 登记成员(团长, '团长')
   for (const 专家 of 成员) 登记成员(专家, '成员')
 
+  const 团队工具调用: AgentRunToolCall[] = []
+
   const 推一位 = (项: 单专家结果, 团队名: string) => {
     参与者.push(转成记录(项))
+    if (项.工具调用?.length) 团队工具调用.push(...项.工具调用)
     const 子id = 登记成员(
       { id: 项.id, 名称: 项.名称 },
       项.角色 === '团长' ? '团长' : 项.角色 === '替补' ? '替补' : '成员'
@@ -653,6 +660,7 @@ export async function 运行专家团(
     改运行(子id, {
       status: 项.ok ? 'done' : 'failed',
       tools: 项.工具列表 ?? [],
+      ...(项.工具调用?.length ? { toolCalls: 项.工具调用 } : {}),
       tokens: 用量,
       currentStep: 项.ok ? (项.摘要 || '已完成').slice(0, 160) : 项.错误 || '失败',
       progress: 100,
@@ -664,6 +672,7 @@ export async function 运行专家团(
     改运行(团队运行id, {
       currentStep: `已收 ${参与者.length} 位`,
       progress: Math.min(99, Math.round((参与者.length / 席位数) * 100)),
+      ...(团队工具调用.length ? { toolCalls: 团队工具调用.slice(0, 80) } : {}),
       tokens: 团队用量.已用 > 0
         ? { input: 0, output: 团队用量.已用, total: 团队用量.已用, estimated: 团队用量.估算 }
         : null

@@ -2512,10 +2512,50 @@
 
 .x-Agent树头 {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 0 14px 8px;
+}
+
+.x-Agent树操 {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.x-Agent画布入 {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 21px;
+  margin: 0;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--x-次);
+  font: inherit;
+  font-size: 10.5px;
+  line-height: 21px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.x-Agent画布入:hover {
+  background: var(--x-悬停);
+  color: var(--x-文);
+}
+
+.x-Agent画布入:focus-visible {
+  outline: 1.5px solid var(--x-强调);
+  outline-offset: 1px;
+}
+
+.x-Agent画布入 svg {
+  flex: 0 0 auto;
+  opacity: 0.7;
 }
 
 .x-Agent树题 {
@@ -3037,4 +3077,209 @@
     padding-right: 12px;
     padding-left: 12px;
   }
+}
+
+/* Agent 节点明细：点行展开，逐次工具调用按账本顺序排；只用细线和文本层级 */
+.x-Agent主[role='button'] {
+  cursor: pointer;
+  outline: none;
+}
+
+.x-Agent主[role='button']:focus-visible {
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--x-蓝-08);
+}
+
+.x-Agent行[data-开='是'] {
+  background: color-mix(in srgb, var(--x-蓝-08) 3%, transparent);
+}
+
+.x-Agent展 {
+  flex: 0 0 auto;
+  width: 14px;
+  margin-top: 1px;
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.x-Agent详情 {
+  margin: 0 14px 12px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--x-线强);
+}
+
+.x-Agent详情头 {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.x-Agent详情头 strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--x-文);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent详情头 span {
+  flex: 0 0 auto;
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-Agent详情头 button {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 1px 0;
+  border: 0;
+  background: none;
+  color: var(--x-次);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.x-Agent详情头 button:hover {
+  color: var(--x-文);
+}
+
+.x-Agent详情元 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  margin-top: 5px;
+  color: var(--x-次);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.x-Agent调用列 {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.x-Agent调用 {
+  display: flex;
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--x-线);
+}
+
+.x-Agent调用:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.x-Agent调用序 {
+  flex: 0 0 18px;
+  padding-top: 1px;
+  color: var(--x-次);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.x-Agent调用文 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.x-Agent调用题 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.x-Agent调用题 strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--x-文);
+  font-size: 11px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent调用题 span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent调用题 em {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--x-次);
+  font-size: 9.5px;
+  font-style: normal;
+}
+
+.x-Agent调用[data-态='failed'] .x-Agent调用题 em {
+  color: var(--x-红-01);
+}
+
+.x-Agent调用[data-态='running'] .x-Agent调用题 em {
+  color: var(--x-蓝-08);
+}
+
+.x-Agent调用时 {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+  color: var(--x-次);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.x-Agent调用文 p {
+  display: -webkit-box;
+  margin: 3px 0 0;
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 10px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.x-Agent调用错 {
+  color: var(--x-红-01);
+}
+
+.x-Agent详情空 {
+  margin-top: 8px;
+  color: var(--x-次);
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.x-Agent画布钮 {
+  margin-top: 9px;
+  padding: 4px 8px;
+  border: 1px solid var(--x-线强);
+  border-radius: 4px;
+  background: var(--x-面);
+  color: var(--x-文);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.x-Agent画布钮:hover {
+  border-color: var(--x-次);
 }

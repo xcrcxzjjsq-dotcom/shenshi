@@ -5,7 +5,7 @@
  * 执行器由调用方注入（工具层传真实模型执行器，测试传桩），本模块不直接依赖模型与窗口。
  */
 import path from 'node:path'
-import type { 智能体子任务, 子任务状态, AgentRun, AgentRunStatus } from '../../共享/多智能体'
+import type { 智能体子任务, 子任务状态, AgentRun, AgentRunStatus, AgentRunToolCall } from '../../共享/多智能体'
 import { 校验任务图, 排好序的子任务 } from './任务图'
 import { 创建子任务调度器, 子任务并发上限 } from './调度器'
 import { 创建子工作区, 清理子工作区 } from './子工作区'
@@ -32,6 +32,8 @@ export interface 子智能体执行上下文 {
 export interface 子智能体执行结果 {
   ok: boolean
   摘要: string
+  /** 该子任务在影子会话里实际发生的工具调用；调用方只读展示，不参与调度判断 */
+  工具调用?: AgentRunToolCall[]
 }
 
 export type 子智能体执行器 = (
@@ -136,6 +138,7 @@ export async function 派生子智能体(选项: 派生子智能体选项): Prom
   }
 
   const 摘要表 = new Map<string, string>()
+  const 工具调用表 = new Map<string, AgentRunToolCall[]>()
   const 子运行根id = `${选项.父runId}:sub`
   const 子运行id = (节点id: string): string => `${子运行根id}:${节点id}`
   const 状态映射 = (状态: 子任务状态): AgentRunStatus => {
@@ -165,6 +168,7 @@ export async function 派生子智能体(选项: 派生子智能体选项): Prom
         信号: 上下文.信号
       })
       摘要表.set(id, 结果.摘要)
+      工具调用表.set(id, 结果.工具调用 ?? [])
       return 结果
     },
     观察: (快照, 节点id) => {
@@ -173,18 +177,21 @@ export async function 派生子智能体(选项: 派生子智能体选项): Prom
         if (!原状态) return
         const status = 状态映射(原状态)
         const 摘要 = 摘要表.get(节点id) || (原状态 === '运行中' ? '执行中' : 原状态)
+        const 工具调用 = 工具调用表.get(节点id) ?? []
         更新(子运行id(节点id), {
           status,
           currentStep: 摘要.slice(0, 160),
           progress: 是终态(status) ? 100 : 0,
           canStop: !是终态(status),
+          ...(是终态(status) && 工具调用.length ? { toolCalls: 工具调用 } : {}),
           ...(是终态(status) ? { endedAt: Date.now() } : {})
         })
         const 全部 = Object.values(快照.状态).length || 1
         const 已处理 = Object.values(快照.状态).filter((值) => 状态映射(值) !== 'pending' && 状态映射(值) !== 'running').length
         更新(子运行根id, {
           currentStep: `已处理 ${已处理}/${全部} 个子任务`,
-          progress: Math.round((已处理 / 全部) * 100)
+          progress: Math.round((已处理 / 全部) * 100),
+          ...(工具调用表.size ? { toolCalls: [...工具调用表.values()].flat().slice(0, 80) } : {})
         })
         return
       }

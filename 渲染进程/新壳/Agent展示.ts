@@ -32,6 +32,17 @@ export function 格式Token(值?: number | null): string {
   return 数.toLocaleString('zh-CN')
 }
 
+/** 把毫秒转成可读耗时；没有真实起止时间时返回破折号，不用 0 冒充 */
+export function 格式耗时(值?: number | null): string {
+  const 数 = Number(值)
+  if (!Number.isFinite(数) || 数 < 0) return '—'
+  if (数 < 1000) return `${Math.round(数)}ms`
+  if (数 < 60_000) return `${(数 / 1000).toFixed(1)}s`
+  const 分 = Math.floor(数 / 60_000)
+  const 秒 = Math.round((数 % 60_000) / 1000)
+  return `${分}m ${String(秒).padStart(2, '0')}s`
+}
+
 export function Agent用量(run: AgentRun): string {
   const 总 = Math.max(0, Math.round(Number(run.tokens?.total) || 0))
   if (!总) return '—'
@@ -39,6 +50,8 @@ export function Agent用量(run: AgentRun): string {
 }
 
 export function Agent工具数(run: AgentRun): string {
+  const 调用数 = run.toolCalls?.length || 0
+  if (调用数) return `${调用数} 次调用`
   return run.tools.length ? `${run.tools.length} 个工具` : '— 工具'
 }
 

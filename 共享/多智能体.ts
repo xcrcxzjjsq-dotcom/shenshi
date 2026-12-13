@@ -67,6 +67,19 @@ export interface AgentRunTokens {
   estimated: boolean
 }
 
+/** 一次真实工具调用的账本摘要；没有账本记录时整项为空，不用工具名伪造调用次数 */
+export interface AgentRunToolCall {
+  id: string
+  name: string
+  title: string
+  status: 'running' | 'done' | 'failed'
+  startedAt?: number
+  endedAt?: number
+  durationMs?: number
+  summary?: string
+  error?: string
+}
+
 export interface AgentRun {
   id: string
   /** 父 AgentRun id；顶层运行为 null */
@@ -81,6 +94,12 @@ export interface AgentRun {
   model: string
   /** 实际可用工具名；没有拿到时为空数组 */
   tools: string[]
+  /** 逐次工具调用与耗时；只有拿到真实账本或执行事件时才填 */
+  toolCalls?: AgentRunToolCall[]
+  /** 编排运行所属的持久化定义 id；只有编排根与节点有 */
+  orchestrationId?: string
+  /** 编排运行 id，用于画布直接打开对应回放 */
+  orchestrationRunId?: string
   /** 精确或估算用量；没有数据时为 null */
   tokens: AgentRunTokens | null
   currentStep: string

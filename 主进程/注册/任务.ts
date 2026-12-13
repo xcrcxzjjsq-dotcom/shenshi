@@ -20,8 +20,8 @@ import { 建立恢复视图, 构建调用树 } from '../智能体/恢复器'
 import { 重新生成回答, 停止生成 } from '../模型/代理循环'
 import { 提交对话 } from '../任务/对话队列'
 import type { 注册器 } from './基础'
-import type { AgentRun, AgentRunSnapshot } from '../../共享/多智能体'
-import type { 任务运行记录 } from '../../共享/类型/对话与任务视图'
+import type { AgentRun, AgentRunSnapshot, AgentRunToolCall } from '../../共享/多智能体'
+import type { 任务运行记录, 执行轨迹 } from '../../共享/类型/对话与任务视图'
 
 let 终端流已接 = false
 
@@ -41,11 +41,36 @@ function 末段(路径: string): string {
   return 段[段.length - 1] || String(路径 || '')
 }
 
+/** 任务账本的步骤只在有工具名时才算一次工具调用；模型推理步骤不伪装成工具 */
+function 轨迹工具调用(轨迹?: 执行轨迹): AgentRunToolCall[] {
+  const 结果: AgentRunToolCall[] = []
+  for (const 步骤 of 轨迹?.步骤 ?? []) {
+    const 工具 = String(步骤.工具 || '').trim()
+    const 标题 = String(步骤.标题 || '')
+    // 账本把模型推理也记成一步；它不是工具调用，不能混进逐次工具列表
+    if (!工具 || 工具 === '模型' || 标题.includes('模型推理')) continue
+    const 开始 = Number(步骤.开始) > 0 ? Math.round(Number(步骤.开始)) : undefined
+    const 结束 = Number(步骤.结束) > 0 ? Math.round(Number(步骤.结束)) : undefined
+    结果.push({
+      id: String(步骤.调用id || 步骤.id || `${工具}:${步骤.序号}`),
+      name: 工具,
+      title: String(步骤.标题 || 工具).slice(0, 120),
+      status: 步骤.状态 === '运行' ? 'running' : 步骤.状态 === '失败' ? 'failed' : 'done',
+      ...(开始 ? { startedAt: 开始 } : {}),
+      ...(结束 ? { endedAt: 结束 } : {}),
+      ...(开始 && 结束 ? { durationMs: Math.max(0, 结束 - 开始) } : {}),
+      ...(String(步骤.结果 || '').trim() ? { summary: String(步骤.结果).replace(/\s+/g, ' ').trim().slice(0, 200) } : {}),
+      ...(String(步骤.错误 || '').trim() ? { error: String(步骤.错误).replace(/\s+/g, ' ').trim().slice(0, 200) } : {})
+    })
+  }
+  return 结果
+}
+
 /** 主任务转成 AgentRun 根节点；只映射任务账本已有字段，不推算不存在的 token */
-function 主任务转AgentRun(任务: 任务运行记录): AgentRun {
+function 主任务转AgentRun(任务: 任务运行记录, 轨迹?: 执行轨迹): AgentRun {
   const 原状态 = String(任务.status || '')
   const status: AgentRun['status'] =
-    原状态.includes('完成')
+    原状态.includes('完成') || 原状态.includes('成功')
       ? 'done'
       : 原状态.includes('部分')
         ? 'partial'
@@ -61,6 +86,11 @@ function 主任务转AgentRun(任务: 任务运行记录): AgentRun {
   const 当前步 = 计划.find((项) => 项.状态 === 'in_progress') ?? 计划.find((项) => 项.状态 === 'pending')
   const 步骤们 = Array.isArray(任务.steps) ? 任务.steps : []
   const 工具 = [...new Set(步骤们.map((项) => String(项.tool || '').trim()).filter(Boolean))]
+  const 工具调用 = 轨迹工具调用(轨迹)
+  const 用量 = 轨迹?.用量
+  const 输入 = Math.max(0, Math.round(Number(用量?.输入tokens) || 0))
+  const 输出 = Math.max(0, Math.round(Number(用量?.输出tokens) || 0))
+  const 总量 = Math.max(输入 + 输出, Math.round(Number(用量?.总tokens) || 0))
   const 收据 = (Array.isArray(任务.contextReceipts) ? 任务.contextReceipts : []).map((项) => ({
     id: 项.id,
     摘要: `第 ${项.step} 步 · ${项.段落.map((段) => 段.名称).filter(Boolean).slice(0, 3).join(' / ') || `${项.消息数} 条消息`}`,
@@ -77,7 +107,8 @@ function 主任务转AgentRun(任务: 任务运行记录): AgentRun {
     status,
     model: 任务.model,
     tools: 工具,
-    tokens: null,
+    ...(工具调用.length ? { toolCalls: 工具调用 } : {}),
+    tokens: 总量 > 0 ? { input: 输入, output: 输出, total: 总量, estimated: Boolean(用量?.估算) } : null,
     currentStep: 当前步?.步骤 || (status === 'done' ? '已完成' : status === 'waiting' ? '等待审批' : 任务.summary || '准备中'),
     progress: 计划.length ? Math.round((完成步 / 计划.length) * 100) : null,
     artifacts: (Array.isArray(任务.artifacts) ? 任务.artifacts : []).map((项) => ({
@@ -99,7 +130,8 @@ function 取Agent快照(会话id: string): AgentRunSnapshot {
   const 键 = String(会话id || '').trim()
   const 子运行 = Agent运行.取Agent快照(键)
   const 任务 = 键 ? 会话任务列表(键, 1)[0] : null
-  const 主 = 任务 ? 主任务转AgentRun(任务) : null
+  const 轨迹 = 任务 ? 取执行轨迹([任务.id])[0] : undefined
+  const 主 = 任务 ? 主任务转AgentRun(任务, 轨迹) : null
   return {
     ...子运行,
     runs: [...(主 ? [主] : []), ...子运行.runs.filter((项) => 项.id !== 主?.id)],

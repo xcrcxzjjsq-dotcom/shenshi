@@ -108,6 +108,8 @@ interface 结果区属性 {
   Agent读取错误?: string
   Agent停止中?: Set<string>
   on停止Agent?: (id: string) => void
+  /** 从 Agent 树跳到持久化编排画布，并带上这次运行用于回放 */
+  on打开编排画布?: (定义id: string, 运行id?: string) => void
   /** 当前会话消息里实际引用过的知识来源 */
   知识来源?: 知识来源项[]
   on打开任务页?: () => void
@@ -2634,6 +2636,7 @@ export function 结果区(属性: 结果区属性) {
             读取错误={属性.Agent读取错误 || ''}
             停止中={属性.Agent停止中 ?? 空Agent停止中}
             on停止={属性.on停止Agent ?? (() => {})}
+            on打开画布={属性.on打开编排画布}
           />
 
           {已启用团队.length || 活跃团队进度.length || 属性.团队说明 ? (
