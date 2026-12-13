@@ -5,6 +5,7 @@ import { 桥 } from '../接口/桥接'
 import { 设快速待发文本 } from './快速通道'
 import { 复制到剪贴板, 取时间, 秒 } from './壳工具'
 import { 错误文本 } from './反馈'
+import { 页面路径条 } from './页面路径条'
 
 type 任务域页 = '悬赏' | '修行' | '情报'
 
@@ -266,7 +267,16 @@ export function 悬赏面(属性?: { 嵌入?: boolean; on打开会话?: (会话i
 
   return (
     <div className={属性?.嵌入 ? 'x-任务域 x-嵌入' : 'x-任务域'}>
-      {/* 修为概览与派单操作合用一行，页头标题不再占位 */}
+      {属性?.嵌入 ? null : (
+        <header className="x-任务域页头">
+          <div className="x-任务域页头文">
+            <页面路径条 标签="任务路径" 段们={[{ 名: '任务', 当前: true }]} />
+            <h1>任务</h1>
+            <p>把短板变成可领的活：悬赏、修行、情报都在这里派发、验收和结算。</p>
+          </div>
+        </header>
+      )}
+      {/* 修为概览与派单操作合用一行；页头只承担页面名与一句说明 */}
       <section className="x-任务域英雄" aria-label="进度概览">
         <div className="x-任务域境界">
           <div className="x-任务域徽" aria-hidden="true">

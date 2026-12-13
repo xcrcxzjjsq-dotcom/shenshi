@@ -24,6 +24,7 @@ import './新壳/新壳-字体收口.css'
 import './新壳/新壳-底部栏.css'
 import './新壳/工具面板.css'
 import './新壳/新壳-对话台.css'
+import './新壳/新壳-工作区适配.css'
 
 const 容器 = document.getElementById('root')
 const 参数 = new URLSearchParams(window.location.search)
