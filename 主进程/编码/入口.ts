@@ -13,11 +13,14 @@ export {
   移动编码文件,
   读取编码文件,
   读取编码概览,
+  规范化编码工作区,
   批量移动编码文件,
   批量复制编码文件,
   批量删除编码文件
 } from './工作区'
-export { 切换编码Git分支, 取消暂存编码Git变更, 提交编码Git变更, 暂存编码Git变更, 读取编码Git分支列表, 读取编码Git历史, 读取编码Git差异, 读取编码Git提交详情, 读取编码Git状态 } from './Git'
+export { 切换编码Git分支, 取消暂存编码Git变更, 提交编码Git变更, 暂存编码Git变更, 读取编码Git分支列表, 读取编码Git历史, 读取编码Git差异, 读取编码Git提交详情, 读取编码Git状态, 读取编码Git冲突, 读取编码Git冲突详情, 解决编码Git冲突, 写入编码Git合并结果, 继续编码Git合并, 取消编码Git合并 } from './Git'
 export { 取符号索引, 查测试映射, 查符号引用 } from './符号服务'
-export { 查询编码语义, 关闭语义服务 } from './语义'
-export { 启动编码Shell, 启动目录Shell, 执行编码Shell, 关闭编码Shell, 列出Shell会话, 订阅Shell输出 } from './终端'
+export { 查询编码语义, 查询语义补全, 查询语义诊断, 查询语义悬停, 重命名语义符号, 关闭语义服务, 读取语义运行状态 } from './语义'
+export { 查询LSP能力, 关闭LSP服务, 读取LSP配置, 读取LSP状态, 读取LSP配置文件, 保存用户LSP配置, 清除用户LSP配置, 刷新LSP配置缓存, 重命名LSP符号, 读取LSP运行状态 } from './LSP适配'
+export { 启动编码Shell, 启动目录Shell, 启动交互Shell, 启动目录交互Shell, 写入交互Shell, 调整交互Shell, 执行编码Shell, 关闭编码Shell, 列出Shell会话, 订阅Shell输出 } from './终端'
+export { 读取编码运行时, 停止编码运行时 } from './运行时'

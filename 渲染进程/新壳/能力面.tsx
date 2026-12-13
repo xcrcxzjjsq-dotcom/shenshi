@@ -36,6 +36,7 @@ import { 反馈提示 } from '../组件/提示框'
 import { 加载失败, 载入占位 } from './状态块'
 import { 网站导入, type 导入类型 } from './网站导入'
 import { 市场接入 } from './市场接入'
+import { 页面路径条 } from './页面路径条'
 
 const 常见词中文: Record<string, string> = {
   all: '全部',
@@ -113,7 +114,7 @@ const 页签们: 能力页签[] = ['功法', '法宝', '客卿', '连接器']
 
 const 页签文案: Record<能力页签, { 条目: string; 市场: string; 添加: string; 装: string; 原名: string }> = {
   功法: { 条目: '技能', 市场: '技能市场', 添加: '添加技能', 装: '已安装', 原名: '功法' },
-  客卿: { 条目: '专家', 市场: '专家市场', 添加: '添加专家', 装: '已安装', 原名: '客卿' },
+  客卿: { 条目: 'Agent', 市场: 'Agent 市场', 添加: '添加 Agent', 装: '已安装', 原名: '客卿' },
   法宝: { 条目: '插件', 市场: '插件市场', 添加: '添加插件', 装: '已安装', 原名: '法宝' },
   连接器: { 条目: '连接器', 市场: '连接器市场', 添加: '添加连接器', 装: '已接通', 原名: '灵脉' }
 }
@@ -815,7 +816,7 @@ export function 能力面(属性: {
     设市场中文提示('')
     if (目标们.length === 0) {
       设市场条目([])
-      设市场说明(页签 === '客卿' ? '还没有外接客卿市场，点「添加市场」接入第一个标准 JSON 客卿市场。' : `还没有${页签文案[页签].市场}，点「添加市场」接入第一个。`)
+      设市场说明(页签 === '客卿' ? '还没有外接 Agent 市场，点「添加市场」接入第一个标准 JSON Agent 市场。' : `还没有${页签文案[页签].市场}，点「添加市场」接入第一个。`)
       设市场总数(0)
       设下一页(null)
       设市场分类们([])
@@ -879,7 +880,7 @@ export function 能力面(属性: {
     if (看已安装) return
     if (页签市场们.length === 0) {
       设市场条目([])
-      设市场说明(页签 === '客卿' ? '还没有外接客卿市场，点「添加市场」接入第一个标准 JSON 客卿市场。' : `还没有${页签文案[页签].市场}，点「添加市场」接入第一个。`)
+      设市场说明(页签 === '客卿' ? '还没有外接 Agent 市场，点「添加市场」接入第一个标准 JSON Agent 市场。' : `还没有${页签文案[页签].市场}，点「添加市场」接入第一个。`)
       设市场总数(0)
       设下一页(null)
       return
@@ -914,7 +915,7 @@ export function 能力面(属性: {
       设个性们((旧) => 旧.map((条) => 条.id === 项.id ? 新 : 条))
       设提示(`已${新.启用 ? '启用' : '停用'}「${项.名称}」`)
     } catch (错误) {
-      设提示(`切换客卿失败：${错误文本(错误)}`)
+      设提示(`切换 Agent 角色失败：${错误文本(错误)}`)
     } finally {
       设切换中('')
     }
@@ -1080,9 +1081,9 @@ export function 能力面(属性: {
       await 刷新()
       设添加开(false)
       设看已安装(true)
-      设提示(`导入客卿：成功 ${结果.导入数} 条，跳过 ${结果.跳过数} 条${结果.说明.length ? `；${结果.说明.slice(0, 3).join('；')}` : ''}`)
+      设提示(`导入 Agent 角色：成功 ${结果.导入数} 条，跳过 ${结果.跳过数} 条${结果.说明.length ? `；${结果.说明.slice(0, 3).join('；')}` : ''}`)
     } catch (错误) {
-      设提示(`导入客卿失败：${错误文本(错误)}`)
+      设提示(`导入 Agent 角色失败：${错误文本(错误)}`)
     } finally {
       设编辑中(false)
     }
@@ -1121,7 +1122,7 @@ export function 能力面(属性: {
         else await 导入技能文本(功法文件)
       } else if (页签 === '客卿') {
         const 候选 = 文件们.filter((文件) => /\.(json|md|markdown|txt)$/i.test(文件.name))
-        if (!候选.length) throw new Error('客卿需要 JSON、Markdown 或文本文件')
+        if (!候选.length) throw new Error('Agent 角色需要 JSON、Markdown 或文本文件')
         await 导入客卿文本(候选[0])
       } else if (页签 === '法宝') {
         const 候选 = 文件们.filter((文件) => /\.json$/i.test(文件.name))
@@ -1168,7 +1169,7 @@ export function 能力面(属性: {
       } else if (页签 === '客卿') {
         const 结果 = await 桥.市场.专家安装(项.市场id, 项.标识, 展示)
         await 刷新()
-        设提示(`已安装并启用客卿「${结果.名称}」，下一轮对话就会注入它的设定。`)
+        设提示(`已安装并启用 Agent 角色「${结果.名称}」，下一轮对话就会注入它的设定。`)
       } else {
         if (!项.插件) throw new Error('法宝条目已失效，请刷新市场后重试')
         const 结果 = await 桥.市场.插件安装(项.市场id, 项.标识, 启用, 项.插件, 展示)
@@ -1217,10 +1218,10 @@ export function 能力面(属性: {
       设看已安装(false)
       设客卿子('客卿团')
       设提示(
-        `已把「${结果.团队.名称}」变成客卿团，共 ${结果.成员数} 位成员${结果.新增客卿 ? `（新增 ${结果.新增客卿} 位客卿）` : ''}。`
+        `已把「${结果.团队.名称}」变成 Agent 团队，共 ${结果.成员数} 位成员${结果.新增客卿 ? `（新增 ${结果.新增客卿} 个 Agent 角色）` : ''}。`
       )
     } catch (错误) {
-      设提示(`变成客卿团失败：${错误文本(错误)}`)
+      设提示(`变成 Agent 团队失败：${错误文本(错误)}`)
     } finally {
       设安装中('')
       window.setTimeout(() => {
@@ -1275,7 +1276,7 @@ export function 能力面(属性: {
         await 刷新()
         设添加开(false)
         设看已安装(true)
-        设提示(`已生成并启用客卿「${结果.名称}」。`)
+        设提示(`已生成并启用 Agent 角色「${结果.名称}」。`)
       } else {
         const 结果 = await 桥.内库.生成法宝(添加描述.trim())
         if (!结果.length) throw new Error('模型没有返回可用的 MCP 配置')
@@ -1477,10 +1478,16 @@ export function 能力面(属性: {
   return (
     <section className="x-资源页 x-能力页 x-内库页">
       <header className="x-能力页头">
-        <span className="x-能力眉">CAPABILITIES · 能力库</span>
+        <页面路径条
+          标签="能力路径"
+          段们={[
+            { 名: '能力', 当前: 页签 === '功法', 去: 页签 === '功法' ? undefined : () => 切换页签('功法') },
+            { 名: 页签文案[页签].条目, 当前: true }
+          ]}
+        />
         <div className="x-能力题行">
           <h1>能力</h1>
-          <p>技能、插件、专家与连接器；装进来的每一项都能被调用、评估和回看。</p>
+          <p>技能、插件、Agent 与连接器；装进来的每一项都能被调用、评估和回看。</p>
         </div>
       </header>
       <div className="x-资源工具条 x-内库工具条">
@@ -1550,8 +1557,8 @@ export function 能力面(属性: {
             <button
               type="button"
               className="x-内库添加 x-内库加主"
-              aria-label="添加客卿团市场"
-              title="添加客卿团市场"
+              aria-label="添加 Agent 团队市场"
+              title="添加 Agent 团队市场"
               onClick={() => 设网站市场类型('专家团')}
             >
               <图形 名="添加" />
@@ -1573,11 +1580,11 @@ export function 能力面(属性: {
       </div>
 
       {页签 === '客卿' ? (
-        <nav className="x-内阁子签" aria-label="客卿分类">
+        <nav className="x-内阁子签" aria-label="Agent 分类">
           {([
-            ['客卿', '专家'],
-            ['客卿团', '专家团']
-          ] as const).map(([项, 原名]) => (
+            ['客卿', '角色', '专家'],
+            ['客卿团', '团队', '专家团']
+          ] as const).map(([项, 显示, 原名]) => (
             <button
               key={项}
               type="button"
@@ -1592,13 +1599,13 @@ export function 能力面(属性: {
                 设详情(null)
               }}
             >
-              {项}
+              {显示}
             </button>
           ))}
         </nav>
       ) : null}
 
-      {!就绪 && !载入错误 ? <载入占位 标题="正在打开内阁…" 说明="功法、客卿、法宝与灵脉会一起回来。" /> : null}
+      {!就绪 && !载入错误 ? <载入占位 标题="正在打开内阁…" 说明="技能、Agent、插件与连接器会一起回来。" /> : null}
       {!就绪 && 载入错误 ? (
         <加载失败 标题="内阁读取失败" 详情={载入错误} 重试={() => void 刷新()} 重试中={载入} />
       ) : null}
@@ -1866,8 +1873,8 @@ export function 能力面(属性: {
         <div className="x-内阁团区">
           <header className="x-能力分区头 x-内库团头">
             <div>
-              <strong>客卿团</strong>
-              <span>把多位客卿编成一支队伍，按角色分工并共享工具。</span>
+              <strong>Agent 团队</strong>
+              <span>把多位 Agent 角色编成一支队伍，按角色分工并共享工具。</span>
             </div>
           </header>
           <专家团面 嵌入 刷新信号={刷新信号} on打开会话={属性.on打开会话} />
@@ -1878,24 +1885,24 @@ export function 能力面(属性: {
         <>
           <div className="x-内库已装头">
             <div>
-              <strong>已安装客卿</strong>
+              <strong>已安装 Agent</strong>
               <span>启用后会写入系统提示，补充视角、方法与表达方式。</span>
             </div>
             <div className="x-内库已装筛">
-              <select value={状态筛} aria-label="按状态筛选客卿" onChange={(事件) => 设状态筛(事件.target.value as 状态筛)}>
+              <select value={状态筛} aria-label="按状态筛选 Agent 角色" onChange={(事件) => 设状态筛(事件.target.value as 状态筛)}>
                 <option value="全部">全部</option>
                 <option value="已启用">已启用</option>
                 <option value="已停用">已停用</option>
               </select>
-              <button type="button" className="x-资源主钮" onClick={() => { 设管理提示(''); 设个性草稿({ 类型: '专家', 名称: '', 描述: '', 提示词: '', 标签: '', 图标: '🧭' }) }}>新建客卿</button>
+              <button type="button" className="x-资源主钮" onClick={() => { 设管理提示(''); 设个性草稿({ 类型: '专家', 名称: '', 描述: '', 提示词: '', 标签: '', 图标: '🧭' }) }}>新建 Agent 角色</button>
             </div>
           </div>
           <div className="x-资源网格">
             {个性们.length === 0 ? (
               <div className="x-资源空">
-                <strong>还没有客卿</strong>
-                <span>从外部客卿市场安装，或手动新建、导入、让 AI 生成一位客卿。</span>
-                <button type="button" className="x-资源主钮" onClick={打开添加}>添加客卿</button>
+                <strong>还没有 Agent</strong>
+                <span>从外部 Agent 市场安装，或手动新建、导入、让 AI 生成一个 Agent 角色。</span>
+                <button type="button" className="x-资源主钮" onClick={打开添加}>添加 Agent 角色</button>
               </div>
             ) : 过滤个性.length === 0 ? (
               <div className="x-资源空">
@@ -1919,7 +1926,7 @@ export function 能力面(属性: {
                       分类: 拆标签(项.标签),
                       元信息: [
                         ['来源', 来源文案(项.来源)],
-                        ['类型', 项.类型 === '专家' ? '客卿' : '个性'],
+                        ['类型', 项.类型 === '专家' ? 'Agent 角色' : '个性'],
                         ['状态', 项.启用 ? '已启用' : '未启用']
                       ]
                     })
@@ -1936,11 +1943,11 @@ export function 能力面(属性: {
                     {拆标签(项.标签).map((标签) => <span key={标签} className="x-内库标签">{标签}</span>)}
                   </div>
                   <div className="x-资源卡脚">
-                    <span>{项.类型 === '专家' ? '客卿' : '个性'}</span>
+                    <span>{项.类型 === '专家' ? 'Agent 角色' : '个性'}</span>
                     <div className="x-资源卡操作" onClick={(事件) => 事件.stopPropagation()}>
-                      <button type="button" className="x-图标钮" aria-label="编辑客卿" title="编辑客卿" onClick={() => { 设管理提示(''); 设个性草稿({ id: 项.id, 类型: 项.类型, 名称: 项.名称, 描述: 项.描述, 提示词: 项.提示词, 标签: 项.标签, 图标: 项.图标, 启用: 项.启用 }) }}><图形 名="编辑" /></button>
-                      <button type="button" className="x-图标钮" aria-label="删除客卿" title="删除客卿" onClick={() => void 删除个性(项)}><图形 名="删除" /></button>
-                      <button type="button" className="x-图标钮" aria-label={项.启用 ? '停用客卿' : '启用客卿'} title={项.启用 ? '停用客卿' : '启用客卿'} disabled={Boolean(切换中)} onClick={() => void 切换个性(项)}>
+                      <button type="button" className="x-图标钮" aria-label="编辑 Agent 角色" title="编辑 Agent 角色" onClick={() => { 设管理提示(''); 设个性草稿({ id: 项.id, 类型: 项.类型, 名称: 项.名称, 描述: 项.描述, 提示词: 项.提示词, 标签: 项.标签, 图标: 项.图标, 启用: 项.启用 }) }}><图形 名="编辑" /></button>
+                      <button type="button" className="x-图标钮" aria-label="删除 Agent 角色" title="删除 Agent 角色" onClick={() => void 删除个性(项)}><图形 名="删除" /></button>
+                      <button type="button" className="x-图标钮" aria-label={项.启用 ? '停用 Agent 角色' : '启用 Agent 角色'} title={项.启用 ? '停用 Agent 角色' : '启用 Agent 角色'} disabled={Boolean(切换中)} onClick={() => void 切换个性(项)}>
                         <图形 名="启停" />
                       </button>
                     </div>
@@ -2169,7 +2176,7 @@ export function 能力面(属性: {
               )}
               {页签 === '客卿' && (详情.成团人数 || 0) > 0 ? (
                 <button type="button" className="x-资源次钮" disabled={Boolean(安装中) || !详情.可安装} onClick={() => void 变成客卿团(详情)}>
-                  {安装中 === `${详情.键}#团` ? '成团中…' : '一键变成客卿团'}
+                  {安装中 === `${详情.键}#团` ? '成团中…' : '一键变成 Agent 团队'}
                 </button>
               ) : null}
             </footer>
@@ -2239,7 +2246,7 @@ export function 能力面(属性: {
                     <图形 名="AI" 大 /><span><strong>AI 生成客卿</strong><em>说明它擅长什么、如何工作、输出什么</em></span>
                   </button>
                   <button type="button" className="x-内库方式项" onClick={() => { 设添加选择开(false); 设管理提示(''); 设个性草稿({ 类型: '专家', 名称: '', 描述: '', 提示词: '', 标签: '', 图标: '🧭' }) }}>
-                    <图形 名="编辑" 大 /><span><strong>手动新建客卿</strong><em>填写名称、描述、标签与提示词</em></span>
+                    <图形 名="编辑" 大 /><span><strong>手动新建 Agent 角色</strong><em>填写名称、描述、标签与提示词</em></span>
                   </button>
                 </>
               ) : 页签 === '法宝' ? (
@@ -2397,10 +2404,10 @@ export function 能力面(属性: {
               {页签 === '客卿' ? (
                 <>
                   <button type="button" className="x-内库方式项" onClick={() => { 设市场添加选择开(false); 设网站市场类型('专家') }}>
-                    <图形 名="网站" 大 /><span><strong>添加客卿市场</strong><em>接入专家市场标签，按页浏览整站专家目录，不自动写入客卿库</em></span>
+                    <图形 名="网站" 大 /><span><strong>添加 Agent 市场</strong><em>接入 Agent 市场标签，按页浏览整站 Agent 目录，不自动写入角色库</em></span>
                   </button>
                   <button type="button" className="x-内库方式项" onClick={() => { 设市场添加选择开(false); 设网站市场类型('专家团') }}>
-                    <图形 名="网站" 大 /><span><strong>添加客卿团市场</strong><em>输入网址，自动把该站点的专家团市场全部拉取到本机</em></span>
+                    <图形 名="网站" 大 /><span><strong>添加 Agent 团队市场</strong><em>输入网址，自动把该站点的 Agent 团队市场全部拉取到本机</em></span>
                   </button>
                 </>
               ) : (
@@ -2426,11 +2433,11 @@ export function 能力面(属性: {
             <header className="x-内库层头">
               <div>
                 <h2>
-                  {网站市场类型 === '技能' ? '添加功法市场'
-                    : 网站市场类型 === '专家' ? '添加客卿市场'
-                      : 网站市场类型 === '专家团' ? '添加客卿团市场'
-                        : 网站市场类型 === '插件' ? '添加法宝市场'
-                          : '添加灵脉市场'}
+                  {网站市场类型 === '技能' ? '添加技能市场'
+                    : 网站市场类型 === '专家' ? '添加 Agent 市场'
+                      : 网站市场类型 === '专家团' ? '添加 Agent 团队市场'
+                        : 网站市场类型 === '插件' ? '添加插件市场'
+                          : '添加连接器市场'}
                 </h2>
                 <p>输入站点网址后自动识别接口与分页，把该网址对应市场的全部资源拉取到本机；安装后默认停用。</p>
               </div>
@@ -2507,20 +2514,20 @@ export function 能力面(属性: {
 
       {个性草稿 ? (
         <div className="x-能力编辑遮罩" role="presentation" onMouseDown={() => { if (!编辑中) 设个性草稿(null) }}>
-          <section className="x-能力编辑" role="dialog" aria-modal="true" aria-label="编辑客卿" onMouseDown={(事件) => 事件.stopPropagation()}>
+          <section className="x-能力编辑" role="dialog" aria-modal="true" aria-label="编辑 Agent 角色" onMouseDown={(事件) => 事件.stopPropagation()}>
             <div className="x-能力编辑头">
-              <strong>{个性草稿.id ? '编辑客卿' : '新建客卿'}</strong>
+              <strong>{个性草稿.id ? '编辑 Agent 角色' : '新建 Agent 角色'}</strong>
               <button type="button" className="x-资源次钮" disabled={编辑中} onClick={() => 设个性草稿(null)}>关闭</button>
             </div>
             {管理提示 ? <div className="x-资源提示" data-态="错" role="alert">{管理提示}</div> : null}
             <div className="x-能力编辑栅">
               <label>类型
                 <select value={个性草稿.类型} onChange={(事件) => 设个性草稿((旧) => 旧 ? { ...旧, 类型: 事件.target.value as 专家个性写入['类型'] } : 旧)}>
-                  <option value="专家">客卿</option>
+                  <option value="专家">Agent 角色</option>
                   <option value="个性">个性</option>
                 </select>
               </label>
-              <label>名称<input autoFocus value={个性草稿.名称} onChange={(事件) => 设个性草稿((旧) => 旧 ? { ...旧, 名称: 事件.target.value } : 旧)} placeholder="例如 合同审阅客卿" /></label>
+              <label>名称<input autoFocus value={个性草稿.名称} onChange={(事件) => 设个性草稿((旧) => 旧 ? { ...旧, 名称: 事件.target.value } : 旧)} placeholder="例如 合同审阅 Agent" /></label>
               <label>图标<input value={个性草稿.图标 || ''} onChange={(事件) => 设个性草稿((旧) => 旧 ? { ...旧, 图标: 事件.target.value } : 旧)} placeholder="一个 emoji 或短字符" /></label>
               <label>标签<input value={个性草稿.标签 || ''} onChange={(事件) => 设个性草稿((旧) => 旧 ? { ...旧, 标签: 事件.target.value } : 旧)} placeholder="用顿号分隔" /></label>
             </div>

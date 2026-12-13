@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { MCP连接状态, MCP连接日志项, MCP服务器条目, MCP日志级别, MCP工具条目, MCP状态 } from '../../共享/推理'
 import { 数据根目录 } from '../基础/数据根'
+import { 默认工作目录 } from '../基础/路径'
 import { 广播全部, 频道 } from '../基础/事件总线'
 import { 取能力 } from '../内核/能力'
 import { 最小命令环境 } from '../工具/环境'
@@ -112,14 +113,38 @@ class 进程客户端 {
   private 缓冲 = ''
   工具: MCP工具条目[] = []
   错误 = ''
+  工作目录提示 = ''
 
   constructor(条目: MCP服务器条目) {
     this.名称 = 条目.名称
     const 设置 = 读取设置()
-    const 沙箱工作目录 = String(设置.workingDir || process.cwd()).trim()
+    let 沙箱工作目录 = String(设置.workingDir || process.cwd()).trim()
     // MCP stdio 强制经 AppContainer/受限令牌启动；启动器缺失时失败关闭，不再退回当前用户直跑。
     const 沙盒启用 = process.platform === 'win32'
     try {
+      // 启动器会先校验 --cwd；这里提前给出可读原因，否则只会看到“进程已退出”。
+      let 目录错误 = 沙盒启用 ? 检查沙箱目录(沙箱工作目录) : ''
+      if (目录错误) {
+        // 设置里的旧工作目录可能来自已迁移的电脑或已被删除的盘符。
+        // stdio 不需要绑定用户项目，退回软件默认工作区，避免一个失效路径把所有 MCP 服务打死。
+        const 回退目录 = String(默认工作目录() || '').trim()
+        try {
+          if (回退目录) fs.mkdirSync(回退目录, { recursive: true })
+        } catch {
+          // 建不出来就保留原错误
+        }
+        const 回退错误 = 回退目录 ? 检查沙箱目录(回退目录) : '默认工作目录为空'
+        if (回退目录 && !回退错误) {
+          this.工作目录提示 = `原工作目录不可用，已回退到 ${回退目录}`
+          沙箱工作目录 = 回退目录
+          目录错误 = ''
+        }
+      }
+      if (目录错误) {
+        this.错误 = 目录错误
+        this.子进程 = null
+        return
+      }
       const 沙箱可执行 = 沙盒启用 ? 解析可执行文件(条目.命令) : null
       const 启动器 = 沙盒启用 ? 沙箱启动器路径() : ''
       if (沙盒启用 && !启动器) throw new Error('MCP 沙箱启动器缺失，拒绝启动第三方 MCP 服务器')
@@ -146,8 +171,9 @@ class 进程客户端 {
         // MCP 服务器常把日志写 stderr；保留首行，便于启动失败时定位。
         if (!this.错误) this.错误 = 数据.toString('utf8').trim().slice(0, 200)
       })
-      this.子进程.on('exit', () => {
+      this.子进程.on('exit', (代码) => {
         this.子进程 = null
+        if (!this.错误) this.错误 = `${this.名称} 进程已退出${代码 === null ? '' : `（代码 ${代码}）`}`
         for (const [, 项] of this.待回复) {
           项.拒绝(new Error(`${this.名称} 进程已退出`))
           clearTimeout(项.定时)
@@ -188,7 +214,7 @@ class 进程客户端 {
     }
   }
 
-  private 发送(方法: string, 参数: Record<string, unknown> | undefined, 超时 = 24 * 60 * 60 * 1000): Promise<unknown> {
+  private 发送(方法: string, 参数: Record<string, unknown> | undefined, 超时 = 30_000): Promise<unknown> {
     return new Promise((解决, 拒绝) => {
       if (!this.子进程?.stdin?.writable) {
         拒绝(new Error(`${this.名称} 未运行`))
@@ -209,13 +235,14 @@ class 进程客户端 {
   }
 
   async 初始化(): Promise<void> {
+    if (!this.子进程) throw new Error(this.错误 || `${this.名称} 未启动`)
     await this.发送('initialize', {
       protocolVersion: '2024-11-05',
       capabilities: { tools: {} },
       clientInfo: { name: 'xiaom', version: '1.0.0' }
-    })
+    }, 20_000)
     this.通知('notifications/initialized')
-    this.工具 = await this.读取工具清单((游标) => this.发送('tools/list', 游标 ? { cursor: 游标 } : {}))
+    this.工具 = await this.读取工具清单((游标) => this.发送('tools/list', 游标 ? { cursor: 游标 } : {}, 20_000))
   }
 
   /** tools/list 支持分页；只取第一页会让工具多的服务器丢工具 */
@@ -245,7 +272,8 @@ class 进程客户端 {
   }
 
   async 调用(原始名称: string, 参数: Record<string, unknown>): Promise<unknown> {
-    return this.发送('tools/call', { name: 原始名称, arguments: 参数 }, 24 * 60 * 60 * 1000)
+    // 工具可能确实耗时，但不能沿用无限等待；10 分钟后必须给出失败，交给 Agent 走失败恢复。
+    return this.发送('tools/call', { name: 原始名称, arguments: 参数 }, 10 * 60 * 1000)
   }
 
   async 关闭(): Promise<void> {
@@ -294,6 +322,7 @@ class HTTP客户端 {
   序号 = 1
   工具: MCP工具条目[] = []
   错误 = ''
+  工作目录提示 = ''
 
   constructor(条目: MCP服务器条目) {
     this.名称 = 条目.名称
@@ -487,6 +516,7 @@ function 解析SSE事件(事件: string, 编号: number, 服务器名: string): 
 }
 
 let 客户端们: 客户端[] = []
+let 最近失败: MCP连接状态[] = []
 let 最近错误 = ''
 let 重载中: Promise<MCP状态> | null = null
 let 待重载 = false
@@ -592,6 +622,7 @@ export async function 重载MCP(设置 = 读取设置()): Promise<MCP状态> {
   const 起点 = Date.now()
   重载中 = (async () => {
     await 关闭MCP()
+    最近失败 = []
     最近错误 = ''
     if (!设置.自有网关.权限.MCP服务器 || !设置.推理MCP启用) {
       记MCP日志('', '', '重载', '信息', 'MCP 未启用或权限关闭，已跳过连接', Date.now() - 起点)
@@ -617,12 +648,13 @@ export async function 重载MCP(设置 = 读取设置()): Promise<MCP状态> {
           条目.传输,
           '连接',
           '成功',
-          `已连接，发现 ${项.工具.length} 个工具`,
+          `已连接，发现 ${项.工具.length} 个工具${项.工作目录提示 ? `；${项.工作目录提示}` : ''}`,
           Date.now() - 项起点
         )
       } catch (错误) {
         const 文案 = 错误 instanceof Error ? 错误.message : String(错误)
         最近错误 = `${条目.名称}：${文案}`
+        最近失败.push({ 服务器: 条目.名称, 已连接: false, 工具数: 0, 错误: 文案 })
         记MCP日志(条目.名称, 条目.传输, '连接', '失败', `连接失败：${文案}`, Date.now() - 项起点)
         await 项.关闭()
       }
@@ -670,10 +702,11 @@ export function 读取MCP状态(): MCP状态 {
     已连接: true,
     工具数: 项.工具.length,
     // 连上的服务器可能把运行时日志写到 stderr，不把日志当成连接错误展示；启动失败走「最近错误」
-    错误: ''
+    错误: '',
+    提示: 项.工作目录提示 || undefined
   }))
   return {
-    已连接: 连接,
+    已连接: [...连接, ...最近失败],
     工具: 客户端们.flatMap((项) => 项.工具),
     最近错误
   }
@@ -703,12 +736,15 @@ export async function MCP调用工具(名称: string, 参数: Record<string, unk
   const 起点 = Date.now()
   try {
     const 结果 = await 命中.客户端.调用(命中.工具.原始名称, 参数)
+    const 工具报错 = Boolean(结果 && typeof 结果 === 'object' && (结果 as { isError?: unknown }).isError === true)
     记MCP日志(
       命中.工具.服务器,
       命中.客户端.传输,
       '调用',
-      '成功',
-      `工具 ${命中.工具.原始名称} 返回成功`,
+      工具报错 ? '失败' : '成功',
+      工具报错
+        ? `工具 ${命中.工具.原始名称} 返回错误`
+        : `工具 ${命中.工具.原始名称} 返回成功`,
       Date.now() - 起点
     )
     return 结果

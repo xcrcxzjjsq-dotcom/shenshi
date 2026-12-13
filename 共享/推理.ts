@@ -171,6 +171,7 @@ export interface MCP连接状态 {
   已连接: boolean
   工具数: number
   错误: string
+  提示?: string
 }
 
 export interface MCP状态 {

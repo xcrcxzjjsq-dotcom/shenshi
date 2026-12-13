@@ -7,6 +7,7 @@ import { TextDecoder } from 'node:util'
 import { safeStorage } from 'electron'
 import { 数据子目录 } from '../基础/数据根'
 import { 广播全部, 频道 } from '../基础/事件总线'
+import { 解析ICS事件 } from './日历解析'
 import type {
   连接器信息,
   连接器写入,
@@ -482,7 +483,40 @@ function 解析DAV(项: 存储记录, 正文: string, 限制: number, 来源: 'W
   return 条目.slice(0, 限制)
 }
 
-async function 拉取DAV(项: 存储记录, 限制: number, 来源: 'WebDAV' | 'CalDAV'): Promise<连接器条目[]> {
+/** CalDAV 先列资源，再逐个取 ICS；条目时间用 DTSTART，不用文件修改时间 */
+async function 拉取CalDAV日程(项: 存储记录, 限制: number): Promise<连接器条目[]> {
+  const 资源们 = await 拉取DAV资源(项, Math.min(300, Math.max(1, 限制 + 10)), 'CalDAV')
+  const 链接们 = [...new Set(资源们.map((条) => 条.链接).filter((链接): 链接 is string => Boolean(链接)))]
+  if (链接们.length === 0) throw new Error('CalDAV 日历里没有可读取的事件资源')
+  const 事件们: 连接器条目[] = []
+  const 已见 = new Set<string>()
+  for (const 链接 of 链接们.slice(0, Math.max(1, 限制 + 10))) {
+    try {
+      const 响应 = await 超时请求(链接, {
+        method: 'GET',
+        headers: { ...解析请求头(项), ...认证头(项) }
+      })
+      if (!响应.ok) continue
+      for (const 事件 of 解析ICS事件(await 响应.text())) {
+        const 时间 = new Date(事件.开始).toLocaleString('zh-CN', { hour12: false })
+        const 摘要 = [时间, 事件.地点 ? `地点：${事件.地点}` : '', 事件.说明 || ''].filter(Boolean).join(' · ')
+        const 条目 = 归一条目(项.id, 'CalDAV', 事件.标题, 摘要, 事件.链接 || 链接, 事件.开始)
+        if (已见.has(条目.id)) continue
+        已见.add(条目.id)
+        事件们.push(条目)
+      }
+    } catch {
+      // 单个 .ics 读取失败不拖垮整个日历；全部失败时在末尾明确报错
+    }
+    if (事件们.length >= 限制) break
+  }
+  if (事件们.length === 0) throw new Error('CalDAV 日历没有可读取的事件')
+  return 事件们
+    .sort((甲, 乙) => (甲.时间 ?? 0) - (乙.时间 ?? 0))
+    .slice(0, 限制)
+}
+
+async function 拉取DAV资源(项: 存储记录, 限制: number, 来源: 'WebDAV' | 'CalDAV'): Promise<连接器条目[]> {
   const 响应 = await 超时请求(项.地址, {
     method: 'PROPFIND',
     headers: {
@@ -1204,8 +1238,8 @@ async function 拉取HTTP(项: 存储记录, 限制: number): Promise<连接器�
 
 async function 拉取一次(项: 存储记录, 限制: number): Promise<连接器条目[]> {
   if (项.类型 === 'RSS') return 拉取RSS(项, 限制)
-  if (项.类型 === 'WebDAV') return 拉取DAV(项, 限制, 'WebDAV')
-  if (项.类型 === 'CalDAV') return 拉取DAV(项, 限制, 'CalDAV')
+  if (项.类型 === 'WebDAV') return 拉取DAV资源(项, 限制, 'WebDAV')
+  if (项.类型 === 'CalDAV') return 拉取CalDAV日程(项, 限制)
   if (项.类型 === 'IMAP') return 拉取IMAP(项, 限制)
   if (项.类型 === '自定义HTTP') return 拉取HTTP(项, 限制)
   if (项.类型 === '飞书') return 拉取飞书(项, 限制)

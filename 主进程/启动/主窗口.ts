@@ -6,7 +6,7 @@
  */
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, dialog, Menu, screen, shell, Tray, globalShortcut } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeTheme, screen, shell, Tray, globalShortcut } from 'electron'
 import { 打开设置窗口 } from '../设置窗口'
 import { 显示快速窗 } from '../快速窗'
 import { 初始化快捷键 } from '../界面/快捷键'
@@ -139,7 +139,7 @@ export function 创建托盘(): void {
 export function 创建主窗口(): void {
   界面已就绪 = false
   const 工作区 = screen.getPrimaryDisplay().workAreaSize
-  const 默认宽 = Math.min(1280, Math.max(1000, 工作区.width - 60))
+  const 默认宽 = Math.min(1280, Math.max(760, 工作区.width - 60))
   const 默认高 = Math.min(860, Math.max(640, 工作区.height - 60))
   let 用Mica = false
   try {
@@ -147,17 +147,22 @@ export function 创建主窗口(): void {
   } catch {
     用Mica = false
   }
+  // Windows 11 的原生圆角已经能裁切无边框窗口；继续用透明窗口会把文字降级成
+  // 灰度抗锯齿，13px 中文字会明显发虚。Win10 仍保留透明窗做 CSS 圆角。
+  const 系统构建号 = process.platform === 'win32' ? Number(process.getSystemVersion().split('.')[2] || 0) : 0
+  const 用透明窗 = !用Mica && !(process.platform === 'win32' && 系统构建号 >= 22000)
+  const 深色底 = 读取设置().主题 === '深色' || (读取设置().主题 === '跟随系统' && nativeTheme.shouldUseDarkColors)
   const 窗口 = new BrowserWindow({
     width: 默认宽,
     height: 默认高,
-    minWidth: 1000,
+    minWidth: 430,
     minHeight: 640,
     show: false,
     title: '神识',
     frame: false,
-    // Mica 要求不透明窗口；普通模式继续用透明窗口做圆角
-    transparent: !用Mica,
-    backgroundColor: 用Mica ? (读取设置().主题 === '深色' ? '#16181d' : '#ffffff') : '#00000000',
+    // Mica 和 Win11 不透明窗都能拿到清晰的子像素文字；Win10 才用透明窗做 CSS 圆角
+    transparent: 用透明窗,
+    backgroundColor: 用Mica || !用透明窗 ? (深色底 ? '#16181d' : '#ffffff') : '#00000000',
     backgroundMaterial: 用Mica ? 'mica' : 'none',
     hasShadow: false,
     autoHideMenuBar: true,
@@ -175,7 +180,7 @@ export function 创建主窗口(): void {
       autoplayPolicy: 'no-user-gesture-required'
     }
   })
-  if (!用Mica) 标记透明窗口(窗口)
+  if (用透明窗) 标记透明窗口(窗口)
   窗口.setMenuBarVisibility(false)
 
   // 只放行界面确实需要的权限：语音输入、剪贴板读写。

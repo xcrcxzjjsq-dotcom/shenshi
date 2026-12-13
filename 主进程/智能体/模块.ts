@@ -16,6 +16,7 @@ import * as 幂等 from './幂等'
 import * as 恢复器 from './恢复器'
 import * as 执行守卫 from './执行守卫'
 import * as 子智能体 from './子智能体'
+import * as Agent运行 from './Agent运行'
 import * as 合并器 from './合并器'
 import * as 子工作区 from './子工作区'
 
@@ -56,6 +57,14 @@ export const 智能体模块: 模块清单 = {
       允许调用方: ['工具', '专家', '进化'],
       说明: '派生子智能体、创建与销毁影子会话',
       实现: () => 子智能体,
+      幂等: false
+    },
+    {
+      名: '智能体.Agent运行',
+      风险: '执行',
+      允许调用方: ['专家', '工具', '编排', '注册', '模型'],
+      说明: '登记、更新、停止与读取多 Agent 运行快照',
+      实现: () => Agent运行.取接口(),
       幂等: false
     },
     {

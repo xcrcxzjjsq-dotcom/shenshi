@@ -1,4 +1,5 @@
 import {
+  Fragment,
   forwardRef,
   memo,
   useCallback,
@@ -135,6 +136,8 @@ interface 消息操作属性 {
   on导出会话: () => void
   on复制工具输出: (项: 工具项) => void
   on引用工具输出: (项: 工具项) => void
+  /** 点开执行过程时，把对应详情交给右侧工具区，不在消息列里堆参数 */
+  on打开过程?: () => void
 }
 
 export type 消息状态 = 'pending' | 'streaming' | 'done' | 'error'
@@ -160,6 +163,8 @@ export interface MessageItemProps extends 消息操作属性 {
 
 export interface ChatPanelProps extends 消息操作属性 {
   当前: string
+  /** 当前会话标题，用于分叉提示与空态上下文 */
+  标题?: string
   已载会话: string
   消息们: 消息[]
   消息读取错误: string
@@ -174,7 +179,7 @@ export interface ChatPanelProps extends 消息操作属性 {
   工具记录: 工具项[]
   工具复制: string
   显示跟进推荐: boolean
-  显示区块导航: boolean
+  每轮跟进推荐: boolean
   草稿为空: boolean
   任务总览数: number
   划词开: boolean
@@ -192,19 +197,73 @@ function 消息时刻(时间?: number | null): string {
   return `${String(日.getHours()).padStart(2, '0')}:${String(日.getMinutes()).padStart(2, '0')}`
 }
 
+/** 日期分隔按本地日历日比较，不能用“距今 24 小时”代替。 */
+function 日期键(时间?: number | null): string {
+  if (!时间) return ''
+  const 日 = new Date(时间)
+  if (Number.isNaN(日.getTime())) return ''
+  return `${日.getFullYear()}-${日.getMonth() + 1}-${日.getDate()}`
+}
+
+function 日期标签(时间?: number | null): string {
+  if (!时间) return ''
+  const 日 = new Date(时间)
+  if (Number.isNaN(日.getTime())) return ''
+  const 今天 = new Date()
+  const 昨天 = new Date(今天.getFullYear(), 今天.getMonth(), 今天.getDate() - 1)
+  if (日期键(时间) === 日期键(今天.getTime())) return '今天'
+  if (日期键(时间) === 日期键(昨天.getTime())) return '昨天'
+  return 日.getFullYear() === 今天.getFullYear()
+    ? `${日.getMonth() + 1}月${日.getDate()}日`
+    : `${日.getFullYear()}年${日.getMonth() + 1}月${日.getDate()}日`
+}
+
+function 卡片文本(内容: string, 上限 = 220): string {
+  return String(内容 || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/```[\s\S]*?```/g, ' [代码] ')
+    .replace(/^\s*\|.*\|\s*$/gm, '')
+    .replace(/^\s*\|?[\s:-]+\|[\s:|-]*$/gm, '')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/^#{1,6}[ \t]+/gm, '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*>\s?/gm, '')
+    .replace(/^\s*[-*+][ \t]+/gm, '')
+    .replace(/^-{3,}\s*$/gm, ' ')
+    .replace(/\|/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 上限)
+}
+
+/** 工具组没有独立时间，跟随最近一条有时间的渲染项；没有时间时不出日期签。 */
+function 项时间(项: 历史渲染项): number | undefined {
+  if (项.类型 === '消息') return 项.消息.createdAt
+  if (项.类型 === '过程组') return 项.过程.开始
+  return undefined
+}
+
 /** 文本不变时不重新解析 Markdown，避免流式增量带动所有历史正文重算。 */
+const Markdown块 = memo(function Markdown块(属性: { 文本: string; on引用?: (文本: string) => void }) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      components={{
+        a: 安全链接,
+        pre: ({ children }) => <代码块 on引用={属性.on引用}>{children}</代码块>
+      }}
+    >
+      {属性.文本}
+    </ReactMarkdown>
+  )
+})
+
 const 富文本 = memo(function 富文本(属性: { 文本: string; on引用?: (文本: string) => void }) {
   return (
     <div className="x-富文本">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          a: 安全链接,
-          pre: ({ children }) => <代码块 on引用={属性.on引用}>{children}</代码块>
-        }}
-      >
-        {属性.文本}
-      </ReactMarkdown>
+      <Markdown块 文本={属性.文本} on引用={属性.on引用} />
     </div>
   )
 })
@@ -691,6 +750,7 @@ function 过程卡(属性: {
   工具复制: string
   on复制工具输出: (项: 工具项) => void
   on引用工具输出: (项: 工具项) => void
+  on打开过程?: () => void
   on从步骤分叉?: 步骤分叉回调
 }) {
   const 运行中 = 属性.过程.状态 === '运行'
@@ -758,25 +818,52 @@ function 过程卡(属性: {
           <time className="x-消息时">{消息时刻(属性.签时间)}</time>
         </div>
       ) : null}
-      <section className="x-过程卡" data-状态={属性.过程.状态} data-轨迹={使用轨迹 ? '是' : '否'} data-运行id={属性.过程.运行id || ''} data-区块id={属性.过程.id}>
+      <section className="x-过程卡" data-状态={属性.过程.状态} data-展开={展开 ? '是' : '否'} data-轨迹={使用轨迹 ? '是' : '否'} data-运行id={属性.过程.运行id || ''} data-区块id={属性.过程.id}>
       <button
         type="button"
         className="x-过程头"
         aria-expanded={展开}
         aria-label={`${展开 ? '收起' : '展开'}执行过程，共 ${总步数} 步`}
-        onClick={() => 设展开((旧) => !旧)}
+        onClick={() => {
+          if (属性.on打开过程) 属性.on打开过程()
+          else 设展开((旧) => !旧)
+        }}
       >
         <span className="x-过程点" aria-hidden="true" />
         <span className="x-过程题">执行过程</span>
         <span className="x-过程数">
-          {使用轨迹
-            ? `${步数} 次工具 · ${模型数} 次模型`
-            : 步数
-              ? `${步数} 次工具 · ${总步数} 步`
-              : `${总步数} 步思考`}
+          {使用轨迹 ? (
+            <>
+              <b>{步数}</b> 次工具
+              <span className="x-过程分界" aria-hidden="true">·</span>
+              <b>{模型数}</b> 次模型
+            </>
+          ) : 步数 ? (
+            <>
+              <b>{步数}</b> 次工具
+              <span className="x-过程分界" aria-hidden="true">·</span>
+              <b>{总步数}</b> 步
+            </>
+          ) : (
+            <><b>{总步数}</b> 步思考</>
+          )}
         </span>
         <span className="x-过程态">
-          {状态文字}{耗时 ? ` · ${耗时}` : ''}{token数 ? ` · ${轨迹token文字(token数)} tokens` : ''}
+          <span className="x-过程态文" data-警告={失败步骤数 || 未执行数 || 轨迹状态 === '失败' ? '是' : '否'}>
+            {状态文字}
+          </span>
+          {耗时 ? (
+            <>
+              <span className="x-过程分界" aria-hidden="true">·</span>
+              <span className="x-过程时">{耗时}</span>
+            </>
+          ) : null}
+          {token数 ? (
+            <>
+              <span className="x-过程分界" aria-hidden="true">·</span>
+              <span className="x-过程时">{轨迹token文字(token数)} tokens</span>
+            </>
+          ) : null}
         </span>
         <span className="x-过程箭" data-展开={展开 ? '是' : '否'} aria-hidden="true">▾</span>
       </button>
@@ -873,6 +960,7 @@ export function MessageItem(属性: MessageItemProps) {
         工具复制={属性.工具复制}
         on复制工具输出={属性.on复制工具输出}
         on引用工具输出={属性.on引用工具输出}
+        on打开过程={属性.on打开过程}
         on从步骤分叉={属性.on从步骤分叉}
       />
     )
@@ -1024,7 +1112,6 @@ export function MessageItem(属性: MessageItemProps) {
               ) : null}
             </>
           )}
-          <time className="x-用户时刻">{消息时刻(消息.createdAt)}</time>
         </div>
       </div>
     )
@@ -1112,7 +1199,6 @@ export function MessageItem(属性: MessageItemProps) {
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               </button>
             ) : null}
-            <span className="x-气泡时刻">{消息时刻(消息.createdAt)}</span>
           </div>
         </div>
       ) : null}
@@ -1127,7 +1213,6 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   const [思考展开集, 设思考展开集] = useState<Set<string>>(new Set())
   const [展开工具, 设展开工具] = useState('')
   const [工具全文, 设工具全文] = useState('')
-  const [当前区块, 设当前区块] = useState('')
   const [轨迹映射, 设轨迹映射] = useState<Record<string, 执行轨迹>>({})
   const 轨迹缓存 = useRef(new Map<string, 执行轨迹>())
   const 轨迹请求 = useRef(0)
@@ -1135,8 +1220,6 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   const 轨迹重试计时 = useRef<number | null>(null)
   const [轨迹重试, 设轨迹重试] = useState(0)
   const 滚动保存器 = useRef<number | null>(null)
-  const 区块帧 = useRef<number | null>(null)
-  const 区块导航 = useRef<HTMLElement | null>(null)
   useImperativeHandle(ref, () => 体.current as HTMLDivElement)
 
   useEffect(() => {
@@ -1231,9 +1314,27 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     return () => window.cancelAnimationFrame(帧)
   }, [属性.当前, 属性.消息们.length, 属性.流.文本])
 
+  useEffect(() => {
+    const 元素 = 体.current
+    if (!元素 || typeof ResizeObserver === 'undefined') return
+    const 重算 = () => {
+      const 范围 = 元素.scrollHeight - 元素.clientHeight
+      if (范围 <= 120) {
+        设回底(false)
+        return
+      }
+      设回底(元素.scrollTop < 范围 - 160)
+    }
+    const 观察 = new ResizeObserver(重算)
+    观察.observe(元素)
+    重算()
+    return () => 观察.disconnect()
+  }, [属性.当前])
+
   const 显示思考 = 属性.显示思考过程
   const 显示工具 = 属性.显示工具调用
   const 显示聚合 = 属性.显示聚合过程
+  const 路由行 = 属性.流.推理.filter((行) => 行.标签 === '路由')
   const 历史显示思考 = 显示思考 && !显示聚合
 
   const 过程带签 = (项: 历史渲染项 | undefined): boolean =>
@@ -1273,132 +1374,19 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     }),
     [渲染项们, 显示工具]
   )
+  const 日期分隔们 = useMemo(() => {
+    let 上一日 = ''
+    return 可见渲染项们.map((项) => {
+      const 时 = 项时间(项)
+      if (!时) return ''
+      const 日 = 日期键(时)
+      if (!日 || 日 === 上一日) return ''
+      上一日 = 日
+      return 日期标签(时)
+    })
+  }, [可见渲染项们])
   const 有实时文本 = Boolean(属性.流.文本)
   const 有实时区块 = 属性.忙 || 有实时文本
-  const 区块们 = useMemo(() => {
-    const 列表 = 可见渲染项们.map((项) => {
-      if (项.类型 === '过程组') {
-        const 步数 = 过程工具数(项.过程)
-        return { id: 项.id, 名: 步数 ? `执行过程 · ${步数} 次工具` : '执行过程 · 思考' }
-      }
-      if (项.类型 === '工具组') {
-        const 名称 = 项.调用.map((调用) => 调用.name).filter(Boolean).slice(0, 2).join('、')
-        return { id: 项.id, 名: `工具调用${名称 ? ` · ${名称}` : ''}` }
-      }
-      const 摘要 = String(项.消息.content || 项.消息.reasoning || '').replace(/\s+/g, ' ').trim().slice(0, 36)
-      return {
-        id: 项.id,
-        名: `${项.消息.role === 'user' ? '提问' : '回复'}${摘要 ? ` · ${摘要}` : ''}`
-      }
-    })
-    if (显示工具 && !显示聚合) {
-      for (const 项 of 属性.工具记录) 列表.push({ id: 项.id, 名: `工具调用 · ${项.名}` })
-    }
-    if (有实时区块) 列表.push({ id: 'live-assistant', 名: 有实时文本 ? '实时回复 · 正在生成' : '实时回复 · 正在思考' })
-    return 列表
-  }, [可见渲染项们, 显示工具, 属性.工具记录, 有实时区块, 有实时文本])
-
-  const 时间线节点 = useMemo(() => {
-    type 时间线节点 = {
-      id: string
-      角色: 'user' | 'assistant'
-      名: string
-      摘要: string
-      回复id?: string
-    }
-    const 列表: 时间线节点[] = []
-    let 当前用户节点 = -1
-    for (const 项 of 可见渲染项们) {
-      if (项.类型 === '过程组') {
-        const 步数 = 过程工具数(项.过程)
-        const 摘要 = 步数 ? `执行过程 ${步数} 步` : '执行过程 思考'
-        if (当前用户节点 >= 0) {
-          列表[当前用户节点] = {
-            ...列表[当前用户节点],
-            回复id: 项.id,
-            摘要
-          }
-        } else {
-          列表.push({ id: 项.id, 角色: 'assistant', 名: 摘要, 摘要, 回复id: 项.id })
-        }
-        continue
-      }
-      if (项.类型 !== '消息') continue
-      const 角色 = 项.消息.role
-      if (角色 !== 'user' && 角色 !== 'assistant') continue
-      const 摘要 = String(项.消息.content || 项.消息.reasoning || '').replace(/\s+/g, ' ').trim().slice(0, 64)
-      if (角色 === 'user') {
-        列表.push({
-          id: 项.id,
-          角色: 'user',
-          名: 摘要 || '提问',
-          摘要
-        })
-        当前用户节点 = 列表.length - 1
-        continue
-      }
-      if (当前用户节点 >= 0) {
-        // 一轮里的多段助手消息归到同一个进度圆点，避免工具循环把圆点撑满
-        列表[当前用户节点] = {
-          ...列表[当前用户节点],
-          回复id: 项.id,
-          摘要: 摘要 || 列表[当前用户节点].摘要
-        }
-        continue
-      }
-      列表.push({
-        id: 项.id,
-        角色: 'assistant',
-        名: '回复',
-        摘要,
-        回复id: 项.id
-      })
-    }
-    if (有实时区块) {
-      const 实时摘要 = 有实时文本 ? '正在生成回复' : '正在准备回复'
-      if (列表.length && 列表[列表.length - 1].角色 === 'user') {
-        列表[列表.length - 1] = {
-          ...列表[列表.length - 1],
-          回复id: 'live-assistant',
-          摘要: 实时摘要
-        }
-      } else if (列表.length) {
-        列表[列表.length - 1] = {
-          ...列表[列表.length - 1],
-          回复id: 'live-assistant'
-        }
-      } else {
-        列表.push({
-          id: 'live-assistant',
-          角色: 'assistant',
-          名: '回复',
-          摘要: 实时摘要,
-          回复id: 'live-assistant'
-        })
-      }
-    }
-    return 列表
-  }, [可见渲染项们, 有实时区块, 有实时文本])
-
-  const 归属区块id = 当前区块.startsWith('组_') ? 当前区块.slice(2) : 当前区块
-  const 当前区块位置 = 区块们.findIndex(
-    (项) => 项.id === 归属区块id || 项.id === `组_${归属区块id}`
-  )
-  const 时间线索引们 = 时间线节点.map((项) => 区块们.findIndex((块) => 块.id === 项.id))
-  let 时间线当前索引 = -1
-  if (当前区块位置 >= 0) {
-    for (let 序 = 0; 序 < 时间线节点.length; 序 += 1) {
-      if (时间线索引们[序] <= 当前区块位置) 时间线当前索引 = 序
-      else break
-    }
-  }
-  if (时间线当前索引 < 0 && 时间线节点.length) 时间线当前索引 = 时间线节点.length - 1
-  const 时间线当前id = 时间线当前索引 >= 0
-    ? 时间线节点[时间线当前索引].id
-    : ''
-  const 时间线当前序 = 时间线当前索引 + 1
-  const 当前阶段 = 属性.流.文本 ? '生成中' : 属性.忙 ? (属性.流.推理.length ? '思考中' : '处理中') : '已完成'
-
   const 最后用户消息id = useMemo(() => {
     for (let 序 = 属性.消息们.length - 1; 序 >= 0; 序 -= 1) {
       if (属性.消息们[序].role === 'user') return 属性.消息们[序].id
@@ -1487,88 +1475,6 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   const 载入会话中 = Boolean(属性.当前) && 属性.已载会话 !== 属性.当前
   const 空态 = 属性.消息们.length === 0 && !属性.流.文本 && 属性.流.推理.length === 0 && 属性.工具记录.length === 0
-  const 显示时间线 = 属性.显示区块导航 && !载入会话中 && !属性.消息读取错误 && !空态 && 时间线节点.length > 0
-
-  const 更新当前区块 = useCallback(() => {
-    const 元素 = 体.current
-    if (!元素) return
-    const 节点们 = Array.from(元素.querySelectorAll<HTMLElement>('[data-区块id]'))
-    if (!节点们.length) {
-      设当前区块('')
-      return
-    }
-    const 范围 = 元素.getBoundingClientRect()
-    const 阅读线 = 范围.top + Math.min(160, 元素.clientHeight * 0.3)
-    let 选中 = 节点们[0]
-    let 最近距离 = Number.POSITIVE_INFINITY
-    for (const 节点 of 节点们) {
-      const 矩形 = 节点.getBoundingClientRect()
-      if (矩形.top <= 阅读线 && 矩形.bottom >= 阅读线) {
-        选中 = 节点
-        最近距离 = 0
-        break
-      }
-      const 距离 = Math.min(Math.abs(矩形.top - 阅读线), Math.abs(矩形.bottom - 阅读线))
-      if (距离 < 最近距离) {
-        选中 = 节点
-        最近距离 = 距离
-      }
-    }
-    const id = 选中.dataset.区块id || ''
-    设当前区块((旧) => (旧 === id ? 旧 : id))
-  }, [])
-
-  const 调度区块更新 = useCallback(() => {
-    if (区块帧.current !== null) return
-    区块帧.current = window.requestAnimationFrame(() => {
-      区块帧.current = null
-      更新当前区块()
-    })
-  }, [更新当前区块])
-
-  useEffect(() => {
-    if (!显示时间线) return
-    const 元素 = 体.current
-    if (!元素) return
-    const 观察器 = new ResizeObserver(调度区块更新)
-    观察器.observe(元素)
-    const 消息列 = 元素.querySelector('.x-消息列')
-    if (消息列) 观察器.observe(消息列)
-    调度区块更新()
-    return () => 观察器.disconnect()
-  }, [显示时间线, 属性.当前, 调度区块更新])
-
-  useEffect(() => {
-    if (显示时间线) 调度区块更新()
-    else 设当前区块('')
-  }, [显示时间线, 区块们, 调度区块更新])
-
-  useEffect(() => {
-    const 栏 = 区块导航.current
-    if (!栏 || !当前区块) return
-    const 按钮 = Array.from(栏.querySelectorAll<HTMLButtonElement>('button')).find((项) => 项.dataset.区块钮 === 当前区块)
-    if (!按钮) return
-    const 左 = 按钮.offsetLeft
-    const 右 = 左 + 按钮.offsetWidth
-    if (左 < 栏.scrollLeft) 栏.scrollLeft = Math.max(0, 左 - 8)
-    else if (右 > 栏.scrollLeft + 栏.clientWidth) 栏.scrollLeft = 右 - 栏.clientWidth + 8
-  }, [当前区块])
-
-  useEffect(() => () => {
-    if (区块帧.current !== null) window.cancelAnimationFrame(区块帧.current)
-  }, [])
-
-  const 定位区块 = (id: string) => {
-    const 元素 = 体.current
-    if (!元素) return
-    const 节点 = Array.from(元素.querySelectorAll<HTMLElement>('[data-区块id]')).find((项) => 项.dataset.区块id === id)
-    if (!节点) return
-    属性.跟随底.current = false
-    设当前区块(id)
-    const 顶部 = 元素.scrollTop + 节点.getBoundingClientRect().top - 元素.getBoundingClientRect().top - 24
-    const 减弱动态 = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    元素.scrollTo({ top: Math.max(0, 顶部), behavior: 减弱动态 ? 'auto' : 'smooth' })
-  }
 
   const 工具操作 = {
     展开工具,
@@ -1580,39 +1486,6 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   return (
     <div className="x-对话流">
-      {显示时间线 ? (
-        <nav ref={区块导航} className="x-对话时间线" aria-label="消息时间线与对话进度">
-          <span className="x-时间线数" aria-live="polite">{时间线当前序}/{时间线节点.length} · {当前阶段}</span>
-          <div className="x-时间线轨">
-            {时间线节点.map((项, 序) => {
-              const 选中 = 项.id === 时间线当前id
-              const 说明 = `第 ${序 + 1} 段 · ${项.角色 === 'user' ? '提问' : '回复'}${项.摘要 ? ` · ${项.摘要}` : ''}`
-              return (
-                <button
-                  key={项.id}
-                  type="button"
-                  className="x-时间线钮"
-                  data-区块钮={项.id}
-                  data-角色={项.角色}
-                  data-当前={选中 ? '是' : '否'}
-                  data-过={序 + 1 < 时间线当前序 ? '是' : '否'}
-                  data-实时={项.回复id === 'live-assistant' ? '是' : '否'}
-                  aria-current={选中 ? 'step' : undefined}
-                  aria-label={`定位到${说明}`}
-                  title={说明}
-                  onClick={() => 定位区块(项.id)}
-                >
-                  <span className="x-时间线点" aria-hidden="true" />
-                  <span className="x-时间线气泡" aria-hidden="true">
-                    <b>{String(序 + 1).padStart(2, '0')}</b>
-                    <span>{项.名}</span>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </nav>
-      ) : null}
       <div
         className="x-对话体 x-滚动"
         ref={体}
@@ -1637,7 +1510,6 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         const 范围 = Math.max(1, 元素.scrollHeight - 元素.clientHeight)
         const 离底 = 元素.scrollTop < 范围 - 160
         设回底((旧) => (旧 === 离底 ? 旧 : 离底))
-        if (显示时间线) 调度区块更新()
         if (属性.恢复锁.current) return
         属性.跟随底.current = 元素.scrollTop >= 范围 - 80
         document.documentElement.style.setProperty('--x-滚动', (元素.scrollTop / 范围).toFixed(3))
@@ -1679,52 +1551,68 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                 : '载入更早的消息'}
             </button>
           ) : null}
-          {可见渲染项们.map((项, 序) => (
-            <MessageItem
-              key={项.id}
-              项={项}
-              轨迹={项.类型 === '过程组' && 项.过程.运行id ? 轨迹映射[项.过程.运行id] : undefined}
-              隐藏签={项.类型 === '消息' && 项.消息.role === 'assistant' && 过程带签(可见渲染项们[序 - 1])}
-              status={项.类型 === '消息'
-                ? 项.消息.id.startsWith('本地_') && 属性.忙
-                  ? 'pending'
-                  : 项.消息.role === 'assistant' && /^(?:生成失败|请求失败|发送失败|错误)/.test(String(项.消息.content || ''))
-                    ? 'error'
-                    : 'done'
-                : 'done'}
-              忙={属性.忙}
-              显示思考过程={历史显示思考}
-              编辑消息={属性.编辑消息}
-              on编辑消息={属性.on编辑消息}
-              on提交编辑={属性.on提交编辑}
-              on填入={属性.on填入}
-              on发送={属性.on发送}
-              朗读中={属性.朗读中}
-              on朗读={属性.on朗读}
-              on停止朗读={属性.on停止朗读}
-              复制了={属性.复制了}
-              on复制消息={属性.on复制消息}
-              on重新生成={属性.on重新生成}
-              on去设置模型={属性.on去设置模型}
-              on撤回提问={属性.on撤回提问}
-              on删除回复={属性.on删除回复}
-              on从这里分叉={属性.on从这里分叉}
-              on从步骤分叉={属性.on从步骤分叉}
-              on导出会话={属性.on导出会话}
-              on复制工具输出={属性.on复制工具输出}
-              on引用工具输出={属性.on引用工具输出}
-              可重新生成={项.类型 === '消息' && 项.消息.id === 最后助手消息id}
-              可撤回={项.类型 === '消息' && 项.消息.id === 最后用户消息id}
-              回退提问id={项.类型 === '消息' && 项.消息.id === 最后助手消息id ? 最后用户消息id : ''}
-              思考展开={项.类型 === '消息' && 思考展开集.has(项.id)}
-              on思考展开切换={(id) => 设思考展开集((旧) => {
-                const 新 = new Set(旧)
-                if (新.has(id)) 新.delete(id); else 新.add(id)
-                return 新
-              })}
-              {...工具操作}
-            />
-          ))}
+          {可见渲染项们.map((项, 序) => {
+            const 下一条 = 可见渲染项们[序 + 1]
+            const 显示回答分隔 =
+              项.类型 === '消息' &&
+              项.消息.role === 'assistant' &&
+              Boolean(String(项.消息.content || '').trim()) &&
+              (!下一条 || (下一条.类型 === '消息' && 下一条.消息.role === 'user'))
+            return (
+            <Fragment key={项.id}>
+              {日期分隔们[序] ? (
+                <div className="x-日期分隔" role="separator" aria-label={`消息日期：${日期分隔们[序]}`}>
+                  <span>{日期分隔们[序]}</span>
+                </div>
+              ) : null}
+              <MessageItem
+                项={项}
+                轨迹={项.类型 === '过程组' && 项.过程.运行id ? 轨迹映射[项.过程.运行id] : undefined}
+                隐藏签={项.类型 === '消息' && 项.消息.role === 'assistant' && 过程带签(可见渲染项们[序 - 1])}
+                status={项.类型 === '消息'
+                  ? 项.消息.id.startsWith('本地_') && 属性.忙
+                    ? 'pending'
+                    : 项.消息.role === 'assistant' && /^(?:生成失败|请求失败|发送失败|错误)/.test(String(项.消息.content || ''))
+                      ? 'error'
+                      : 'done'
+                  : 'done'}
+                忙={属性.忙}
+                显示思考过程={历史显示思考}
+                编辑消息={属性.编辑消息}
+                on编辑消息={属性.on编辑消息}
+                on提交编辑={属性.on提交编辑}
+                on填入={属性.on填入}
+                on发送={属性.on发送}
+                朗读中={属性.朗读中}
+                on朗读={属性.on朗读}
+                on停止朗读={属性.on停止朗读}
+                复制了={属性.复制了}
+                on复制消息={属性.on复制消息}
+                on重新生成={属性.on重新生成}
+                on去设置模型={属性.on去设置模型}
+                on撤回提问={属性.on撤回提问}
+                on删除回复={属性.on删除回复}
+                on从这里分叉={属性.on从这里分叉}
+                on从步骤分叉={属性.on从步骤分叉}
+                on导出会话={属性.on导出会话}
+                on复制工具输出={属性.on复制工具输出}
+                on引用工具输出={属性.on引用工具输出}
+                on打开过程={属性.on打开过程}
+                可重新生成={项.类型 === '消息' && 项.消息.id === 最后助手消息id}
+                可撤回={项.类型 === '消息' && 项.消息.id === 最后用户消息id}
+                回退提问id={项.类型 === '消息' && 项.消息.id === 最后助手消息id ? 最后用户消息id : ''}
+                思考展开={项.类型 === '消息' && 思考展开集.has(项.id)}
+                on思考展开切换={(id) => 设思考展开集((旧) => {
+                  const 新 = new Set(旧)
+                  if (新.has(id)) 新.delete(id); else 新.add(id)
+                  return 新
+                })}
+                {...工具操作}
+              />
+              {显示回答分隔 ? <div className="x-回答分隔" role="separator" aria-label="本轮回答结束" /> : null}
+            </Fragment>
+            )
+          })}
           {!显示聚合 && (显示工具 ? 属性.工具记录 : []).map((项) => (
             <MessageItem
               key={项.id}
@@ -1751,6 +1639,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               on导出会话={属性.on导出会话}
               on复制工具输出={属性.on复制工具输出}
               on引用工具输出={属性.on引用工具输出}
+              on打开过程={属性.on打开过程}
               可重新生成={false}
               可撤回={false}
               回退提问id=""
@@ -1781,6 +1670,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               工具复制={工具操作.工具复制}
               on复制工具输出={属性.on复制工具输出}
               on引用工具输出={属性.on引用工具输出}
+              on打开过程={属性.on打开过程}
             />
           ) : null}
           {/* 流式助手气泡：一个气泡覆盖"思考中"和"生成中"两种状态，消除闪烁 */}
@@ -1808,6 +1698,16 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               )}
             </div>
           ) : null}
+          {显示聚合 && 显示思考 && !属性.忙 && 路由行.length > 0 ? (
+            <div className="x-推理卡 x-推理卡-回看" aria-label="本轮路由">
+              {路由行.map((行, 序) => (
+                <div key={`回看_${序}_${行.说明.slice(0, 18)}`} className="x-推理行" data-类型="路由">
+                  <span className="x-推理标签">{行.标签}</span>
+                  <span className="x-推理说明">{行.说明}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
           {属性.显示跟进推荐 &&
           属性.当前 &&
           属性.已载会话 === 属性.当前 &&
@@ -1821,6 +1721,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             <跟进推荐条
               会话id={属性.当前}
               刷新键={`${属性.已载会话}:${属性.消息们.length}:${属性.任务总览数}:${属性.忙 ? 1 : 0}`}
+              自动={属性.每轮跟进推荐}
               on填入={属性.on填入}
             />
           ) : null}
@@ -1847,10 +1748,15 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               }, 760)
             }}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 4v14M6 12l6 6 6-6" />
-            </svg>
-            <span>回到最新</span>
+            <span className="x-回底图" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <g className="x-回底箭头">
+                  <path d="m7 8.5 5 5 5-5" />
+                  <path d="m7 14 5 5 5-5" />
+                </g>
+              </svg>
+            </span>
+            <span className="x-回底字">回到最新</span>
           </button>
         </div>
       ) : null}

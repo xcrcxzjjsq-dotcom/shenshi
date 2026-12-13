@@ -666,9 +666,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 12px 6px;
-  border-bottom: 1px solid var(--x-线);
-  background: var(--x-底);
 }
 
 .x-会话抽屉头主 {
@@ -1430,6 +1427,68 @@ html[data-会话抽屉='开'] {
   font-weight: 600;
   vertical-align: 1px;
 }
+/* AUTO 是路由模式，不是模型条目：用一条细边行和模型列表分开 */
+.x-模型自动项 {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 4px;
+  padding: 9px;
+  border: 1px solid var(--x-弱线);
+  border-radius: 8px;
+  background: var(--x-面2);
+  color: var(--x-次文);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.x-模型自动项:hover {
+  border-color: var(--x-边);
+  background: var(--x-悬停);
+}
+.x-模型自动项[data-选='是'] {
+  border-color: var(--x-主弱);
+  background: var(--x-主淡);
+}
+.x-模型自动项[data-禁用='是'] {
+  cursor: not-allowed;
+  opacity: .66;
+}
+.x-模型自动文 {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.x-模型自动名 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--x-文字);
+  font-weight: 600;
+}
+.x-模型自动注 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--x-文弱);
+}
+.x-模型自动态 {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--x-弱线);
+  border-radius: 999px;
+  color: var(--x-文弱);
+  font-size: 10px;
+}
+.x-模型自动项[data-选='是'] .x-模型自动态 {
+  border-color: var(--x-主弱);
+  color: var(--x-主);
+}
 
 
 /* ===== 1.11.1 新手体验修复：供应商弹窗 API Key 说明 ===== */
@@ -1886,22 +1945,37 @@ html[data-会话抽屉='开'] {
    ============================================================ */
 
 :root {
-  --x-字族: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
-    "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", Roboto, sans-serif;
+  --x-字族: "Inter", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
+    "PingFang SC", "Hiragino Sans GB", sans-serif;
   --x-字族等宽: "JetBrains Mono", "SF Mono", Monaco, Consolas, monospace;
+  /* 其他历史模块引用的字体别名，全部收敛到同一套系统字体 */
+  --x-等宽: var(--x-字族等宽);
+  --ui-sans: var(--x-字族);
+  --ui-serif: var(--x-字族);
 
-  --x-字号-微: 11px;
-  --x-行高-微: 16px;
+  /* TRAE CN 聊天模块排版刻度：10/11/12/13/16/20/24 */
+  --x-字号-微: 10px;
+  --x-行高-微: 14px;
   --x-字号-标签: 11px;
   --x-行高-标签: 16px;
   --x-字号-辅助: 12px;
   --x-行高-辅助: 18px;
   --x-字号-正文: 13px;
   --x-行高-正文: 20px;
-  --x-字号-小标题: 14px;
+  --x-字号-小标题: 13px;
+  --x-行高-小标题: 20px;
   --x-字号-标题: 16px;
+  --x-行高-标题: 24px;
   --x-字号-大标题: 20px;
+  --x-行高-大标题: 28px;
   --x-字号-页题: 24px;
+  --x-行高-页题: 32px;
+
+  /* TRAE 代码刻度：编辑器 13/20，终端与代码块 12/18 */
+  --x-字号-码: 13px;
+  --x-行高-码: 20px;
+  --x-字号-码块: 12px;
+  --x-行高-码块: 18px;
 
   --x-字重-常规: 400;
   --x-字重-中: 500;
@@ -1913,7 +1987,9 @@ html[data-会话抽屉='开'] {
 
 /* ---------- 1. 根字体：统一字体栈、基准字号与渲染方式 ---------- */
 html {
+  font-family: var(--x-字族);
   font-size: var(--x-字号-正文);
+  line-height: var(--x-行高-正文);
   text-size-adjust: 100%;
   -webkit-text-size-adjust: 100%;
 }
@@ -1928,8 +2004,6 @@ body,
   font-weight: var(--x-字重-常规);
   letter-spacing: var(--x-字距);
   text-rendering: auto;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 /* 表单控件默认使用 Arial，是当前 UI 字体分裂的主因；统一改为继承。
@@ -2087,7 +2161,6 @@ h6 {
 }
 
 .x-按钮 {
-  font-weight: var(--x-字重-中);
   letter-spacing: var(--x-字距);
 }
 
@@ -2303,8 +2376,6 @@ h6 {
   --x-区-成字: #91ddb9;
   --x-区-警: #292217;
   --x-区-警字: #efc479;
-  --x-区-择: #20305a;
-  --x-区-择字: #b9c5ff;
 }
 
 /* 全局去线：只抹掉线的颜色，保留原边框宽度，避免任何布局跳动。 */

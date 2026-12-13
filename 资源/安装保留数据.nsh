@@ -178,12 +178,12 @@ Var /GLOBAL XM_OLD_INSTALL_DIR
     StrCpy $appExe "$INSTDIR\发布包\自治\神识启动器.exe"
     StrCpy $launchLink "$INSTDIR\发布包\自治\神识启动器.exe"
     ${If} $newStartMenuLink != ""
-      CreateShortCut "$newStartMenuLink" "$INSTDIR\发布包\自治\神识启动器.exe" "" "$INSTDIR\发布包\自治\神识启动器.exe" 0 "" "" "${APP_DESCRIPTION}"
+      CreateShortCut "$newStartMenuLink" "$INSTDIR\发布包\自治\神识启动器.exe" "" "$INSTDIR\神识.exe" 0 "" "" "${APP_DESCRIPTION}"
       ClearErrors
       WinShell::SetLnkAUMI "$newStartMenuLink" "${APP_ID}"
     ${EndIf}
     ${IfNot} ${isNoDesktopShortcut}
-      CreateShortCut "$newDesktopLink" "$INSTDIR\发布包\自治\神识启动器.exe" "" "$INSTDIR\发布包\自治\神识启动器.exe" 0 "" "" "${APP_DESCRIPTION}"
+      CreateShortCut "$newDesktopLink" "$INSTDIR\发布包\自治\神识启动器.exe" "" "$INSTDIR\神识.exe" 0 "" "" "${APP_DESCRIPTION}"
       ClearErrors
       WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
     ${EndIf}

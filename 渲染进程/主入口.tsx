@@ -18,6 +18,11 @@ import './新壳/新壳-界面重构.css'
 import './新壳/新壳-重做与自适应.css'
 import './新壳/新壳-窗口与设置Win11.css'
 import './新壳/新壳-收口与细节.css'
+import './新壳/新壳-Agent.css'
+import './新壳/新壳-字体收口.css'
+import './新壳/新壳-底部栏.css'
+import './新壳/工具面板.css'
+import './新壳/新壳-对话台.css'
 
 const 容器 = document.getElementById('root')
 const 参数 = new URLSearchParams(window.location.search)

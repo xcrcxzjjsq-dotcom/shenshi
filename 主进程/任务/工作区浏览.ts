@@ -114,6 +114,53 @@ export function 列出工作区目录(会话id: string, 根目录: string, 相�
   }
 }
 
+/** 重命名工作区条目；只改最后一段名称，不允许跨目录移动 */
+export function 重命名工作区条目(会话id: string, 根目录: string, 相对路径: string, 新名称: string): 工作区条目结果 {
+  try {
+    const 根 = 解析工作区根(会话id, 根目录)
+    const 相对 = String(相对路径 || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+    if (!相对) throw new Error('工作区根目录不能重命名')
+    const 源 = 规范化路径(path.resolve(根, 相对))
+    if (!是否在目录内(源, 根) || 源 === 根) throw new Error('源路径越出工作区范围')
+    if (!fs.existsSync(源)) throw new Error('文件或文件夹不存在，可能已被移走')
+    const 名 = String(新名称 || '').trim()
+    if (!名) throw new Error('名称不能为空')
+    if (名 === '.' || 名 === '..' || /[\\/]/.test(名)) throw new Error('名称不能包含路径分隔符')
+    const 目标 = path.join(path.dirname(源), 名)
+    if (!是否在目录内(目标, 根) || 目标 === 根) throw new Error('目标路径越出工作区范围')
+    if (目标.toLowerCase() !== 源.toLowerCase() && fs.existsSync(目标)) throw new Error('同名文件或文件夹已经存在')
+    fs.renameSync(源, 目标)
+    const 目录 = fs.statSync(目标).isDirectory()
+    return {
+      ok: true,
+      路径: 目标,
+      相对路径: path.relative(根, 目标).replace(/\\/g, '/'),
+      目录,
+      message: `${目录 ? '文件夹' : '文件'}已重命名`
+    }
+  } catch (错误) {
+    return { ok: false, 路径: '', 相对路径: String(相对路径 || ''), 目录: false, message: 错误 instanceof Error ? 错误.message : '重命名失败' }
+  }
+}
+
+/** 删除工作区条目；目录必须显式允许递归，工作区根目录永远不可删除 */
+export function 删除工作区条目(会话id: string, 根目录: string, 相对路径: string, 递归: boolean): 工作区条目结果 {
+  try {
+    const 根 = 解析工作区根(会话id, 根目录)
+    const 相对 = String(相对路径 || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+    if (!相对) throw new Error('工作区根目录不能删除')
+    const 目标 = 规范化路径(path.resolve(根, 相对))
+    if (!是否在目录内(目标, 根) || 目标 === 根) throw new Error('目标路径越出工作区范围')
+    if (!fs.existsSync(目标)) throw new Error('文件或文件夹不存在，可能已被移走')
+    const 目录 = fs.statSync(目标).isDirectory()
+    if (目录 && !递归 && 有子项(目标)) throw new Error('文件夹不为空；需要确认递归删除')
+    fs.rmSync(目标, { recursive: 目录 && 递归, force: false })
+    return { ok: true, 路径: '', 相对路径: 相对, 目录, message: 目录 ? '文件夹已删除' : '文件已删除' }
+  } catch (错误) {
+    return { ok: false, 路径: '', 相对路径: String(相对路径 || ''), 目录: false, message: 错误 instanceof Error ? 错误.message : '删除失败' }
+  }
+}
+
 /** 新建空文件或空文件夹；不覆盖已有条目，也不递归创建父目录 */
 export function 新建工作区条目(会话id: string, 根目录: string, 相对路径: string, 目录: boolean): 工作区条目结果 {
   try {

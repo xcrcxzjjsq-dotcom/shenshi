@@ -12,16 +12,34 @@
  * 不会把一条运行永久挂在无人值守的图里。
  */
 import { 广播 } from '../基础/事件总线'
-import { 取能力, 取能力模块 } from '../内核/能力'
+import { 取能力, 取能力模块, 取能力对象 } from '../内核/能力'
 import { 默认工作目录 } from '../基础/路径'
 const 模型客户端 = 取能力模块<typeof import('../模型/客户端')>('模型中枢.客户端', '编排')
 const { 流式对话 } = 模型客户端
 import { 执行工具 } from '../工具/注册'
 import type { 编排节点, 编排运行, 编排节点结果 } from '../../共享/编排'
+import type { AgentRun } from '../../共享/多智能体'
 import { 取定义, 新建运行, 更新运行 } from './仓库'
 
 // 设置能力经内核派发，调用方 '编排'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '编排')
+const Agent运行 = 取能力对象<ReturnType<typeof import('../智能体/Agent运行').取接口>>('智能体.Agent运行', '编排')
+
+const 记运行 = (值: AgentRun & { 停止?: () => void }): void => {
+  try {
+    Agent运行.登记(值)
+  } catch {
+    // 快照是观测面，登记失败不能阻断编排执行
+  }
+}
+const 改运行 = (id: string, 部分: Parameters<typeof Agent运行.更新>[1]): void => {
+  try {
+    Agent运行.更新(id, 部分)
+  } catch {
+    // 同上
+  }
+}
+const 节点运行id = (运行id: string, 节点id: string): string => `${运行id}:node:${节点id}`
 
 const 编排频道 = '编排:事件'
 /** 同时最多两个节点：既能让独立分支并行，又不至于把本地模型进程压满 */
@@ -109,6 +127,10 @@ function 拓扑(节点们: 编排节点[]): 编排节点[] {
 const 运行中的停止 = new Map<string, boolean>()
 /** 每条运行里正在跑的模型节点控制器；停止时全部中断，不必等模型自己吐完 */
 const 运行中的信号 = new Map<string, Set<AbortController>>()
+/** 运行id → 节点id → 节点控制器；用于只停一个编排节点 */
+const 运行中的节点控制 = new Map<string, Map<string, AbortController>>()
+/** 运行id → 被单独停止的节点 id；用于区分单节点停止与节点超时 */
+const 运行中的节点停止 = new Map<string, Set<string>>()
 /** 正在等人工答复的审批节点；key 为「运行id:节点id」 */
 const 等待审批 = new Map<
   string,
@@ -183,7 +205,27 @@ export function 停止编排(运行id: string): { ok: boolean; 文字: string } 
   return { ok: true, 文字: '已请求停止，正在跑的节点会被中断' }
 }
 
-export async function 执行编排(定义id: string, 来源 = '手动', 输入 = ''): Promise<编排运行> {
+/** 只停一个正在跑的编排节点；审批节点不支持单独停，必须停整条运行 */
+export function 停止编排节点(运行id: string, 节点id: string): { ok: boolean; 文字: string } {
+  const 键 = String(运行id || '')
+  const 节点键 = String(节点id || '')
+  const 控制 = 运行中的节点控制.get(键)?.get(节点键)
+  if (!控制) return { ok: false, 文字: '这个节点没有在运行，无法单独停止' }
+  const 停过 = 运行中的节点停止.get(键) ?? new Set<string>()
+  停过.add(节点键)
+  运行中的节点停止.set(键, 停过)
+  控制.abort()
+  改运行(节点运行id(键, 节点键), {
+    status: 'stopped',
+    currentStep: '节点被手动停止',
+    progress: 100,
+    canStop: false,
+    endedAt: Date.now()
+  })
+  return { ok: true, 文字: '已请求停止这个节点' }
+}
+
+export async function 执行编排(定义id: string, 来源 = '手动', 输入 = '', 会话id = ''): Promise<编排运行> {
   const 定义 = 取定义(定义id)
   if (!定义) throw new Error(`找不到编排「${定义id}」`)
   const 顺序 = 拓扑(定义.节点)
@@ -194,6 +236,67 @@ export async function 执行编排(定义id: string, 来源 = '手动', 输入 =
   const 设置 = 读取设置()
 
   const 结果表: Record<string, 编排节点结果> = {}
+  const 节点总数 = 定义.节点.length
+  const 同步根 = (): void => {
+    const 已完成 = Object.values(结果表).filter((项) => 项.状态 === '已完成').length
+    const 已处理 = Object.values(结果表).filter((项) => 项.状态 === '已完成' || 项.状态 === '失败' || 项.状态 === '已跳过').length
+    改运行(运行id, {
+      currentStep: 节点总数 ? `已处理 ${已处理}/${节点总数} 个节点` : '没有节点',
+      progress: 节点总数 ? Math.round((已完成 / 节点总数) * 100) : 0
+    })
+  }
+  const 标节点跳过 = (节点id: string, 原因: string): void => {
+    改运行(节点运行id(运行id, 节点id), {
+      status: 'skipped',
+      currentStep: 原因,
+      progress: 100,
+      canStop: false,
+      endedAt: Date.now()
+    })
+    同步根()
+  }
+  记运行({
+    id: 运行id,
+    parentId: null,
+    会话id: 会话id.trim() || undefined,
+    kind: 'orchestration',
+    title: `编排 · ${定义.名称}`,
+    goal: 输入.trim() || 定义.名称,
+    status: 'running',
+    model: '',
+    tools: [...new Set(定义.节点.filter((项) => 项.类型 === '工具' && 项.工具).map((项) => String(项.工具)))],
+    tokens: null,
+    currentStep: 节点总数 ? `0/${节点总数} 个节点` : '没有节点',
+    progress: 0,
+    artifacts: [],
+    contextReceipts: [],
+    concurrencyLimit: 并行上限,
+    canStop: true,
+    startedAt: 运行.开始时间,
+    停止: () => 停止编排(运行id),
+    note: `${来源}${输入.trim() ? ` · ${输入.trim().slice(0, 80)}` : ''}`
+  })
+  for (const 节点 of 定义.节点) {
+    const 可单停 = 节点.类型 !== '审批'
+    记运行({
+      id: 节点运行id(运行id, 节点.id),
+      parentId: 运行id,
+      会话id: 会话id.trim() || undefined,
+      kind: 'node',
+      title: 节点.名称,
+      goal: 节点.提示词 || 节点.工具 || 节点.名称,
+      status: 'pending',
+      model: '',
+      tools: 节点.类型 === '工具' && 节点.工具 ? [String(节点.工具)] : [],
+      tokens: null,
+      currentStep: '等待调度',
+      progress: 0,
+      artifacts: [],
+      contextReceipts: [],
+      canStop: false,
+      ...(可单停 ? { 停止: () => 停止编排节点(运行id, 节点.id) } : {})
+    })
+  }
   // 图的入口上下文：节点提示词里写 {{输入}} 就能拿到调用方给的目标
   if (输入.trim()) {
     结果表['输入'] = { id: '输入', 状态: '已完成', 输出: 输入, 耗时毫秒: 0 }
@@ -249,6 +352,17 @@ export async function 执行编排(定义id: string, 来源 = '手动', 输入 =
     const 组 = 运行中的信号.get(运行id) ?? new Set<AbortController>()
     组.add(控制)
     运行中的信号.set(运行id, 组)
+    const 节点控制组 = 运行中的节点控制.get(运行id) ?? new Map<string, AbortController>()
+    节点控制组.set(节点.id, 控制)
+    运行中的节点控制.set(运行id, 节点控制组)
+    改运行(节点运行id(运行id, 节点.id), {
+      status: 是审批 ? 'waiting' : 'running',
+      currentStep: 是审批 ? '等待审批' : 节点.名称,
+      progress: 0,
+      canStop: !是审批,
+      startedAt: 起跑
+    })
+    同步根()
     // 审批节点不走模型 120 秒超时，它有自己的 30 分钟人工等待上限
     const 超时 = 是审批 ? null : setTimeout(() => 控制.abort(), 节点超时毫秒)
     return (async () => {
@@ -272,34 +386,54 @@ export async function 执行编排(定义id: string, 来源 = '手动', 输入 =
         }
         结果表[节点.id] = { id: 节点.id, 类型: 节点.类型, 状态: '已完成', 输出, 耗时毫秒: Date.now() - 开始, 开始于: 起跑, 结束于: Date.now() }
         日志.push(`${节点.id}：完成（${Math.round((Date.now() - 开始) / 1000)} 秒）`)
+        改运行(节点运行id(运行id, 节点.id), {
+          status: 'done',
+          currentStep: (输出 || '已完成').slice(0, 160),
+          progress: 100,
+          canStop: false,
+          endedAt: Date.now()
+        })
+        同步根()
         发({ type: '节点结束', 运行id, 节点id: 节点.id, 状态: '已完成', 输出: 输出.slice(0, 2000) })
       } catch (错误) {
         const 原 = 错误 instanceof Error ? 错误.message : String(错误)
         const 被停 = 运行中的停止.get(运行id) === true
+        const 节点被停 = 运行中的节点停止.get(运行id)?.has(节点.id) === true
         const 原因 =
-          被停 && 是审批
-            ? '运行被手动停止'
-            : 控制.signal.aborted
-              ? 被停
-                ? '运行被手动停止'
-                : `节点超过 ${Math.round(节点超时毫秒 / 1000)} 秒未返回，已中断`
-              : 原
+          节点被停
+            ? '节点被手动停止'
+            : 被停 && 是审批
+              ? '运行被手动停止'
+              : 控制.signal.aborted
+                ? 被停
+                  ? '运行被手动停止'
+                  : `节点超过 ${Math.round(节点超时毫秒 / 1000)} 秒未返回，已中断`
+                : 原
         结果表[节点.id] = {
           id: 节点.id,
           类型: 节点.类型,
-          状态: '失败',
+          状态: 节点被停 ? '已跳过' : '失败',
           输出: '',
           耗时毫秒: Date.now() - 开始,
           开始于: 起跑,
           结束于: Date.now(),
           错误: 原因
         }
-        日志.push(`${节点.id}：失败（${原因}）`)
-        失败 = true
-        发({ type: '节点结束', 运行id, 节点id: 节点.id, 状态: '失败', 文字: 原因 })
+        日志.push(`${节点.id}：${节点被停 ? '已停止' : '失败'}（${原因}）`)
+        if (!节点被停) 失败 = true
+        改运行(节点运行id(运行id, 节点.id), {
+          status: 节点被停 || 被停 ? 'stopped' : 'failed',
+          currentStep: 原因,
+          progress: 100,
+          canStop: false,
+          endedAt: Date.now()
+        })
+        同步根()
+        发({ type: '节点结束', 运行id, 节点id: 节点.id, 状态: 结果表[节点.id].状态, 文字: 原因 })
       } finally {
         if (超时) clearTimeout(超时)
         组.delete(控制)
+        节点控制组.delete(节点.id)
         进行中.delete(节点.id)
         收尾落库(null)
       }
@@ -316,6 +450,7 @@ export async function 执行编排(定义id: string, 来源 = '手动', 输入 =
         结果表[id] = { id, 类型: 节点.类型, 状态: '已跳过', 输出: '', 耗时毫秒: 0, 错误: '运行被手动停止' }
         待跑.delete(id)
         日志.push(`${id}：运行被停止，跳过`)
+        标节点跳过(id, '运行被手动停止')
         发({ type: '节点结束', 运行id, 节点id: id, 状态: '已跳过' })
         continue
       }
@@ -323,6 +458,7 @@ export async function 执行编排(定义id: string, 来源 = '手动', 输入 =
         结果表[id] = { id, 类型: 节点.类型, 状态: '已跳过', 输出: '', 耗时毫秒: 0, 错误: '上游没跑成，跳过' }
         待跑.delete(id)
         日志.push(`${id}：上游未完成，跳过`)
+        标节点跳过(id, '上游没跑成，跳过')
         发({ type: '节点结束', 运行id, 节点id: id, 状态: '已跳过' })
       }
     }
@@ -342,6 +478,7 @@ export async function 执行编排(定义id: string, 来源 = '手动', 输入 =
         for (const id of [...待跑]) {
           结果表[id] = { id, 类型: 表.get(id)?.类型, 状态: '已跳过', 输出: '', 耗时毫秒: 0, 错误: '依赖无法满足' }
           待跑.delete(id)
+          标节点跳过(id, '依赖无法满足')
           发({ type: '节点结束', 运行id, 节点id: id, 状态: '已跳过' })
         }
       }
@@ -357,6 +494,14 @@ export async function 执行编排(定义id: string, 来源 = '手动', 输入 =
   运行中的停止.delete(运行id)
   // 信号控制器组也必须清，否则 Map 条目随运行次数泄漏
   运行中的信号.delete(运行id)
+  运行中的节点控制.delete(运行id)
+  运行中的节点停止.delete(运行id)
+  const 有跳过 = Object.values(结果表).some((项) => 项.状态 === '已跳过')
+  Agent运行.结束(
+    运行id,
+    状态 === '已完成' ? (有跳过 ? 'partial' : 'done') : 状态 === '已停止' ? 'stopped' : 'failed',
+    `编排${状态 === '已完成' ? (有跳过 ? '部分完成' : '完成') : 状态 === '已停止' ? '已停止' : '失败'}：${Object.values(结果表).filter((项) => 项.状态 === '已完成').length}/${节点总数} 个节点完成${有跳过 ? '，存在跳过节点' : ''}`
+  )
   发({ type: '运行结束', 运行id, 状态 })
 
   return {

@@ -6,11 +6,6 @@ import { 注册通道 } from './注册/基础'
 let 浮窗: BrowserWindow | null = null
 let 当前会话id = ''
 let 置顶 = true
-let 退出中 = false
-
-app.on('before-quit', () => {
-  退出中 = true
-})
 
 function 浮窗地址(会话id: string): { url?: string; 文件?: string; query?: Record<string, string> } {
   if (process.env.VITE_DEV_SERVER_URL) {
@@ -70,13 +65,10 @@ function 创建浮窗(会话id: string): BrowserWindow {
     新建.show()
     新建.focus()
   })
-  新建.on('close', (事件) => {
-    if (退出中) return
-    事件.preventDefault()
-    新建.hide()
-  })
   新建.on('closed', () => {
+    if (浮窗 !== 新建) return
     浮窗 = null
+    当前会话id = ''
   })
   const 地址 = 浮窗地址(会话id)
   if (地址.url) void 新建.loadURL(地址.url)
@@ -120,11 +112,15 @@ export function 切换浮窗会话(会话id输入: unknown): { ok: boolean; mess
   return { ok: true, message: '浮窗已切换会话' }
 }
 
-export function 关闭浮窗(hideOnly = true): { ok: boolean; message: string } {
+export function 关闭浮窗(): { ok: boolean; message: string } {
   if (!浮窗 || 浮窗.isDestroyed()) return { ok: true, message: '浮窗已关闭' }
-  if (hideOnly) 浮窗.hide()
-  else 浮窗.close()
-  return { ok: true, message: hideOnly ? '浮窗已隐藏，对话进度保留' : '浮窗已关闭' }
+  // 透明无边框窗在 Windows 上反复 hide/show 会触发 Chromium OOM；关闭即销毁，
+  // 下次打开重建。会话内容在数据库里，进度不丢。
+  const 窗 = 浮窗
+  浮窗 = null
+  当前会话id = ''
+  窗.close()
+  return { ok: true, message: '浮窗已关闭，对话进度保留' }
 }
 
 export function 浮窗状态(): { 打开: boolean; 会话id: string; 置顶: boolean } {
@@ -137,7 +133,7 @@ export function 注册浮窗Ipc(): void {
   // 所以这些通道统一走命令总线，不再单独 ipcMain.handle
   注册通道('浮窗:打开', (_事件, 会话id: unknown) => 打开浮窗(会话id))
   注册通道('浮窗:切换', (_事件, 会话id: unknown) => 切换浮窗会话(会话id))
-  注册通道('浮窗:关闭', () => 关闭浮窗(true))
+  注册通道('浮窗:关闭', () => 关闭浮窗())
   注册通道('浮窗:最小化', () => {
     if (浮窗 && !浮窗.isDestroyed()) 浮窗.minimize()
     return { ok: true, message: '浮窗已最小化' }

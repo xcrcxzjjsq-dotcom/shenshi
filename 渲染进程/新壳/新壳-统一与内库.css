@@ -1639,7 +1639,7 @@ select:focus-visible,
   padding: 1px 6px;
   border-radius: 5px;
   background: color-mix(in srgb, currentColor 6%, transparent);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--x-字族等宽);
 }
 
 .x-本工函 em {
@@ -4811,6 +4811,10 @@ select:focus-visible,
   border-radius: 10px;
   background: var(--x-面);
 }
+.x-推理卡-回看 {
+  margin: 2px 0 10px;
+  background: var(--x-面2);
+}
 .x-推理行 {
   display: flex;
   align-items: baseline;
@@ -5458,11 +5462,6 @@ select:focus-visible,
 .x-新建任务主:active {
   background: var(--x-区-择);
 }
-
-.x-会话列 {
-  padding: 0 7px 10px;
-  gap: 1px;
-}
 .x-任务组 {
   margin: 2px 0 5px;
 }
@@ -5479,17 +5478,6 @@ select:focus-visible,
   padding: 7px 9px;
   gap: 6px;
   transition: background 0.12s ease;
-}
-.x-会话项[data-选='是'],
-.x-会话项[data-选='是']:hover {
-  background: var(--x-区-选中);
-  box-shadow: none;
-}
-.x-任务项题 {
-  font-size: 12.5px;
-}
-.x-任务项副 {
-  opacity: 0.85;
 }
 .x-任务态点 {
   margin-top: 5px;

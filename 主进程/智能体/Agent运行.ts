@@ -1,0 +1,257 @@
+/**
+ * AgentRun 运行注册表。
+ *
+ * 专家团、子智能体、编排在自己的执行链路里登记快照与停止回调；
+ * 这里只保存当前进程内的只读视图，不建表、不复制任务账本。
+ * 每次变化只广播「哪个会话变了」，渲染层重新取快照，避免事件里携带整棵树。
+ */
+import { 广播全部, 频道 } from '../基础/事件总线'
+import type {
+  AgentRun,
+  AgentRunArtifact,
+  AgentRunContextReceipt,
+  AgentRunSnapshot,
+  AgentRunStatus,
+  AgentRunStopResult,
+  AgentRunTokens
+} from '../../共享/多智能体'
+import { Agent并发上限 } from '../../共享/多智能体'
+
+type 内部条目 = AgentRun & { 停止?: () => void }
+
+const 运行表 = new Map<string, 内部条目>()
+const 最多保留 = 160
+const 终态: AgentRunStatus[] = ['done', 'partial', 'failed', 'stopped', 'skipped']
+
+function 文本(值: unknown, 上限 = 500): string {
+  return String(值 ?? '').replace(/\r\n/g, '\n').trim().slice(0, 上限)
+}
+
+function 列表(值: unknown, 上限 = 24): string[] {
+  if (!Array.isArray(值)) return []
+  return [...new Set(值.map((项) => 文本(项, 80)).filter(Boolean))].slice(0, 上限)
+}
+
+function 产物(值: unknown): AgentRunArtifact[] {
+  if (!Array.isArray(值)) return []
+  const 结果: AgentRunArtifact[] = []
+  for (const 项 of 值.slice(0, 40)) {
+    if (!项 || typeof 项 !== 'object') continue
+    const 原 = 项 as Partial<AgentRunArtifact>
+    const 标题 = 文本(原.标题, 120)
+    if (!标题) continue
+    结果.push({
+      id: 文本(原.id, 120) || 标题,
+      标题,
+      ...(文本(原.路径, 500) ? { 路径: 文本(原.路径, 500) } : {}),
+      ...(文本(原.类型, 40) ? { 类型: 文本(原.类型, 40) } : {})
+    })
+  }
+  return 结果
+}
+
+function 收据(值: unknown): AgentRunContextReceipt[] {
+  if (!Array.isArray(值)) return []
+  const 结果: AgentRunContextReceipt[] = []
+  for (const 项 of 值.slice(0, 24)) {
+    if (!项 || typeof 项 !== 'object') continue
+    const 原 = 项 as Partial<AgentRunContextReceipt>
+    const 摘要 = 文本(原.摘要, 300)
+    if (!摘要) continue
+    结果.push({
+      id: 文本(原.id, 120) || 摘要,
+      摘要,
+      ...(Number(原.估算token) > 0 ? { 估算token: Math.round(Number(原.估算token)) } : {}),
+      ...(Number(原.时间) > 0 ? { 时间: Math.round(Number(原.时间)) } : {})
+    })
+  }
+  return 结果
+}
+
+function 用量(值: unknown): AgentRunTokens | null {
+  if (!值 || typeof 值 !== 'object') return null
+  const 原 = 值 as Partial<AgentRunTokens>
+  const input = Math.max(0, Math.round(Number(原.input) || 0))
+  const output = Math.max(0, Math.round(Number(原.output) || 0))
+  const total = Math.max(input + output, Math.round(Number(原.total) || 0))
+  if (input === 0 && output === 0 && total === 0 && !原.estimated) return null
+  return { input, output, total, estimated: Boolean(原.estimated) }
+}
+
+function 状态(值: unknown): AgentRunStatus {
+  return 值 === 'pending' || 值 === 'running' || 值 === 'waiting' || 值 === 'done' || 值 === 'partial' || 值 === 'failed' || 值 === 'stopped' || 值 === 'skipped'
+    ? 值
+    : 'pending'
+}
+
+function 规范化(值: AgentRun): 内部条目 | null {
+  const id = 文本(值.id, 120)
+  const title = 文本(值.title, 120)
+  if (!id || !title) return null
+  const parentId = 值.parentId ? 文本(值.parentId, 120) : null
+  const progress原 = Number(值.progress)
+  return {
+    id,
+    parentId,
+    会话id: 文本(值.会话id, 100) || undefined,
+    kind: 值.kind,
+    title,
+    goal: 文本(值.goal, 600),
+    status: 状态(值.status),
+    model: 文本(值.model, 120),
+    tools: 列表(值.tools),
+    tokens: 用量(值.tokens),
+    currentStep: 文本(值.currentStep, 160),
+    progress: Number.isFinite(progress原) ? Math.max(0, Math.min(100, Math.round(progress原))) : null,
+    artifacts: 产物(值.artifacts),
+    contextReceipts: 收据(值.contextReceipts),
+    ...(Number(值.concurrencyLimit) > 0 ? { concurrencyLimit: Math.max(1, Math.round(Number(值.concurrencyLimit))) } : {}),
+    canStop: Boolean(值.canStop),
+    ...(Number(值.startedAt) > 0 ? { startedAt: Math.round(Number(值.startedAt)) } : {}),
+    ...(Number(值.endedAt) > 0 ? { endedAt: Math.round(Number(值.endedAt)) } : {}),
+    ...(文本(值.note, 300) ? { note: 文本(值.note, 300) } : {}),
+    停止: typeof (值 as 内部条目).停止 === 'function' ? (值 as 内部条目).停止 : undefined
+  }
+}
+
+function 发布(会话id?: string): void {
+  广播全部(频道.Agent运行, { ...(会话id ? { 会话id } : {}), 时间: Date.now() })
+}
+
+/** 清理已结束的旧条目；运行中的条目任何情况下都不删 */
+function 清理(): void {
+  if (运行表.size <= 最多保留) return
+  const 待删 = [...运行表.values()]
+    .filter((项) => 终态.includes(项.status))
+    .sort((左, 右) => (左.endedAt ?? 左.startedAt ?? 0) - (右.endedAt ?? 右.startedAt ?? 0))
+  for (const 项 of 待删) {
+    if (运行表.size <= 最多保留) break
+    运行表.delete(项.id)
+  }
+}
+
+export function 登记(值: AgentRun & { 停止?: () => void }): AgentRun | null {
+  const 项 = 规范化(值)
+  if (!项) return null
+  const 已有 = 运行表.get(项.id)
+  if (已有?.停止 && !项.停止) 项.停止 = 已有.停止
+  运行表.set(项.id, 项)
+  清理()
+  发布(项.会话id)
+  return 取快照中的一项(项)
+}
+
+function 取快照中的一项(项: 内部条目): AgentRun {
+  const { 停止: _停止, ...快照 } = 项
+  return 快照
+}
+
+export function 更新(id: string, 部分: Partial<Omit<AgentRun, 'id' | 'parentId' | 'kind'>> & { 停止?: (() => void) | null }): AgentRun | null {
+  const 原 = 运行表.get(String(id || ''))
+  if (!原) return null
+  const 合并: 内部条目 = {
+    ...原,
+    ...部分,
+    id: 原.id,
+    parentId: 原.parentId,
+    kind: 原.kind,
+    title: 部分.title !== undefined ? 文本(部分.title, 120) || 原.title : 原.title,
+    goal: 部分.goal !== undefined ? 文本(部分.goal, 600) : 原.goal,
+    status: 部分.status !== undefined ? 状态(部分.status) : 原.status,
+    model: 部分.model !== undefined ? 文本(部分.model, 120) : 原.model,
+    tools: 部分.tools !== undefined ? 列表(部分.tools) : 原.tools,
+    tokens: 部分.tokens !== undefined ? 用量(部分.tokens) : 原.tokens,
+    currentStep: 部分.currentStep !== undefined ? 文本(部分.currentStep, 160) : 原.currentStep,
+    progress:
+      部分.progress !== undefined
+        ? Number.isFinite(Number(部分.progress))
+          ? Math.max(0, Math.min(100, Math.round(Number(部分.progress))))
+          : null
+        : 原.progress,
+    artifacts: 部分.artifacts !== undefined ? 产物(部分.artifacts) : 原.artifacts,
+    contextReceipts: 部分.contextReceipts !== undefined ? 收据(部分.contextReceipts) : 原.contextReceipts,
+    canStop: 部分.canStop !== undefined ? Boolean(部分.canStop) : 原.canStop,
+    停止: 部分.停止 === null ? undefined : (部分.停止 ?? 原.停止)
+  }
+  运行表.set(合并.id, 合并)
+  发布(合并.会话id)
+  return 取快照中的一项(合并)
+}
+
+export function 结束(
+  id: string,
+  status: Extract<AgentRunStatus, 'done' | 'partial' | 'failed' | 'stopped' | 'skipped'>,
+  note = ''
+): AgentRun | null {
+  return 更新(id, {
+    status,
+    note: note || undefined,
+    currentStep: note || undefined,
+    progress: status === 'done' ? 100 : undefined,
+    endedAt: Date.now(),
+    canStop: false,
+    停止: null
+  })
+}
+
+export function 停止(id: string): AgentRunStopResult {
+  const 键 = String(id || '').trim()
+  const 项 = 运行表.get(键)
+  if (!项) return { ok: false, message: '这个 Agent 运行不存在或已经结束' }
+  if (终态.includes(项.status)) return { ok: false, message: '这个 Agent 已经结束，不能再停止' }
+  if (!项.canStop || !项.停止) return { ok: false, message: '这个 Agent 不支持单独停止，请停止所属运行' }
+  try {
+    项.停止()
+    更新(键, { currentStep: '停止请求已发出', note: '正在等待执行器确认停止' })
+    return { ok: true, message: '已请求停止，正在收尾' }
+  } catch (错误) {
+    return { ok: false, message: `停止失败：${错误 instanceof Error ? 错误.message : String(错误)}` }
+  }
+}
+
+export function 快照(会话id?: string): AgentRunSnapshot {
+  return 取快照(会话id)
+}
+
+function 取快照(会话id?: string): AgentRunSnapshot {
+  const 目标 = 文本(会话id, 100)
+  const runs = [...运行表.values()]
+    .filter((项) => {
+      if (!目标) return true
+      // 会话视图只收自己的 Agent 运行；工作台的独立编排不串到每个聊天
+      return 项.会话id === 目标
+    })
+    .sort((左, 右) => (左.startedAt ?? 0) - (右.startedAt ?? 0) || 左.title.localeCompare(右.title, 'zh-CN'))
+    .map(取快照中的一项)
+  return { runs, updatedAt: Date.now(), concurrency: Agent并发上限 }
+}
+
+/** 只读快照；调用方传会话 id 时只返回该会话的树与独立编排运行 */
+export function 取Agent快照(会话id?: string): AgentRunSnapshot {
+  return 取快照(会话id)
+}
+
+/** 停止后让界面立即重新取快照；执行器确认终态时会再发一次 */
+export function 请求停止(id: string): AgentRunStopResult {
+  return 停止(id)
+}
+
+/** 测试与进程退出清理用；不广播，避免退出时还要惊动窗口 */
+export function 清空(): void {
+  运行表.clear()
+}
+
+export function 当前运行数(): number {
+  return 运行表.size
+}
+
+/** 能力入口：模块只能暴露函数，调用方拿到这组读写/停止方法后自行缓存。 */
+export function 取接口(): {
+  登记: typeof 登记
+  更新: typeof 更新
+  结束: typeof 结束
+  请求停止: typeof 请求停止
+  取Agent快照: typeof 取Agent快照
+} {
+  return { 登记, 更新, 结束, 请求停止, 取Agent快照 }
+}

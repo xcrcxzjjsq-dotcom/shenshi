@@ -26,7 +26,7 @@ body,
   background: var(--f-面);
   box-shadow: 0 26px 70px var(--x-绿-51), inset 0 1px 0 var(--x-白-31);
   color: var(--f-字);
-  font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--x-字族);
   font-size: 13px;
   backdrop-filter: blur(26px) saturate(1.35);
   -webkit-backdrop-filter: blur(26px) saturate(1.35);
@@ -59,6 +59,7 @@ body,
   background: linear-gradient(180deg, var(--x-白-52), var(--x-白-63));
   /* 不交给系统拖拽：有的机器上 app-region 拖不动，改由渲染层按住 + 主进程 setPosition */
   -webkit-app-region: no-drag;
+  user-select: none;
 }
 
 .x-浮窗标 {
@@ -170,7 +171,7 @@ body,
   padding: 1px 4px;
   border-radius: 5px;
   background: var(--x-灰-18);
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--x-字族等宽);
   font-size: 12px;
 }
 

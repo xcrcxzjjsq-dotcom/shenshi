@@ -81,6 +81,60 @@ export interface 内置网页正文 {
   正文: string
 }
 
+/** 内置网页控制台的一条消息 */
+export interface 浏览器控制台项 {
+  id: string
+  标签id: string
+  级别: 'verbose' | 'info' | 'warning' | 'error'
+  内容: string
+  来源: string
+  行: number
+  时间: number
+}
+
+/** 内置网页元素选择结果 */
+export interface 浏览器元素信息 {
+  选择器: string
+  标签: string
+  文本: string
+  地址: string
+  属性: Array<{ 名称: string; 值: string }>
+  边界: { x: number; y: number; width: number; height: number }
+  HTML: string
+  /** 元素所在的 iframe 地址；顶层页面为空 */
+  框架?: string
+}
+
+/** 内置网页网络请求的一条记录 */
+export interface 浏览器网络项 {
+  id: string
+  标签id: string
+  标签标题: string
+  方法: string
+  地址: string
+  域名: string
+  类型: string
+  状态: '进行中' | '成功' | '失败' | '重定向'
+  状态码: number
+  状态文本: string
+  开始时间: number
+  耗时: number
+  错误: string
+  请求头: Array<{ 名称: string; 值: string }>
+  响应头: Array<{ 名称: string; 值: string }>
+  /** 重定向后的地址；没有重定向时为空 */
+  重定向至?: string
+}
+
+/** 本机正在监听的 HTTP 预览服务 */
+export interface 浏览器本地服务 {
+  地址: string
+  标题: string
+  状态码: number
+  服务: string
+}
+
+
 /** 编码工作区里的一个文件或目录 */
 export interface 编码文件条目 {
   名称: string
@@ -156,12 +210,32 @@ export interface 编码批量文件结果 {
   失败: 编码批量文件失败[]
 }
 
+/** 编码工作区里真实存活的语言服务与语义进程；界面关闭后这些进程仍可能存在 */
+export interface 编码运行时状态 {
+  根目录: string
+  /** tsgo / TypeScript 语义服务是否已经建立 */
+  语义: {
+    运行中: boolean
+    建立时间: number
+  }
+  /** 外部语言服务器按工作区聚合；同一工作区可能有多个扩展各起一个进程 */
+  语言服务: {
+    数量: number
+    命令: string[]
+    根目录: string[]
+  }
+}
+
 /** 持久终端会话摘要 */
 export interface 编码Shell会话 {
   id: string
   根目录: string
   程序: string
   启动时间: number
+  /** 命令模式保留 cd/变量；交互模式是完整 PTY，支持方向键、Ctrl+C 和全屏程序 */
+  模式?: '命令' | '交互'
+  /** 交互终端实际使用的 Windows PTY 后端；受限会话会从 ConPTY 退回 winpty */
+  pty后端?: 'ConPTY' | 'winpty'
 }
 
 /** 持久终端一次命令的执行结果 */
@@ -175,6 +249,53 @@ export interface 编码Shell执行结果 {
   耗时毫秒: number
   说明: string
 }
+
+/** 一个未合并的 Git 冲突 */
+export interface 编码Git冲突文件 {
+  相对路径: string
+  状态: string
+  我方版本: string
+  对方版本: string
+  我方预览: string
+  对方预览: string
+  预览截断: boolean
+}
+
+/** 三方合并里的一个块：自动块直接可用，冲突块需要用户选择 */
+export interface 编码Git冲突块 {
+  id: string
+  类型: '自动' | '冲突'
+  基准: string
+  我方: string
+  对方: string
+  结果: string
+}
+
+/** 单个冲突文件的三方合并详情 */
+export interface 编码Git冲突详情 {
+  ok: boolean
+  说明: string
+  相对路径: string
+  基准: string
+  我方: string
+  对方: string
+  自动结果: string
+  块: 编码Git冲突块[]
+  冲突数: number
+  二进制: boolean
+  过大: boolean
+  错误?: string
+}
+
+/** 冲突列表 + 当前合并操作状态 */
+export interface 编码Git冲突结果 {
+  有冲突: boolean
+  操作中: string
+  文件: 编码Git冲突文件[]
+  说明: string
+}
+
+export type 编码Git冲突选择 = '我方' | '对方' | '两者'
 
 /** 批量补丁中的单个文件改动；差异最多保留 2500 字符 */
 export interface 编码批量变更文件 {

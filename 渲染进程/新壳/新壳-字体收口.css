@@ -1,0 +1,447 @@
+/* ============================================================
+   神识 · 全局字体收口
+   基础字体回到全球 AI/效率软件常见的 Inter + 系统 UI 组合：
+   Inter 负责拉丁与数字，中文回落到 Segoe UI / 微软雅黑。
+   正文 14px / 22px / 400，不再使用 15px / 450 的加粗方案。
+   ============================================================ */
+
+@font-face {
+  font-family: "Inter";
+  src: url("./字体/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---------- 1. 根字体 ---------- */
+html,
+body,
+#root,
+.x-壳,
+.x-设置窗,
+.x-设置抽屉,
+.x-浮窗,
+.x-页浮窗 {
+  font-family: var(--x-字族);
+  font-size: var(--x-字号-正文);
+  line-height: var(--x-行高-正文);
+  letter-spacing: var(--x-字距);
+  /* Windows 1x 下 optimizeLegibility 会把字距做成小数推进，边缘发灰；
+     auto 让 Chromium 用整数字形推进，13–15px 中文更实。 */
+  text-rendering: auto;
+  -webkit-font-smoothing: auto;
+  font-optical-sizing: auto;
+  font-feature-settings: "tnum" 0;
+}
+
+.x-壳 button,
+.x-壳 input,
+.x-壳 textarea,
+.x-壳 select,
+.x-设置窗 button,
+.x-设置窗 input,
+.x-设置窗 textarea,
+.x-设置窗 select {
+  font-family: inherit;
+  letter-spacing: var(--x-字距);
+}
+
+/* ---------- 2. 标题：24 / 20 / 16 / 13，统一 600 字重 ---------- */
+.x-壳 h1,
+.x-壳 h2,
+.x-壳 h3,
+.x-壳 h4,
+.x-壳 h5,
+.x-壳 h6 {
+  font-family: var(--x-字族);
+  font-weight: var(--x-字重-强) !important;
+  letter-spacing: var(--x-字距);
+}
+
+.x-页头标题,
+.x-空态题,
+.x-设置位置 b,
+.x-中枢英雄名 {
+  font-size: var(--x-字号-页题) !important;
+  line-height: var(--x-行高-页题) !important;
+  font-weight: var(--x-字重-强);
+}
+
+.x-设置卡题,
+.x-设置窗题,
+.x-模型弹窗标题,
+.x-定时题,
+.x-编码空题,
+.x-编码确认题,
+.x-审批题 {
+  font-size: var(--x-字号-标题) !important;
+  line-height: var(--x-行高-标题) !important;
+  font-weight: var(--x-字重-强);
+}
+
+
+
+
+
+/* ---------- 3. 正文与说明：统一 13/20、12/18 ---------- */
+.x-空态文,
+.x-设置分节,
+.x-设置行题,
+.x-设置行标题,
+.x-设置导航文案 b,
+.x-导航设置头 strong,
+.x-工具卡名,
+.x-中枢引导主 {
+  font-size: var(--x-字号-正文) !important;
+  line-height: var(--x-行高-正文) !important;
+}
+
+.x-设置分节,
+.x-设置行题,
+.x-设置行标题,
+.x-设置导航文案 b,
+.x-导航设置头 strong,
+.x-工具卡名 {
+  font-weight: var(--x-字重-强);
+}
+
+.x-设置卡说,
+.x-设置卡头 p,
+.x-设置行说明,
+.x-设置导航文案 small,
+.x-设置注释,
+.x-设置空,
+.x-设置搜索标,
+.x-小字,
+.x-消息签,
+.x-思考行,
+.x-中枢英雄副,
+.x-工具卡说 {
+  font-size: var(--x-字号-辅助) !important;
+  line-height: var(--x-行高-辅助) !important;
+}
+
+.x-设置导航项,
+.x-设置导航名 {
+  font-size: var(--x-字号-正文) !important;
+  line-height: var(--x-行高-正文) !important;
+  font-weight: var(--x-字重-中);
+}
+
+.x-设置导航项[data-选='是'],
+.x-设置导航项[data-选='是'] .x-设置导航名 {
+  font-weight: var(--x-字重-强);
+}
+
+.x-设置组名,
+.x-设置窗标,
+.x-工具卡态,
+.x-工具卡箭 {
+  font-size: var(--x-字号-标签) !important;
+  line-height: var(--x-行高-标签) !important;
+}
+
+/* ---------- 4. 按钮：标准 13/20，小按钮 12/18 ---------- */
+.x-按钮 {
+  font-size: var(--x-字号-正文) !important;
+  line-height: var(--x-行高-正文) !important;
+  font-weight: var(--x-字重-中);
+}
+
+.x-按钮.x-小钮,
+.x-小钮,
+.x-设置窗 .x-小钮,
+.x-设置分段 button {
+  font-size: var(--x-字号-辅助) !important;
+  line-height: var(--x-行高-辅助) !important;
+  font-weight: var(--x-字重-中);
+}
+
+/* ---------- 5. 对话正文：13/20，与 TRAE 聊天正文一致 ---------- */
+.x-壳 .x-对话 .x-消息,
+.x-壳 .x-对话 .x-消息 .x-气泡,
+.x-壳 .x-用户原文,
+.x-壳 .x-交互内容 {
+  font-size: var(--x-字号-正文) !important;
+  line-height: var(--x-行高-正文) !important;
+  font-weight: var(--x-字重-常规);
+}
+
+.x-壳 .x-消息 .x-富文本 {
+  font-size: var(--x-字号-正文) !important;
+  line-height: var(--x-行高-正文) !important;
+}
+
+.x-壳 .x-富文本 p,
+.x-壳 .x-富文本 li,
+.x-壳 .x-富文本 blockquote,
+.x-壳 .x-富文本 td,
+.x-壳 .x-富文本 th {
+  font-size: var(--x-字号-正文) !important;
+  line-height: var(--x-行高-正文) !important;
+}
+
+.x-壳 .x-富文本 h1 {
+  font-size: var(--x-字号-页题) !important;
+  line-height: var(--x-行高-页题) !important;
+}
+
+.x-壳 .x-富文本 h2 {
+  font-size: var(--x-字号-大标题) !important;
+  line-height: var(--x-行高-大标题) !important;
+}
+
+.x-壳 .x-富文本 h3 {
+  font-size: var(--x-字号-标题) !important;
+  line-height: var(--x-行高-标题) !important;
+}
+
+.x-壳 .x-富文本 h4 {
+  font-size: var(--x-字号-正文) !important;
+  line-height: var(--x-行高-正文) !important;
+}
+
+.x-壳 .x-富文本 h5 {
+  font-size: var(--x-字号-辅助) !important;
+  line-height: var(--x-行高-辅助) !important;
+}
+
+.x-壳 .x-富文本 h6 {
+  font-size: var(--x-字号-标签) !important;
+  line-height: var(--x-行高-标签) !important;
+}
+
+/* 时间、状态、标签 */
+.x-壳 .x-消息名 {
+  font-size: var(--x-字号-辅助) !important;
+  line-height: var(--x-行高-辅助) !important;
+  font-weight: var(--x-字重-强);
+}
+
+.x-壳 .x-消息时,
+.x-壳 .x-日期分隔,
+.x-壳 .x-任务项时 {
+  font-size: var(--x-字号-标签) !important;
+  line-height: var(--x-行高-标签) !important;
+  font-weight: var(--x-字重-常规);
+}
+
+.x-壳 .x-任务项态 {
+  font-size: var(--x-字号-微) !important;
+  line-height: var(--x-行高-微) !important;
+  font-weight: var(--x-字重-强);
+}
+
+.x-壳 .x-任务项题 {
+  font-size: var(--x-字号-正文) !important;
+  line-height: var(--x-行高-正文) !important;
+  font-weight: var(--x-字重-中);
+}
+
+/* 输入器 */
+.x-壳 .x-作曲文本 {
+  font-size: var(--x-字号-正文) !important;
+  line-height: var(--x-行高-正文) !important;
+  font-weight: var(--x-字重-常规);
+}
+
+.x-壳 .x-作曲目录 {
+  font-size: var(--x-字号-辅助) !important;
+  line-height: var(--x-行高-辅助) !important;
+}
+
+/* 页面坞 */
+.x-壳 .x-页面坞名 {
+  font-size: var(--x-字号-标签) !important;
+  line-height: var(--x-行高-标签) !important;
+  font-weight: var(--x-字重-中);
+}
+
+.x-壳 .x-灵宠工具名 {
+  font-size: var(--x-字号-微) !important;
+  line-height: var(--x-行高-微) !important;
+}
+
+/* ---------- 6. 代码：字体族与 TRAE 聊天模块一致 ---------- */
+.x-壳 code,
+.x-壳 pre,
+.x-壳 kbd,
+.x-壳 samp,
+.x-壳 tt,
+.x-浮窗 code,
+.x-浮窗 pre {
+  font-family: var(--x-字族等宽);
+  letter-spacing: var(--x-字距);
+  font-weight: var(--x-字重-码);
+}
+
+.x-壳 .x-富文本 code {
+  font-size: var(--x-字号-码) !important;
+  line-height: var(--x-行高-码) !important;
+}
+
+.x-壳 .x-码块,
+.x-壳 .x-码块 pre,
+.x-壳 .x-码块 code,
+.x-壳 .x-富文本 pre,
+.x-壳 .x-富文本 pre code {
+  font-size: var(--x-字号-码块) !important;
+  line-height: var(--x-行高-码块) !important;
+}
+
+/* ---------- 7. 设置全窗：压过历史 W11 高优先级字号规则 ---------- */
+/* 设置抽屉的历史样式使用了多层 :root 提升优先级，这里用同样的方式收口，
+   只覆盖字体度量，不动它的布局、间距和配色。 */
+html body #root .x-设置抽屉 .x-设置位置 b {
+  font-size: var(--x-字号-页题) !important;
+  line-height: var(--x-行高-页题) !important;
+  font-weight: var(--x-字重-强) !important;
+}
+
+html body #root .x-设置抽屉 .x-设置位置 span {
+  font-size: var(--x-字号-标签) !important;
+  line-height: var(--x-行高-标签) !important;
+}
+
+html body #root .x-设置抽屉 .x-W11标题,
+html body #root .x-设置抽屉 .x-设置窗题 {
+  font-size: var(--x-字号-正文) !important;
+  line-height: var(--x-行高-正文) !important;
+  font-weight: var(--x-字重-强) !important;
+}
+
+html body #root .x-设置抽屉 .x-设置卡题 {
+  font-size: var(--x-字号-标题) !important;
+  line-height: var(--x-行高-标题) !important;
+  font-weight: var(--x-字重-强) !important;
+}
+
+html body #root .x-设置抽屉 .x-设置卡说,
+html body #root .x-设置抽屉 .x-设置行说明,
+html body #root .x-设置抽屉 .x-设置空 {
+  font-size: var(--x-字号-辅助) !important;
+  line-height: var(--x-行高-辅助) !important;
+}
+
+html body #root .x-设置抽屉 .x-设置导航名 {
+  font-size: var(--x-字号-正文) !important;
+  line-height: var(--x-行高-正文) !important;
+  font-weight: var(--x-字重-中) !important;
+}
+
+html body #root .x-设置抽屉 .x-设置导航项[data-选='是'] .x-设置导航名 {
+  font-weight: var(--x-字重-强) !important;
+}
+
+html body #root .x-设置抽屉 .x-按钮 {
+  font-size: var(--x-字号-正文) !important;
+  line-height: var(--x-行高-正文) !important;
+  font-weight: var(--x-字重-中) !important;
+}
+
+html body #root .x-设置抽屉 .x-小钮,
+html body #root .x-设置抽屉 .x-设置分段 button {
+  font-size: var(--x-字号-辅助) !important;
+  line-height: var(--x-行高-辅助) !important;
+  font-weight: var(--x-字重-中) !important;
+}
+
+/* ---------- 8. 面页标题与 Agent 页 ---------- */
+.x-壳 .x-面页 header h1,
+.x-壳 .x-面页 .x-页头标题 {
+  font-size: var(--x-字号-页题) !important;
+  line-height: var(--x-行高-页题) !important;
+  font-weight: var(--x-字重-强) !important;
+}
+
+.x-壳 .x-面页 header p {
+  font-size: var(--x-字号-辅助) !important;
+  line-height: var(--x-行高-辅助) !important;
+}
+
+.x-壳 .x-Agent头文 strong {
+  font-size: var(--x-字号-标题) !important;
+  line-height: var(--x-行高-标题) !important;
+  font-weight: var(--x-字重-强) !important;
+}
+
+.x-壳 .x-品牌文 strong {
+  font-size: var(--x-字号-标题) !important;
+  line-height: var(--x-行高-标题) !important;
+  font-weight: var(--x-字重-强) !important;
+}
+
+.x-壳 .x-Agent头文 span,
+.x-壳 .x-Agent状态钮 {
+  font-size: var(--x-字号-标签) !important;
+  line-height: var(--x-行高-标签) !important;
+}
+
+.x-壳 .x-Agent输入条 textarea {
+  font-size: var(--x-字号-正文) !important;
+  line-height: var(--x-行高-正文) !important;
+}
+
+.x-壳 .x-Agent会话 time {
+  font-size: var(--x-字号-微) !important;
+  line-height: var(--x-行高-微) !important;
+}
+
+/* ---------- 9. 内库/能力卡片：标题 13、说明 12、元信息 11/10 ---------- */
+.x-壳 .x-内库卡 > strong {
+  font-size: var(--x-字号-正文) !important;
+  line-height: var(--x-行高-正文) !important;
+  font-weight: var(--x-字重-强) !important;
+}
+
+.x-壳 .x-内库卡 > p {
+  font-size: var(--x-字号-辅助) !important;
+  line-height: var(--x-行高-辅助) !important;
+}
+
+.x-壳 .x-内库卡元 span,
+.x-壳 .x-内库卡脚 span {
+  font-size: var(--x-字号-标签) !important;
+  line-height: var(--x-行高-标签) !important;
+}
+
+.x-壳 .x-内库卡脚 .x-内库来源 {
+  font-size: var(--x-字号-微) !important;
+  line-height: var(--x-行高-微) !important;
+  font-weight: var(--x-字重-强) !important;
+}
+
+.x-壳 .x-任务域境界名 {
+  font-size: var(--x-字号-大标题) !important;
+  line-height: var(--x-行高-大标题) !important;
+  font-weight: var(--x-字重-强) !important;
+}
+
+/* ---------- 10. 对话正文：标准 14px / 400，避免加粗发黑 ---------- */
+body,
+#root,
+.x-壳,
+.x-设置窗 {
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+}
+
+.x-壳 .x-对话 .x-消息,
+.x-壳 .x-对话 .x-消息 .x-气泡,
+.x-壳 .x-对话 .x-用户原文,
+.x-壳 .x-对话 .x-交互内容,
+.x-壳 .x-对话 .x-富文本,
+.x-壳 .x-对话 .x-富文本 p,
+.x-壳 .x-对话 .x-富文本 li,
+.x-壳 .x-对话 .x-富文本 blockquote,
+.x-壳 .x-对话 .x-富文本 td,
+.x-壳 .x-对话 .x-富文本 th {
+  font-size: 14px !important;
+  line-height: 22px !important;
+  font-weight: 400 !important;
+}
+
+/* 时间退到消息行右端，头像旁不再出现文字 */
+.x-壳 .x-消息签 .x-消息时 {
+  margin-left: auto;
+}

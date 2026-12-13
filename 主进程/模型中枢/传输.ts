@@ -3,6 +3,7 @@ import { 估算输入token, 估算文本token } from '../模型/token估算'
 import { 开始活跃请求 } from '../模型/实时负载'
 import { 记录响应额度 } from '../模型/额度快照'
 import { 网关续传地址, 续接回放, SSE解析器, 解析事件序号, type SSE事件 } from './流式续传'
+import { 路由说明, 解析网关路由头 } from '../../共享/自动路由'
 import type { 工具调用请求 } from '../../共享/类型'
 
 export type 消息内容 =
@@ -237,7 +238,7 @@ export async function* 流式请求(
   工具: unknown[],
   信号?: AbortSignal,
   会话id?: string,
-  选项: { 记录用量?: boolean; 技能?: string; runId?: string } = {}
+  选项: { 记录用量?: boolean; 技能?: string; runId?: string; maxTokens?: number } = {}
 ): AsyncGenerator<补全事件> {
   const 地址 = 补全地址(目标.baseUrl, 目标.路径)
   const 模型名 = 目标.模型 || '未命名模型'
@@ -267,6 +268,8 @@ export async function* 流式请求(
     stream: true,
     stream_options: { include_usage: true }
   }
+  const 最大输出 = Number(选项.maxTokens)
+  if (Number.isFinite(最大输出) && 最大输出 > 0) 请求体.max_tokens = 最大输出
   if (工具.length > 0) {
     请求体.tools = 工具
     请求体.tool_choice = 'auto'
@@ -338,19 +341,19 @@ export async function* 流式请求(
       }
 
       if (!目标.本地) 记录响应额度(目标.baseUrl, 目标.模型, 响应.headers)
-      const 路由意图 = 响应.headers.get('x-xiaom-route-intent')
-      if (目标.网关 && 路由意图) {
-        const 路由模式 = 响应.headers.get('x-xiaom-route-mode') || 'auto'
-        const 置信度 = Number(响应.headers.get('x-xiaom-route-confidence') || 0)
-        const 选中 = 响应.headers.get('x-xiaom-route-selected') || ''
-        const 影子 = 响应.headers.get('x-xiaom-route-shadow') || ''
+      const 路由 = 目标.网关 ? 解析网关路由头(响应.headers) : null
+      if (路由) {
         yield {
           type: '推理',
           标签: '路由',
-          说明:
-            `网关 ${路由模式} → ${选中 || '未选定'}｜意图 ${路由意图}` +
-            ` ${Number.isFinite(置信度) ? `${Math.round(置信度 * 100)}%` : ''}` +
-            (影子 ? `｜影子 ${影子}` : '')
+          说明: 路由说明({
+            模式: 路由.模式,
+            选中: 路由.选中,
+            意图: 路由.意图,
+            置信度: 路由.置信度,
+            级联: 路由.级联,
+            影子: 路由.影子
+          })
         }
       }
       if (!响应.body) throw new 模型请求错误('模型接口没有返回流式内容', 响应.status, true)

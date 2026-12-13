@@ -76,8 +76,14 @@ function 文本们(值: unknown, 根: string): string[] {
 }
 
 /** 从工具参数里提取会读/写/删除/启动的目标；只认路径字段，不把正文当路径 */
-export function 提取目标(参数: Record<string, unknown>, 根: string): string[] {
+export function 提取目标(参数: Record<string, unknown>, 根: string, 工具 = ''): string[] {
   const 集 = new Set<string>()
+  const 跳过键 = new Set<string>()
+  if (工具 === 'send_email' || 工具 === 'draft_email') 跳过键.add('to')
+  if (工具 === 'list_events') {
+    跳过键.add('from')
+    跳过键.add('to')
+  }
   const 路径键 = new Set([
     'path',
     'paths',
@@ -103,6 +109,7 @@ export function 提取目标(参数: Record<string, unknown>, 根: string): stri
     '输出目录'
   ])
   const 走 = (值: unknown, 键: string): void => {
+    if (跳过键.has(键)) return
     if (值 === undefined || 值 === null) return
     if (typeof 值 === 'string') {
       if (路径键.has(键) || 键.toLowerCase().includes('path') || 键.includes('路径')) {
@@ -277,7 +284,11 @@ function 临时根们(目标们: string[]): string[] {
   return [...集].slice(0, 8)
 }
 
-function 说明(工具: string, 类别: 安全动作类别, 目标们: string[], 命令: string): string {
+function 说明(工具: string, 类别: 安全动作类别, 目标们: string[], 命令: string, 参数: Record<string, unknown> = {}): string {
+  if (工具 === 'send_email') return `发送邮件：${String(参数.to || '收件人未填')} · ${String(参数.subject || '无主题').slice(0, 80)}`
+  if (工具 === 'create_event') return `创建日程：${String(参数.title || '未命名').slice(0, 80)} · ${String(参数.start || '时间未填')}`
+  if (工具 === 'list_events') return `读取日程：${String(参数.connector || '自动选择日历')}`
+  if (工具 === 'draft_email') return `起草邮件：${String(参数.to || '收件人未填')} · ${String(参数.subject || '无主题').slice(0, 80)}`
   if (类别 === '执行' && 命令) return `执行命令：${命令.length > 160 ? `${命令.slice(0, 160)}…` : 命令}`
   if (目标们.length) return `${类别}：${目标们.slice(0, 4).join('、')}${目标们.length > 4 ? ` 等 ${目标们.length} 项` : ''}`
   return `${类别}：${工具}`
@@ -385,8 +396,8 @@ function 规则判定(输入: 规则输入, 动作: 安全动作, 目标们: str
   }
 
   if (动作.类别 === '外部工具') {
-    if (场景 !== '交互') return { 判定: '拒绝', 规则: '外部工具-无人值守', 原因: '定时任务/子智能体不允许调用 MCP 外部工具', 可记住: false }
-    return { 判定: '询问', 规则: '外部工具-逐次确认', 原因: 'MCP 外部工具由第三方实现，需要你确认', 可记住: false }
+    if (场景 !== '交互') return { 判定: '拒绝', 规则: '外部工具-无人值守', 原因: '定时任务/子智能体不允许调用会提交到外部账号的工具', 可记住: false }
+    return { 判定: '询问', 规则: '外部工具-逐次确认', 原因: '该动作会调用外部服务或提交到外部账号，需要你确认', 可记住: false }
   }
 
   if (动作.类别 === '桌面' || 动作.类别 === '浏览器') {
@@ -433,12 +444,12 @@ function 写审计(输入: 规则输入, 动作: 安全动作, 结果: 规则放
  * 只有规则判为「询问」且当前是交互场景时，才向用户确认。
  */
 export async function 判定并放行(输入: 规则输入): Promise<规则放行结果> {
-  const 目标们 = 提取目标(输入.参数, 输入.工作目录)
+  const 目标们 = 提取目标(输入.参数, 输入.工作目录, 输入.工具)
   const 动作: 安全动作 = {
     工具: 输入.工具,
     类别: 类别(输入.工具, 输入.参数, 输入.参数文本),
     目标: 目标们,
-    说明: 说明(输入.工具, 类别(输入.工具, 输入.参数, 输入.参数文本), 目标们, 命令文本(输入.参数))
+    说明: 说明(输入.工具, 类别(输入.工具, 输入.参数, 输入.参数文本), 目标们, 命令文本(输入.参数), 输入.参数)
   }
   const 初判 = 规则判定(输入, 动作, 目标们)
   let 结果: 规则放行结果

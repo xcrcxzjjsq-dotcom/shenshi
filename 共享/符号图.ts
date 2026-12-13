@@ -74,3 +74,91 @@ export interface 编码语义跳转结果 {
   引用: 编码语义位置[]
   错误?: string
 }
+
+/** 光标处的一条补全候选；insertText 缺失时用名称插入 */
+export interface 编码补全项 {
+  名称: string
+  种类: string
+  详情?: string
+  插入文本?: string
+}
+
+export interface 编码补全结果 {
+  ok: boolean
+  说明: string
+  路径: string
+  行: number
+  列: number
+  项: 编码补全项[]
+  错误?: string
+}
+
+/** 单个文件的编译诊断；行、列从 1 开始 */
+export interface 编码诊断项 {
+  路径: string
+  行: number
+  列: number
+  严重度: '错误' | '警告' | '建议' | '信息'
+  代码: number
+  消息: string
+  /** 诊断来源；缺省按 TypeScript 处理，外部 LSP 显式标记 */
+  来源?: 'TS' | 'LSP'
+}
+
+export interface 编码诊断结果 {
+  ok: boolean
+  说明: string
+  路径: string
+  项: 编码诊断项[]
+  错误?: string
+}
+
+/** 光标处的语义悬停内容；只返回可读文本，不直接注入 HTML */
+export interface 编码悬停结果 {
+  ok: boolean
+  说明: string
+  内容: string
+  错误?: string
+}
+
+export type 编码LSP动作 = '悬停' | '补全' | '定义' | '诊断'
+
+/** 编码页「语言服务」面板的一行；只描述检测状态，不启动服务器 */
+export interface 编码LSP状态 {
+  /** LSP languageId，例如 python / go / cpp */
+  语言: string
+  /** 面板展示名，例如 Python / C / C++ */
+  名称: string
+  扩展: string[]
+  已找到: boolean
+  命令: string
+  参数?: string[]
+  来源: '工作区' | '自定义' | 'PATH' | '未找到'
+  说明: string
+}
+
+/** 外部语言服务器的一次文本能力查询；与 TS 语义结果分开，避免把 LSP 当成 TypeScript */
+export interface 编码LSP结果 {
+  ok: boolean
+  说明: string
+  动作: 编码LSP动作
+  路径: string
+  行: number
+  列: number
+  悬停: string
+  补全: 编码补全项[]
+  定义: 编码语义位置[]
+  引用: 编码语义位置[]
+  诊断: 编码诊断项[]
+  错误?: string
+}
+
+/** 一次跨文件符号重命名；只改工作区内、由 TypeScript 引用图确认过的位置 */
+export interface 编码重命名结果 {
+  ok: boolean
+  说明: string
+  旧名称: string
+  新名称: string
+  修改: Array<{ 路径: string; 替换数: number }>
+  错误?: string
+}

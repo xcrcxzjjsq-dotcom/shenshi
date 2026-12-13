@@ -5,8 +5,7 @@
  * 对话主界面已拆到「对话面.tsx」，这里只保留壳层：导航、设置抽屉、全局搜索、
  * 任务队列、主题与窗口控制。
  */
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { 桥 } from '../接口/桥接'
 import { 提示 } from '../组件/提示框'
 import { 错误文本 } from './反馈'
@@ -14,6 +13,7 @@ import { 载入占位 } from './状态块'
 import { 对话面 } from './对话面'
 import type { 任务页 } from './工作台'
 import type { 能力页签 } from './能力面'
+import type { Agents页签 } from './Agents页'
 import type { 知识库页签 } from './知识库页'
 import { 全局搜索, type 全局搜索动作, type 全局搜索目标 } from './全局搜索'
 import { 任务通知提示 } from './任务通知提示'
@@ -34,26 +34,55 @@ import type { 界面主题 } from '../../共享/类型'
  */
 const 悬赏面 = lazy(() => import('./悬赏页').then((模块) => ({ default: 模块.悬赏面 })))
 const 工作台面 = lazy(() => import('./工作台').then((模块) => ({ default: 模块.工作台面 })))
+const Agent页 = lazy(() => import('./Agent页').then((模块) => ({ default: 模块.Agent页 })))
+const Agents页 = lazy(() => import('./Agents页').then((模块) => ({ default: 模块.Agents页 })))
 const 能力面 = lazy(() => import('./资源页').then((模块) => ({ default: 模块.能力面 })))
 const 知识库面 = lazy(() => import('./知识库页').then((模块) => ({ default: 模块.知识库面 })))
 const 编码面 = lazy(() => import('./编码').then((模块) => ({ default: 模块.编码面 })))
 const 浏览面 = lazy(() => import('./浏览页').then((模块) => ({ default: 模块.浏览面 })))
 const 进化页 = lazy(() => import('./进化页').then((模块) => ({ default: 模块.进化页 })))
+/** 与主进程 页面浮窗.ts 的可浮页面保持一致；对话走会话浮窗，不在此列 */
+const 可浮页面 = new Set<string>(['知识库', '任务域', '能力', '工作台', '编码', '浏览器'])
 /** 设置抽屉只在第一次打开时装载；全局搜索索引已拆到轻量模块，不再把设置页拖进首屏 */
 const 设置窗口 = lazy(() => import('./设置窗口').then((模块) => ({ default: 模块.设置窗口 })))
 
+/** 收侧栏时给聊天主区留出的最小可读宽度；所有拉手都按同一口径收口 */
+const 聊天最小宽 = 520
 
-type 面 = '对话' | '工作台' | '能力' | '任务域' | '知识库' | '编码' | '浏览器' | '进化'
+// 对话面持有整棵消息树和 Markdown 渲染，壳层每次开合侧栏、切浮层都不应该带着它重渲染。
+// 只比较真正影响会话内容的输入；回调由对话面内部按需调用，壳层状态变化不需要替换整棵树。
+const 对话面稳定 = memo(对话面, (前, 后) => (
+  前.模型刷新键 === 后.模型刷新键 &&
+  前.初会话 === 后.初会话 &&
+  前.自动朗读 === 后.自动朗读 &&
+  前.神识展开 === 后.神识展开 &&
+  前.神识列表宿主 === 后.神识列表宿主 &&
+  前.结果区宿主 === 后.结果区宿主 &&
+  前.导航收起 === 后.导航收起 &&
+  前.顶栏对话宿主 === 后.顶栏对话宿主 &&
+  前.任务队列数 === 后.任务队列数 &&
+  前.任务队列开 === 后.任务队列开
+))
+
+
+type 面 = '对话' | 'Agent' | 'Agents' | '工作台' | '能力' | '任务域' | '知识库' | '编码' | '浏览器' | '进化'
 /** 标签栏里的一格：要么是页面，要么是「会话」——会话格显示当前对话标题，跟页面标签一样能拖动换位 */
 type 标签键 = 面 | '会话'
 
-const 导航全部 = ['对话', '工作台', '能力', '任务域', '知识库', '编码', '浏览器', '进化']
+const 导航全部 = ['对话', 'Agent', 'Agents', '能力', '任务域', '知识库', '工作台', '进化']
 /** 工作区栏：页面入口从左侧轨道移到输入区下方，轨道只保留「对话」 */
-const 页面坞项: 面[] = ['工作台', '能力', '任务域', '知识库', '编码', '浏览器', '进化']
-/** 底部工作区栏固定入口：对话是主页，结果和设置也必须始终可达 */
+const 页面坞项: 面[] = ['Agent', 'Agents', '能力', '任务域', '知识库']
+/** 底部工作区栏固定入口：对话是主页；工具是右下角浮钮，设置保留 */
 const 工作区全部 = ['对话', ...页面坞项, '结果', '设置'] as const
 type 工作区键 = (typeof 工作区全部)[number]
-const 导航可隐藏 = ['知识库', '编码', '浏览器', '进化']
+/** 底栏里不属于页面的固定入口；工具改为右下角浮钮，底栏只留灵宠 */
+const 底栏特殊项 = ['灵宠'] as const
+type 底栏特殊键 = (typeof 底栏特殊项)[number]
+const 全部底栏键: readonly string[] = [...工作区全部, ...底栏特殊项]
+/** 底部栏默认只放高频工作区，其余从「更多」里按需固定 */
+const 默认工作区显示: 工作区键[] = ['对话', 'Agents', '任务域', '知识库', '设置']
+const 默认底栏显示: string[] = [...默认工作区显示, ...底栏特殊项]
+const 导航可隐藏 = ['知识库', 'Agent', 'Agents', '工作台', '进化']
 
 function 读本地(键: string): string {
   try {
@@ -82,9 +111,20 @@ function 取查询面(): 面 | '' {
   }
 }
 
+/** 设置关闭再开时回到上次路径；首次没有缓存仍落到云模型，保持旧入口习惯。 */
+function 上次设置页(): string {
+  try {
+    return window.localStorage.getItem('x-设置页-W11') || '云模型'
+  } catch {
+    return '云模型'
+  }
+}
+
 function 导航图形({ 名 }: { 名: string }) {
   const 图形 =
     名 === '对话' ? <path d="M21 11.5a8.4 8.4 0 0 1-9.3 8.3c-1.1 0-2.1-.2-3-.5L3 21l1.7-5.1A8.4 8.4 0 1 1 21 11.5z" /> :
+    名 === 'Agent' ? <><path d="M14.7 5.8a4.2 4.2 0 0 0-5.5 5.5L4 16.5 7.5 20l5.2-5.2a4.2 4.2 0 0 0 5.5-5.5l-2.9 2.9-2.6-2.6 2.9-2.9Z" /></> :
+    名 === 'Agents' ? <><circle cx="6" cy="6" r="2.2" /><circle cx="18" cy="6" r="2.2" /><circle cx="12" cy="18" r="2.2" /><path d="M8.2 6h7.6M7.2 8l3.5 8M16.8 8l-3.5 8" /></> :
     名 === '工作台' ? <><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M7 8h10M7 12h6M7 16h8" /></> :
     名 === '能力' ? <><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></> :
     名 === '任务域' ? <><path d="M12 3c2.2 2.8 4 4.6 4 7.2a4 4 0 0 1-8 0c0-2.6 1.8-4.4 4-7.2Z" /><path d="M7 20h10" /></> :
@@ -104,19 +144,32 @@ function 导航图形({ 名 }: { 名: string }) {
   )
 }
 
+function 工具图形() {
+  return (
+    <svg className="x-工具图形" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3.5" y="3.5" width="7.2" height="7.2" rx="2" />
+      <rect x="13.3" y="3.5" width="7.2" height="7.2" rx="2" />
+      <rect x="3.5" y="13.3" width="7.2" height="7.2" rx="2" />
+      <rect x="13.3" y="13.3" width="7.2" height="7.2" rx="2" />
+    </svg>
+  )
+}
+
 export function 新壳应用() {
   const 查询面 = 取查询面()
   const [面, 设面] = useState<面>(() => {
     if (查询面) return 查询面
     const 值 = 读本地(本地键.面)
     if (值 === '知识') return '知识库'
-    return 值 === '工作台' || 值 === '能力' || 值 === '任务域' || 值 === '知识库' || 值 === '编码' || 值 === '浏览器' || 值 === '进化' ? 值 : '对话'
+    return 值 === '工作台' || 值 === 'Agent' || 值 === 'Agents' || 值 === '能力' || 值 === '任务域' || 值 === '知识库' || 值 === '进化' ? 值 : '对话'
   })
   /**
    * 已经打开过的面页。首次切到某个面页才挂载它，之后一直保留，
    * 既把首屏不需要的页面代码/组件树延后，又保持切走再切回的状态。
+   * 「对话」必须随壳一起挂载：左栏会话列表宿主常驻，冷启动直接进
+   * Agent/知识库时也要有列表可切，不能等用户先点一次对话。
    */
-  const [已挂载面, 设已挂载面] = useState<Set<面>>(() => new Set<面>([面]))
+  const [已挂载面, 设已挂载面] = useState<Set<面>>(() => new Set<面>(['对话', 面]))
   useEffect(() => {
     设已挂载面((旧) => {
       if (旧.has(面)) return 旧
@@ -145,18 +198,22 @@ export function 新壳应用() {
   /** 拖动标签换位置：拖的是哪一格、当前悬停在哪一格（「会话」格也能拖） */
   const [拖标签, 设拖标签] = useState<标签键 | ''>('')
   const [拖过标签, 设拖过标签] = useState<标签键 | ''>('')
-  /** 页面标签右键菜单：关闭 / 置顶 / 浮窗 */
-  const [标签菜单, 设标签菜单] = useState<{ 键: 面; x: number; y: number } | null>(null)
   const [初会话, 设初会话] = useState(() => 读本地(本地键.会话))
   const [设置开, 设设置开] = useState(false)
   const 设置开前焦点 = useRef<HTMLElement | null>(null)
+  const 设置开前焦点选择器 = useRef('')
   useEffect(() => {
     if (设置开) return
     const 目标 = 设置开前焦点.current
-    if (!目标) return
+    const 选择器 = 设置开前焦点选择器.current
+    if (!目标 && !选择器) return
     设置开前焦点.current = null
+    设置开前焦点选择器.current = ''
     const 帧 = window.requestAnimationFrame(() => {
-      if (目标.isConnected) 目标.focus({ preventScroll: true })
+      const 实际 = 目标?.isConnected
+        ? 目标
+        : (选择器 ? document.querySelector<HTMLElement>(选择器) : null)
+      实际?.focus({ preventScroll: true })
     })
     return () => window.cancelAnimationFrame(帧)
   }, [设置开])
@@ -166,6 +223,7 @@ export function 新壳应用() {
   const [设置键, 设设置键] = useState(0)
   const [能力页签, 设能力页签] = useState<能力页签>('功法')
   const [能力定位, 设能力定位] = useState<{ 词: string; 键: number } | null>(null)
+  const [Agents定位, 设Agents定位] = useState<{ 页签: Agents页签; 词?: string; 键: number } | null>(null)
   const [任务定位, 设任务定位] = useState<{ 页: 任务页; 词?: string; 键: number } | undefined>(() => {
     try {
       const 页 = new URLSearchParams(window.location.search).get('任务页') || ''
@@ -200,6 +258,14 @@ export function 新壳应用() {
       const 值 = JSON.parse(原文)
       const 有效 = Array.isArray(值) ? Array.from(new Set(值.filter((项) => typeof 项 === 'string' && 导航全部.includes(项)))) : []
       if (!有效.length) return [...导航全部]
+      if (!有效.includes('Agent')) {
+        const 对话位 = 有效.indexOf('对话')
+        有效.splice(对话位 >= 0 ? 对话位 + 1 : 0, 0, 'Agent')
+      }
+      if (!有效.includes('Agents')) {
+        const Agent位 = 有效.indexOf('Agent')
+        有效.splice(Agent位 >= 0 ? Agent位 + 1 : 0, 0, 'Agents')
+      }
       if (!有效.includes('任务域')) {
         const 内阁位 = 有效.indexOf('能力')
         有效.splice(内阁位 >= 0 ? 内阁位 + 1 : Math.min(3, 有效.length), 0, '任务域')
@@ -209,19 +275,31 @@ export function 新壳应用() {
       return [...导航全部]
     }
   })
-  /** 底部工作区栏顺序：长按图标拖动后写入，隐藏项也永远回到栏里，避免入口消失 */
-  const [工作区顺序, 设工作区顺序] = useState<string[]>(() => {
+  /** 底部工作区栏：页面入口与灵宠共用顺序，顺序可拖动；对话始终保留 */
+  const [工作区显示, 设工作区显示] = useState<string[]>(() => {
     try {
-      const 原文 = 读本地(本地键.工作区顺序) || '[]'
+      const 原文 = 读本地(本地键.工作区显示)
+      if (!原文) return [...默认底栏显示]
       const 值 = JSON.parse(原文)
       const 有效 = Array.isArray(值)
-        ? Array.from(new Set(值.filter((项): 项 is string => typeof 项 === 'string' && (工作区全部 as readonly string[]).includes(项))))
+        ? Array.from(new Set(值.filter((项): 项 is string => typeof 项 === 'string' && 项 !== '结果' && 全部底栏键.includes(项))))
         : []
-      return [...有效, ...工作区全部.filter((项) => !有效.includes(项))]
+      if (!有效.length) return [...默认底栏显示]
+      if (!有效.includes('对话')) 有效.unshift('对话')
+      if (!有效.includes('Agents')) {
+        const 对话位 = 有效.indexOf('对话')
+        有效.splice(对话位 >= 0 ? 对话位 + 1 : 0, 0, 'Agents')
+      }
+      底栏特殊项.forEach((项) => {
+        if (!有效.includes(项)) 有效.push(项)
+      })
+      return 有效
     } catch {
-      return [...工作区全部]
+      return [...默认底栏显示]
     }
   })
+  const [更多开, 设更多开] = useState(false)
+  const [更多位置, 设更多位置] = useState({ left: 0, bottom: 0 })
   const [拖动坞键, 设拖动坞键] = useState<string | null>(null)
   const 坞抑制点击 = useRef(false)
   const [导航收起, 设导航收起] = useState(() => 读本地(本地键.导航收起) === '1')
@@ -240,19 +318,56 @@ export function 新壳应用() {
     const 右值 = Number(读本地(本地键.外侧右宽))
     return {
       左: Number.isFinite(左值) && 左值 >= 240 ? Math.min(560, Math.round(左值)) : 292,
-      右: Number.isFinite(右值) && 右值 >= 320 ? Math.min(720, Math.round(右值)) : 420
+      右: Number.isFinite(右值) && 右值 >= 360 ? Math.min(760, Math.round(右值)) : 340
     }
   })
   const 外侧自定宽引用 = useRef(外侧自定宽)
   const 外侧实际宽引用 = useRef({ 左: 0, 右: 0 })
-  const [神识展开, 设神识展开] = useState(false)
+  const [神识展开, 设神识展开] = useState(() => window.innerWidth > 760)
   const [神识列表宿主, 设神识列表宿主] = useState<HTMLDivElement | null>(null)
   const [结果区宿主, 设结果区宿主] = useState<HTMLDivElement | null>(null)
   const [结果展开, 设结果展开] = useState(false)
+  const [结果区浏览器开, 设结果区浏览器开] = useState(false)
   const [外侧宽, 设外侧宽] = useState({ 左: 0, 右: 0 })
+  const [结果区已装载, 设结果区已装载] = useState(false)
+  const [结果区已隐藏, 设结果区已隐藏] = useState(true)
+  const 结果最后宽 = useRef(0)
+  const 结果坞钮 = useRef<HTMLButtonElement | null>(null)
+  const 对话坞钮 = useRef<HTMLButtonElement | null>(null)
+  const 左栏开钮 = useRef<HTMLButtonElement | null>(null)
+  const 结果曾开 = useRef(false)
+  const 神识曾开 = useRef(false)
   const [顶栏对话宿主, 设顶栏对话宿主] = useState<HTMLDivElement | null>(null)
   const [程序焦点, 设程序焦点] = useState(() => document.hasFocus())
   const [窗口最大化, 设窗口最大化] = useState(false)
+  const [窗口宽, 设窗口宽] = useState(() => window.innerWidth)
+  /** 左栏在 760 以下改为覆盖式抽屉；宽屏始终占 260，不再挤压成图标轨。 */
+  const 左栏窄 = 窗口宽 <= 760
+  const 左栏显 = !左栏窄 || 神识展开
+  const 左栏窄开 = 左栏窄 && 神识展开
+  const 左栏宽 = 左栏窄 ? 0 : 260
+
+  useEffect(() => {
+    // 工具面板的 portal 挂载点在对话页里；从任务/知识库页首次打开面板时，
+    // 必须把常驻的对话页一并挂上，否则右栏会出现空壳。
+    if (!结果展开) return
+    设已挂载面((旧) => (旧.has('对话') ? 旧 : new Set([...旧, '对话'])))
+  }, [结果展开])
+
+  const 左栏曾窄 = useRef(左栏窄)
+  useEffect(() => {
+    // 宽屏左栏常驻；第一次进入 760 以下时默认收起，避免窄窗一打开就盖住对话。
+    if (左栏窄 && !左栏曾窄.current) 设神识展开(false)
+    if (!左栏窄) 设神识展开(true)
+    左栏曾窄.current = 左栏窄
+  }, [左栏窄])
+
+  const 上次窗口宽 = useRef(窗口宽)
+  useEffect(() => {
+    // 430 级窄窗左右都已是全屏覆盖，从宽窗缩下来时先收左栏，让右栏保持唯一焦点。
+    if (窗口宽 <= 520 && 上次窗口宽.current > 520) 设神识展开(false)
+    上次窗口宽.current = 窗口宽
+  }, [窗口宽])
 
   useEffect(() => {
     写本地(本地键.面, 面)
@@ -272,32 +387,11 @@ export function 新壳应用() {
     写本地(本地键.标签列, 标签列.join('|'))
   }, [标签列])
   useEffect(() => {
-    // 浏览器标签页切走、设置/队列等浮层打开时把原生网页层藏起来，
-    // 否则 WebContentsView 会盖在设置窗口和弹层上面。
-    const 可见 = 面 === '浏览器' && !设置开 && !队列开 && !导航设置开 && !搜索开
+    // 浏览器标签页、或对话右栏内嵌浏览器在前台时显示原生网页层；
+    // 设置/队列等浮层打开时必须藏起来，否则 WebContentsView 会盖在弹层上面。
+    const 可见 = ((面 === '浏览器') || (结果展开 && 结果区浏览器开)) && !设置开 && !队列开 && !导航设置开 && !搜索开
     void window.神识.浏览器.设可见(可见).catch(() => undefined)
-  }, [面, 设置开, 队列开, 导航设置开, 搜索开])
-  useEffect(() => {
-    if (!标签菜单) return
-    const 点外 = (事件: PointerEvent) => {
-      const 目标 = 事件.target instanceof HTMLElement ? 事件.target : null
-      if (目标?.closest('.x-标签菜单')) return
-      设标签菜单(null)
-    }
-    const 按键 = (事件: KeyboardEvent) => {
-      if (事件.key === 'Escape') 设标签菜单(null)
-    }
-    // 窗口失焦（点到别的窗口或桌面）时也收起来，避免菜单挂在最上层
-    const 失焦 = () => 设标签菜单(null)
-    window.addEventListener('pointerdown', 点外)
-    window.addEventListener('keydown', 按键)
-    window.addEventListener('blur', 失焦)
-    return () => {
-      window.removeEventListener('pointerdown', 点外)
-      window.removeEventListener('keydown', 按键)
-      window.removeEventListener('blur', 失焦)
-    }
-  }, [标签菜单])
+  }, [面, 设置开, 队列开, 导航设置开, 搜索开, 结果展开, 结果区浏览器开])
   useEffect(() => {
     写本地(本地键.导航收起, 导航收起 ? '1' : '0')
   }, [导航收起])
@@ -312,8 +406,8 @@ export function 新壳应用() {
     写本地(本地键.导航顺序, JSON.stringify(导航顺序))
   }, [导航顺序])
   useEffect(() => {
-    写本地(本地键.工作区顺序, JSON.stringify(工作区顺序))
-  }, [工作区顺序])
+    写本地(本地键.工作区显示, JSON.stringify(工作区显示))
+  }, [工作区显示])
   useEffect(() => {
     导航宽引用.current = 导航宽
     // 左轨已移除：所有页面入口、对话和设置都收进底部工作区栏，主内容占满整窗
@@ -323,20 +417,29 @@ export function 新壳应用() {
   useEffect(() => {
     外侧自定宽引用.current = 外侧自定宽
   }, [外侧自定宽])
-  useEffect(() => {
-    const 对话可见 = 面 === '对话'
-    // 左侧会话列表是窗口内抽屉，不再扩窗
-    const 抽屉 = 对话可见 && 神识展开 ? 外侧自定宽引用.current.左 : 0
-    // 结果工作区改为窗口内右栏：只收缩壳层，不调用 BrowserWindow.setBounds，避免切页/开关面板时窗口忽大忽小
-    const 右 = 对话可见 && 结果展开
-      ? Math.min(720, Math.max(320, Math.round(外侧自定宽引用.current.右)))
+  useLayoutEffect(() => {
+    // 左栏现在是壳内第一列：宽屏固定 260，不再通过 --x-外侧左 把壳整体往右推。
+    // 760 以下改成覆盖抽屉，布局宽度归零，中栏始终拿满可用宽度。
+    const 左占 = 左栏窄 ? 0 : 260
+    // 右栏覆盖阈值也要扣掉左栏，否则 1000 宽时会把中栏挤到 520 以下。
+    const 右窄窗 = 结果展开 && 窗口宽 < 左占 + 680 + 320
+    // 1280 宽要留出 680 中栏；右栏宽屏上限固定 340，1440 时中栏正好 840。
+    const 右上限 = Math.min(340, Math.max(320, 窗口宽 - 左占 - 680))
+    let 右 = 结果展开
+      ? Math.min(右上限, Math.max(320, Math.round(外侧自定宽引用.current.右)))
       : 0
-    document.documentElement.style.setProperty('--x-抽屉宽', `${抽屉}px`)
-    document.documentElement.style.setProperty('--x-外侧左', `${抽屉}px`)
+    if (右窄窗) 右 = 0
+    // 覆盖态只让视觉面板占宽，布局宽度归零，聊天主区仍拿到整窗。
+    const 左可视 = 左栏窄 ? Math.max(260, Math.min(320, 窗口宽 - 24)) : 260
+    const 右可视 = 右窄窗 ? Math.max(320, Math.min(420, 窗口宽 - 24)) : 右
+    document.documentElement.style.setProperty('--x-左栏宽', `${左可视}px`)
+    document.documentElement.style.setProperty('--x-抽屉宽', '0px')
+    document.documentElement.style.setProperty('--x-外侧左', '0px')
     document.documentElement.style.setProperty('--x-外侧右', `${右}px`)
-    设外侧宽({ 左: 抽屉, 右 })
-    外侧实际宽引用.current = { 左: 抽屉, 右 }
-  }, [面, 神识展开, 结果展开])
+    document.documentElement.style.setProperty('--x-结果可视宽', `${右可视}px`)
+    设外侧宽((旧) => (旧.左 === 0 && 旧.右 === 右 ? 旧 : { 左: 0, 右 }))
+    外侧实际宽引用.current = { 左: 0, 右 }
+  }, [左栏窄, 结果展开, 窗口宽])
   useEffect(() => {
     if (初会话) 写本地(本地键.会话, 初会话)
   }, [初会话])
@@ -360,6 +463,22 @@ export function 新壳应用() {
     const 变 = (事件: MediaQueryListEvent) => 设系统深色(事件.matches)
     媒体.addEventListener('change', 变)
     return () => 媒体.removeEventListener('change', 变)
+  }, [])
+
+  useEffect(() => {
+    // 系统贴靠、程序化 MoveWindow 或某些多屏缩放场景可能不发 resize，补 ResizeObserver 兜底。
+    const 更新宽 = () => 设窗口宽(Math.round(window.innerWidth))
+    更新宽()
+    window.addEventListener('resize', 更新宽)
+    const 视口 = window.visualViewport
+    视口?.addEventListener('resize', 更新宽)
+    const 宽度观察 = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(更新宽)
+    宽度观察?.observe(document.documentElement)
+    return () => {
+      window.removeEventListener('resize', 更新宽)
+      视口?.removeEventListener('resize', 更新宽)
+      宽度观察?.disconnect()
+    }
   }, [])
 
   useEffect(() => {
@@ -571,7 +690,6 @@ export function 新壳应用() {
     }
     设队列开(false)
     设神识展开(false)
-    设结果展开(false)
     if (目标 === '工作台') 设任务定位({ 页: '运行记录', 键: Date.now() })
     切面(目标)
   }
@@ -579,7 +697,6 @@ export function 新壳应用() {
   /** 底部工作区栏的对话入口：先回对话；已经在对话时再点一次，展开会话列表 */
   const 切换对话 = () => {
     设队列开(false)
-    设结果展开(false)
     if (面 === '对话') {
       设神识展开((旧) => !旧)
       return
@@ -590,24 +707,59 @@ export function 新壳应用() {
   /** 底部工作区栏的页面入口：再点当前页就收回对话主页，其他页照常切换 */
   const 点工作区 = (目标: 面) => {
     if (面 === 目标) {
+      // Agent 是主对话入口，再点当前项不应该把用户踢回对话页
+      if (目标 === 'Agent') return
       切换页面('对话')
       return
     }
     切换页面(目标)
   }
 
-  /** 结果区从右侧外扩：不在对话页时先回主页，再展开结果；再点收回 */
+  /** 结果区是全局工具面板：切页和回对话都保留开合状态；再点只切换面板本身 */
   const 切换结果 = () => {
     设队列开(false)
-    if (面 !== '对话') {
-      切面('对话')
-      设神识展开(false)
-      设结果展开(true)
-      return
-    }
     const 开 = !结果展开
     设结果展开(开)
-    if (开) 设神识展开(false)
+    if (开 && 面 === '对话') 设神识展开(false)
+  }
+
+  // 鼠标停到底栏“结果”上就提前把面板挂好；第一次展开不再等整棵工具树初始化。
+  const 预装结果 = () => {
+    if (结果区已装载) return
+    设结果区已装载(true)
+    设结果区已隐藏(true)
+  }
+
+  /** 固定/取消固定底栏入口；对话是主入口，始终保留 */
+  const 切换工作区固定 = (键: string) => {
+    if (键 === '对话') return
+    设工作区显示((旧) => {
+      if (旧.includes(键)) return 旧.filter((项) => 项 !== 键)
+      const 新 = [...旧]
+      const 特殊位 = 新.findIndex((项) => (底栏特殊项 as readonly string[]).includes(项))
+      新.splice(特殊位 >= 0 ? 特殊位 : 新.length, 0, 键)
+      return 新
+    })
+  }
+
+  /** 从「更多」进入页面：进入后收起面板 */
+  const 从更多进入 = (键: 工作区键) => {
+    设更多开(false)
+    if (键 === '对话') 切换对话()
+    else if (键 === '结果') 切换结果()
+    else if (键 === '设置') 打开设置()
+    else 点工作区(键 as 面)
+  }
+
+  /** 底栏不再显示「更多」图标；在底栏任意位置右键，按指针位置展开页面面板 */
+  const 打开更多 = (事件: ReactMouseEvent<HTMLElement>) => {
+    事件.preventDefault()
+    const 宽 = Math.min(238, window.innerWidth - 32)
+    const 左 = Math.max(16, Math.min(事件.clientX - 宽 / 2, window.innerWidth - 宽 - 16))
+    const 坞顶 = 事件.currentTarget.getBoundingClientRect().top
+    const 底 = Math.max(16, window.innerHeight - 坞顶 + 10)
+    设更多位置({ left: 左, bottom: 底 })
+    设更多开(true)
   }
 
   /** 拖后点击保护：长按排序松手时不要误触发页面切换 */
@@ -632,16 +784,17 @@ export function 新壳应用() {
         if (Math.hypot(移动事件.clientX - 起X, 移动事件.clientY - 起Y) <= 6) return
         拖动中 = true
         设拖动坞键(键)
+        设更多开(false)
         坞抑制点击.current = true
       }
-      const 钮们 = Array.from(document.querySelectorAll<HTMLElement>('.x-页面坞钮[data-坞键]'))
+      const 钮们 = Array.from(document.querySelectorAll<HTMLElement>('.x-页面坞内 [data-坞键]'))
       const 指到 = 钮们.find((钮) => {
         const 框 = 钮.getBoundingClientRect()
         return 移动事件.clientX >= 框.left && 移动事件.clientX <= 框.right
       })
       const 到 = 指到?.dataset.坞键
       if (!到 || 到 === 键) return
-      设工作区顺序((旧) => {
+      设工作区显示((旧) => {
         const 从位 = 旧.indexOf(键)
         const 到位 = 旧.indexOf(到)
         if (从位 < 0 || 到位 < 0 || 从位 === 到位) return 旧
@@ -679,18 +832,6 @@ export function 新壳应用() {
       const 目标位 = 剩.indexOf(到)
       剩.splice(目标位, 0, 源)
       return 剩
-    })
-  }
-
-  /** 置顶：把这一格挪到标签栏最前 */
-  const 置顶标签 = (目标: 面) => {
-    设标签列((旧) => {
-      const 位 = 旧.indexOf(目标)
-      if (位 <= 0) return 旧
-      const 新 = [...旧]
-      新.splice(位, 1)
-      新.unshift(目标)
-      return 新
     })
   }
 
@@ -738,12 +879,18 @@ export function 新壳应用() {
 
   const 记设置前焦点 = () => {
     const 焦点 = document.activeElement
-    if (焦点 instanceof HTMLElement && !焦点.closest('.x-设置抽屉')) 设置开前焦点.current = 焦点
+    if (!(焦点 instanceof HTMLElement) || 焦点.closest('.x-设置抽屉')) return
+    设置开前焦点.current = 焦点
+    // 底栏在设置打开时会整段卸载，记下稳定属性，关闭后按新节点找回焦点。
+    设置开前焦点选择器.current = 焦点.dataset.面
+      ? `.x-页面坞钮[data-面="${CSS.escape(焦点.dataset.面)}"]`
+      : ''
   }
 
   const 打开设置 = (模型id?: string) => {
     记设置前焦点()
-    设设置页(模型id ? '模型' : '')
+    // 空 id 是「去接入」入口：直接落到云模型页；普通打开回到上次路径。
+    设设置页(模型id ? '模型' : 上次设置页())
     设设置模型id(模型id || '')
     设设置键((旧) => 旧 + 1)
     // 设置与右侧工作区互斥：同时开会把聊天区压到不可读
@@ -824,6 +971,11 @@ export function 新壳应用() {
       切面('工作台')
       return
     }
+    if (目标.类 === 'Agents') {
+      设Agents定位({ 页签: 目标.页签 || '角色', 词: 目标.词, 键: Date.now() })
+      切面('Agents')
+      return
+    }
     if (目标.类 === '能力') {
       设能力页签(目标.页签)
       if (目标.词) 设能力定位({ 词: 目标.词, 键: Date.now() })
@@ -837,7 +989,7 @@ export function 新壳应用() {
     }
     if (目标.类 === '设置') {
       if (目标.模型id) 打开设置(目标.模型id)
-      else 打开设置页(目标.页)
+      else 打开设置页(目标.子页 ? `${目标.页}:${目标.子页}` : 目标.页)
       if (目标.词) window.setTimeout(() => 定位文字(目标.词!), 320)
       return
     }
@@ -914,18 +1066,25 @@ export function 新壳应用() {
   const 拉结果宽 = (事件: ReactPointerEvent<HTMLDivElement>) => {
     if (事件.button !== 0) return
     事件.preventDefault()
+    事件.currentTarget.setPointerCapture?.(事件.pointerId)
     const 起X = 事件.clientX
     const 起宽 = 外侧宽.右 || 外侧自定宽引用.current.右
     let 目标 = 起宽
     let 帧 = 0
-    const 取宽 = () => Math.min(720, Math.max(320, Math.round(目标)))
+    // 右侧拉手不能只看窗口宽度：左侧会话抽屉打开时，它已经占走一段宽度。
+    // 两侧同时存在时右栏最低压到 240，仍给聊天留足 520；只有右栏时维持 360 起。
+    const 取左宽 = () => Math.min(外侧实际宽引用.current.左, Math.max(240, window.innerWidth - 聊天最小宽 - 240))
+    const 取最小宽 = () => (取左宽() > 0 ? 240 : 360)
+    const 取上限 = () => Math.max(取最小宽(), Math.min(760, window.innerWidth - 聊天最小宽 - 取左宽()))
+    const 取宽 = () => Math.min(取上限(), Math.max(取最小宽(), Math.round(目标)))
     document.documentElement.dataset.拉宽 = '是'
     const 应用 = () => {
       帧 = 0
-      const 右 = 取宽()
-      设外侧宽({ 左: 0, 右 })
-      外侧实际宽引用.current = { 左: 0, 右 }
-      document.documentElement.style.setProperty('--x-外侧右', `${右}px`)
+      // 拖动中只改 CSS 变量，不逐帧 setState；否则整棵应用每帧重渲染，
+      // 宽窗和固定面板容易不同步。松手时再统一落状态。
+      const 宽 = `${取宽()}px`
+      document.documentElement.style.setProperty('--x-外侧右', 宽)
+      document.documentElement.style.setProperty('--x-结果可视宽', 宽)
     }
     const 动 = (动事件: PointerEvent) => {
       目标 = 起宽 + 起X - 动事件.clientX
@@ -939,6 +1098,7 @@ export function 新壳应用() {
       外侧自定宽引用.current = { ...外侧自定宽引用.current, 右 }
       外侧实际宽引用.current = { 左: 0, 右 }
       document.documentElement.style.setProperty('--x-外侧右', `${右}px`)
+      document.documentElement.style.setProperty('--x-结果可视宽', `${右}px`)
       写本地(本地键.外侧右宽, String(右))
       delete document.documentElement.dataset.拉宽
       window.removeEventListener('pointermove', 动)
@@ -954,12 +1114,15 @@ export function 新壳应用() {
   const 拉神识宽 = (事件: ReactPointerEvent<HTMLDivElement>) => {
     if (事件.button !== 0) return
     事件.preventDefault()
+    事件.currentTarget.setPointerCapture?.(事件.pointerId)
     const 起X = 事件.clientX
     const 起宽 = 外侧自定宽引用.current.左
     let 目标 = 起宽
     let 帧 = 0
-    // 抽屉在窗口内，只改本地宽度，对话区至少留 320
-    const 上限 = () => Math.min(560, Math.max(240, window.innerWidth - (导航收起 ? 0 : 导航宽引用.current) - 320))
+    // 左侧抽屉同样不能挤掉右栏和聊天：先扣掉右栏实际占宽，再给聊天留 520。
+    // 左轨已收进底部工作区栏，实际占宽为 0；不要再按历史导航宽度重复扣一次。
+    const 取右宽 = () => Math.min(外侧实际宽引用.current.右, Math.max(240, window.innerWidth - 聊天最小宽 - 240))
+    const 上限 = () => Math.min(560, Math.max(240, window.innerWidth - 聊天最小宽 - 取右宽()))
     document.documentElement.dataset.拉宽 = '是'
     const 应用 = () => {
       帧 = 0
@@ -989,9 +1152,68 @@ export function 新壳应用() {
     window.addEventListener('pointerup', 松, { once: true })
   }
 
-  const 神识外侧开 = 神识展开 && 面 === '对话'
-  const 结果外侧开 = 结果展开 && 面 === '对话'
+  const 结果外侧开 = 结果展开
+  /** 窄窗左栏以覆盖抽屉出现，Esc 与遮罩只收这一层。 */
+  const 神识窄窗 = 左栏窄开
+  const 结果窄窗 = 结果外侧开 && 窗口宽 < 聊天最小宽 + 360
   const 页面坞开 = !设置开 && !队列开 && !导航设置开 && !搜索开 && !专注模式
+
+  // 窄窗覆盖层：Esc 只收当前覆盖层，不顺手关掉底栏或页面；焦点回到打开它的坞钮。
+  useEffect(() => {
+    if (!结果窄窗 && !神识窄窗) return
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key !== 'Escape' || 事件.defaultPrevented) return
+      if (更多开 || 设置开 || 队列开 || 导航设置开 || 搜索开) return
+      if (结果窄窗) {
+        事件.preventDefault()
+        设结果展开(false)
+        return
+      }
+      if (神识窄窗) {
+        事件.preventDefault()
+        设神识展开(false)
+      }
+    }
+    document.addEventListener('keydown', 按键)
+    return () => document.removeEventListener('keydown', 按键)
+  }, [结果窄窗, 神识窄窗, 更多开, 设置开, 队列开, 导航设置开, 搜索开])
+
+  useEffect(() => {
+    const 刚收 = 结果曾开.current && !结果外侧开
+    结果曾开.current = 结果外侧开
+    if (!刚收) return
+    const 当前 = document.activeElement
+    const 面板 = document.querySelector<HTMLElement>('.x-结果外侧')
+    const 来自面板 = 当前 instanceof HTMLElement && (当前 === document.body || 面板?.contains(当前) || 当前.classList.contains('x-结果窄遮罩'))
+    if (来自面板) 结果坞钮.current?.focus({ preventScroll: true })
+  }, [结果外侧开])
+
+  useEffect(() => {
+    const 刚收 = 神识曾开.current && !左栏窄开
+    神识曾开.current = 左栏窄开
+    if (!刚收) return
+    const 当前 = document.activeElement
+    const 面板 = document.querySelector<HTMLElement>('.x-左栏')
+    const 来自面板 = 当前 instanceof HTMLElement && (当前 === document.body || 面板?.contains(当前) || 当前.classList.contains('x-神识窄遮罩'))
+    if (来自面板) 左栏开钮.current?.focus({ preventScroll: true })
+  }, [左栏窄开])
+
+  useEffect(() => {
+    if (外侧宽.右 > 0) 结果最后宽.current = 外侧宽.右
+  }, [外侧宽.右])
+
+  // 结果区一旦打开就保留挂载：关闭只收起面板，不销毁文件树、编辑器、终端和滚动位置。
+  // 这样再次打开不再重新拉取和重建整棵工具树，也避免关闭瞬间同步卸载造成的长任务。
+  useEffect(() => {
+    if (结果外侧开) {
+      设结果区已装载(true)
+      设结果区已隐藏(false)
+      return
+    }
+    if (!结果区已装载) return
+    const 计时 = window.setTimeout(() => 设结果区已隐藏(true), 220)
+    return () => window.clearTimeout(计时)
+  }, [结果外侧开, 结果区已装载])
 
   // 工作区栏高度按实际渲染值回写，页面与结果区据此避让，窗口高度变化时同步更新
   useEffect(() => {
@@ -1008,31 +1230,75 @@ export function 新壳应用() {
     return () => 观察.disconnect()
   }, [页面坞开, 面, 结果展开, 神识展开])
 
+  // 「更多」面板：点外面或按 Esc 关闭；底栏不再有更多图标，由右键打开
+  useEffect(() => {
+    if (!更多开) return
+    const 按外 = (事件: PointerEvent) => {
+      const 目标 = 事件.target
+      if (!(目标 instanceof Element)) return
+      if (目标.closest('#x-页面更多板')) return
+      if (目标.closest('.x-页面坞钮, .x-灵宠工具钮')) {
+        设更多开(false)
+        return
+      }
+      if (!目标.closest('.x-页面坞')) 设更多开(false)
+    }
+    const 按键 = (事件: KeyboardEvent) => {
+      if (事件.key === 'Escape') 设更多开(false)
+    }
+    const 改变尺寸 = () => 设更多开(false)
+    document.addEventListener('pointerdown', 按外, true)
+    document.addEventListener('keydown', 按键)
+    window.addEventListener('resize', 改变尺寸)
+    return () => {
+      document.removeEventListener('pointerdown', 按外, true)
+      document.removeEventListener('keydown', 按键)
+      window.removeEventListener('resize', 改变尺寸)
+    }
+  }, [更多开])
+  useEffect(() => {
+    if (!页面坞开) 设更多开(false)
+  }, [页面坞开])
+
   return (
     <>
-      {神识外侧开 ? (
-        <aside className="x-外侧面板 x-神识外侧 x-神识抽屉" aria-label="神识列表">
-          <div
-            className="x-神识外侧拉手"
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="拖动调整神识列表宽度"
-            onPointerDown={拉神识宽}
-          />
-          <div className="x-神识导航挂载" ref={设神识列表宿主} />
-        </aside>
+      {左栏窄开 ? (
+        <button
+          type="button"
+          className="x-神识窄遮罩"
+          aria-label="关闭会话列表"
+          tabIndex={-1}
+          data-不拖窗口="是"
+          onClick={() => 设神识展开(false)}
+        />
+      ) : null}
+      {左栏窄 && !左栏显 && !设置开 ? (
+        <button
+          ref={左栏开钮}
+          type="button"
+          className="x-左栏开"
+          aria-label="打开会话列表"
+          title="打开会话列表"
+          data-不拖窗口="是"
+          onClick={() => 设神识展开(true)}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
       ) : null}
       <div
         className="x-壳"
         data-面={面}
-        data-导航收={导航收起 ? '是' : '否'}
-        data-导航窄={导航窄 ? '是' : '否'}
+        data-导航收="否"
+        data-导航窄="否"
         data-专注={专注模式 ? '是' : '否'}
         data-页面坞="是"
         data-页面坞开={页面坞开 ? '是' : '否'}
         data-程序焦点={程序焦点 ? '是' : '否'}
-        data-外左={神识外侧开 ? '是' : '否'}
+        data-左栏={左栏窄 ? '窄' : '宽'}
         data-外右={结果外侧开 && 外侧宽.右 > 0 ? '是' : '否'}
+        style={结果外侧开 ? { width: 'calc(100% - var(--x-外侧右))' } : { width: '100%' }}
       >
       {/* 常驻标题栏：顶部留白只承担拖动与窗口按钮，不再用右键弹层 */}
       <div className="x-拖拽带" aria-hidden="true" />
@@ -1079,110 +1345,40 @@ export function 新壳应用() {
           <span>退出专注</span>
         </button>
       ) : null}
-      {/* 导航整块收起后没有可抓的边，在窗口最左留一条 5px 热区，向右拖即可把导航拉出来 */}
-      {导航收起 ? (
-        <div
-          className="x-轨拉手-藏"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="从边缘拖出导航"
-          title="向右拖动展开导航"
-          onPointerDown={拉导航宽}
-        />
-      ) : null}
 
-      <aside
-        className="x-轨"
-        onContextMenu={(事件) => {
-          if ((事件.target as Element).closest('input, textarea')) return
-          事件.preventDefault()
-          设导航位置({ x: Math.max(8, Math.min(事件.clientX, window.innerWidth - 300)), y: Math.max(34, Math.min(事件.clientY, window.innerHeight - 612)) })
-          设导航设置开(true)
-        }}
-      >
-        {!导航收起 && 导航宽 >= 120 ? (
-          <div
-            className="x-轨拉手"
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="拖动调整导航宽度"
-            onPointerDown={拉导航宽}
-          />
-        ) : null}
-        <div className="x-品牌" aria-hidden="true">
-          <span className="x-品牌徽">神</span>
-          <span className="x-品牌文">
-            <strong>神识</strong>
-            <small>本地智能体 · 单用户</small>
-          </span>
+      {左栏显 ? (
+      <aside className="x-左栏" aria-label="会话与导航" data-窄={左栏窄 ? '是' : '否'} data-开={左栏窄开 ? '是' : '否'}>
+        <div className="x-左栏搜索">
+          <全局搜索 on打开={打开全局目标} on开变化={设搜索开} />
         </div>
-        <div className="x-轨头行">
-          <全局搜索 on打开={打开全局目标} 紧凑={导航窄} on展开={() => 设导航收起(false)} on开变化={设搜索开} />
-        </div>
-        <nav className="x-导航" aria-label="会话导航" title="右键可自定义工作区栏">
-          {导航顺序
-            .filter((项) => 项 === '对话' && !隐藏导航.includes(项))
-            .map((项) => (
-              <div key={项} className="x-导航项" data-面={项}>
-                <button
-                  type="button"
-                  className="x-导航按钮"
-                  data-面={项}
-                  title={取导航显示名(项)}
-                  aria-label={取导航显示名(项)}
-                  data-选={面 === 项 ? '是' : '否'}
-                  aria-current={面 === 项 ? 'page' : undefined}
-                  aria-expanded={项 === '对话' ? 神识展开 : undefined}
-                  onClick={() => {
-                    // L10：设置浮层打开时点击侧边栏导航，先关闭浮层再切面
-                    if (设置开) {
-                      设设置开(false)
-                      设模型刷新键((旧) => 旧 + 1)
-                    }
-                    if (项 === '对话') {
-                      if (面 === '对话' && !导航窄) 设神识展开((旧) => !旧)
-                      else 设神识展开(true)
-                      // 工作区栏接管页面入口后，左轨固定为图标窄轨，点对话不再把轨道撑宽
-                      if (导航收起) 设导航收起(false)
-                    }
-                    if (项 === '工作台') 设任务定位({ 页: '运行记录', 键: Date.now() })
-                    切面(项 as 面)
-                  }}
-                >
-                  <导航图形 名={项} />
-                  <span className="x-导航名">{取导航显示名(项)}</span>
-                </button>
-              </div>
-            ))}
-        </nav>
-        <div className="x-轨脚">
-          <div className="x-轨脚行">
-            <button
-              type="button"
-              className="x-导航按钮 x-专注入口"
-              data-开={专注模式 ? '是' : '否'}
-              onClick={() => {
-                if (!专注模式) {
-                  设队列开(false)
-                  设搜索开(false)
-                  设导航设置开(false)
-                  设结果展开(false)
-                }
-                设专注模式((旧) => !旧)
-              }}
-              title={专注模式 ? '退出专注模式' : '专注模式：一键收起侧栏和底部工作区栏'}
-              aria-pressed={专注模式}
-            >
-              <导航图形 名="专注" />
-              <span className="x-导航名">专注</span>
-            </button>
-            <button type="button" className="x-导航按钮 x-设置入口" onClick={() => 打开设置()} title="设置">
-              <导航图形 名="设置" />
-              <span className="x-导航名">设置</span>
-            </button>
-          </div>
-        </div>
+        <div className="x-左栏列表" ref={设神识列表宿主} />
+        <footer className="x-左栏脚">
+          <button
+            type="button"
+            className="x-左栏脚钮"
+            data-开={专注模式 ? '是' : '否'}
+            aria-pressed={专注模式}
+            title={专注模式 ? '退出专注模式' : '专注模式：收起底栏与工具面板'}
+            onClick={() => {
+              if (!专注模式) {
+                设队列开(false)
+                设搜索开(false)
+                设导航设置开(false)
+                设结果展开(false)
+              }
+              设专注模式((旧) => !旧)
+            }}
+          >
+            <导航图形 名="专注" />
+            <span>专注</span>
+          </button>
+          <button type="button" className="x-左栏脚钮" onClick={() => 打开设置()} title="设置">
+            <导航图形 名="设置" />
+            <span>设置</span>
+          </button>
+        </footer>
       </aside>
+      ) : null}
 
       {导航设置开 ? (
         <div className="x-导航设置" role="dialog" aria-label="自定义工作区栏" ref={导航设置框} style={{ left: 导航位置.x, top: 导航位置.y }}>
@@ -1381,7 +1577,7 @@ export function 新壳应用() {
         <div key={项} className="x-面页" data-面={项} data-选={面 === 项 ? '是' : '否'}>
           <Suspense fallback={<载入占位 标题="正在载入页面…" 说明="首次打开这个页面会稍慢一点。" />}>
           {项 === '对话' ? (
-            <对话面
+            <对话面稳定
               on去设置模型={(id) => 打开设置(id)}
               on去设置页={打开设置页}
               模型刷新键={模型刷新键}
@@ -1392,10 +1588,11 @@ export function 新壳应用() {
               on当前会话={(id) => {
                 if (id && id !== 初会话) 设初会话(id)
               }}
-              神识展开={神识展开}
+              神识展开={左栏显}
               神识列表宿主={神识列表宿主}
               结果区宿主={结果区宿主}
               on结果展开={设结果展开}
+              on结果区浏览器激活={设结果区浏览器开}
               导航收起={导航收起}
               on切换导航={() => 设导航收起((旧) => !旧)}
               on关闭会话抽屉={() => 设神识展开(false)}
@@ -1403,6 +1600,26 @@ export function 新壳应用() {
               任务队列数={队列.运行中.length + 队列.排队.length}
               任务队列开={队列开}
               on打开任务队列={() => 设队列开((旧) => !旧)}
+            />
+          ) : 项 === 'Agent' ? (
+            <Agent页
+              on打开工作台={() => 显示工作台('运行记录')}
+              on打开进化={() => 切面('进化')}
+              on打开设置={() => 打开设置('')}
+            />
+          ) : 项 === 'Agents' ? (
+            <Agents页
+              初始页签={Agents定位?.页签 || '角色'}
+              页签键={Agents定位?.键}
+              初始词={Agents定位?.词}
+              on打开会话={打开会话}
+              on打开能力={(词) => {
+                设能力页签('客卿')
+                设能力定位({ 词: 词 || '', 键: Date.now() })
+                切面('能力')
+              }}
+              on打开工作台={() => 显示工作台('运行记录')}
+              on打开维护={() => 切面('Agent')}
             />
           ) : 项 === '工作台' ? (
             <工作台面
@@ -1437,51 +1654,151 @@ export function 新壳应用() {
       {页面坞开 ? (
         <nav
           className="x-页面坞"
-          aria-label="工作区页面"
-          onContextMenu={(事件) => 事件.preventDefault()}
+          aria-label="工作区页面；右键打开更多"
+          onContextMenu={打开更多}
         >
           <div className="x-页面坞内">
-            {工作区顺序.map((键) => {
-              const 是结果 = 键 === '结果'
-              const 是设置 = 键 === '设置'
-              const 选中 = 是结果 ? 结果外侧开 : 是设置 ? false : 键 === '对话' ? 面 === '对话' : 面 === 键
+            {工作区显示.filter((键) => 键 !== '结果' && 键 !== '更多').map((键) => {
+              if (键 === '灵宠') {
+                return (
+                  <灵宠工具
+                    key={键}
+                    on坞按下={开始坞长按}
+                    拖动中={拖动坞键 === 键}
+                    拖后点击={拖后点击}
+                  />
+                )
+              }
+              const 页键 = 键 as 工作区键
+              const 是设置 = 页键 === '设置'
+              const 选中 = 是设置 ? false : 页键 === '对话' ? 面 === '对话' : 面 === 页键
               const 提示 =
-                键 === '对话' ? (面 === '对话' ? '对话（再次点击查看会话）' : '回到对话主页') :
-                是结果 ? '结果工作区（点击展开/收回）' :
+                页键 === '对话' ? (面 === '对话' ? '对话（再次点击查看会话）' : '回到对话主页') :
                 是设置 ? '设置' :
-                `${面 === 键 ? '收回并回到对话主页' : '切换到'}${取导航显示名(键)}`
+                `${面 === 页键 ? '收回并回到对话主页' : '切换到'}${取导航显示名(页键)}`
               return (
                 <button
                   key={键}
                   type="button"
+                  ref={页键 === '对话' ? 对话坞钮 : undefined}
                   className="x-页面坞钮"
-                  data-面={键}
+                  data-面={页键}
                   data-坞键={键}
                   data-选={选中 ? '是' : '否'}
                   data-拖={拖动坞键 === 键 ? '是' : '否'}
-                  aria-current={选中 && !是结果 && !是设置 ? 'page' : undefined}
-                  aria-pressed={是结果 ? 结果外侧开 : undefined}
-                  title={`${提示}；拖动可调整位置`}
-                  aria-label={取导航显示名(键)}
+                  aria-current={选中 && !是设置 ? 'page' : undefined}
+                  aria-label={取导航显示名(页键)}
                   onPointerDown={(事件) => 开始坞长按(事件, 键)}
                   onClick={(事件) => {
                     if (拖后点击(事件)) return
-                    if (键 === '对话') 切换对话()
-                    else if (是结果) 切换结果()
+                    if (页键 === '对话') 切换对话()
                     else if (是设置) 打开设置()
-                    else 点工作区(键 as 面)
+                    else 点工作区(页键 as 面)
                   }}
                 >
                   <span className="x-坞图" aria-hidden="true">
-                    <导航图形 名={键} />
+                    <导航图形 名={页键} />
                   </span>
-                  <span className="x-页面坞名">{取导航显示名(键)}</span>
+                  <span className="x-页面坞名">{取导航显示名(页键)}</span>
+                  <span className="x-坞提示" aria-hidden="true">{提示} · 可拖动</span>
                 </button>
               )
             })}
-            <灵宠工具 />
           </div>
         </nav>
+      ) : null}
+
+      {更多开 ? (
+        <div
+          id="x-页面更多板"
+          className="x-页面坞更多板"
+          role="dialog"
+          aria-label="页面与底栏设置"
+          style={{ left: 更多位置.left, bottom: 更多位置.bottom }}
+        >
+          <div className="x-更多头">
+            <span>页面</span>
+            <span>固定到底栏</span>
+          </div>
+          <div className="x-更多列表" role="group" aria-label="选择底栏入口">
+            {工作区全部.filter((项) => 项 !== '结果').map((项) => {
+              const 固定 = 工作区显示.includes(项)
+              const 当前 = 项 === '设置' ? false : 面 === 项
+              const 锁 = 项 === '对话'
+              return (
+                <div key={项} className="x-更多行" data-当前={当前 ? '是' : '否'}>
+                  <button
+                    type="button"
+                    className="x-更多入口"
+                    onClick={() => 从更多进入(项)}
+                    title={当前 ? `当前：${取导航显示名(项)}` : `打开${取导航显示名(项)}`}
+                  >
+                    <span className="x-更多图" aria-hidden="true">
+                      <导航图形 名={项} />
+                    </span>
+                    <span className="x-更多名">{取导航显示名(项)}</span>
+                    {当前 ? <span className="x-更多当前">当前</span> : null}
+                  </button>
+                  <button
+                    type="button"
+                    className="x-更多固定"
+                    data-固定={固定 ? '是' : '否'}
+                    data-锁={锁 ? '是' : '否'}
+                    disabled={锁}
+                    aria-pressed={固定}
+                    aria-label={`${固定 ? '从底栏移除' : '固定到底栏'}：${取导航显示名(项)}`}
+                    title={锁 ? '对话固定在底栏' : 固定 ? '从底栏移除' : '固定到底栏'}
+                    onClick={() => 切换工作区固定(项)}
+                  >
+                    {固定 ? (
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M3 8.4 6.4 12 13 4.6" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                        <path d="M8 3v10M3 8h10" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+          <div className="x-更多脚">
+            <button
+              type="button"
+              className="x-更多浮窗"
+              disabled={面 !== '对话' && !可浮页面.has(面)}
+              title={面 === '对话' || 可浮页面.has(面) ? '把当前页放进独立小窗' : '这个页面不支持独立浮窗'}
+              onClick={() => {
+                设更多开(false)
+                浮窗标签(面)
+              }}
+            >
+              当前页开浮窗
+            </button>
+            <span>拖动底栏图标可调整顺序</span>
+          </div>
+        </div>
+      ) : null}
+
+      {页面坞开 && !设置开 && !(结果窄窗 && 结果外侧开) ? (
+        <button
+          type="button"
+          ref={结果坞钮}
+          className="x-工具浮钮"
+          data-开={结果外侧开 ? '是' : '否'}
+          aria-label="工具"
+          aria-pressed={结果外侧开}
+          onPointerEnter={预装结果}
+          onFocus={预装结果}
+          onClick={() => {
+            设更多开(false)
+            切换结果()
+          }}
+        >
+          <工具图形 />
+        </button>
       ) : null}
 
       {设置开 ? (
@@ -1503,13 +1820,32 @@ export function 新壳应用() {
           显示工作台('运行记录', id)
         }}
       />
-      {结果外侧开 && 外侧宽.右 > 0 ? (
-        <aside className="x-外侧面板 x-结果外侧" aria-label="结果工作区">
+      {结果窄窗 ? (
+        <button
+          type="button"
+          className="x-结果窄遮罩"
+          aria-label="关闭工具面板"
+          tabIndex={-1}
+          data-不拖窗口="是"
+          onClick={() => 设结果展开(false)}
+        />
+      ) : null}
+      {结果区已装载 ? (
+        <aside
+          className="x-外侧面板 x-结果外侧"
+          aria-label="工具"
+          aria-hidden={结果外侧开 ? undefined : true}
+          data-开={结果外侧开 ? '是' : '否'}
+          data-关={结果外侧开 ? '否' : '是'}
+          data-隐={结果区已隐藏 ? '是' : '否'}
+          data-窄={结果窄窗 ? '是' : '否'}
+          style={结果外侧开 ? undefined : ({ ['--x-外侧右']: `${结果最后宽.current || 0}px` } as CSSProperties)}
+        >
           <div
             className="x-结果外侧拉手"
             role="separator"
             aria-orientation="vertical"
-            aria-label="拖动调整结果工作区宽度"
+            aria-label="拖动调整工具面板宽度"
             onPointerDown={拉结果宽}
           />
           <div className="x-结果外侧挂载" ref={设结果区宿主} />
@@ -1518,54 +1854,6 @@ export function 新壳应用() {
       </div>
       {/* 焦点外框盖在整窗最上层，左右外侧面板展开时一起包住 */}
       <div className="x-窗口外框" data-焦点={程序焦点 ? '是' : '否'} aria-hidden="true" />
-      {标签菜单 ? createPortal(
-        <div
-          className="x-标签菜单"
-          role="menu"
-          aria-label={`${取导航显示名(标签菜单.键)} 标签操作`}
-          style={{
-            left: Math.max(8, Math.min(标签菜单.x, window.innerWidth - 168)),
-            top: Math.max(8, Math.min(标签菜单.y, window.innerHeight - 136))
-          }}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            className="x-标签菜单项"
-            disabled={标签菜单.键 === '对话'}
-            title={标签菜单.键 === '对话' ? '「神识」是主页，不能关闭' : '关闭这个标签'}
-            onClick={() => {
-              关标签(标签菜单.键)
-              设标签菜单(null)
-            }}
-          >
-            关闭标签
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="x-标签菜单项"
-            onClick={() => {
-              置顶标签(标签菜单.键)
-              设标签菜单(null)
-            }}
-          >
-            置顶
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="x-标签菜单项"
-            onClick={() => {
-              浮窗标签(标签菜单.键)
-              设标签菜单(null)
-            }}
-          >
-            浮窗
-          </button>
-        </div>,
-        document.body
-      ) : null}
     </>
   )
 }

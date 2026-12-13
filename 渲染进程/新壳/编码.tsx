@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { 桥 } from '../接口/桥接'
 import type {
@@ -13,11 +13,30 @@ import type {
   编码Git提交详情,
   编码批量变更集,
   编码批量文件结果,
-  编码Shell会话
+  编码Shell会话,
+  编码Git冲突结果,
+  编码Git冲突选择,
+  编码Git冲突详情
 } from '../../共享/类型'
-import type { 编码语义跳转结果 } from '../../共享/符号图'
+import type { 编码语义跳转结果, 编码补全结果, 编码诊断结果, 编码重命名结果, 编码LSP状态 } from '../../共享/符号图'
 import { 错误文本 } from './反馈'
 import { 加载失败, 载入占位 } from './状态块'
+import { type 编辑器控制 } from './编码/CodeMirror编辑器'
+import { 编辑器兜底 } from './编码/编辑器兜底'
+import { 冲突合并 } from './编码/冲突合并'
+
+// CodeMirror 和语言包只在真正打开文件时才加载，避免拖慢编码页首屏和主包。
+const 异步编辑器 = lazy(async () => {
+  const 模块 = await import('./编码/CodeMirror编辑器')
+  return { default: 模块.CodeMirror编辑器 }
+})
+
+type 编码页签 = {
+  路径: string
+  文件: 编码文件内容
+  草稿: string
+  已保存内容: string
+}
 
 interface 文件树属性 {
   条目们: 编码文件条目[]
@@ -163,17 +182,30 @@ function 状态类(状态: string): string {
   return '中'
 }
 
-export function 编码面(属性?: { 定位文件?: { 路径: string; 键: number } }) {
+export function 编码面(属性?: {
+  定位文件?: { 路径: string; 键: number; 行?: number }
+  指定工作区?: string
+  初始文件们?: string[]
+  on当前文件?: (路径: string) => void
+  on打开列表?: (路径们: string[]) => void
+  on未保存?: (有未保存: boolean) => void
+}) {
   const [概览, 设概览] = useState<编码工作区概览 | null>(null)
   const [概览加载, 设概览加载] = useState(true)
   const [概览错误, 设概览错误] = useState('')
   const [当前文件, 设当前文件] = useState<编码文件内容 | null>(null)
   const [草稿, 设草稿] = useState('')
   const [已保存内容, 设已保存内容] = useState('')
+  const [页签们, 设页签们] = useState<编码页签[]>([])
   const [文件加载, 设文件加载] = useState(false)
   const [树版本, 设树版本] = useState(0)
   const [Git, 设Git] = useState<编码Git状态 | null>(null)
   const [Git错误, 设Git错误] = useState('')
+  const [冲突, 设冲突] = useState<编码Git冲突结果 | null>(null)
+  const [冲突加载, 设冲突加载] = useState(false)
+  const [合并详情, 设合并详情] = useState<编码Git冲突详情 | null>(null)
+  const [合并保存, 设合并保存] = useState(false)
+  const [合并错误, 设合并错误] = useState('')
   const [分支们, 设分支们] = useState<编码Git分支列表 | null>(null)
   const [选分支, 设选分支] = useState('')
   const [提交说明, 设提交说明] = useState('')
@@ -200,14 +232,32 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
   const [终端加载, 设终端加载] = useState(false)
   const [语义结果, 设语义结果] = useState<编码语义跳转结果 | null>(null)
   const [语义加载, 设语义加载] = useState(false)
+  const [补全结果, 设补全结果] = useState<编码补全结果 | null>(null)
+  const [补全加载, 设补全加载] = useState(false)
+  const [诊断结果, 设诊断结果] = useState<编码诊断结果 | null>(null)
+  const [诊断加载, 设诊断加载] = useState(false)
+  const [重命名开, 设重命名开] = useState(false)
+  const [重命名名, 设重命名名] = useState('')
+  const [重命名加载, 设重命名加载] = useState(false)
+  const [重命名结果, 设重命名结果] = useState<编码重命名结果 | null>(null)
+  const [语言服务开, 设语言服务开] = useState(false)
+  const [语言服务, 设语言服务] = useState<编码LSP状态[]>([])
+  const [语言服务加载, 设语言服务加载] = useState(false)
+  const [语言服务消息, 设语言服务消息] = useState('')
   const [待定位, 设待定位] = useState<{ 路径: string; 行: number; 列: number } | null>(null)
   const 载入序号 = useRef(0)
-  const 行号滚动 = useRef<HTMLDivElement | null>(null)
-  const 文本域引用 = useRef<HTMLTextAreaElement | null>(null)
+  const 初始预载 = useRef(false)
+  const 列表已报 = useRef(false)
+  const 编辑器引用 = useRef<编辑器控制 | null>(null)
   const 终端输出引用 = useRef<HTMLPreElement | null>(null)
 
   const 脏 = Boolean(当前文件 && 草稿 !== 已保存内容)
-  const 行号 = useMemo(() => 草稿.split('\n').map((_, 序号) => 序号 + 1), [草稿])
+  const 任意未保存 = 脏 || 页签们.some((项) => 项.路径 !== 当前文件?.相对路径 && 项.草稿 !== 项.已保存内容)
+  useEffect(() => {
+    属性?.on未保存?.(任意未保存)
+    // 父层只需要这个布尔值，不跟随回调身份重跑
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [任意未保存])
   const 已暂存数 = Git
     ? Git.变更.filter((项) => 项.暂存 !== ' ' && 项.暂存 !== '?' && 项.暂存 !== '!').length
     : 0
@@ -220,6 +270,89 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
     [变更记录, Git]
   )
 
+  useEffect(() => {
+    if (!当前文件) return
+    设页签们((旧) => {
+      const 序 = 旧.findIndex((项) => 项.路径 === 当前文件.相对路径)
+      if (序 < 0) return [...旧, { 路径: 当前文件.相对路径, 文件: 当前文件, 草稿, 已保存内容 }]
+      const 旧项 = 旧[序]
+      if (旧项.文件 === 当前文件 && 旧项.草稿 === 草稿 && 旧项.已保存内容 === 已保存内容) return 旧
+      const 新 = [...旧]
+      新[序] = { 路径: 当前文件.相对路径, 文件: 当前文件, 草稿, 已保存内容 }
+      return 新
+    })
+  }, [当前文件, 草稿, 已保存内容])
+
+  useEffect(() => {
+    if (!页签们.length && !列表已报.current) return
+    列表已报.current = true
+    属性?.on打开列表?.(页签们.map((项) => 项.路径))
+    // 页签列表只在增删时同步给父层，输入内容由当前文件回调独立负责
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [页签们])
+
+  function 同步当前页签(): void {
+    if (!当前文件) return
+    const 文件 = 当前文件
+    const 当前草稿 = 草稿
+    const 当前已保存 = 已保存内容
+    设页签们((旧) => {
+      const 序 = 旧.findIndex((项) => 项.路径 === 文件.相对路径)
+      const 新项 = { 路径: 文件.相对路径, 文件, 草稿: 当前草稿, 已保存内容: 当前已保存 }
+      if (序 < 0) return [...旧, 新项]
+      if (旧[序].文件 === 文件 && 旧[序].草稿 === 当前草稿 && 旧[序].已保存内容 === 当前已保存) return 旧
+      const 新 = [...旧]
+      新[序] = 新项
+      return 新
+    })
+  }
+
+  function 应用页签(页签: 编码页签): void {
+    设当前文件(页签.文件)
+    设草稿(页签.草稿)
+    设已保存内容(页签.已保存内容)
+    属性?.on当前文件?.(页签.路径)
+    设差异(null)
+    设新建开(false)
+    设新建路径('')
+  }
+
+  function 移除页签(路径: string): void {
+    const 序 = 页签们.findIndex((项) => 项.路径 === 路径)
+    if (序 < 0) return
+    const 剩余 = 页签们.filter((项) => 项.路径 !== 路径)
+    设页签们(剩余)
+    if (当前文件?.相对路径 !== 路径) return
+    const 下一个 = 剩余[Math.min(序, 剩余.length - 1)]
+    if (下一个) {
+      应用页签(下一个)
+      return
+    }
+    设当前文件(null)
+    设草稿('')
+    设已保存内容('')
+    属性?.on当前文件?.('')
+  }
+
+  function 关闭页签(路径: string): void {
+    const 页签 =
+      当前文件?.相对路径 === 路径
+        ? { 路径, 文件: 当前文件, 草稿, 已保存内容 }
+        : 页签们.find((项) => 项.路径 === 路径)
+    if (!页签) return
+    if (页签.草稿 !== 页签.已保存内容) {
+      设确认({
+        标题: '关闭文件页签',
+        说明: `${路径} 有未保存的修改。关闭页签会丢失这些修改。`,
+        确认文: '放弃修改并关闭',
+        危险: true,
+        动作: () => 移除页签(路径)
+      })
+      return
+    }
+    移除页签(路径)
+  }
+
   function 报错(错误值: unknown) {
     设错误(错误文本(错误值))
     设提示('')
@@ -231,11 +364,7 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
   }
 
   function 光标位置(): { 行: number; 列: number } {
-    const 域 = 文本域引用.current
-    const 起始 = 域?.selectionStart ?? 0
-    const 前文 = 草稿.slice(0, 起始)
-    const 换行 = 前文.lastIndexOf('\n')
-    return { 行: 前文.split('\n').length, 列: 起始 - 换行 }
+    return 编辑器引用.current?.取光标() ?? { 行: 1, 列: 1 }
   }
 
   function 切换已选(相对路径: string, 选中: boolean) {
@@ -255,14 +384,150 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
     const 位置 = 光标位置()
     设语义加载(true)
     try {
-      const 结果 = await 桥.编码.语义跳转(当前文件.相对路径, 位置.行, 位置.列)
+      const 结果 = await 桥.编码.语义跳转(当前文件.相对路径, 位置.行, 位置.列, 草稿)
+      if (结果.ok) {
+        设语义结果(结果)
+        报好(结果.说明)
+        return
+      }
+      const LSP = await 桥.编码.LSP查询('定义', 当前文件.相对路径, 位置.行, 位置.列, 草稿)
+      if (LSP.ok && LSP.定义.length) {
+        设语义结果({
+          ok: true,
+          说明: LSP.说明,
+          路径: 当前文件.相对路径,
+          行: 位置.行,
+          列: 位置.列,
+          符号: '',
+          类型: '',
+          定义: LSP.定义,
+          引用: LSP.引用
+        })
+        报好(LSP.说明)
+        return
+      }
       设语义结果(结果)
-      if (结果.ok) 报好(结果.说明)
-      else 报错(结果.错误 || 结果.说明)
+      报错(结果.错误 || 结果.说明)
     } catch (错误值) {
       报错(错误值)
     } finally {
       设语义加载(false)
+    }
+  }
+
+  async function 查询补全() {
+    if (!当前文件) {
+      报错('请先打开一个文件')
+      return
+    }
+    const 位置 = 光标位置()
+    设补全加载(true)
+    try {
+      const 结果 = await 桥.编码.语义补全(当前文件.相对路径, 位置.行, 位置.列, undefined, 草稿)
+      if (结果.ok) {
+        设补全结果(结果)
+        return
+      }
+      const LSP = await 桥.编码.LSP查询('补全', 当前文件.相对路径, 位置.行, 位置.列, 草稿)
+      if (LSP.ok && LSP.补全.length) {
+        设补全结果({
+          ok: true,
+          说明: LSP.说明,
+          路径: 当前文件.相对路径,
+          行: 位置.行,
+          列: 位置.列,
+          项: LSP.补全
+        })
+        return
+      }
+      设补全结果(结果)
+      报错(结果.错误 || 结果.说明)
+    } catch (错误值) {
+      报错(错误值)
+    } finally {
+      设补全加载(false)
+    }
+  }
+
+  function 采纳补全(项: { 名称: string; 插入文本?: string }) {
+    if (!当前文件) return
+    编辑器引用.current?.插入文本(项.插入文本 || 项.名称)
+    设补全结果(null)
+  }
+
+  async function 查询诊断() {
+    if (!当前文件) {
+      报错('请先打开一个文件')
+      return
+    }
+    设诊断加载(true)
+    try {
+      const 结果 = await 桥.编码.语义诊断(当前文件.相对路径, 草稿)
+      if (结果.ok) {
+        设诊断结果(结果)
+        报好(结果.说明)
+        return
+      }
+      const LSP = await 桥.编码.LSP查询('诊断', 当前文件.相对路径, 1, 1, 草稿)
+      if (LSP.ok) {
+        设诊断结果({
+          ok: true,
+          说明: LSP.说明,
+          路径: 当前文件.相对路径,
+          项: LSP.诊断
+        })
+        if (LSP.诊断.length) 报好(LSP.说明)
+        else 报错(LSP.说明)
+        return
+      }
+      设诊断结果(结果)
+      报错(结果.错误 || 结果.说明)
+    } catch (错误值) {
+      报错(错误值)
+    } finally {
+      设诊断加载(false)
+    }
+  }
+
+  async function 执行重命名() {
+    if (!当前文件) {
+      报错('请先打开一个文件')
+      return
+    }
+    if (脏) {
+      报错('当前文件有未保存修改；请先保存再重命名，避免覆盖你的草稿')
+      return
+    }
+    const 名称 = 重命名名.trim()
+    if (!名称) {
+      报错('请填写新名称')
+      return
+    }
+    const 位置 = 光标位置()
+    设重命名加载(true)
+    try {
+      let 结果 = await 桥.编码.语义重命名(当前文件.相对路径, 位置.行, 位置.列, 名称)
+      const 扩展 = 当前文件.相对路径.split('.').pop()?.toLowerCase() || ''
+      const 是TS家族 = ['ts', 'tsx', 'js', 'jsx', 'mts', 'cts', 'mjs', 'cjs'].includes(扩展)
+      if (!结果.ok && !是TS家族) {
+        结果 = await 桥.编码.LSP重命名(当前文件.相对路径, 位置.行, 位置.列, 名称)
+      }
+      设重命名结果(结果)
+      if (结果.ok) {
+        报好(结果.说明)
+        设重命名开(false)
+        设重命名名('')
+        设补全结果(null)
+        设诊断结果(null)
+        await 载入文件(当前文件.相对路径)
+        设树版本((旧) => 旧 + 1)
+      } else {
+        报错(结果.错误 || 结果.说明)
+      }
+    } catch (错误值) {
+      报错(错误值)
+    } finally {
+      设重命名加载(false)
     }
   }
 
@@ -302,9 +567,54 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
     }
   }
 
+  async function 打开交互终端() {
+    if (终端会话?.模式 === '交互') {
+      设终端开(true)
+      return
+    }
+    设终端加载(true)
+    try {
+      const 会话 = await 桥.编码.启动交互Shell()
+      设终端会话(会话)
+      设终端开(true)
+      设终端输出(`# 完整 PTY · ${会话.程序} · ${会话.根目录}\n# 后端：${会话.pty后端 || 'PTY'}；支持方向键、Ctrl+C、全屏程序和真实终端尺寸。输入命令后按 Enter。\n`)
+    } catch (错误值) {
+      报错(错误值)
+    } finally {
+      设终端加载(false)
+    }
+  }
+
+  async function 交互写入(文本: string) {
+    if (!终端会话 || 终端会话.模式 !== '交互') return
+    try {
+      await 桥.编码.写入Shell(终端会话.id, 文本)
+    } catch (错误值) {
+      报错(错误值)
+    }
+  }
+
+  async function 调整终端大小() {
+    if (!终端会话) return
+    try {
+      await 桥.编码.调整Shell(终端会话.id, 100, 30)
+      报好('终端尺寸已调整为 100×30')
+    } catch (错误值) {
+      报错(错误值)
+    }
+  }
+
   async function 执行终端() {
+    if (!终端会话) return
+    if (终端会话.模式 === '交互') {
+      const 命令 = 终端输入
+      if (!命令) return
+      设终端输入('')
+      await 交互写入(`${命令}\r`)
+      return
+    }
     const 命令 = 终端输入.trim()
-    if (!命令 || !终端会话) return
+    if (!命令) return
     设终端加载(true)
     设终端输出((旧) => `${旧}${旧 && !旧.endsWith('\n') ? '\n' : ''}$ ${命令}\n`)
     try {
@@ -351,10 +661,19 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
           const 细节 = 结果.失败.slice(0, 3).map((项) => `${项.相对路径}：${项.原因}`).join('；')
           报错(`${结果.message}${细节 ? `；${细节}` : ''}`)
         }
-        if (当前文件 && 路径们.includes(当前文件.相对路径) && 动作 !== '复制') {
-          设当前文件(null)
-          设草稿('')
-          设已保存内容('')
+        if (结果.ok && 动作 !== '复制') {
+          const 涉及 = new Set(路径们)
+          const 剩余 = 页签们.filter((项) => !涉及.has(项.路径))
+          设页签们(剩余)
+          if (当前文件 && 涉及.has(当前文件.相对路径)) {
+            const 下一个 = 剩余[0]
+            if (下一个) 应用页签(下一个)
+            else {
+              设当前文件(null)
+              设草稿('')
+              设已保存内容('')
+            }
+          }
         }
         设已选(new Set())
         设树版本((旧) => 旧 + 1)
@@ -393,6 +712,7 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
         设当前文件(null)
         设草稿('')
         设已保存内容('')
+        设页签们([])
         设Git(null)
         设分支们(null)
         设历史(null)
@@ -415,6 +735,7 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
     if (!概览参数?.已选择) {
       设Git(null)
       设分支们(null)
+      设冲突(null)
       设Git错误('')
       return
     }
@@ -427,11 +748,117 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
         const 现有 = 分支结果.列表.some((项) => 项.名称 === 旧)
         return 现有 ? 旧 : 分支结果.分支
       })
+      try {
+        设冲突(await 桥.编码.Git冲突())
+      } catch {
+        设冲突(null)
+      }
     } catch (错误值) {
       设Git(null)
       设分支们(null)
+      设冲突(null)
       设Git错误(错误文本(错误值))
     }
+  }
+
+  async function 解决冲突(相对路径: string, 选择: 编码Git冲突选择) {
+    设冲突加载(true)
+    try {
+      const 结果 = await 桥.编码.Git解决冲突(相对路径, 选择)
+      报好(结果.message)
+      await 刷新Git()
+      if (差异?.相对路径 === 相对路径) {
+        try {
+          设差异(await 桥.编码.Git差异(相对路径))
+        } catch {
+          // 冲突解决后差异可能暂时读不到，不打断主流程
+        }
+      }
+    } catch (错误值) {
+      报错(错误值)
+    } finally {
+      设冲突加载(false)
+    }
+  }
+
+  async function 打开冲突合并(相对路径: string) {
+    设冲突加载(true)
+    设合并错误('')
+    try {
+      设合并详情(await 桥.编码.Git冲突详情(相对路径))
+    } catch (错误值) {
+      设合并错误(错误文本(错误值))
+    } finally {
+      设冲突加载(false)
+    }
+  }
+
+  async function 保存冲突合并(内容: string) {
+    if (!合并详情) return
+    设合并保存(true)
+    设合并错误('')
+    try {
+      const 结果 = await 桥.编码.Git写入合并(合并详情.相对路径, 内容)
+      if (!结果.ok) throw new Error(结果.message)
+      报好(结果.message)
+      设合并详情(null)
+      await 刷新Git()
+    } catch (错误值) {
+      设合并错误(错误文本(错误值))
+    } finally {
+      设合并保存(false)
+    }
+  }
+
+  async function 快速解决冲突合并(选择: 编码Git冲突选择) {
+    if (!合并详情) return
+    设合并保存(true)
+    设合并错误('')
+    try {
+      const 结果 = await 桥.编码.Git解决冲突(合并详情.相对路径, 选择)
+      if (!结果.ok) throw new Error(结果.message)
+      报好(结果.message)
+      设合并详情(null)
+      await 刷新Git()
+    } catch (错误值) {
+      设合并错误(错误文本(错误值))
+    } finally {
+      设合并保存(false)
+    }
+  }
+
+  async function 继续合并() {
+    设冲突加载(true)
+    try {
+      const 结果 = await 桥.编码.Git继续合并()
+      报好(结果.message)
+      await 刷新Git()
+    } catch (错误值) {
+      报错(错误值)
+    } finally {
+      设冲突加载(false)
+    }
+  }
+
+  function 取消合并() {
+    设确认({
+      标题: '取消当前 Git 操作',
+      说明: '会撤销当前合并/变基/拣选/还原，并尽量恢复到操作前。已经解决并暂存的冲突也会回退。',
+      确认文: '取消操作',
+      危险: true,
+      动作: async () => {
+        设冲突加载(true)
+        try {
+          const 结果 = await 桥.编码.Git取消合并()
+          报好(结果.message)
+          await 刷新Git()
+        } catch (错误值) {
+          报错(错误值)
+        } finally {
+          设冲突加载(false)
+        }
+      }
+    })
   }
 
   async function 刷新最近变更() {
@@ -482,9 +909,76 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
   }, [])
 
   useEffect(() => {
+    const 目标 = String(属性?.指定工作区 ?? '').trim()
+    if (!目标 || 概览加载) return
+    if (概览?.根目录 === 目标) return
+    if (任意未保存) {
+      报错('还有未保存的文件，暂未切换工作区；保存或关闭这些页签后会再同步。')
+      return
+    }
+    let 取消 = false
+    void (async () => {
+      try {
+        const 结果 = await 桥.编码.设目录(目标)
+        if (取消) return
+        设概览(结果)
+        if (!结果.已选择) {
+          报错(结果.提示 || '编码工作区不可用')
+          return
+        }
+        if (概览?.根目录 !== 结果.根目录) {
+          设当前文件(null)
+          设草稿('')
+          设已保存内容('')
+          设页签们([])
+          设差异(null)
+          设历史(null)
+          设提交详情(null)
+          设历史开(false)
+          设批量模式(false)
+          设已选(new Set())
+          void 关闭终端()
+        }
+        void 刷新Git(结果)
+        void 刷新最近变更()
+      } catch (错误值) {
+        if (!取消) 报错(错误值)
+      }
+    })()
+    return () => {
+      取消 = true
+    }
+    // 任务工作区是编码工作区的权威来源；未保存时等待保存后再同步
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [属性?.指定工作区, 概览加载, 概览?.根目录, 任意未保存])
+
+  useEffect(() => {
+    if (初始预载.current || !概览?.已选择) return
+    const 活动 = String(属性?.定位文件?.路径 || '').trim()
+    const 路径们 = [...new Set((属性?.初始文件们 || []).map((项) => String(项).trim()).filter(Boolean))]
+      .filter((项) => 项 !== 活动)
+      .slice(0, 11)
+    if (!路径们.length) return
+    初始预载.current = true
+    for (const 路径 of 路径们) void 预载页签(路径)
+    // 初始页签只在工作区就绪后恢复一次；之后打开的文件由用户操作驱动
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [概览?.已选择, 属性?.初始文件们, 属性?.定位文件?.路径])
+
+  useEffect(() => {
     const 目标 = 属性?.定位文件
-    if (目标?.键 && 目标.路径) void 载入文件(目标.路径)
-  }, [属性?.定位文件?.键])
+    if (!目标?.键 || !目标.路径 || !概览) return
+    const 指定根 = String(属性?.指定工作区 ?? '').trim()
+    if (指定根 && 概览.根目录 !== 指定根) return
+    if (目标.行 && 目标.行 > 0) 设待定位({ 路径: 目标.路径, 行: 目标.行, 列: 1 })
+    if (当前文件?.相对路径 === 目标.路径) {
+      if (!脏) void 载入文件(目标.路径, true)
+      return
+    }
+    选文件(目标.路径)
+    // 外部定位要等工作区切换完成后再读文件，避免先按旧根目录读取
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [属性?.定位文件?.键, 概览?.根目录, 属性?.指定工作区])
 
   useEffect(() => {
     if (概览?.已选择) void 刷新Git(概览)
@@ -492,18 +986,9 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
 
   useEffect(() => {
     if (!待定位 || 当前文件?.相对路径 !== 待定位.路径) return
-    const 行数组 = 当前文件.内容.split('\n')
-    let 偏移 = 0
-    for (let 序号 = 0; 序号 < 待定位.行 - 1 && 序号 < 行数组.length; 序号 += 1) {
-      偏移 += 行数组[序号].length + 1
-    }
-    偏移 += Math.max(0, Math.min(待定位.列 - 1, (行数组[待定位.行 - 1] ?? '').length))
     requestAnimationFrame(() => {
-      const 域 = 文本域引用.current
-      if (!域) return
-      域.focus()
-      域.setSelectionRange(偏移, 偏移)
-      域.scrollTop = Math.max(0, (待定位.行 - 1) * 20 - 域.clientHeight / 3)
+      编辑器引用.current?.设光标(待定位.行, 待定位.列)
+      编辑器引用.current?.滚动到行(待定位.行)
     })
     设待定位(null)
   }, [当前文件?.相对路径, 待定位])
@@ -512,9 +997,18 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
     if (终端输出引用.current) 终端输出引用.current.scrollTop = 终端输出引用.current.scrollHeight
   }, [终端输出, 终端开])
 
+  useEffect(() => {
+    const 当前id = 终端会话?.id
+    if (!当前id || 终端会话?.模式 !== '交互') return
+    return 桥.任务.终端输出((事件) => {
+      if (事件.id !== 当前id) return
+      设终端输出((旧) => (旧 + 事件.文本).slice(-200000))
+    })
+  }, [终端会话?.id, 终端会话?.模式])
+
   async function 选择目录() {
-    if (脏) {
-      报错('当前文件有未保存修改，请先保存或还原后再切换工作区')
+    if (任意未保存) {
+      报错('还有未保存的文件，请先保存或关闭这些页签后再切换工作区')
       return
     }
     try {
@@ -526,6 +1020,7 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
           设当前文件(null)
           设草稿('')
           设已保存内容('')
+          设页签们([])
           设差异(null)
           设历史(null)
           设提交详情(null)
@@ -545,16 +1040,39 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
     }
   }
 
-  async function 载入文件(相对路径: string) {
+  async function 预载页签(相对路径: string): Promise<void> {
+    const 路径 = 相对路径.trim()
+    if (!路径) return
+    try {
+      const 文件 = await 桥.编码.读取(路径)
+      const 内容 = 文件.内容.replace(/\r\n?/g, '\n')
+      设页签们((旧) => {
+        if (旧.some((项) => 项.路径 === 文件.相对路径)) return 旧
+        return [...旧, { 路径: 文件.相对路径, 文件, 草稿: 内容, 已保存内容: 内容 }]
+      })
+    } catch {
+      // 工作区切换或文件被删除时，失效的初始页签直接忽略，不打断当前文件
+    }
+  }
+
+  async function 载入文件(相对路径: string, 强制读取 = false) {
+    同步当前页签()
+    const 已开 = 页签们.find((项) => 项.路径 === 相对路径)
+    if (已开 && !强制读取) {
+      应用页签(已开)
+      return
+    }
     const 序号 = ++载入序号.current
     设文件加载(true)
     设错误('')
     try {
       const 文件 = await 桥.编码.读取(相对路径)
       if (序号 !== 载入序号.current) return
+      const 内容 = 文件.内容.replace(/\r\n?/g, '\n')
       设当前文件(文件)
-      设草稿(文件.内容)
-      设已保存内容(文件.内容)
+      设草稿(内容)
+      设已保存内容(内容)
+      属性?.on当前文件?.(文件.相对路径)
       设差异(null)
       设新建开(false)
       设新建路径('')
@@ -567,27 +1085,23 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
 
   function 选文件(相对路径: string) {
     if (相对路径 === 当前文件?.相对路径) return
-    if (脏) {
-      设确认({
-        标题: '切换文件',
-        说明: `当前文件 ${当前文件?.相对路径} 有未保存的修改。切换会丢失这些修改。`,
-        确认文: '放弃修改并切换',
-        危险: true,
-        动作: () => void 载入文件(相对路径)
-      })
+    const 已开 = 页签们.find((项) => 项.路径 === 相对路径)
+    if (已开) {
+      同步当前页签()
+      应用页签(已开)
       return
     }
     void 载入文件(相对路径)
   }
 
-  async function 保存文件() {
+  async function 保存文件(): Promise<boolean> {
     if (!当前文件 || !当前文件.可编辑) {
       报错('当前文件不可写，不能保存')
-      return
+      return false
     }
     if (!脏) {
       报好('没有需要保存的修改')
-      return
+      return true
     }
     设忙('保存')
     设错误('')
@@ -597,8 +1111,10 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
       设已保存内容(草稿)
       报好(`已保存 ${结果.相对路径}`)
       await 刷新Git()
+      return true
     } catch (错误值) {
       报错(错误值)
+      return false
     } finally {
       设忙('')
     }
@@ -754,6 +1270,49 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
     }
   }
 
+  async function 刷新语言服务() {
+    设语言服务加载(true)
+    设语言服务消息('')
+    try {
+      设语言服务(await 桥.编码.LSP状态())
+    } catch (错误值) {
+      设语言服务消息(错误文本(错误值))
+    } finally {
+      设语言服务加载(false)
+    }
+  }
+
+  async function 打开语言服务() {
+    设语言服务开(true)
+    await 刷新语言服务()
+  }
+
+  async function 选择语言服务器(项: 编码LSP状态) {
+    设语言服务加载(true)
+    try {
+      const 结果 = await 桥.编码.LSP选择服务器(项.扩展, 项.语言, 项.参数)
+      设语言服务消息(结果.message)
+      if (结果.ok) await 刷新语言服务()
+    } catch (错误值) {
+      设语言服务消息(错误文本(错误值))
+    } finally {
+      设语言服务加载(false)
+    }
+  }
+
+  async function 清除语言服务器(项: 编码LSP状态) {
+    设语言服务加载(true)
+    try {
+      const 结果 = await 桥.编码.LSP清除服务器(项.扩展)
+      设语言服务消息(结果.message)
+      if (结果.ok) await 刷新语言服务()
+    } catch (错误值) {
+      设语言服务消息(错误文本(错误值))
+    } finally {
+      设语言服务加载(false)
+    }
+  }
+
   function 请求撤回最近变更() {
     设确认({
       标题: '撤回 AI 批量改动',
@@ -785,7 +1344,7 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
           </p>
         </div>
         <div className="x-页头操作">
-          {概览?.已选择 ? (
+          {概览?.已选择 && !属性?.指定工作区 ? (
             <button type="button" className="x-资源次钮" onClick={() => void 选择目录()} disabled={概览加载 || Boolean(忙)}>
               切换文件夹
             </button>
@@ -797,6 +1356,15 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
             disabled={!概览?.已选择 || 终端加载 || Boolean(忙)}
           >
             {终端加载 ? '终端…' : 终端开 ? '收起终端' : '终端'}
+          </button>
+          <button
+            type="button"
+            className="x-资源次钮"
+            onClick={() => void 打开语言服务()}
+            disabled={!概览?.已选择 || 语言服务加载 || Boolean(忙)}
+            title="检测和选择 Python、Go、Rust 等语言服务器"
+          >
+            语言服务
           </button>
           <button type="button" className="x-资源次钮" onClick={() => void 刷新概览()} disabled={概览加载 || Boolean(忙)}>
             刷新
@@ -937,6 +1505,47 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
           </aside>
 
           <main className="x-编码主">
+            {页签们.length ? (
+              <div className="x-编码签条" role="tablist" aria-label="打开的文件">
+                {页签们.map((项) => {
+                  const 选中 = 当前文件?.相对路径 === 项.路径
+                  const 未保存 = 项.草稿 !== 项.已保存内容
+                  return (
+                    <div
+                      key={项.路径}
+                      className="x-编码签"
+                      role="tab"
+                      tabIndex={0}
+                      aria-selected={选中}
+                      data-选={选中 ? '是' : '否'}
+                      title={项.路径}
+                      onClick={() => 选文件(项.路径)}
+                      onKeyDown={(事件) => {
+                        if (事件.target !== 事件.currentTarget) return
+                        if (事件.key !== 'Enter' && 事件.key !== ' ') return
+                        事件.preventDefault()
+                        选文件(项.路径)
+                      }}
+                    >
+                      <span className="x-编码签文">{项.路径.split('/').pop() || 项.路径}</span>
+                      {未保存 ? <span className="x-编码签脏" aria-label="未保存" /> : null}
+                      {选中 ? (
+                        <button
+                          type="button"
+                          className="x-编码签关"
+                          aria-label={`关闭 ${项.路径}`}
+                          title={`关闭 ${项.路径}`}
+                          onClick={(事件) => {
+                            事件.stopPropagation()
+                            关闭页签(项.路径)
+                          }}
+                        >×</button>
+                      ) : null}
+                    </div>
+                  )
+                })}
+              </div>
+            ) : null}
             <div className="x-编码主头">
               <div className="x-编码文件题" title={当前文件?.相对路径 || ''}>
                 {当前文件?.相对路径 || '未打开文件'}
@@ -947,15 +1556,46 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
                     <span className="x-小字">
                       {当前文件.编码} · {字节(当前文件.大小)}
                       {当前文件.可编辑 ? '' : ' · 只读'}
+                      {脏 ? ' · 未保存' : ''}
                     </span>
                     <button
                       type="button"
                       className="x-小按钮"
                       onClick={() => void 查询语义()}
                       disabled={语义加载 || Boolean(忙)}
-                      title="查询光标处的定义和引用（F12）"
+                      title="查询光标处的定义和引用（F12；直接使用未保存内容）"
                     >
                       {语义加载 ? '查询中…' : '语义'}
+                    </button>
+                    <button
+                      type="button"
+                      className="x-小按钮"
+                      onClick={() => void 查询补全()}
+                      disabled={补全加载 || Boolean(忙)}
+                      title="查询光标处的补全候选（直接使用未保存内容）"
+                    >
+                      {补全加载 ? '补全中…' : '补全'}
+                    </button>
+                    <button
+                      type="button"
+                      className="x-小按钮"
+                      onClick={() => void 查询诊断()}
+                      disabled={诊断加载 || Boolean(忙)}
+                      title="检查当前文件的语法和类型问题（直接使用未保存内容）"
+                    >
+                      {诊断加载 ? '检查中…' : '诊断'}
+                    </button>
+                    <button
+                      type="button"
+                      className="x-小按钮"
+                      onClick={() => {
+                        设重命名开((旧) => !旧)
+                        设重命名结果(null)
+                      }}
+                      disabled={Boolean(忙)}
+                      title="重命名光标处的符号（项目内引用一起改）"
+                    >
+                      重命名
                     </button>
                     <button
                       type="button"
@@ -982,36 +1622,155 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
               </div>
             </div>
 
+            {重命名开 && 当前文件 ? (
+              <div className="x-编码重命名">
+                <span>把光标处的符号改名为</span>
+                <input
+                  className="x-输入小"
+                  value={重命名名}
+                  onChange={(事件) => 设重命名名(事件.target.value)}
+                  placeholder="新名称"
+                  aria-label="符号新名称"
+                  onKeyDown={(事件) => {
+                    if (事件.key === 'Enter') void 执行重命名()
+                    if (事件.key === 'Escape') 设重命名开(false)
+                  }}
+                />
+                <button type="button" className="x-小按钮" data-主="是" disabled={重命名加载} onClick={() => void 执行重命名()}>
+                  {重命名加载 ? '修改中…' : '确认重命名'}
+                </button>
+                <button type="button" className="x-小按钮" onClick={() => 设重命名开(false)}>
+                  取消
+                </button>
+                {重命名结果 && !重命名结果.ok ? <span className="x-编码诊断错">{重命名结果.说明}</span> : null}
+              </div>
+            ) : null}
+
+            {补全结果 ? (
+              <div className="x-编码补全" role="listbox" aria-label="补全候选">
+                <div className="x-编码补全头">
+                  <span>{补全结果.说明}</span>
+                  <button type="button" className="x-小按钮" onClick={() => 设补全结果(null)}>关闭</button>
+                </div>
+                {补全结果.项.length ? (
+                  <div className="x-编码补全列 x-滚动">
+                    {补全结果.项.map((项) => (
+                      <button
+                        key={项.名称}
+                        type="button"
+                        className="x-编码补全行"
+                        role="option"
+                        onClick={() => 采纳补全(项)}
+                      >
+                        <b>{项.名称}</b>
+                        <span>{项.种类}</span>
+                        {项.详情 ? <small>{项.详情}</small> : null}
+                      </button>
+                    ))}
+                  </div>
+                ) : <div className="x-编码语义空">没有补全候选</div>}
+              </div>
+            ) : null}
+
+            {诊断结果 ? (
+              <div className="x-编码诊断">
+                <div className="x-编码补全头">
+                  <span>{诊断结果.说明}</span>
+                  <button type="button" className="x-小按钮" onClick={() => 设诊断结果(null)}>关闭</button>
+                </div>
+                {诊断结果.项.length ? (
+                  <div className="x-编码诊断列 x-滚动">
+                    {诊断结果.项.map((项, 序) => (
+                      <button
+                        key={`${项.行}:${项.列}:${项.代码}:${序}`}
+                        type="button"
+                        className="x-编码诊断行"
+                        data-严重度={项.严重度}
+                        onClick={() => 跳转语义位置({ 路径: 项.路径, 行: 项.行, 列: 项.列 })}
+                      >
+                        <b>{项.严重度}</b>
+                        <span>{项.行}:{项.列} · {项.消息}</span>
+                        <small>{项.来源 === 'LSP' ? `LSP${项.代码 || ''}` : `TS${项.代码}`}</small>
+                      </button>
+                    ))}
+                  </div>
+                ) : <div className="x-编码语义空">没有发现问题</div>}
+              </div>
+            ) : null}
+
             {当前文件 ? (
               <div className="x-编码编辑器">
-                <div className="x-编码行号" ref={行号滚动} aria-hidden="true">
-                  {行号.map((号) => (
-                    <div key={号}>{号}</div>
-                  ))}
-                </div>
-                <textarea
-                  ref={文本域引用}
-                  className="x-编码文本域"
-                  value={草稿}
-                  onChange={(事件) => 设草稿(事件.target.value)}
-                  onScroll={(事件) => {
-                    if (行号滚动.current) 行号滚动.current.scrollTop = 事件.currentTarget.scrollTop
-                  }}
-                  onKeyDown={(事件) => {
-                    if ((事件.ctrlKey || 事件.metaKey) && 事件.key.toLowerCase() === 's') {
-                      事件.preventDefault()
+                <编辑器兜底
+                  回退={
+                    <textarea
+                      className="x-编码文本域"
+                      value={草稿}
+                      onChange={(事件) => 设草稿(事件.target.value)}
+                      onKeyDown={(事件) => {
+                        if ((事件.ctrlKey || 事件.metaKey) && 事件.key.toLowerCase() === 's') {
+                          事件.preventDefault()
+                          if (脏) void 保存文件()
+                        }
+                      }}
+                      readOnly={!当前文件.可编辑 || 文件加载}
+                      spellCheck={false}
+                      wrap="off"
+                      aria-label={`编辑 ${当前文件.相对路径}`}
+                    />
+                  }
+                >
+                  <Suspense fallback={<div className="x-编码编辑器占位">正在加载编辑器…</div>}>
+                    <异步编辑器
+                    ref={编辑器引用}
+                    值={草稿}
+                    路径={当前文件.相对路径}
+                    只读={!当前文件.可编辑 || 文件加载}
+                    onChange={设草稿}
+                    on保存={() => {
                       if (脏) void 保存文件()
-                    }
-                    if (事件.key === 'F12') {
-                      事件.preventDefault()
-                      void 查询语义()
-                    }
-                  }}
-                  readOnly={!当前文件.可编辑 || 文件加载}
-                  spellCheck={false}
-                  wrap="off"
-                  aria-label={`编辑 ${当前文件.相对路径}`}
-                />
+                    }}
+                    on定义={() => void 查询语义()}
+                    on引用={() => void 查询语义()}
+                    on重命名={() => {
+                      设重命名开(true)
+                      设重命名结果(null)
+                    }}
+                    补全源={async (路径, 行, 列, 前缀) => {
+                      try {
+                        const 结果 = await 桥.编码.语义补全(路径, 行, 列, 前缀, 草稿)
+                        if (结果.ok) return 结果.项
+                        const LSP = await 桥.编码.LSP查询('补全', 路径, 行, 列, 草稿)
+                        return LSP.ok ? LSP.补全 : []
+                      } catch {
+                        return []
+                      }
+                    }}
+                    诊断源={async (路径) => {
+                      try {
+                        const 结果 = await 桥.编码.语义诊断(路径, 草稿)
+                        if (结果.ok) return 结果.项
+                        const LSP = await 桥.编码.LSP查询('诊断', 路径, 1, 1, 草稿)
+                        return LSP.ok ? LSP.诊断 : []
+                      } catch {
+                        return []
+                      }
+                    }}
+                    悬停源={async (路径, 行, 列) => {
+                      try {
+                        const 结果 = await 桥.编码.语义悬停(路径, 行, 列, 草稿)
+                        if (结果.ok) {
+                          const 内容 = 结果.内容 || ''
+                          return 内容
+                        }
+                        const LSP = await 桥.编码.LSP查询('悬停', 路径, 行, 列, 草稿)
+                        return LSP.ok ? LSP.悬停 : ''
+                      } catch {
+                        return ''
+                      }
+                    }}
+                    />
+                  </Suspense>
+                </编辑器兜底>
               </div>
             ) : (
               <div className="x-编码空编辑">
@@ -1094,10 +1853,29 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
                 <div className="x-编码终端头">
                   <span>{终端会话 ? `终端 · ${终端会话.程序}` : '终端 · 未启动'}</span>
                   <div className="x-编码面板操作">
-                    {终端会话 ? null : (
-                      <button type="button" className="x-小按钮" data-主="是" onClick={() => void 打开终端()} disabled={终端加载}>
-                        启动
-                      </button>
+                    {终端会话 ? (
+                      <>
+                        <span className="x-小字">{终端会话.模式 === '交互' ? `完整 PTY · ${终端会话.pty后端 || 'PTY'}` : '持久命令'}</span>
+                        {终端会话.模式 === '交互' ? (
+                          <>
+                            <button type="button" className="x-小按钮" onClick={() => void 交互写入('\u0003')} title="发送 Ctrl+C">
+                              Ctrl+C
+                            </button>
+                            <button type="button" className="x-小按钮" onClick={() => void 调整终端大小()}>
+                              适配
+                            </button>
+                          </>
+                        ) : null}
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" className="x-小按钮" data-主="是" onClick={() => void 打开终端()} disabled={终端加载}>
+                          启动命令终端
+                        </button>
+                        <button type="button" className="x-小按钮" data-主="是" onClick={() => void 打开交互终端()} disabled={终端加载}>
+                          启动完整 PTY
+                        </button>
+                      </>
                     )}
                     <button type="button" className="x-小按钮" onClick={() => void 关闭终端()} disabled={终端加载 || !终端会话}>
                       关闭终端
@@ -1108,7 +1886,7 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
                   </div>
                 </div>
                 <pre ref={终端输出引用} className="x-编码终端输出">
-                  {终端输出 || '在下方输入命令；cd、变量和环境会在这个终端里保留。'}
+                  {终端输出 || '在下方输入命令；命令终端保留 cd/变量，完整 PTY 支持方向键、Ctrl+C 和全屏程序。'}
                 </pre>
                 <div className="x-编码终端输入行">
                   <span className="x-编码终端符">$</span>
@@ -1121,8 +1899,12 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
                         事件.preventDefault()
                         if (!终端加载) void 执行终端()
                       }
+                      if (终端会话?.模式 === '交互' && 事件.ctrlKey && 事件.key.toLowerCase() === 'c') {
+                        事件.preventDefault()
+                        void 交互写入('\u0003')
+                      }
                     }}
-                    placeholder={终端会话 ? '输入命令，Enter 执行' : '先点击“启动”创建持久终端'}
+                    placeholder={终端会话 ? (终端会话.模式 === '交互' ? '输入后 Enter 发送到 PTY；Ctrl+C 中断' : '输入命令，Enter 执行') : '先启动命令终端或完整 PTY'}
                     aria-label="终端命令"
                     disabled={!终端会话 || 终端加载}
                   />
@@ -1131,9 +1913,9 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
                     className="x-小按钮"
                     data-主="是"
                     onClick={() => void 执行终端()}
-                    disabled={!终端会话 || 终端加载 || !终端输入.trim()}
+                    disabled={!终端会话 || 终端加载 || (!终端输入 && 终端会话.模式 !== '交互')}
                   >
-                    {终端加载 ? '运行中…' : '运行'}
+                    {终端加载 ? '运行中…' : 终端会话?.模式 === '交互' ? '发送' : '运行'}
                   </button>
                 </div>
               </div>
@@ -1154,6 +1936,57 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
             </div>
 
             {Git错误 ? <div className="x-编码Git错">{Git错误}</div> : null}
+
+            {冲突 && (冲突.有冲突 || 冲突.操作中) ? (
+              <div className="x-编码冲突">
+                <div className="x-编码冲突头">
+                  <b>{冲突.说明}</b>
+                  {冲突.操作中 ? (
+                    <div className="x-编码面板操作">
+                      <button type="button" className="x-小按钮" data-主="是" disabled={冲突加载 || 冲突.有冲突} onClick={() => void 继续合并()}>
+                        继续{冲突.操作中}
+                      </button>
+                      <button type="button" className="x-小按钮" disabled={冲突加载} onClick={取消合并}>
+                        取消{冲突.操作中}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+                {冲突.文件.map((项) => (
+                  <details key={项.相对路径} className="x-编码冲突项">
+                    <summary>
+                      <span>{项.相对路径}</span>
+                      <small>{项.状态} · 我方 {项.我方版本} / 对方 {项.对方版本}</small>
+                    </summary>
+                    <div className="x-编码冲突预览">
+                      <div>
+                        <b>我方</b>
+                        <pre>{项.我方预览}</pre>
+                      </div>
+                      <div>
+                        <b>对方</b>
+                        <pre>{项.对方预览}</pre>
+                      </div>
+                    </div>
+                    {项.预览截断 ? <div className="x-小字">预览已截断，完整内容请打开文件查看。</div> : null}
+                    <div className="x-编码面板操作">
+                      <button type="button" className="x-小按钮" data-主="是" disabled={冲突加载} onClick={() => void 打开冲突合并(项.相对路径)}>
+                        合并…
+                      </button>
+                      <button type="button" className="x-小按钮" disabled={冲突加载} onClick={() => void 解决冲突(项.相对路径, '我方')}>
+                        保留我方
+                      </button>
+                      <button type="button" className="x-小按钮" disabled={冲突加载} onClick={() => void 解决冲突(项.相对路径, '对方')}>
+                        保留对方
+                      </button>
+                      <button type="button" className="x-小按钮" disabled={冲突加载} onClick={() => void 解决冲突(项.相对路径, '两者')}>
+                        两边都留
+                      </button>
+                    </div>
+                  </details>
+                ))}
+              </div>
+            ) : null}
 
             {Git ? (
               <>
@@ -1344,6 +2177,58 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
         </div>
       ) : null}
 
+      {语言服务开 ? createPortal(
+        <div className="x-编码遮罩" role="presentation" onClick={() => 设语言服务开(false)}>
+          <div className="x-编码详情 x-编码语言服务" role="dialog" aria-modal="true" aria-labelledby="语言服务标题" onClick={(事件) => 事件.stopPropagation()}>
+            <div className="x-编码详情头">
+              <div>
+                <div className="x-编码确认题" id="语言服务标题">语言服务</div>
+                <div className="x-编码详情元">检测本机的语言服务器；选择后会记住这台电脑上的路径。</div>
+              </div>
+              <button type="button" className="x-小按钮" onClick={() => 设语言服务开(false)}>关闭</button>
+            </div>
+            <p className="x-编码语言说明">
+              应用不内置语言服务器。未检测到的语言可先安装对应的服务器，再点“选择文件”；也可以直接选择已经安装好的可执行文件。
+            </p>
+            {语言服务消息 ? <div className="x-编码语言消息">{语言服务消息}</div> : null}
+            <div className="x-编码语言列表">
+              {语言服务加载 && !语言服务.length ? (
+                <div className="x-编码语言空">正在检测本机语言服务器…</div>
+              ) : null}
+              {!语言服务加载 && !语言服务.length ? (
+                <div className="x-编码语言空">没有可检测的语言服务器。</div>
+              ) : null}
+              {语言服务.map((项) => (
+                <div className="x-编码语言行" key={项.语言}>
+                  <div className="x-编码语言文字">
+                    <div className="x-编码语言标题">
+                      <span>{项.名称}</span>
+                      <span className="x-编码语言来源" data-有={项.已找到 ? '是' : '否'}>{项.来源}</span>
+                    </div>
+                    <div className="x-编码语言命令" title={项.命令}>{项.命令}</div>
+                    <div className="x-编码语言提示">{项.说明}</div>
+                  </div>
+                  <div className="x-编码语言操作">
+                    <button type="button" className="x-小按钮" onClick={() => void 选择语言服务器(项)} disabled={语言服务加载}>
+                      {项.已找到 ? '更换' : '选择文件'}
+                    </button>
+                    {项.来源 === '自定义' ? (
+                      <button type="button" className="x-小按钮" onClick={() => void 清除语言服务器(项)} disabled={语言服务加载}>
+                        清除
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="x-编码语言底">
+              常见安装方式：Python 用 <code>pip install basedpyright</code>；Go 用 <code>go install golang.org/x/tools/gopls@latest</code>；Rust 用 <code>rustup component add rust-analyzer</code>。
+            </div>
+          </div>
+        </div>,
+        document.documentElement,
+      ) : null}
+
       {确认 ? createPortal(
         <div className="x-编码遮罩" role="presentation" onClick={() => 设确认(null)}>
           <div className="x-编码确认" role="dialog" aria-modal="true" aria-labelledby="编码确认标题" onClick={(事件) => 事件.stopPropagation()}>
@@ -1382,6 +2267,19 @@ export function 编码面(属性?: { 定位文件?: { 路径: string; 键: numbe
           </div>
         </div>,
         document.documentElement,
+      ) : null}
+
+      {合并详情 ? (
+        <冲突合并
+          详情={合并详情}
+          保存中={合并保存}
+          错误={合并错误}
+          on关闭={() => {
+            if (!合并保存) 设合并详情(null)
+          }}
+          on保存={(内容) => void 保存冲突合并(内容)}
+          on快速解决={(选择) => void 快速解决冲突合并(选择)}
+        />
       ) : null}
     </div>
   )

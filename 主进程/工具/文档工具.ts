@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } from 'docx'
+import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell, WidthType, BorderStyle } from 'docx'
 import ExcelJS from 'exceljs'
 import PptxGenJS from 'pptxgenjs'
 import { PDFDocument, rgb } from 'pdf-lib'
@@ -8,6 +8,7 @@ import fontkit from '@pdf-lib/fontkit'
 import type { 工具上下文, 工具结果 } from './类型'
 import { 取文本 } from './类型'
 import { 解析写入路径 } from './文件工具'
+import { 校验办公产物 } from './办公读取'
 
 function 落点(输入: string, 后缀: string, ctx: 工具上下文): { 路径: string; 相对: string } {
   const 原 = 输入.trim()
@@ -25,12 +26,19 @@ function 确认覆盖(路径: string, 相对: string): string | null {
   return null
 }
 
-function 完成(相对: string, 路径: string, 字节: number, 类型: string): 工具结果 {
+function 完成(相对: string, 路径: string, 字节: number, 类型: string, 读回: string): 工具结果 {
   fs.mkdirSync(path.dirname(路径), { recursive: true })
   return {
     ok: true,
-    content: `✅ 已生成${类型}：${相对}（${Math.round(字节 / 1024)} KB）。产物路径：${路径}`,
+    content: `✅ 已生成${类型}：${相对}（${Math.round(字节 / 1024)} KB）。读回校验：${读回}。产物路径：${路径}`,
     artifacts: [{ path: 路径, kind: '文件' }]
+  }
+}
+
+function 读回失败(相对: string, 路径: string, 问题: string): 工具结果 {
+  return {
+    ok: false,
+    content: `❌ ${相对} 已写入，但生成后读回失败：${问题}。本次不算完成；文件保留在 ${路径}，请打开检查或重新生成。`
   }
 }
 
@@ -39,27 +47,79 @@ const 行级 = (行: string): { 级: number; 文本: string } => {
   return 匹配 ? { 级: 匹配[1].length, 文本: 匹配[2] } : { 级: 0, 文本: 行 }
 }
 
+const 是表格行 = (行: string): boolean => /^\s*\|.*\|\s*$/.test(行)
+const 是表格分隔行 = (行: string): boolean => /^\s*\|?[\s:|-]+\|?\s*$/.test(行) && 行.includes('-')
+const 拆表格行 = (行: string): string[] =>
+  行.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((格) => 格.trim())
+
+function 生成Word表格(行们: string[]): Table | null {
+  const 数据 = 行们.filter((行) => !是表格分隔行(行)).map(拆表格行)
+  if (数据.length === 0) return null
+  const 列数 = Math.max(...数据.map((行) => 行.length))
+  if (列数 === 0) return null
+  const 边框 = {
+    top: { style: BorderStyle.SINGLE, size: 4, color: 'BFBAB0' },
+    bottom: { style: BorderStyle.SINGLE, size: 4, color: 'BFBAB0' },
+    left: { style: BorderStyle.SINGLE, size: 4, color: 'BFBAB0' },
+    right: { style: BorderStyle.SINGLE, size: 4, color: 'BFBAB0' },
+    insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: 'D8D4CB' },
+    insideVertical: { style: BorderStyle.SINGLE, size: 4, color: 'D8D4CB' }
+  }
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: 边框,
+    rows: 数据.map((行, 行序) => new TableRow({
+      tableHeader: 行序 === 0,
+      children: Array.from({ length: 列数 }, (_, 列序) => new TableCell({
+        margins: { top: 80, bottom: 80, left: 120, right: 120 },
+        children: [new Paragraph({
+          spacing: { after: 0 },
+          children: [new TextRun({ text: 行[列序] || '', bold: 行序 === 0, size: 20 })]
+        })]
+      }))
+    }))
+  })
+}
+
 export async function 生成Word(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
   const { 路径, 相对 } = 落点(取文本(参数, 'path', true), '.docx', ctx)
   const 拦截 = 确认覆盖(路径, 相对)
   if (拦截) return { ok: false, content: 拦截 }
   const 标题 = 取文本(参数, 'title')
   const 正文 = 取文本(参数, 'content')
-  const 段落 = 正文.split(/\r?\n/).map((行) => {
-    if (!行.trim()) return new Paragraph({ text: '' })
-    const { 级, 文本 } = 行级(行)
-    if (级 > 0) {
-      const 级别 = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4][Math.min(级, 4) - 1]
-      return new Paragraph({ text: 文本, heading: 级别 })
+  const 段落: (Paragraph | Table)[] = []
+  const 行们 = 正文.split(/\r?\n/)
+  for (let 序 = 0; 序 < 行们.length; 序 += 1) {
+    const 行 = 行们[序]
+    if (是表格行(行)) {
+      const 表格行们: string[] = []
+      while (序 < 行们.length && 是表格行(行们[序])) {
+        表格行们.push(行们[序])
+        序 += 1
+      }
+      序 -= 1
+      const 表格 = 生成Word表格(表格行们)
+      if (表格) {
+        段落.push(表格)
+        continue
+      }
     }
-    if (/^[-*]\s+/.test(行)) {
-      return new Paragraph({ text: 行.replace(/^[-*]\s+/, ''), bullet: { level: 0 } })
+    if (!行.trim()) {
+      段落.push(new Paragraph({ text: '' }))
+    } else {
+      const { 级, 文本 } = 行级(行)
+      if (级 > 0) {
+        const 级别 = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4][Math.min(级, 4) - 1]
+        段落.push(new Paragraph({ text: 文本, heading: 级别 }))
+      } else if (/^[-*]\s+/.test(行)) {
+        段落.push(new Paragraph({ text: 行.replace(/^[-*]\s+/, ''), bullet: { level: 0 } }))
+      } else if (/^\d+[.、]\s+/.test(行)) {
+        段落.push(new Paragraph({ text: 行, spacing: { after: 80 } }))
+      } else {
+        段落.push(new Paragraph({ children: [new TextRun({ text: 行, size: 22 })], spacing: { after: 120 } }))
+      }
     }
-    if (/^\d+[.、]\s+/.test(行)) {
-      return new Paragraph({ text: 行, spacing: { after: 80 } })
-    }
-    return new Paragraph({ children: [new TextRun({ text: 行, size: 22 })], spacing: { after: 120 } })
-  })
+  }
   const 文档 = new Document({
     sections: [{
       properties: {},
@@ -72,7 +132,9 @@ export async function 生成Word(参数: Record<string, unknown>, ctx: 工具上
   const 缓冲 = await Packer.toBuffer(文档)
   fs.mkdirSync(path.dirname(路径), { recursive: true })
   fs.writeFileSync(路径, 缓冲)
-  return 完成(相对, 路径, 缓冲.length, ' Word 文档')
+  const 读回 = await 校验办公产物(路径)
+  if (!读回.ok) return 读回失败(相对, 路径, 读回.问题 || 'Word 结构不可读')
+  return 完成(相对, 路径, 缓冲.length, ' Word 文档', 读回.摘要)
 }
 
 export async function 生成Excel(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
@@ -114,7 +176,9 @@ export async function 生成Excel(参数: Record<string, unknown>, ctx: 工具�
   const 缓冲 = Buffer.from((await 工作簿.xlsx.writeBuffer()) as unknown as Uint8Array)
   fs.mkdirSync(path.dirname(路径), { recursive: true })
   fs.writeFileSync(路径, 缓冲)
-  return 完成(相对, 路径, 缓冲.length, ' Excel 工作簿')
+  const 读回 = await 校验办公产物(路径)
+  if (!读回.ok) return 读回失败(相对, 路径, 读回.问题 || 'Excel 结构不可读')
+  return 完成(相对, 路径, 缓冲.length, ' Excel 工作簿', 读回.摘要)
 }
 
 export async function 生成PPT(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
@@ -164,7 +228,9 @@ export async function 生成PPT(参数: Record<string, unknown>, ctx: 工具上�
   const 数据 = await 演示.write({ outputType: 'nodebuffer' })
   fs.mkdirSync(path.dirname(路径), { recursive: true })
   fs.writeFileSync(路径, 数据 as Buffer)
-  return 完成(相对, 路径, (数据 as Buffer).length, ' PowerPoint 演示文稿')
+  const 读回 = await 校验办公产物(路径)
+  if (!读回.ok) return 读回失败(相对, 路径, 读回.问题 || 'PowerPoint 结构不可读')
+  return 完成(相对, 路径, (数据 as Buffer).length, ' PowerPoint 演示文稿', 读回.摘要)
 }
 
 export async function 生成PDF(参数: Record<string, unknown>, ctx: 工具上下文): Promise<工具结果> {
@@ -240,5 +306,7 @@ export async function 生成PDF(参数: Record<string, unknown>, ctx: 工具上�
   const 缓冲 = Buffer.from(字节)
   fs.mkdirSync(path.dirname(路径), { recursive: true })
   fs.writeFileSync(路径, 缓冲)
-  return 完成(相对, 路径, 缓冲.length, ' PDF 文档')
+  const 读回 = await 校验办公产物(路径)
+  if (!读回.ok) return 读回失败(相对, 路径, 读回.问题 || 'PDF 结构不可读')
+  return 完成(相对, 路径, 缓冲.length, ' PDF 文档', 读回.摘要)
 }

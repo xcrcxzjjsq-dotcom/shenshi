@@ -51,3 +51,24 @@ export function 取能力模块<模块 extends object>(能力名: string, 调用
     }
   ) as unknown as 模块
 }
+
+/**
+ * 能力取对象：能力实现是一个返回对象的方法组。
+ *
+ * 顶层只创建 Proxy，真正访问方法时才调用能力工厂；避免模块 import 期就
+ * 触发「内核尚未装配」，也避免每个调用点重复解析容器。工厂的调用方在
+ * 首次访问时固定，之后容器只负责按该调用方鉴权。
+ */
+export function 取能力对象<对象 extends object>(能力名: string, 调用方: string): 对象 {
+  let 实例: 对象 | null = null
+  return new Proxy(
+    {},
+    {
+      get(_目标, 键) {
+        if (!实例) 实例 = 取能力<() => 对象>(能力名, 调用方)()
+        const 值 = 实例[键 as keyof 对象]
+        return typeof 值 === 'function' ? (值 as (...参数: unknown[]) => unknown).bind(实例) : 值
+      }
+    }
+  ) as unknown as 对象
+}

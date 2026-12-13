@@ -9,6 +9,7 @@ import { 备份数据, 导出会话, 导出全部会话, 导出知识库, 默认
 import type { 导出格式 } from '../../共享/类型'
 import { 列出会话 } from '../数据层/会话仓库'
 import { dialog } from 'electron'
+import fs from 'node:fs'
 import path from 'node:path'
 import { 取能力, 取能力模块 } from '../内核/能力'
 import { 恢复备份, 生成诊断包 } from '../诊断/诊断'
@@ -23,9 +24,10 @@ const 缓存清理 = 取能力模块<typeof import('../数据层/缓存清理')>
 export function 注册数据通道(注册通道: 注册器): void {
 注册通道('数据:导出会话', async (_事件, 会话id: string, 格式: 导出格式 = 'md') => {
     const 会话 = 列出会话().find((项) => 项.id === 会话id)
+    const 设 = 读取设置()
     const 结果 = await dialog.showSaveDialog({
       title: '导出这个对话',
-      defaultPath: path.join(默认导出目录(), 默认导出文件名(会话?.title || '神识对话', 格式)),
+      defaultPath: path.join(设.导出目录 || 默认导出目录(), 默认导出文件名(会话?.title || '神识对话', 格式)),
       filters: [
         { name: 'Markdown', extensions: ['md'] },
         { name: 'Word 文档', extensions: ['docx'] },
@@ -72,6 +74,27 @@ export function 注册数据通道(注册通道: 注册器): void {
     }
     const 写出 = 导出知识库(文件, 格式 === 'json' ? 'json' : 'md')
     return { ok: true, message: `知识库已导出：${写出}` }
+  })
+
+  注册通道('数据:导出上下文对比', async (_事件, 文本: string, 建议文件名?: string) => {
+    if (typeof 文本 !== 'string' || !文本.trim()) return { ok: false, message: '没有可导出的对比内容' }
+    if (文本.length > 8_000_000) return { ok: false, message: '对比内容超过 8 MB，已拒绝导出' }
+    const 设 = 读取设置()
+    const 名称 = path
+      .basename(String(建议文件名 || '上下文对比.json'))
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
+      .trim() || '上下文对比.json'
+    const 默认名 = 名称.toLowerCase().endsWith('.json') ? 名称 : `${名称}.json`
+    const 结果 = await dialog.showSaveDialog({
+      title: '导出上下文对比',
+      defaultPath: path.join(设.导出目录 || 默认导出目录(), 默认名),
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (结果.canceled || !结果.filePath) return { ok: false, message: '已取消导出' }
+    const 文件 = 结果.filePath.toLowerCase().endsWith('.json') ? 结果.filePath : `${结果.filePath}.json`
+    fs.mkdirSync(path.dirname(文件), { recursive: true })
+    fs.writeFileSync(文件, 文本, 'utf-8')
+    return { ok: true, message: `上下文对比已导出：${文件}` }
   })
 
   注册通道('数据:架构版本', () => 读取架构版本())

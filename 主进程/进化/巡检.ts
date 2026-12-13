@@ -40,6 +40,25 @@ function 最近文件(): string {
   return 进化目录('巡检', '最近.json')
 }
 
+let 取消请求 = false
+let 进度 = { 运行中: false, 已扫描: 0, 总数: 0 }
+
+export function 读取巡检进度(): { 运行中: boolean; 已扫描: number; 总数: number; 取消中: boolean } {
+  return { ...进度, 取消中: 取消请求 }
+}
+
+/** 只对当前正在跑的巡检生效；结束后由执行器清掉 */
+export function 请求取消巡检(): boolean {
+  if (!进度.运行中) return false
+  取消请求 = true
+  return true
+}
+
+function 检查取消(): void {
+  if (取消请求) throw new Error('巡检已取消')
+}
+
+
 function 历史目录(): string {
   return 进化目录('巡检', '历史')
 }
@@ -73,6 +92,7 @@ async function 收集文件(根: string): Promise<{ 文件: string[]; 字节: nu
   let 截断 = false
 
   async function 遍历(目录: string, 深度: number): Promise<void> {
+    检查取消()
     if (截断 || 深度 > 20) return
     let 条目: fs.Dirent[]
     try {
@@ -81,6 +101,7 @@ async function 收集文件(根: string): Promise<{ 文件: string[]; 字节: nu
       return
     }
     for (const 子 of 条目) {
+      检查取消()
       if (截断) return
       if (跳过目录.has(子.name)) continue
       const 完整 = path.join(目录, 子.name)
@@ -146,7 +167,7 @@ function 写巡检历史(结果: 巡检结果): void {
 }
 
 /** 只读扫描：不占进化动作锁，不写源码；结果落在 设置/数据/进化/巡检。 */
-export async function 执行巡检(选项: 巡检选项 = {}): Promise<巡检结果> {
+async function 执行巡检内部(选项: 巡检选项 = {}): Promise<巡检结果> {
   const 开始 = Date.now()
   const 设置 = 读取最近巡检()
   const 基线时间 = 设置?.时间 || 0
@@ -177,11 +198,15 @@ export async function 执行巡检(选项: 巡检选项 = {}): Promise<巡检结
   }
 
   const 收集 = await 收集文件(根)
+  进度.总数 = 收集.文件.length
   const 项: 巡检项[] = []
   const 标识符 = new Map<string, number>()
   const 导出表: Array<{ 文件: string; 导出: Array<{ 名称: string; 行号: number }> }> = []
 
-  for (const 绝对 of 收集.文件) {
+  for (let 序 = 0; 序 < 收集.文件.length; 序 += 1) {
+    检查取消()
+    进度.已扫描 = 序 + 1
+    const 绝对 = 收集.文件[序]
     try {
       const 源码 = await fs.promises.readFile(绝对, 'utf8')
       const 相对 = path.relative(根, 绝对).replace(/\\/g, '/')
@@ -201,6 +226,7 @@ export async function 执行巡检(选项: 巡检选项 = {}): Promise<巡检结
   if (选项.跑测试 !== false) {
     测试运行 = true
     const 测试 = await 跑命令('npm run test:unit:tap', 根, 测试超时)
+    检查取消()
     const 解析 = 解析测试输出(测试.输出, 测试.code)
     测试说明 = 解析.说明
     for (const 失败 of 解析.失败列表) {
@@ -253,4 +279,16 @@ export async function 执行巡检(选项: 巡检选项 = {}): Promise<巡检结
     // 结果落盘失败不影响本次返回；下次会重新建立基线
   }
   return 结果
+}
+
+/** 统一取消/进度生命周期；取消时抛错，调用方不会把空结果当成“全部修好” */
+export async function 执行巡检(选项: 巡检选项 = {}): Promise<巡检结果> {
+  取消请求 = false
+  进度 = { 运行中: true, 已扫描: 0, 总数: 0 }
+  try {
+    return await 执行巡检内部(选项)
+  } finally {
+    进度.运行中 = false
+    取消请求 = false
+  }
 }

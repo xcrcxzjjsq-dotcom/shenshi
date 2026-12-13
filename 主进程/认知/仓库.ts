@@ -311,7 +311,7 @@ export function 取认知任务详情(id: string): 任务运行记录 | null {
   try {
     任务.verification = 读取认知验证(id)
     任务.evidence = 读取认知证据(id, 120)
-    任务.contextReceipts = 读取上下文收据(id, 12)
+    任务.contextReceipts = 读取上下文收据(id, 60)
     任务.memories = 读取任务记忆(id, 12)
     任务.phases = 读取认知阶段(id)
   } catch {

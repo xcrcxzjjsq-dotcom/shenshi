@@ -7,10 +7,12 @@ import { 设置图标 } from './图标'
  */
 export function 二级页列表(属性: {
   项们: 子页项[]
+  组名?: string
   去: (子页: string) => void
 }) {
   return (
     <div className="x-W11分类页">
+      {属性.组名 ? <div className="x-W11分类组名">{属性.组名}</div> : null}
       <div className="x-W11分类列表" role="list">
         {属性.项们.map((项) => (
           <button

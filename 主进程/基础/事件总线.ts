@@ -23,7 +23,7 @@ export function 广播(频道: string, 数据: unknown): void {
 
 /** 向所有窗口广播；设置窗口、快速窗等独立窗口也能收到 */
 export function 广播全部(频道: string, 数据: unknown): void {
-  for (const 窗口 of BrowserWindow.getAllWindows()) {
+  for (const 窗口 of BrowserWindow?.getAllWindows?.() ?? []) {
     if (窗口.isDestroyed()) continue
     try {
       窗口.webContents.send(频道, 数据)
@@ -32,7 +32,6 @@ export function 广播全部(频道: string, 数据: unknown): void {
     }
   }
 }
-
 
 export const 频道 = {
   聊天: '聊天:事件',
@@ -49,5 +48,7 @@ export const 频道 = {
   MCP日志: 'MCP:日志变更',
   打开会话: '会话:打开',
   任务状态: '任务:状态',
-  市场安装进度: '市场:安装进度'
+  Agent运行: '任务:Agent变化',
+  市场安装进度: '市场:安装进度',
+  维护更新: '维护:更新'
 } as const

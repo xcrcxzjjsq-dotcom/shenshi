@@ -25,6 +25,7 @@ import { 资料库面 } from './资源页'
 import { 成长面 } from './成长'
 import { 错误文本 } from './反馈'
 import { 加载失败, 载入占位 } from './状态块'
+import { 页面路径条 } from './页面路径条'
 
 export type 知识库页签 = '文档' | '产物' | '待办'
 
@@ -524,7 +525,13 @@ export function 知识库面(属性: {
   const 页头 = (
     <header className="x-知识库头">
       <div className="x-知识库头文">
-        <span className="x-知识库眉">本机知识</span>
+        <页面路径条
+          标签="知识库路径"
+          段们={[
+            { 名: '知识库', 当前: 页签 === '文档', 去: 页签 === '文档' ? undefined : () => 设页签('文档') },
+            { 名: 知识库签名[页签], 当前: true }
+          ]}
+        />
         <h1>知识库</h1>
         <p>本地资料、任务产物与待办都在这里；文档只在本机索引，不会上传。</p>
       </div>

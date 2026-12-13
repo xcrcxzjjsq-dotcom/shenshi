@@ -79,6 +79,32 @@ export interface 项目 {
   count?: number
 }
 
+/** 左列表与右栏 Progress 共用的「等待你」来源 */
+export type 待你处理原因 = '确认' | '发布' | '维护' | '失败' | '提醒'
+
+export type 待你处理面 = '对话' | 'Agent' | '进化' | '收件箱'
+
+/** 等待项的跳转目标；没有会话的维护/发布/提醒项只带各自业务 id */
+export interface 待你处理目标 {
+  面: 待你处理面
+  会话id?: string
+  任务id?: string
+  工单id?: string
+  版本id?: string
+  提醒id?: number
+}
+
+/** 只读聚合项：真实来源由主进程统一归并，前端不猜「等待你」 */
+export interface 待你处理项 {
+  /** 会话 id；维护、发布、提醒等全局项为空串 */
+  conversationId: string
+  原因: 待你处理原因
+  标题: string
+  说明: string
+  时间: number
+  跳转目标: 待你处理目标
+}
+
 /** 导出文件格式 */
 export type 导出格式 = 'md' | 'docx' | 'pdf'
 

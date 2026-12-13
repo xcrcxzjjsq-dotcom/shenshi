@@ -145,7 +145,7 @@ export async function 文生视频工具(参数: Record<string, unknown>, ctx: �
     return {
       ok: false,
       content:
-        '⛔ 视频生成尚未配置。请在 设置 → 模型 → 视频生成 填写「视频端点」「视频模型」，有 Key 时再填「接口 Key」。\n' +
+        '⛔ 视频生成尚未配置。请在 设置 → 云模型 → 图像与视频生成 填写「视频端点」「视频模型」，有 Key 时再填「接口 Key」。\n' +
         '支持两种协议：OpenAI `/videos`（Sora 等）与火山方舟 `/contents/generations/tasks`（Seedance 等）。未配置前不会发起任何请求。'
     }
   }

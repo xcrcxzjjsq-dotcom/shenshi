@@ -153,6 +153,12 @@ export function 读取编码概览(根覆盖?: string): 编码工作区概览 {
   }
 }
 
+export function 规范化编码工作区(指定目录: string): string {
+  const 根 = 根目录(String(指定目录 ?? '').trim())
+  if (!根) throw new Error('编码工作区目录不能为空')
+  return 根
+}
+
 export function 列出编码目录(相对路径: string, 根覆盖?: string): 编码文件条目[] {
   const 根 = 根目录(根覆盖)
   const 目标 = 解析受限路径(相对路径 || '.', 根)

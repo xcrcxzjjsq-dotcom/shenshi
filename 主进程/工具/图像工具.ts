@@ -27,7 +27,7 @@ export async function 文生图工具(参数: Record<string, unknown>, ctx: 工�
     return {
       ok: false,
       content:
-        '⛔ 文生图尚未配置。请在 设置 → 联网与数据 → 联网与搜索 → 文生图 填写「图像端点」「图像模型」，有 Key 时再填「图像ApiKey」。\n' +
+        '⛔ 文生图尚未配置。请在 设置 → 云模型 → 图像与视频生成 填写「图像端点」「图像模型」，有 Key 时再填「图像ApiKey」。\n' +
         '兼容 OpenAI images 接口，例如端点 https://ark.cn-beijing.volces.com/api/v3、模型 doubao-seedream-4-0。'
     }
   }

@@ -292,7 +292,7 @@ export async function 解析聊天目标(设置: 应用设置): Promise<解析�
   确保中枢表()
   const 全部 = 可用模型()
   if (全部.length === 0) {
-    throw new Error('还没有可用的模型：请打开「设置 → 模型」接入一个云端供应商，或导入本地 GGUF 模型')
+    throw new Error('还没有可用的模型：请打开「设置 → 云模型」接入一个云端供应商，或在「设置 → 本地AI」导入本地 GGUF 模型')
   }
   const 当前id = 读取当前模型id()
   const 当前 = 全部.find((项) => 项.id === 当前id) ?? 全部[0]
@@ -318,7 +318,7 @@ export async function* 中枢流式对话(
   工具: unknown[],
   信号?: AbortSignal,
   会话id?: string,
-  选项: { 记录用量?: boolean; 技能?: string; 模型id?: string; 空闲超时毫秒?: number; runId?: string } = {}
+  选项: { 记录用量?: boolean; 技能?: string; 模型id?: string; 空闲超时毫秒?: number; runId?: string; maxTokens?: number } = {}
 ): AsyncGenerator<补全事件> {
   const 指定 = 选项.模型id ? 读取模型(选项.模型id) : null
   const 网关可用 = 指定 ? false : await 确保网关聊天可用(设置)
@@ -333,7 +333,7 @@ export async function* 中枢流式对话(
     确保中枢表()
     const 全部 = 可用模型()
     if (全部.length === 0) {
-      throw new Error('还没有可用的模型：请打开「设置 → 模型」接入一个云端供应商，或导入本地 GGUF 模型')
+      throw new Error('还没有可用的模型：请打开「设置 → 云模型」接入一个云端供应商，或在「设置 → 本地AI」导入本地 GGUF 模型')
     }
     const 当前 = 全部.find((项) => 项.id === 读取当前模型id()) ?? 全部[0]
     候选.push(当前)
@@ -371,7 +371,8 @@ export async function* 中枢流式对话(
       for await (const 事件 of 流式请求(目标, 消息, 工具, 信号, 会话id, {
         记录用量: 选项.记录用量,
         技能: 选项.技能,
-        runId: 选项.runId
+        runId: 选项.runId,
+        maxTokens: 选项.maxTokens
       })) {
         if (事件.type !== 'status') 已产出内容 = true
         yield 事件
@@ -385,6 +386,11 @@ export async function* 中枢流式对话(
       if (下一个) {
         const 原因 = 错误 instanceof Error ? 错误.message : String(错误)
         yield { type: 'status', text: `「${模型.名称}」不可用：${原因}；已切换到「${下一个.名称}」` }
+        yield {
+          type: '推理',
+          标签: '路由',
+          说明: `应用回退：${模型.名称} → ${下一个.名称}｜${原因.slice(0, 120)}`
+        }
       }
     }
   }

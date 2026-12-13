@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import path from 'node:path'
 import { 读取文件, 写入文件, 追加文件, 列出目录, 删除文件, 创建目录, 复制文件, 移动文件, 搜索文件 } from './文件工具'
+import { 读取Office工具 } from './办公工具'
 import { 执行命令 } from './命令工具'
 import { 系统信息工具 } from './系统信息'
 import { 编码列目录工具, 编码读取工具, 编码搜索工具, 编码写入工具, 编码补丁工具, 编码多文件补丁工具, 编码执行工具, 编码Git工具, 编码移动工具, 编码删除工具 } from './编码工具'
@@ -10,7 +11,7 @@ import { 文生视频工具 } from './视频工具'
 import { 生成Word, 生成Excel, 生成PPT, 生成PDF } from './文档工具'
 import { 列出技能工具, 调用技能工具, 创建技能工具, 运行技能脚本工具 } from './技能工具'
 import { 开始改造工具, 提出改造工具, 校验改造工具, 视觉验证工具, 回滚改造工具, 列出版本工具 } from './自改造工具'
-import { 搜索连接器条目 } from '../连接器/服务'
+import { 搜索连接器条目, 起草邮件工具, 发送邮件工具, 列出日程工具, 创建日程工具 } from '../连接器/工具'
 import { 派生子智能体工具 } from './子智能体工具'
 import { 桌面工具 } from './桌面工具'
 import { 通知工具 } from './通知工具'
@@ -56,6 +57,7 @@ function 解析参数(参数文本: string): Record<string, unknown> {
 /** 只读会话允许调用的工具；其余工具一律在执行前拦截 */
 const 只读工具 = new Set([
   'read_file',
+  'read_office',
   'system_info',
   'list_directory',
   'search_files',
@@ -68,6 +70,8 @@ const 只读工具 = new Set([
   'list_skills',
   'use_skill',
   'search_connectors',
+  'draft_email',
+  'list_events',
   'update_plan',
   'ask_user_question'
 ])
@@ -75,6 +79,7 @@ const 只读工具 = new Set([
 /** 专家可查证的只读工具说明；实际可用性仍以只读工具集合为准 */
 const 专家工具文案: Record<string, { 标签: string; 说明: string }> = {
   read_file: { 标签: '读取文件', 说明: '读取工作目录内的文本文件' },
+  read_office: { 标签: '读取 Office', 说明: '读取 Word / Excel / PPT / PDF 的结构化内容' },
   system_info: { 标签: '系统检测', 说明: '只读查看本机 CPU、内存、显卡、硬盘与系统版本' },
   list_directory: { 标签: '列出目录', 说明: '查看目录结构与文件名' },
   search_files: { 标签: '搜索文件', 说明: '按文件名或内容搜索工作目录' },
@@ -86,7 +91,9 @@ const 专家工具文案: Record<string, { 标签: string; 说明: string }> = {
   fetch_url: { 标签: '抓取网页', 说明: '读取指定网页正文' },
   list_skills: { 标签: '列出技能', 说明: '查看已安装技能清单' },
   use_skill: { 标签: '使用技能', 说明: '载入技能说明并按流程查证' },
-  search_connectors: { 标签: '查连接器', 说明: '检索本机连接器已同步的条目' }
+  search_connectors: { 标签: '查连接器', 说明: '检索本机连接器已同步的条目' },
+  draft_email: { 标签: '起草邮件', 说明: '生成邮件草稿，不发送' },
+  list_events: { 标签: '查看日程', 说明: '读取 CalDAV 日历并按时间范围筛选' }
 }
 
 export function 取专家只读工具(): 专家工具项[] {
@@ -326,6 +333,8 @@ async function 执行工具内核(
         return 系统信息工具(参数, 运行上下文)
       case 'read_file':
         return 读取文件(参数, 运行上下文)
+      case 'read_office':
+        return await 读取Office工具(参数, 运行上下文)
       case 'write_file':
         return await 写入文件(参数, 运行上下文)
       case 'append_file':
@@ -392,6 +401,14 @@ async function 执行工具内核(
         return await 创建技能工具(参数, 运行上下文)
       case 'run_skill_script':
         return await 运行技能脚本工具(参数, 运行上下文)
+      case 'draft_email':
+        return 起草邮件工具(参数)
+      case 'send_email':
+        return await 发送邮件工具(参数)
+      case 'list_events':
+        return await 列出日程工具(参数)
+      case 'create_event':
+        return await 创建日程工具(参数)
       case 'search_connectors': {
         const 词 = String(参数.query ?? '').trim()
         const 限制 = Math.max(1, Math.min(30, Math.round(Number(参数.limit) || 8)))

@@ -33,12 +33,24 @@ function 发送到窗口(窗口id: number, 频道名: string, 数据: unknown): 
   }
 }
 
-/** 一次待确认：收尾函数 + 会话归属 + 目标窗口 + 超时计时器 */
+/** 一次待确认：原始请求 + 会话归属 + 目标窗口 + 超时计时器 */
 interface 待确认项 {
+  请求: 用户确认请求
   收尾: (答复: 用户确认答复) => void
   会话id: string
   窗口id: number
   计时器: ReturnType<typeof setTimeout>
+}
+
+/** 左列表「等待你」只读摘要；不暴露收尾函数和窗口句柄 */
+export interface 待确认摘要 {
+  id: string
+  类型: 用户确认请求['类型']
+  标题: string
+  说明: string
+  风险?: string
+  会话id: string
+  创建时间: number
 }
 
 const 待确认 = new Map<string, 待确认项>()
@@ -67,7 +79,7 @@ export function 请求用户确认(请求: Omit<用户确认请求, 'id' | '创�
       收尾({ 同意: false, 范围: '一次', 原因: '确认超时，已按拒绝处理' })
       if (项) 发送到窗口(项.窗口id, 频道.用户确认取消, { id, 会话id: 完整.会话id || '' })
     }, Math.max(1000, 超时毫秒))
-    const 待确认项: 待确认项 = { 收尾, 会话id: 完整.会话id || '', 窗口id: 0, 计时器 }
+    const 待确认项: 待确认项 = { 请求: 完整, 收尾, 会话id: 完整.会话id || '', 窗口id: 0, 计时器 }
     项 = 待确认项
     待确认.set(id, 待确认项)
     // 先登记再发送，避免界面立即答复时找不到待确认项。
@@ -120,4 +132,17 @@ export function 取消所有确认(): number {
 /** 待确认数量，供测试与诊断使用 */
 export function 待确认数量(): number {
   return 待确认.size
+}
+
+/** 只读列出当前等待用户决定的确认；不改变确认状态。 */
+export function 待确认列表(): 待确认摘要[] {
+  return [...待确认.values()].map((项) => ({
+    id: 项.请求.id,
+    类型: 项.请求.类型,
+    标题: 项.请求.标题,
+    说明: 项.请求.说明,
+    风险: 项.请求.风险,
+    会话id: 项.会话id,
+    创建时间: 项.请求.创建时间
+  }))
 }

@@ -8,6 +8,7 @@ import { 认知驾驶舱页 } from './认知驾驶舱'
 import { 诊断页 } from './诊断页'
 import { 错误文本 } from './反馈'
 import { 加载失败, 载入占位 } from './状态块'
+import { 页面路径条 } from './页面路径条'
 
 export type 任务页 = '运行记录' | '定时' | '消息' | '编排' | '技能' | '认知' | '诊断'
 type 顶页 = '运行记录' | '收件箱' | '编排' | '技能' | '认知' | '诊断'
@@ -180,6 +181,13 @@ export function 工作台面(属性: {
 
       <div className="x-台面">
         <header className="x-台面头">
+          <页面路径条
+            标签="工作台路径"
+            段们={[
+              { 名: '工作台', 当前: 顶页 === '运行记录', 去: 顶页 === '运行记录' ? undefined : () => 设页('运行记录') },
+              { 名: 顶页, 当前: true }
+            ]}
+          />
           <div className="x-台面题行">
             <h1>{顶页}</h1>
             {页计数 > 0 ? <span className="x-台面计数">{页计数}</span> : null}

@@ -24,7 +24,8 @@ const 内容安全策略 = [
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
-  "frame-src 'none'"
+  // 结果区用 iframe 加载 data:application/pdf；禁止 data/blob 会让生产包 PDF 预览被 CSP 拦截
+  "frame-src 'self' data: blob:"
 ].join('; ')
 
 const 注入内容安全策略 = {
@@ -59,6 +60,11 @@ export default defineConfig({
           const 规整 = 标识.replace(/\\/g, '/')
           if (/node_modules\/react-dom\//.test(规整) || /node_modules\/react\//.test(规整)) return 'react'
           if (/react-markdown|remark-gfm/.test(规整)) return 'markdown'
+          // CodeMirror 只在打开文件时加载；按内核、语言包、解析器拆开，
+          // 避免单个 600 kB 编辑器块触发体积告警，也让语言包可独立缓存。
+          if (/node_modules\/@codemirror\/lang-/.test(规整)) return 'codemirror-lang'
+          if (/node_modules\/@codemirror\//.test(规整)) return 'codemirror-core'
+          if (/node_modules\/@lezer\//.test(规整)) return 'lezer'
           return undefined
         }
       }

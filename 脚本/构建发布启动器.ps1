@@ -21,6 +21,7 @@ New-Item -ItemType Directory -Force -Path $临时目录 | Out-Null
 $临时产物 = Join-Path $临时目录 '神识启动器.exe'
 
 & $编译器 /nologo /codepage:65001 /platform:x64 /target:winexe /optimize+ `
+  /win32icon:"$项目根\资源\图标.ico" `
   /r:"$WebExtensions" /r:"$WinForms" /out:$临时产物 $源码
 if ($LASTEXITCODE -ne 0) { throw "发布启动器编译失败，csc 退出码 $LASTEXITCODE" }
 if (-not (Test-Path -LiteralPath $临时产物)) { throw '发布启动器编译后没有产物' }

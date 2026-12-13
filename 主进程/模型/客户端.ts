@@ -26,7 +26,7 @@ export async function* 流式对话(
   工具: unknown[],
   信号?: AbortSignal,
   会话id?: string,
-  选项: { 记录用量?: boolean; 直连?: boolean; 技能?: string; 空闲超时毫秒?: number; 模型id?: string; runId?: string } = {}
+  选项: { 记录用量?: boolean; 直连?: boolean; 技能?: string; 空闲超时毫秒?: number; 模型id?: string; runId?: string; maxTokens?: number } = {}
 ): AsyncGenerator<补全事件> {
   yield* 中枢流式对话(
     设置,
@@ -34,7 +34,7 @@ export async function* 流式对话(
     工具,
     信号,
     会话id,
-    { 记录用量: 选项.记录用量, 技能: 选项.技能, 模型id: 选项.模型id, 空闲超时毫秒: 选项.空闲超时毫秒, runId: 选项.runId }
+    { 记录用量: 选项.记录用量, 技能: 选项.技能, 模型id: 选项.模型id, 空闲超时毫秒: 选项.空闲超时毫秒, runId: 选项.runId, maxTokens: 选项.maxTokens }
   )
 }
 

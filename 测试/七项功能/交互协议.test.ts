@@ -195,7 +195,7 @@ test('协议块之间正文压缩空行并保留可读内容', () => {
   assert.ok(结果.错误.length > 0)
 })
 
-test('聊天区块导航默认开启并保留显式关闭设置', () => {
+test('聊天布尔设置默认开启并保留显式关闭与非法回退', () => {
   const 模块加载器 = require('node:module') as any
   const 原始加载 = 模块加载器._load
   const 设置仓库文件 = path.join('.测试输出', '主进程', '数据层', '设置仓库.js')
@@ -223,11 +223,11 @@ test('聊天区块导航默认开启并保留显式关闭设置', () => {
 
   try {
     const 仓库 = require(path.join(process.cwd(), 设置仓库文件))
-    assert.equal(仓库.归一化自有网关设置({}).常规.聊天显示区块导航, true)
-    const 关闭 = 仓库.归一化自有网关设置({ 常规: { 聊天显示区块导航: false, 聊天显示跟进推荐: false } })
-    assert.equal(关闭.常规.聊天显示区块导航, false)
+    assert.equal(仓库.归一化自有网关设置({}).常规.聊天显示思考, true)
+    const 关闭 = 仓库.归一化自有网关设置({ 常规: { 聊天显示思考: false, 聊天显示跟进推荐: false } })
+    assert.equal(关闭.常规.聊天显示思考, false)
     assert.equal(关闭.常规.聊天显示跟进推荐, false)
-    assert.equal(仓库.归一化自有网关设置({ 常规: { 聊天显示区块导航: '无效' } }).常规.聊天显示区块导航, true)
+    assert.equal(仓库.归一化自有网关设置({ 常规: { 聊天显示思考: '无效' } }).常规.聊天显示思考, true)
   } finally {
     模块加载器._load = 原始加载
   }

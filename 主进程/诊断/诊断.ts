@@ -19,6 +19,7 @@ const {
 import { 脱敏设置 } from '../../共享/脱敏'
 import { 停止所有生成 } from '../模型/代理循环'
 import { 停止常驻执行器 } from '../定时/常驻执行器'
+import { 恢复回滚目录项 } from './恢复路径'
 
 // 设置能力经内核派发，调用方 '诊断'
 const 读取设置 = 取能力<typeof import('../数据层/设置仓库').读取设置>('数据层.读取设置', '诊断')
@@ -383,16 +384,7 @@ export function 恢复备份(备份目录: string): { ok: boolean; message: stri
     现有.push({ 名称: `${项.名称}-wal`, 路径: `${项.路径}-wal` })
     现有.push({ 名称: `${项.名称}-shm`, 路径: `${项.路径}-shm` })
   }
-  现有.push(
-    { 名称: '技能', 路径: path.join(数据, '技能') },
-    { 名称: '技能库', 路径: path.join(数据, '技能库') },
-    { 名称: '专家个性', 路径: path.join(数据, '专家个性') },
-    { 名称: '插件', 路径: path.join(数据, '插件') },
-    { 名称: '崩溃日志', 路径: path.join(数据, '崩溃日志') },
-    { 名称: '自改造', 路径: path.join(数据, '自改造') },
-    { 名称: '系统提示核心.md', 路径: path.join(数据, '系统提示核心.md') },
-    { 名称: '版本.json', 路径: path.join(数据, '版本.json') }
-  )
+  for (const 项 of 恢复回滚目录项(数据)) 现有.push(项)
 
   let 维护已开启 = false
   try {

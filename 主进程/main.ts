@@ -251,6 +251,14 @@ if (!单实例锁) {
     注册页面浮窗Ipc()
     // 窗口已建好，把内核里的调度模块推到「就绪」：提醒/任务域/连接器/定时/情报从此刻开始
     await 内核就绪()
+    // Agent 维护官：前台就绪后安排只读自动巡检；用户开启自动验证后，主进程自己推进验证/发布
+    try {
+      const { 启动自动巡检, 启动维护自动推进 } = await import('./进化/维护')
+      启动自动巡检()
+      启动维护自动推进()
+    } catch (错误) {
+      写崩溃日志('启动 Agent 自动巡检失败', 错误 instanceof Error ? 错误.message : String(错误))
+    }
     写发布就绪标记()
     try {
       const 内核快照 = 内核宿主.当前?.健康()
@@ -322,6 +330,8 @@ async function 执行退出清理(): Promise<void> {
   try {
     const { 关闭语义服务 } = await import('./编码/语义')
     关闭语义服务()
+    const { 关闭LSP服务 } = await import('./编码/LSP适配')
+    关闭LSP服务()
   } catch {
     // 语义服务未启动或已随子进程退出
   }

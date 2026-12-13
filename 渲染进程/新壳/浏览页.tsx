@@ -5,21 +5,43 @@ import type {
   浏览器边界,
   浏览器记录,
   浏览器权限项,
+  浏览器控制台项,
+  浏览器网络项,
+  浏览器本地服务,
+  浏览器元素信息,
   聊天事件
 } from '../../共享/类型'
 import { 错误文本 } from './反馈'
 import { 写本地, 写本地对象, 读本地, 读本地对象, 本地键, 站点名, 站点来源, 短路径 } from './壳工具'
 import { Markdown文本 } from './Markdown内容'
 
-type 工具页 = '' | '书签' | '历史' | '下载' | '权限'
+type 工具页 = '' | '书签' | '历史' | '下载' | '权限' | '预览' | '控制台' | '网络' | '元素'
 type 标签菜单状态 = { 类: '标签' | '分组'; id: string; x: number; y: number } | null
 
 const 工具页们: Array<{ id: Exclude<工具页, ''>; 名: string; 记: string }> = [
   { id: '书签', 名: '书签', 记: '★' },
   { id: '历史', 名: '历史', 记: '◷' },
   { id: '下载', 名: '下载', 记: '↓' },
-  { id: '权限', 名: '权限', 记: '⛨' }
+  { id: '权限', 名: '权限', 记: '⛨' },
+  { id: '预览', 名: '预览', 记: '▶' },
+  { id: '控制台', 名: '控制台', 记: '>_' },
+  { id: '网络', 名: '网络', 记: '⇄' },
+  { id: '元素', 名: '元素', 记: '⌖' }
 ]
+
+const 本机名 = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
+
+/** 内嵌浏览器不能加载神识自身的开发地址，否则会递归打开应用并拖垮实例。 */
+function 是自身开发地址(地址: string): boolean {
+  try {
+    const 目标 = new URL(地址, window.location.href)
+    const 自身 = window.location
+    if (目标.origin === 自身.origin) return true
+    return Boolean(目标.port && 目标.port === 自身.port && 本机名.has(目标.hostname))
+  } catch {
+    return false
+  }
+}
 
 function 安全协议(地址: string): boolean {
   return /^(https|file|data):/i.test(地址 || '')
@@ -234,7 +256,7 @@ function AI侧栏(属性: {
  * 内置浏览器面：视觉标签、三段地址、常驻工具侧栏、AI 侧栏、阅读模式与下载权限。
  * 网页容器仍由预加载暴露的 window.神识.浏览器 驱动。
  */
-export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮罩开?: boolean; on浮窗?: () => void }) {
+export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮罩开?: boolean; on浮窗?: () => void; 工作区?: string }) {
   const 激活 = 属性.激活 !== false
   const 视口 = useRef<HTMLDivElement | null>(null)
   const 恢复会话 = useRef(读本地对象<{ 标签们?: string[]; 活动?: string }>(本地键.浏览会话))
@@ -255,8 +277,10 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
   const [查找开, 设查找开] = useState(false)
   const [工具页, 设工具页] = useState<工具页>(() => {
     const 存 = 读本地(本地键.浏览侧栏)
-    return 存 === '书签' || 存 === '历史' || 存 === '下载' || 存 === '权限' ? 存 : ''
+    return 存 === '书签' || 存 === '历史' || 存 === '下载' || 存 === '权限' || 存 === '预览' || 存 === '控制台' || 存 === '网络' || 存 === '元素' ? 存 : ''
   })
+  const 上次工具页 = useRef<Exclude<工具页, ''> | ''>(工具页 || '')
+  const 工具签条 = useRef<HTMLDivElement | null>(null)
   const [工具宽, 设工具宽] = useState(() => {
     const 值 = Number(读本地(本地键.浏览侧栏宽))
     return Number.isFinite(值) && 值 >= 220 ? Math.min(460, Math.round(值)) : 300
@@ -266,6 +290,19 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
     const 值 = Number(读本地(本地键.浏览AI宽))
     return Number.isFinite(值) && 值 >= 280 ? Math.min(560, Math.round(值)) : 340
   })
+  const [预览地址, 设预览地址] = useState(() => {
+    const 存 = 读本地(本地键.浏览预览地址) || 'http://localhost:5173/'
+    return 是自身开发地址(存) ? 'http://localhost:5173/' : 存
+  })
+  const [控制台们, 设控制台们] = useState<浏览器控制台项[]>([])
+  const [网络们, 设网络们] = useState<浏览器网络项[]>([])
+  const [网络选中, 设网络选中] = useState('')
+  const [服务们, 设服务们] = useState<浏览器本地服务[]>([])
+  const [服务探测中, 设服务探测中] = useState(false)
+  const [元素结果, 设元素结果] = useState<浏览器元素信息 | null>(null)
+  const [元素选择中, 设元素选择中] = useState(false)
+  const [交接中, 设交接中] = useState('')
+
   const [折叠组, 设折叠组] = useState<Record<string, boolean>>(() => {
     try {
       const 值 = JSON.parse(读本地(本地键.浏览折叠组) || '{}')
@@ -280,6 +317,7 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
   const [拖过标签, 设拖过标签] = useState('')
   const 会话签名 = useRef('')
   const 边界镜 = useRef('')
+  const 已首次打开 = useRef(false)
   const 状态镜 = useRef<内置网页状态 | null>(null)
   const 地址镜 = useRef('')
   状态镜.current = 状态
@@ -308,20 +346,23 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
   }
 
   useEffect(() => {
+    if (!激活) return
     let 活 = true
     const 同步边界 = async (首次: boolean) => {
       const 边界 = 取边界()
       if (!边界) return
+      const 需打开 = 首次 || !已首次打开.current
       const 签名 = `${边界.x},${边界.y},${边界.width},${边界.height}`
       // 尺寸没变就不再发 IPC：浮窗里 ResizeObserver 容易被原生视图重排带着反复触发
-      if (!首次 && 签名 === 边界镜.current) return
+      if (!需打开 && 签名 === 边界镜.current) return
       边界镜.current = 签名
       try {
-        if (首次) {
+        if (需打开) {
           const 保存 = 恢复会话.current
-          const 标签们 = (保存?.标签们 || []).filter((项) => typeof 项 === 'string' && 项.trim()).slice(0, 8)
+          const 标签们 = (保存?.标签们 || []).filter((项) => typeof 项 === 'string' && 项.trim() && !是自身开发地址(项)).slice(0, 8)
           const 活动 = String(保存?.活动 || '')
-          let 新状态 = await window.神识.浏览器.打开(标签们[0] || 活动 || '', 边界)
+          const 可恢复活动 = 是自身开发地址(活动) ? '' : 活动
+          let 新状态 = await window.神识.浏览器.打开(标签们[0] || 可恢复活动 || '', 边界)
           for (const 标签地址 of 标签们.slice(1)) {
             await window.神识.浏览器.新建标签(标签地址)
           }
@@ -331,6 +372,7 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
             if (目标 > 0 && 全.标签们[目标]) 新状态 = await window.神识.浏览器.切换标签(全.标签们[目标].id)
             else 新状态 = 全
           }
+          已首次打开.current = true
           if (活) 设状态(新状态)
           if (活 && 新状态.地址) 设地址(新状态.地址)
         } else {
@@ -345,6 +387,14 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
     void window.神识.浏览器.历史().then((值) => { if (活) 设历史们(值) }).catch(() => undefined)
     void window.神识.浏览器.权限们().then((值) => { if (活) 设权限们(值) }).catch(() => undefined)
     void window.神识.浏览器.下载目录().then((值) => { if (活) 设下载目录(值) }).catch(() => undefined)
+    void window.神识.浏览器.控制台().then((值) => { if (活) 设控制台们(值) }).catch(() => undefined)
+    const 取消控制台 = window.神识.浏览器.订阅控制台((值) => {
+      if (活) 设控制台们(值)
+    })
+    void window.神识.浏览器.网络().then((值) => { if (活) 设网络们(值) }).catch(() => undefined)
+    const 取消网络 = window.神识.浏览器.订阅网络((值) => {
+      if (活) 设网络们(值)
+    })
     const 取消订阅 = window.神识.浏览器.订阅状态((值) => {
       if (活) 设状态(值)
     })
@@ -356,12 +406,14 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
       活 = false
       window.clearTimeout(启动)
       取消订阅()
+      取消控制台()
+      取消网络()
       观察.disconnect()
       window.removeEventListener('resize', 缩放)
       // 卸载（切标签 / 关浮窗）时只交给主进程按宿主窗口收视图，不在这里全局关闭，
       // 否则主窗和浮窗会互相把对方的浏览标签清空
     }
-  }, [])
+  }, [激活])
 
   // 地址变化后补拉一次历史：首次打开的空历史不会包含刚访问的页面，
   // 若只在挂载时读一次，地址栏补全要等重启才认识这些页面。
@@ -479,7 +531,27 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
   }, [激活, 状态?.活动标签, 有浮层, 输入聚焦])
 
   useEffect(() => {
+    // 右栏嵌入时宽度只有三百多，工具侧栏和 AI 侧栏不能按全页宽度常驻；
+    // 只在容器变窄时收起一次，用户随后仍可手动打开。
+    const 面 = 视口.current?.closest('.x-浏览面') as HTMLElement | null
+    if (!面) return
+    const 收窄 = () => {
+      if (面.getBoundingClientRect().width >= 620) return
+      设工具页((旧) => (旧 ? '' : 旧))
+      设AI开(false)
+    }
+    收窄()
+    const 观察 = new ResizeObserver(收窄)
+    观察.observe(面)
+    return () => 观察.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!工具页) return
+    上次工具页.current = 工具页
     写本地(本地键.浏览侧栏, 工具页)
+    const 钮 = 工具签条.current?.querySelector<HTMLElement>(`[data-页="${工具页}"]`)
+    钮?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [工具页])
 
   useEffect(() => {
@@ -493,6 +565,10 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
   useEffect(() => {
     写本地(本地键.浏览AI宽, String(AI宽))
   }, [AI宽])
+
+  useEffect(() => {
+    写本地(本地键.浏览预览地址, 预览地址)
+  }, [预览地址])
 
   useEffect(() => {
     写本地对象(本地键.浏览折叠组, 折叠组)
@@ -582,7 +658,177 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
     if (页 === '历史') void window.神识.浏览器.历史().then(设历史们).catch((错误) => 设提示(`读取历史失败：${错误文本(错误)}`))
     if (页 === '下载') void window.神识.浏览器.状态().then(设状态).catch(() => undefined)
     if (页 === '权限') void 刷新权限()
+    if (页 === '网络') void window.神识.浏览器.网络().then(设网络们).catch((错误) => 设提示(`读取网络失败：${错误文本(错误)}`))
   }
+
+  const 打开预览 = (新标签: boolean, 指定地址?: string): void => {
+    const 目标 = String(指定地址 ?? 预览地址).trim()
+    if (!目标) {
+      设提示('先输入本地预览地址')
+      return
+    }
+    if (是自身开发地址(目标)) {
+      设提示('这是神识自身的开发地址，内嵌打开会递归；请用系统浏览器访问')
+      return
+    }
+    设地址(目标)
+    if (新标签) {
+      void 执行状态(() => window.神识.浏览器.新建标签(目标), '已在新标签打开预览')
+      return
+    }
+    void 前往(目标)
+  }
+
+  const 开始元素选择 = async (): Promise<void> => {
+    if (!状态?.标签们.length) {
+      设提示('先打开一个网页，再选择元素')
+      return
+    }
+    if (元素选择中) return
+    设元素选择中(true)
+    设提示('在网页上移动鼠标，点击要检查的元素；按 Esc 取消')
+    try {
+      const 结果 = await window.神识.浏览器.选择元素()
+      if (结果) {
+        设元素结果(结果)
+        设提示(`已选中 ${结果.标签}${结果.选择器 ? ` · ${结果.选择器}` : ''}`)
+      } else {
+        设提示('已取消元素选择')
+      }
+    } catch (错误) {
+      设提示(`元素选择失败：${错误文本(错误)}`)
+    } finally {
+      设元素选择中(false)
+    }
+  }
+
+  const 取消元素选择 = (): void => {
+    void window.神识.浏览器.取消选择元素().catch(() => undefined)
+    设元素选择中(false)
+    设提示('已取消元素选择')
+  }
+
+  const 清空控制台 = async (): Promise<void> => {
+    try {
+      await window.神识.浏览器.清空控制台()
+      设控制台们([])
+      设提示('控制台已清空')
+    } catch (错误) {
+      设提示(`清空控制台失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 清空网络 = async (): Promise<void> => {
+    try {
+      await window.神识.浏览器.清空网络()
+      设网络们([])
+      设网络选中('')
+      设提示('网络记录已清空')
+    } catch (错误) {
+      设提示(`清空网络失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 探测服务 = async (自动 = false): Promise<void> => {
+    if (服务探测中) return
+    设服务探测中(true)
+    if (!自动) 设提示('正在检测本机常用端口…')
+    try {
+      const 值 = await window.神识.浏览器.探测本地服务()
+      设服务们(值)
+      if (!自动) 设提示(值.length ? `发现 ${值.length} 个本机服务` : '没有发现监听中的本机 HTTP 服务')
+    } catch (错误) {
+      if (!自动) 设提示(`检测本机服务失败：${错误文本(错误)}`)
+    } finally {
+      设服务探测中(false)
+    }
+  }
+
+  const 交给AI = async (标题: string, 内容: string): Promise<void> => {
+    if (交接中) return
+    设交接中(标题)
+    设提示('正在创建 AI 会话…')
+    try {
+      const 会话 = await window.神识.会话.新建(`浏览器 · ${标题}`)
+      const 结果 = await window.神识.聊天.发送({ conversationId: 会话.id, text: 内容, attachments: [] })
+      if (!结果.ok) throw new Error(结果.message || '发送失败')
+      await window.神识.会话.请求打开(会话.id)
+      设提示('已交给 AI，会话已打开')
+    } catch (错误) {
+      设提示(`交给 AI 失败：${错误文本(错误)}`)
+    } finally {
+      设交接中('')
+    }
+  }
+
+  const 交给AI控制台 = (项: 浏览器控制台项): void => {
+    const 页 = 状态?.标签们.find((标签) => 标签.id === 项.标签id)
+    const 正文 = [
+      '【浏览器控制台】',
+      `页面：${页?.标题 || '未命名页面'}`,
+      `地址：${页?.地址 || 状态?.地址 || ''}`,
+      `级别：${项.级别}`,
+      `来源：${项.来源 || '页面脚本'}${项.行 ? `:${项.行}` : ''}`,
+      `时间：${new Date(项.时间).toLocaleString('zh-CN', { hour12: false })}`,
+      '',
+      '内容：',
+      项.内容,
+      '',
+      '请结合当前工作区代码定位可能原因，先给出判断和检查路径，不要直接修改文件。'
+    ].join('\n')
+    void 交给AI('控制台问题', 正文)
+  }
+
+  const 头文本 = (头们: Array<{ 名称: string; 值: string }>): string =>
+    头们.length ? 头们.map((头) => `${头.名称}: ${头.值}`).join('\n') : '（无）'
+
+  const 交给AI网络 = (项: 浏览器网络项): void => {
+    const 正文 = [
+      '【浏览器网络请求】',
+      `页面：${项.标签标题 || 状态?.标题 || '未命名页面'}`,
+      `请求：${项.方法} ${项.地址}`,
+      `类型：${项.类型}`,
+      `状态：${项.状态}${项.状态码 ? ` · HTTP ${项.状态码}` : ''}`,
+      `耗时：${项.耗时}ms`,
+      ...(项.错误 ? [`错误：${项.错误}`] : []),
+      ...(项.重定向至 ? [`重定向至：${项.重定向至}`] : []),
+      '',
+      '响应头：',
+      头文本(项.响应头),
+      '',
+      '请判断这个请求失败或异常的可能原因，并结合当前工作区定位相关前端/后端代码。先给结论和修复方向，不要直接修改文件。'
+    ].join('\n')
+    void 交给AI('网络请求问题', 正文)
+  }
+
+  const 交给AI元素 = (项: 浏览器元素信息): void => {
+    const 正文 = [
+      '【浏览器元素检查】',
+      `页面：${状态?.标题 || '未命名页面'}`,
+      `地址：${项.地址 || 状态?.地址 || ''}`,
+      ...(项.框架 ? [`框架：${项.框架}`] : []),
+      `选择器：${项.选择器 || '（未生成）'}`,
+      `标签：<${项.标签}>`,
+      `尺寸：${项.边界.width} × ${项.边界.height}px`,
+      `文本：${项.文本 || '（空）'}`,
+      '',
+      '属性：',
+      ...(项.属性.length ? 项.属性.map((属性) => `${属性.名称}=${属性.值}`) : ['（无）']),
+      '',
+      'HTML 片段：',
+      项.HTML,
+      '',
+      '请基于选择器、文本和 HTML，在当前工作区定位对应的组件、样式或事件处理代码。先说明定位结果和修改方案，不要直接修改文件。'
+    ].join('\n')
+    void 交给AI('元素定位', 正文)
+  }
+
+  const 预览探测过 = useRef(false)
+  useEffect(() => {
+    if (工具页 !== '预览' || 预览探测过.current) return
+    预览探测过.current = true
+    void 探测服务(true)
+  }, [工具页])
 
   const 答复权限 = async (允许: boolean, 记住: boolean, 文案: string) => {
     try {
@@ -652,6 +898,7 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
   }
 
   const 当前标签 = 状态?.标签们.find((项) => 项.id === 状态?.活动标签)
+  const 当前网络 = 网络们.find((项) => 项.id === 网络选中) || null
   const 当前站点 = 站点来源(状态?.地址 || 地址)
   const 本站权限 = 权限们.filter((项) => 项.来源 === 当前站点)
   const 下载数 = 状态?.下载们?.length || 0
@@ -682,8 +929,8 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
   const 冻结图 = (有浮层 || 补全浮层 || 属性.遮罩开) && 当前标签 ? 缩略图们[当前标签.id] || '' : ''
   useEffect(() => {
     if (!激活) return
-    void window.神识.浏览器.设可见(!有浮层 && !补全浮层).catch(() => undefined)
-  }, [有浮层, 补全浮层, 激活])
+    void window.神识.浏览器.设可见(!有浮层 && !补全浮层 && !属性.遮罩开).catch(() => undefined)
+  }, [有浮层, 补全浮层, 激活, 属性.遮罩开])
 
   const 聚焦地址 = () => {
     设输入聚焦(true)
@@ -985,12 +1232,10 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
             type="button"
             className="x-浏览工具钮"
             data-开={工具页 ? '是' : '否'}
-            title={工具页 ? '收起工具侧栏' : '打开书签、历史、下载与权限'}
+            title={工具页 ? '收起工具侧栏' : '打开书签、历史、下载、权限、预览、控制台、网络与元素检查'}
             aria-label="浏览器工具侧栏"
             onClick={() => {
-              const 存 = 读本地(本地键.浏览侧栏)
-              const 页: 工具页 = 存 === '书签' || 存 === '历史' || 存 === '下载' || 存 === '权限' ? 存 : '书签'
-              设工具页((旧) => (旧 ? '' : 页))
+              设工具页((旧) => (旧 ? '' : 上次工具页.current || '书签'))
             }}
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
@@ -1126,12 +1371,13 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
         {工具页 ? (
           <aside className="x-浏览工具侧栏" style={{ width: 工具宽 }} aria-label="浏览器工具侧栏">
             <div className="x-浏览工具头">
-              <div className="x-浏览工具页签" role="tablist" aria-label="侧栏页面">
+              <div className="x-浏览工具页签" role="tablist" aria-label="侧栏页面" ref={工具签条}>
                 {工具页们.map((项) => (
                   <button
                     key={项.id}
                     type="button"
                     role="tab"
+                    data-页={项.id}
                     aria-selected={工具页 === 项.id}
                     data-选={工具页 === 项.id ? '是' : '否'}
                     title={项.名}
@@ -1147,7 +1393,272 @@ export function 浏览面(属性: { on关闭: () => void; 激活?: boolean; 遮�
               </button>
             </div>
             <div className="x-浏览工具体">
-              {工具页 === '权限' ? (
+              {工具页 === '预览' ? (
+                <>
+                  <div className="x-浏览抽屉行">
+                    <span className="x-小字">当前工作区</span>
+                    <span className="x-浏览抽屉链" title={属性.工作区 || ''}>
+                      {属性.工作区 ? 短路径(属性.工作区) : '未绑定工作区'}
+                    </span>
+                  </div>
+                  <div className="x-浏览预览说明">
+                    先在工作区启动本地开发服务，再从这里打开。地址只在本机内嵌浏览器中访问；打开预览会自动检测本机常用端口。
+                  </div>
+                  <div className="x-浏览预览输入">
+                    <input
+                      className="x-输入 x-输入小"
+                      aria-label="本地预览地址"
+                      placeholder="http://127.0.0.1:5173/"
+                      value={预览地址}
+                      onChange={(事件) => 设预览地址(事件.target.value)}
+                      onKeyDown={(事件) => {
+                        if (事件.key === 'Enter') 打开预览(false)
+                      }}
+                    />
+                    <button type="button" className="x-按钮 x-小钮" onClick={() => 打开预览(false)}>
+                      打开
+                    </button>
+                  </div>
+                  <div className="x-浏览预览操作">
+                    <button type="button" className="x-按钮 x-小钮" onClick={() => 打开预览(false)}>
+                      在本页打开
+                    </button>
+                    <button type="button" className="x-按钮 x-小钮" onClick={() => 打开预览(true)}>
+                      新标签打开
+                    </button>
+                    <button type="button" className="x-按钮 x-小钮" disabled={服务探测中} onClick={() => void 探测服务(false)}>
+                      {服务探测中 ? '检测中…' : '检测本机服务'}
+                    </button>
+                  </div>
+                  <div className="x-浏览预览候选题">本机 HTTP 服务</div>
+                  {服务们.length === 0 ? (
+                    <div className="x-浏览预览空">
+                      <span className="x-小字">{服务探测中 ? '正在扫描常用端口…' : '还没有检测到服务。启动 dev server 后点上方“检测本机服务”。'}</span>
+                    </div>
+                  ) : (
+                    <div className="x-浏览预览服务列表">
+                      {服务们.map((项) => (
+                        <button
+                          key={项.地址}
+                          type="button"
+                          className="x-浏览预览候选项 x-浏览预览服务项"
+                          title={`${项.地址} · HTTP ${项.状态码}`}
+                          onClick={() => {
+                            设预览地址(项.地址)
+                            打开预览(true, 项.地址)
+                          }}
+                        >
+                          <span className="x-浏览预览服务名">{项.标题 || 项.服务}</span>
+                          <span className="x-浏览预览服务元">
+                            <span>{项.服务}</span>
+                            <span>{项.地址.replace(/^https?:\/\//, '')}</span>
+                            <span data-码={项.状态码 >= 400 ? '坏' : '好'}>{项.状态码 || '—'}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="x-浏览预览候选题">常用端口</div>
+                  {[
+                    { 名: 'Vite', 地址: 'http://localhost:5173/' },
+                    { 名: 'Vite 预览', 地址: 'http://localhost:4173/' },
+                    { 名: 'Next / CRA', 地址: 'http://localhost:3000/' },
+                    { 名: '通用静态服务', 地址: 'http://localhost:8080/' }
+                  ].map((项) => (
+                    <button
+                      key={项.地址}
+                      type="button"
+                      className="x-浏览预览候选项"
+                      title={项.地址}
+                      onClick={() => 设预览地址(项.地址)}
+                    >
+                      <span>{项.名}</span>
+                      <span className="x-小字">{项.地址.replace(/^https?:\/\//, '')}</span>
+                    </button>
+                  ))}
+                </>
+              ) : 工具页 === '控制台' ? (
+                <>
+                  <div className="x-浏览抽屉行">
+                    <span className="x-小字">控制台 · {控制台们.length} 条</span>
+                    <button type="button" className="x-按钮 x-小钮" onClick={() => void 清空控制台()}>
+                      清空
+                    </button>
+                  </div>
+                  <div className="x-浏览控制台说明">记录当前页与后台标签的 console、警告、错误和未捕获异常。</div>
+                  {控制台们.length === 0 ? (
+                    <div className="x-浏览控制台空">
+                      <span className="x-浏览控制台空图" aria-hidden="true">&gt;_</span>
+                      <span className="x-小字">还没有控制台输出。页面刷新或执行脚本后，会在这里实时出现。</span>
+                    </div>
+                  ) : (
+                    <div className="x-浏览控制台列表" role="log" aria-live="polite">
+                      {控制台们.slice(-200).map((项) => (
+                        <div key={项.id} className="x-浏览控制台项" data-级={项.级别}>
+                          <span className="x-浏览控制台点" aria-hidden="true" />
+                          <div className="x-浏览控制台正文">
+                            <div className="x-浏览控制台文">{项.内容}</div>
+                            <div className="x-浏览控制台源">
+                              <span>{项.级别 === 'warning' ? '警告' : 项.级别 === 'error' ? '错误' : 项.级别 === 'info' ? '信息' : '调试'}</span>
+                              {项.来源 ? <span title={项.来源}>{项.来源.replace(/^https?:\/\//, '').slice(0, 48)}{项.行 ? `:${项.行}` : ''}</span> : null}
+                              <span>{状态?.标签们.find((标签) => 标签.id === 项.标签id)?.标题 || '页面'}</span>
+                              <time>{new Date(项.时间).toLocaleTimeString('zh-CN', { hour12: false })}</time>
+                              {项.级别 === 'error' || 项.级别 === 'warning' ? (
+                                <button
+                                  type="button"
+                                  className="x-浏览交给AI"
+                                  disabled={Boolean(交接中)}
+                                  onClick={() => 交给AI控制台(项)}
+                                >
+                                  {交接中 === '控制台问题' ? '发送中…' : '交给 AI'}
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : 工具页 === '网络' ? (
+                <>
+                  <div className="x-浏览抽屉行">
+                    <span className="x-小字">网络 · {网络们.length} 条</span>
+                    <button type="button" className="x-按钮 x-小钮" onClick={() => void 清空网络()}>
+                      清空
+                    </button>
+                  </div>
+                  <div className="x-浏览控制台说明">记录当前页与后台标签的真实请求；Cookie、Authorization 等敏感头会隐藏。</div>
+                  {网络们.length === 0 ? (
+                    <div className="x-浏览控制台空">
+                      <span className="x-浏览控制台空图" aria-hidden="true">⇄</span>
+                      <span className="x-小字">还没有网络请求。刷新页面或打开一个网址后，请求会实时出现在这里。</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="x-浏览网络列表" role="log" aria-live="polite">
+                        {[...网络们].slice(-200).reverse().map((项) => (
+                          <button
+                            key={项.id}
+                            type="button"
+                            className="x-浏览网络项"
+                            data-选={网络选中 === 项.id ? '是' : '否'}
+                            data-态={项.状态}
+                            onClick={() => 设网络选中(项.id)}
+                          >
+                            <span className="x-浏览网络线">
+                              <span className="x-浏览网络方法">{项.方法}</span>
+                              <span className="x-浏览网络址" title={项.地址}>{项.地址.replace(/^https?:\/\//, '').slice(0, 80)}</span>
+                              <span className="x-浏览网络状态">{项.状态码 || (项.状态 === '进行中' ? '…' : '×')}</span>
+                            </span>
+                            <span className="x-浏览网络线 x-浏览网络次">
+                              <span>{项.类型}</span>
+                              {项.域名 ? <span>{项.域名}</span> : null}
+                              <span>{项.耗时 ? `${项.耗时}ms` : '—'}</span>
+                              {项.标签标题 ? <span>{项.标签标题.slice(0, 18)}</span> : null}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                      {当前网络 ? (
+                        <div className="x-浏览网络详情">
+                          <div className="x-浏览网络详情头">
+                            <strong>{当前网络.方法} {当前网络.状态码 || '—'}</strong>
+                            <button
+                              type="button"
+                              className="x-按钮 x-小钮"
+                              disabled={Boolean(交接中)}
+                              onClick={() => 交给AI网络(当前网络)}
+                            >
+                              {交接中 === '网络请求问题' ? '发送中…' : '交给 AI'}
+                            </button>
+                          </div>
+                          <div className="x-浏览网络详情址">{当前网络.地址}</div>
+                          <div className="x-浏览网络详情元">
+                            <span>{当前网络.类型}</span>
+                            <span>{当前网络.状态}</span>
+                            {当前网络.状态码 ? <span>HTTP {当前网络.状态码}</span> : null}
+                            {当前网络.耗时 ? <span>{当前网络.耗时}ms</span> : null}
+                          </div>
+                          {当前网络.错误 ? <div className="x-浏览网络详情错">{当前网络.错误}</div> : null}
+                          {当前网络.重定向至 ? <div className="x-浏览网络详情址">→ {当前网络.重定向至}</div> : null}
+                          <details className="x-浏览网络头组" open={Boolean(当前网络.响应头.length)}>
+                            <summary>响应头 {当前网络.响应头.length}</summary>
+                            <pre>{头文本(当前网络.响应头)}</pre>
+                          </details>
+                          <details className="x-浏览网络头组">
+                            <summary>请求头 {当前网络.请求头.length}</summary>
+                            <pre>{头文本(当前网络.请求头)}</pre>
+                          </details>
+                        </div>
+                      ) : (
+                        <div className="x-小字 x-浏览网络提示">点一条请求查看详情。</div>
+                      )}
+                    </>
+                  )}
+                </>
+              ) : 工具页 === '元素' ? (
+                <>
+                  <div className="x-浏览抽屉行">
+                    <span className="x-小字">页面元素检查</span>
+                    <button type="button" className={`x-按钮 x-小钮 ${元素选择中 ? 'x-选中' : ''}`} aria-pressed={元素选择中} onClick={() => (元素选择中 ? 取消元素选择() : void 开始元素选择())}>
+                      {元素选择中 ? '取消选择' : '开始选择'}
+                    </button>
+                  </div>
+                  <div className="x-浏览元素说明">
+                    点“开始选择”，在网页上悬停会高亮元素，点击后生成选择器、文本和属性；主页面和同源/跨域 iframe 都可选，按 Esc 退出。
+                  </div>
+                  {元素结果 ? (
+                    <div className="x-浏览元素结果">
+                      <div className="x-浏览元素头">
+                        <span className="x-浏览元素标签">&lt;{元素结果.标签}&gt;</span>
+                        <div className="x-浏览元素操作">
+                          <button
+                            type="button"
+                            className="x-按钮 x-小钮"
+                            disabled={Boolean(交接中)}
+                            onClick={() => 交给AI元素(元素结果)}
+                          >
+                            {交接中 === '元素定位' ? '发送中…' : '交给 AI'}
+                          </button>
+                          <button
+                            type="button"
+                            className="x-按钮 x-小钮"
+                            onClick={() => void navigator.clipboard.writeText(元素结果.选择器).then(() => 设提示('选择器已复制')).catch(() => 设提示('复制失败：剪贴板不可用'))}
+                          >
+                            复制选择器
+                          </button>
+                        </div>
+                      </div>
+                      {元素结果.框架 ? <div className="x-浏览元素框架" title={元素结果.框架}>iframe · {元素结果.框架}</div> : null}
+                      <div className="x-浏览元素选择器" title={元素结果.选择器}>{元素结果.选择器 || '（无法生成唯一选择器）'}</div>
+                      {元素结果.文本 ? <div className="x-浏览元素文本">{元素结果.文本}</div> : null}
+                      <div className="x-浏览元素尺寸">{元素结果.边界.width} × {元素结果.边界.height} px · x {元素结果.边界.x} y {元素结果.边界.y}</div>
+                      {元素结果.属性.length ? (
+                        <div className="x-浏览元素属性">
+                          {元素结果.属性.map((项) => (
+                            <div key={`${项.名称}_${项.值}`} className="x-浏览元素属性行">
+                              <span>{项.名称}</span>
+                              <code title={项.值}>{项.值 || '""'}</code>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                      {元素结果.HTML ? (
+                        <details className="x-浏览元素源码">
+                          <summary>HTML 片段</summary>
+                          <pre>{元素结果.HTML}</pre>
+                        </details>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div className="x-浏览控制台空">
+                      <span className="x-浏览控制台空图" aria-hidden="true">⌖</span>
+                      <span className="x-小字">还没有选中元素。点击上方“开始选择”进入检查模式。</span>
+                    </div>
+                  )}
+                </>
+              ) : 工具页 === '权限' ? (
                 <>
                   <div className="x-浏览抽屉行">
                     <span className="x-小字">已记住 {权限们.length} 项站点权限；撤销后网页会重新询问。</span>

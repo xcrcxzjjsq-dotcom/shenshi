@@ -494,9 +494,46 @@ export function 运行环境页(属性: 页面属性) {
   const 启动态: '在线' | '离线' | '警告' = 启动?.阶段 === '就绪' ? '在线' : 启动?.阶段 === '部分失败' ? '警告' : '离线'
   const 最近操作 = 沙箱?.最近操作 || []
   const 常驻运行 = Boolean(定时?.后台执行器?.运行中)
+  const 工作目录 = String(属性.设.workingDir || '').trim()
+
+  const 选择工作目录 = async () => {
+    try {
+      const 目录 = await 桥.设置.选择工作目录()
+      if (!目录) return
+      await 属性.保存({ workingDir: 目录 }, '工作目录已更新')
+    } catch (错误) {
+      属性.提示('错误', `选择工作目录失败：${错误文本(错误)}`)
+    }
+  }
+
+  const 打开工作目录 = async () => {
+    if (!工作目录) return
+    try {
+      await 桥.系统.打开路径(工作目录)
+    } catch (错误) {
+      属性.提示('错误', `打开工作目录失败：${错误文本(错误)}`)
+    }
+  }
 
   return (
     <div className="x-环境页">
+      {是('工作目录') ? (
+      <卡
+        标题="工作目录"
+        说明="AI 读写文件、执行命令和启动 stdio MCP 时使用的默认根目录。如果这里还是旧电脑的用户目录，直接点「选择目录」换到本机有效文件夹；修改后会再次要求确认。"
+      >
+        <行
+          标题="当前目录"
+          说明={工作目录 || '尚未设置'}
+          控件={
+            <div className="x-设置卡按钮组">
+              <button type="button" className="x-按钮 x-小钮" onClick={() => void 选择工作目录()}>选择目录</button>
+              <button type="button" className="x-按钮 x-小钮" disabled={!工作目录} onClick={() => void 打开工作目录()}>打开目录</button>
+            </div>
+          }
+        />
+      </卡>
+      ) : null}
       {是('启动与网关') ? (
       <卡
         标题="启动与自有网关"

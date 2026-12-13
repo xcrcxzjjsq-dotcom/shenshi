@@ -223,11 +223,11 @@ export function 专家团面(属性: {
     return 桥.事件.聊天((事件) => {
       if (!运行会话 || 事件.conversationId !== 运行会话) return
       if (事件.type === '专家团') {
-        if (事件.阶段 === '开始') 设实况('客卿团已开始，正在分派成员…')
+        if (事件.阶段 === '开始') 设实况('Agent 团队已开始，正在分派成员…')
         else if (事件.阶段 === '成员') 设实况(`${事件.成员 || '成员'} 正在给出意见${事件.角色 === '替补' ? '（替补）' : ''}…`)
-        else if (事件.阶段 === '团长') 设实况('成员意见已收齐，团长正在汇总…')
-        else if (事件.阶段 === '完成') 设实况('客卿团已完成，正在生成最终回复…')
-        else if (事件.阶段 === '失败') 设实况('客卿团本轮失败，正在生成失败说明…')
+        else if (事件.阶段 === '团长') 设实况('成员意见已收齐，负责人正在汇总…')
+        else if (事件.阶段 === '完成') 设实况('Agent 团队已完成，正在生成最终回复…')
+        else if (事件.阶段 === '失败') 设实况('Agent 团队本轮失败，正在生成失败说明…')
         return
       }
       if (事件.type === '完成') {
@@ -250,7 +250,7 @@ export function 专家团面(属性: {
       (id, 位置, 全部) => Boolean(id) && 全部.indexOf(id) === 位置
     )
   const 草稿角色 = (草稿: 专家团写入, id: string): string => {
-    if (草稿.团长id === id) return '团长'
+    if (草稿.团长id === id) return '负责人'
     if ((草稿.成员ids ?? []).includes(id)) return '成员'
     if ((草稿.替补ids ?? []).includes(id)) return '替补'
     return ''
@@ -390,14 +390,14 @@ export function 专家团面(属性: {
   const 发起运行 = async (文本参数?: string) => {
     if (!选中团队 || 发起中) return
     const 文本 = (文本参数 ?? 发起文).trim()
-    if (!文本) return 设提示('先写一句要客卿团审的问题')
+    if (!文本) return 设提示('先写一句要 Agent 团队审的问题')
     if (!选中团队.启用) return 设提示('这个团已停用；点「编辑配置」启用后再发起')
-    if (选中团队.成员ids.length === 0 && !选中团队.团长id) return 设提示('这个团还没有团长或成员')
+    if (选中团队.成员ids.length === 0 && !选中团队.团长id) return 设提示('这个团还没有负责人或成员')
     设发起中(true)
     设提示('')
     设实况('正在创建会话…')
     try {
-      const 会话 = await 桥.会话.新建(`客卿团 · ${选中团队.名称}`)
+      const 会话 = await 桥.会话.新建(`Agent 团队 · ${选中团队.名称}`)
       设运行会话(会话.id)
       const 结果 = await 桥.聊天.发送({ conversationId: 会话.id, text: 文本, attachments: [], 团队id: 选中团队.id })
       if (!结果.ok) {
@@ -407,7 +407,7 @@ export function 专家团面(属性: {
         return
       }
       设发起文('')
-      设实况(结果.状态 === '排队' ? `已排队，前面还有 ${Math.max(0, (结果.排队位 ?? 1) - 1)} 个任务` : '已提交，等待客卿团开始…')
+      设实况(结果.状态 === '排队' ? `已排队，前面还有 ${Math.max(0, (结果.排队位 ?? 1) - 1)} 个任务` : '已提交，等待 Agent 团队开始…')
     } catch (错误) {
       设实况('')
       设提示(`发起失败：${错误文本(错误)}`)
@@ -576,7 +576,7 @@ export function 专家团面(属性: {
 
   const 删除选中的团队 = async () => {
     if (!选中团队) return
-    if (!(await 确认(`删除客卿团「${选中团队.名称}」？成员和团长配置会一起删除，运行记录保留。`, { 危险: true, 确认文字: '删除' }))) return
+    if (!(await 确认(`删除团队「${选中团队.名称}」？成员和负责人配置会一起删除，运行记录保留。`, { 危险: true, 确认文字: '删除' }))) return
     try {
       const 剩余 = await 桥.专家团.删除(选中团队.id)
       设团队们(剩余)
@@ -593,23 +593,23 @@ export function 专家团面(属性: {
         <header className="x-能力分区头 x-客卿嵌头">
           <div>
             <strong>{统计.团队数} 个团队</strong>
-            <span>{统计.运行数} 次运行 · {统计.失败数} 次失败 · {统计.专家数} 位专家</span>
+            <span>{统计.运行数} 次运行 · {统计.失败数} 次失败 · {统计.专家数} 个角色</span>
           </div>
           {团队们.length > 0 ? (
-            <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建客卿团</button>
+            <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建团队</button>
           ) : null}
         </header>
       ) : (
         <header className="x-ExpertHubHead">
           <div>
-            <h1>客卿团（专家团）</h1>
-            <p>把团长、成员、替补、预算和运行记录放在一个独立页里；新建和编辑团队、直接发起一轮，或回看每位专家的成败与 Token。</p>
+            <h1>Agent 团队</h1>
+            <p>把负责人、成员、替补、预算和运行记录放在一个独立页里；新建和编辑团队、直接发起一轮，或回看每个角色的成败与 Token。</p>
           </div>
           <div className="x-ExpertHubStats">
-            <span><b>{统计.团队数}</b> 客卿团</span>
+            <span><b>{统计.团队数}</b> 团队</span>
             <span><b>{统计.运行数}</b> 运行</span>
             <span><b>{统计.失败数}</b> 失败</span>
-            <span><b>{统计.专家数}</b> 专家</span>
+            <span><b>{统计.专家数}</b> 角色</span>
           </div>
         </header>
       )}
@@ -619,7 +619,7 @@ export function 专家团面(属性: {
           <span className="x-ExpertHubBarNote">团队、Token 与只读工具都在本页编辑；保存后可直接发起一轮。</span>
           <button type="button" className="x-按钮 x-小钮" disabled={刷新中} aria-busy={刷新中} onClick={() => void 刷新()}>{刷新中 ? '刷新中…' : '刷新'}</button>
           {团队们.length > 0 ? (
-            <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建客卿团</button>
+            <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建团队</button>
           ) : null}
         </div>
       )}
@@ -632,13 +632,13 @@ export function 专家团面(属性: {
       ) : null}
 
       {载入 ? (
-        <载入占位 标题="正在读取客卿团…" 说明="正在读取团队配置、运行记录与累计用量。" />
+        <载入占位 标题="正在读取团队…" 说明="正在读取团队配置、运行记录与累计用量。" />
       ) : 载入错误 ? (
-        <加载失败 标题="客卿团读取失败" 详情={载入错误} 重试={() => void 刷新()} 重试中={刷新中} />
+        <加载失败 标题="团队读取失败" 详情={载入错误} 重试={() => void 刷新()} 重试中={刷新中} />
       ) : 团队们.length === 0 ? (
         <div className="x-ExpertHubEmpty">
-          <span>还没有客卿团。点「新建客卿团」，选团长和成员；保存后就能直接发起一轮。</span>
-          <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建客卿团</button>
+          <span>还没有 Agent 团队。点「新建团队」，选负责人和成员；保存后就能直接发起一轮。</span>
+          <button type="button" className="x-按钮 x-小钮" data-主="是" onClick={打开新建团队}>新建团队</button>
         </div>
       ) : (
         <div className="x-ExpertHubBody">
@@ -677,7 +677,7 @@ export function 专家团面(属性: {
             {属性.嵌入 ? (
               <button type="button" className="x-ExpertHubCard x-ExpertHubNew" onClick={打开新建团队}>
                 <span className="x-ExpertHubName">＋ 新建团队</span>
-                <span className="x-ExpertHubNewNote">选团长、成员与预算</span>
+                <span className="x-ExpertHubNewNote">选负责人、成员与预算</span>
               </button>
             ) : null}
           </aside>
@@ -734,7 +734,7 @@ export function 专家团面(属性: {
                 <p className="x-ExpertHubDesc">{选中团队.描述 || '没有写团队说明。'}</p>
                 <div className="x-ExpertHubChips">
                   <span>{选中团队.编排}</span>
-                  <span>团长：{选中团队.团长id ? 专家名(选中团队.团长id) : '主 Agent 汇总'}</span>
+                  <span>负责人：{选中团队.团长id ? 专家名(选中团队.团长id) : '主 Agent 汇总'}</span>
                   <span>成员：{选中团队.成员ids.length ? 选中团队.成员ids.map(专家名).join('、') : '无'}</span>
                   <span>替补：{选中团队.替补ids.length ? 选中团队.替补ids.map(专家名).join('、') : '无'}</span>
                   <span>单人超时 {选中团队.成员超时秒}s</span>
@@ -776,8 +776,8 @@ export function 专家团面(属性: {
                           void 发起运行()
                         }
                       }}
-                      placeholder="写清楚要让客卿团审什么；Ctrl + Enter 发起"
-                      aria-label="客卿团任务"
+                      placeholder="写清楚要让 Agent 团队审什么；Ctrl + Enter 发起"
+                      aria-label="Agent 团队任务"
                       rows={3}
                     />
                     <div className="x-ExpertHubComposeFoot">
@@ -788,7 +788,7 @@ export function 专家团面(属性: {
                         disabled={发起中 || !发起文.trim() || !选中团队.启用}
                         onClick={() => void 发起运行()}
                       >
-                        {发起中 ? '提交中…' : '发起客卿团'}
+                        {发起中 ? '提交中…' : '发起 Agent 团队'}
                       </button>
                     </div>
                   </div>
@@ -845,7 +845,7 @@ export function 专家团面(属性: {
                     <div className="x-ExpertHubRecordEmpty">
                       {记录们.some((项) => 项.团队id === 选中团队.id)
                         ? '这个筛选下没有记录，换一个状态看看。'
-                        : '还没有运行记录。写一句任务，点“发起客卿团”走一轮。'}
+                        : '还没有运行记录。写一句任务，点“发起 Agent 团队”走一轮。'}
                     </div>
                   ) : (
                     <div className="x-ExpertHubRecordList">
@@ -878,7 +878,7 @@ export function 专家团面(属性: {
                 </div>
               </>
             ) : (
-              <div className="x-ExpertHubEmpty">从左侧选一个客卿团。</div>
+              <div className="x-ExpertHubEmpty">从左侧选一个 Agent 团队。</div>
             )}
           </main>
         </div>
@@ -894,7 +894,7 @@ export function 专家团面(属性: {
           <div className="x-ExpertHubEditor" role="dialog" aria-modal="true" aria-labelledby="客卿团编辑标题">
             <header className="x-ExpertHubEditorHead">
               <div>
-                <h2 id="客卿团编辑标题">{团队编辑.id ? '编辑客卿团' : '新建客卿团'}</h2>
+                <h2 id="客卿团编辑标题">{团队编辑.id ? '编辑团队' : '新建团队'}</h2>
                 <p>设置团长、成员与预算；保存后即可发起一轮。</p>
               </div>
               <button type="button" className="x-ExpertHubEditorClose" aria-label="关闭团队编辑" onClick={关闭团队编辑}>
@@ -928,14 +928,14 @@ export function 专家团面(属性: {
                   </select>
                 </label>
                 <label className="x-团队字段">
-                  <span className="x-设置行标题">团长</span>
+                  <span className="x-设置行标题">负责人</span>
                   <select className="x-输入小" value={团队编辑.团长id || ''} onChange={(事件) => 换团长(事件.target.value)}>
-                    <option value="">不设团长，由主 Agent 汇总</option>
+                    <option value="">不设负责人，由主 Agent 汇总</option>
                     {专家候选.map((项) => (
                       <option key={项.id} value={项.id}>{项.名称}</option>
                     ))}
                     {团队编辑.团长id && !专家候选.some((项) => 项.id === 团队编辑.团长id) ? (
-                      <option value={团队编辑.团长id}>{团队编辑.团长id}（已不在专家库）</option>
+                      <option value={团队编辑.团长id}>{团队编辑.团长id}（已不在 Agent 角色库）</option>
                     ) : null}
                   </select>
                 </label>
@@ -962,7 +962,7 @@ export function 专家团面(属性: {
                       设团队编辑((旧) => (旧 ? { ...旧, 成员超时秒: Number(事件.target.value) || 45 } : 旧))
                     }
                   />
-                  <span className="x-设置行说明">10–120 秒；到点中止该专家并记失败。</span>
+                  <span className="x-设置行说明">10–120 秒；到点中止该角色并记失败。</span>
                 </label>
                 <label className="x-团队字段">
                   <span className="x-设置行标题">团队总预算（秒）</span>
@@ -999,9 +999,9 @@ export function 专家团面(属性: {
 
               <div className="x-团队字段">
                 <span className="x-设置行标题">逐成员累计 Token 上限</span>
-                <span className="x-设置行说明">0 表示跟随团队累计上限；填写后只限制这一位专家的历史累计。</span>
+                <span className="x-设置行说明">0 表示跟随团队累计上限；填写后只限制这一位角色的历史累计。</span>
                 {草稿候选(团队编辑).length === 0 ? (
-                  <div className="x-设置行说明">先选团长、成员或替补，再给单个专家设上限。</div>
+                  <div className="x-设置行说明">先选负责人、成员或替补，再给单个角色设上限。</div>
                 ) : (
                   <div className="x-团队Token矩阵">
                     {草稿候选(团队编辑).map((id) => {
@@ -1044,9 +1044,9 @@ export function 专家团面(属性: {
               </label>
 
               <div className="x-团队字段">
-                <span className="x-设置行标题">成员（最多 8 位，团长不重复计入）</span>
+                <span className="x-设置行标题">成员（最多 8 位，负责人不重复计入）</span>
                 {专家候选.length === 0 ? (
-                  <div className="x-设置空">还没有「专家」类型条目；先到能力页「专家个性」启用专家，再组队。</div>
+                  <div className="x-设置空">还没有「Agent 角色」类型条目；先到能力页的 Agent 角色里启用，再组队。</div>
                 ) : (
                   <div className="x-团队成员">
                     {专家候选.map((项) => (
@@ -1065,9 +1065,9 @@ export function 专家团面(属性: {
               </div>
 
               <div className="x-团队字段">
-                <span className="x-设置行标题">替补专家（可选，成员失败时按顺序顶上，最多 6 位）</span>
+                <span className="x-设置行标题">替补角色（可选，成员失败时按顺序顶上，最多 6 位）</span>
                 {专家候选.filter((项) => 项.id !== 团队编辑.团长id && !(团队编辑.成员ids ?? []).includes(项.id)).length === 0 ? (
-                  <div className="x-设置行说明">没有可选替补；先把替补从成员或团长位置空出来。</div>
+                  <div className="x-设置行说明">没有可选替补；先把替补从成员或负责人位置空出来。</div>
                 ) : (
                   <div className="x-团队成员">
                     {专家候选
@@ -1123,13 +1123,13 @@ export function 专家团面(属性: {
                     <button type="button" className="x-按钮 x-小钮" onClick={() => 设全员工具(false)}>全员清空</button>
                   </div>
                   {草稿候选(团队编辑).length === 0 ? (
-                    <div className="x-设置行说明">还没有可分配的专家；先选团长、成员或替补。</div>
+                    <div className="x-设置行说明">还没有可分配的角色；先选负责人、成员或替补。</div>
                   ) : 工具们.length === 0 ? (
                     <div className="x-设置行说明">工具清单未取到；关闭弹层后点刷新再试。</div>
                   ) : (
                     <div className="x-团队工具矩阵">
                       <div className="x-团队工具头行">
-                        <span className="x-团队工具姓名">专家</span>
+                        <span className="x-团队工具姓名">角色</span>
                         {工具们.filter((项) => 项.类别 !== '写入' && 项.类别 !== 'MCP' || (项.类别 === '写入' && 团队编辑.允许写入工具) || (项.类别 === 'MCP' && 团队编辑.允许MCP工具)).map((工具) => (
                           <span key={工具.名称} className="x-团队工具格" title={`${工具.标签}：${工具.说明}`}>
                             {工具短标签(工具.名称)}
@@ -1143,8 +1143,8 @@ export function 专家团面(属性: {
                             <div className="x-团队工具姓名">
                               <span title={专家?.名称 || id}>{专家?.名称 || id}</span>
                               <small>{草稿角色(团队编辑, id)}</small>
-                              <button type="button" className="x-团队工具微钮" onClick={() => 设单人工具(id, true)} title="这位专家全选">全</button>
-                              <button type="button" className="x-团队工具微钮" onClick={() => 设单人工具(id, false)} title="这位专家清空">空</button>
+                              <button type="button" className="x-团队工具微钮" onClick={() => 设单人工具(id, true)} title="这位角色全选">全</button>
+                              <button type="button" className="x-团队工具微钮" onClick={() => 设单人工具(id, false)} title="这位角色清空">空</button>
                             </div>
                             {工具们.filter((项) => 项.类别 !== '写入' && 项.类别 !== 'MCP' || (项.类别 === '写入' && 团队编辑.允许写入工具) || (项.类别 === 'MCP' && 团队编辑.允许MCP工具)).map((工具) => {
                               const 已选 = 团队工具白名单(团队编辑, id).includes(工具.名称)
@@ -1172,10 +1172,10 @@ export function 专家团面(属性: {
                     {(() => {
                       const 统计 = 团队工具统计(团队编辑)
                       return 统计.候选 === 0
-                        ? '当前没有可分配的专家：本轮不会给任何人下发只读工具。'
+                        ? '当前没有可分配的角色：本轮不会给任何人下发只读工具。'
                         : 统计.项数 === 0
-                          ? `${统计.候选} 位专家都没有工具：本轮只给意见，不调用工具。`
-                          : `${统计.人数}/${统计.候选} 位专家有工具，共 ${统计.项数} 项授权；未勾选的专家只给意见。`
+                          ? `${统计.候选} 个角色都没有工具：本轮只给意见，不调用工具。`
+                          : `${统计.人数}/${统计.候选} 个角色有工具，共 ${统计.项数} 项授权；未勾选的角色只给意见。`
                     })()}
                   </span>
                 </div>

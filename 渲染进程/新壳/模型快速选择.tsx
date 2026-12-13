@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { 是对话模型标识, type 中枢模型, type 中枢供应商 } from '../../共享/模型中枢'
+import { 自动路由名称 } from '../../共享/自动路由'
 
 function 模型详情卡({ 模型, 供应商, 样式, 卡片引用 }: {
   模型: 中枢模型
@@ -63,8 +64,20 @@ export function 模型快速选择(属性: {
   当前模型id: string
   on选择: (id: string) => void
   on去配置: (id?: string) => void
+  /** 当前是否由网关自动路由；AUTO 不是模型记录 */
+  自动路由: boolean
+  自动路由可用: boolean
+  自动路由原因: string
+  on选择自动路由: () => void
+  开?: boolean
+  on开?: (开: boolean) => void
 }) {
-  const [开, 设开] = useState(false)
+  const [内部开, 设内部开] = useState(false)
+  const 开 = 属性.开 ?? 内部开
+  const 设开 = (值: boolean) => {
+    if (属性.开 === undefined) 设内部开(值)
+    属性.on开?.(值)
+  }
   const [详情目标, 设详情目标] = useState<{ id: string; 元素: HTMLButtonElement } | null>(null)
   const [详情样式, 设详情样式] = useState<CSSProperties>({ left: 0, top: 0, visibility: 'hidden' })
   const [排序, 设排序] = useState<排序模式>('供应商')
@@ -107,6 +120,13 @@ export function 模型快速选择(属性: {
   const 当前供应商配置 = 当前 ? 属性.供应商列表.find(
     (项) => (当前.供应商id && 项.id === 当前.供应商id) || (当前.供应商名称 && 项.名称 === 当前.供应商名称)
   ) : undefined
+  const 自动显示 = 属性.自动路由 ? (属性.自动路由可用 ? 自动路由名称 : '自动（不可用）') : ''
+  const 显示名 = 自动显示 || 当前?.名称 || '选择模型'
+  const 自动说明 = 属性.自动路由
+    ? (属性.自动路由可用 ? '网关按本轮意图选择云端模型' : '')
+    : (当前 ? `当前模型：${当前.名称}` : '选择模型')
+  const 自动禁用原因 = 属性.自动路由 && !属性.自动路由可用 ? 属性.自动路由原因 : ''
+  const 显示说明 = [自动说明, 自动禁用原因].filter(Boolean).join('。')
 
   useEffect(() => {
     if (!开) return
@@ -180,30 +200,33 @@ export function 模型快速选择(属性: {
     })
   }
 
-  const 模型按钮 = (模型: 中枢模型) => (
-    <button
-      key={模型.id}
-      type="button"
-      role="option"
-      aria-selected={模型.id === 属性.当前模型id}
-      className="x-模型快选项"
-      data-选={模型.id === 属性.当前模型id ? '是' : '否'}
-      onMouseEnter={(事件) => 设详情目标({ id: 模型.id, 元素: 事件.currentTarget })}
-      onFocus={(事件) => 设详情目标({ id: 模型.id, 元素: 事件.currentTarget })}
-      onClick={() => 选择(模型)}
-    >
-      <span className="x-模型快选名">
-        {模型.名称}
-        {模型.id === 属性.当前模型id ? <small className="x-模型快选当前">当前</small> : null}
-      </span>
-      <span className="x-模型快选元">
-        {模型.用途 && 模型.用途 !== '通用' ? `${模型.用途} · ` : ''}
-        {模型.参数量 > 0 ? `${模型.参数量}B` : ''}
-        {模型.量化 ? ` ${模型.量化}` : ''}
-        {模型.适配 && 模型.适配 !== '未知' ? ` · ${模型.适配}` : ''}
-      </span>
-    </button>
-  )
+  const 模型按钮 = (模型: 中枢模型) => {
+    const 是当前 = !属性.自动路由 && 模型.id === 属性.当前模型id
+    return (
+      <button
+        key={模型.id}
+        type="button"
+        role="option"
+        aria-selected={是当前}
+        className="x-模型快选项"
+        data-选={是当前 ? '是' : '否'}
+        onMouseEnter={(事件) => 设详情目标({ id: 模型.id, 元素: 事件.currentTarget })}
+        onFocus={(事件) => 设详情目标({ id: 模型.id, 元素: 事件.currentTarget })}
+        onClick={() => 选择(模型)}
+      >
+        <span className="x-模型快选名">
+          {模型.名称}
+          {是当前 ? <small className="x-模型快选当前">当前</small> : null}
+        </span>
+        <span className="x-模型快选元">
+          {模型.用途 && 模型.用途 !== '通用' ? `${模型.用途} · ` : ''}
+          {模型.参数量 > 0 ? `${模型.参数量}B` : ''}
+          {模型.量化 ? ` ${模型.量化}` : ''}
+          {模型.适配 && 模型.适配 !== '未知' ? ` · ${模型.适配}` : ''}
+        </span>
+      </button>
+    )
+  }
 
   return (
     <div className="x-模型快选" ref={容器} onMouseLeave={() => 设详情目标(null)}>
@@ -212,23 +235,25 @@ export function 模型快速选择(属性: {
         className="x-模型快选钮"
         aria-haspopup="listbox"
         aria-expanded={开}
-        aria-label={当前 ? `选择模型，当前模型：${当前.名称}` : '选择模型，当前未选择模型'}
-        data-空={当前 ? '否' : '是'}
+        aria-label={`选择模型，当前：${显示名}${自动禁用原因 ? `。${自动禁用原因}` : ''}`}
+        data-空={当前 || 属性.自动路由 ? '否' : '是'}
+        data-自动={属性.自动路由 ? '是' : '否'}
         onClick={() => {
           const 下个 = !开
           设开(下个)
           设详情目标(null)
         }}
-        title={当前 ? `当前模型：${当前.名称}` : '选择模型'}
+        title={显示说明}
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="5" y="5" width="14" height="14" rx="3" />
           <path d="M9 9h6v6H9zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" />
         </svg>
-        <span className="x-模型快选点" data-色={当前 ? (当前.来源 === '本地' ? '蓝' : '绿') : '空'} />
+        <span className="x-模型快选名">{显示名}</span>
+        <span className="x-模型快选点" data-色={属性.自动路由 ? '绿' : 当前 ? (当前.来源 === '本地' ? '蓝' : '绿') : '空'} />
       </button>
       {开 ? (
-        <div className="x-模型快选板" role="listbox" ref={菜单}>
+        <div className="x-模型快选板 x-模型菜单" role="listbox" ref={菜单}>
           <div className="x-模型快选工具">
             <div className="x-模型快选排序" role="tablist" aria-label="排序方式">
               <button type="button" role="tab" aria-selected={排序 === '供应商'} data-选={排序 === '供应商' ? '是' : '否'} onClick={() => 设排序('供应商')}>
@@ -250,6 +275,33 @@ export function 模型快速选择(属性: {
               <option value="嵌入">嵌入</option>
             </select>
           </div>
+          <button
+            type="button"
+            role="option"
+            aria-selected={属性.自动路由}
+            aria-disabled={!属性.自动路由可用}
+            className="x-模型自动项"
+            data-选={属性.自动路由 ? '是' : '否'}
+            data-禁用={属性.自动路由可用 ? '否' : '是'}
+            title={属性.自动路由可用 ? '由自有网关按本轮意图选择云端模型' : 属性.自动路由原因}
+            onClick={() => {
+              if (!属性.自动路由可用) return
+              属性.on选择自动路由()
+              设开(false)
+              设详情目标(null)
+            }}
+          >
+            <span className="x-模型自动文">
+              <span className="x-模型自动名">
+                {自动路由名称}
+                {属性.自动路由 ? <small className="x-模型快选当前">当前</small> : null}
+              </span>
+              <span className="x-模型自动注">
+                {属性.自动路由可用 ? '网关按本轮意图选择云端模型' : 属性.自动路由原因}
+              </span>
+            </span>
+            <span className="x-模型自动态" aria-hidden="true">{属性.自动路由 ? '开' : '关'}</span>
+          </button>
           {过滤.length === 0 ? (
             <div className="x-模型快选空">
               没有可用模型
@@ -266,7 +318,7 @@ export function 模型快速选择(属性: {
             <div className="x-模型快选组列">
               {分组.map((组) => {
                 const 收起 = 折叠.has(组.键)
-                const 有当前 = 组.模型们.some((模型) => 模型.id === 属性.当前模型id)
+                const 有当前 = !属性.自动路由 && 组.模型们.some((模型) => 模型.id === 属性.当前模型id)
                 return (
                   <section key={组.键} className="x-模型快选供组" data-当前={有当前 ? '是' : '否'}>
                     <button
@@ -312,3 +364,4 @@ export function 模型快速选择(属性: {
     </div>
   )
 }
+

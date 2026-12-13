@@ -34,7 +34,6 @@ export function use任务操作(属性: {
   删除任务们: string[]
   设删除任务们: Dispatch<SetStateAction<string[]>>
 }): {
-  切换置顶: (项: 会话) => Promise<void>
   归档任务: (项: 会话, 归档?: boolean) => Promise<void>
   提交改名: () => Promise<void>
   打开任务文件夹: (id: string) => Promise<void>
@@ -49,16 +48,6 @@ export function use任务操作(属性: {
   批量归档: () => Promise<void>
   执行删除任务: () => Promise<void>
 } {
-  const 切换置顶 = async (项: 会话): Promise<void> => {
-    try {
-      await 桥.会话.置顶(项.id, !项.pinned)
-      await 属性.拉会话()
-      属性.提示任务(项.pinned ? '已取消置顶' : '已置顶任务')
-    } catch {
-      属性.提示任务('置顶失败，任务列表没有变化')
-    }
-  }
-
   const 归档任务 = async (项: 会话, 归档 = true): Promise<void> => {
     属性.设任务菜单(null)
     try {
@@ -219,7 +208,6 @@ export function use任务操作(属性: {
   }
 
   return {
-    切换置顶,
     归档任务,
     提交改名,
     打开任务文件夹,

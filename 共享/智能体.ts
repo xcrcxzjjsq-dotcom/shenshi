@@ -49,6 +49,7 @@ export type 智能体操作类型 =
 export function 判定工具动作类型(工具: string, 参数文本 = ''): 智能体操作类型 {
   const 名 = String(工具 || '').trim()
   if (名.startsWith('mcp_') || 名.startsWith('mcp-') || 名.startsWith('mcp.')) return 'external'
+  if (['send_email', 'create_event'].includes(名)) return 'external'
   if (名 === 'coding_patch' || 名 === 'coding_patch_many') {
     try {
       const 参数 = JSON.parse(参数文本 || '{}') as { previewOnly?: unknown }
@@ -91,6 +92,7 @@ export function 判定工具动作类型(工具: string, 参数文本 = ''): 智
   if (['web_search', 'fetch_url', 'collect_intelligence'].includes(名)) return 'network'
   const 只读工具 = new Set([
     'read_file',
+    'read_office',
     'list_directory',
     'search_files',
     'system_info',
@@ -102,6 +104,8 @@ export function 判定工具动作类型(工具: string, 参数文本 = ''): 智
     'use_skill',
     'list_self_versions',
     'search_connectors',
+    'draft_email',
+    'list_events',
     'update_plan',
     'ask_user_question'
   ])

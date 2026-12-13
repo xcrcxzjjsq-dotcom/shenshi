@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 import { app } from 'electron'
 import { 数据目录 } from '../基础/路径'
 import { 取能力, 取能力模块 } from '../内核/能力'
+import { 场景技能包, 场景技能原文 } from './场景技能包'
 
 
 import type { 技能详情, 技能信息, 技能脚本, 技能来源 } from '../../共享/类型'
@@ -105,6 +106,7 @@ export function 记录技能图标(文件名: string, 图标?: string): void {
 
 function 内置技能文件名(): Set<string> {
   const 名 = new Set([...内置兜底技能.map((项) => 项.文件名), '截图.md'])
+  for (const 技能 of 场景技能包) 名.add(技能.文件名)
   // 真实内置模板可能来自模板目录，文件名未必在兜底清单里，一并算内置
   for (const 候选 of 模板目录候选()) {
     try {
@@ -270,11 +272,52 @@ function 确保截图技能(): void {
   fs.writeFileSync(标记, String(Date.now()), 'utf-8')
 }
 
+/**
+ * 办公场景技能包：升级时补装一次。
+ *
+ * 与首次安装的内置技能不同，这里必须照顾已经使用过一段时间的用户：
+ * 技能源目录的 `.已初始化` 早已存在，不能靠它判断。用独立标记保证
+ * 只补装一次；用户之后删除或停用，不会在下次启动时复活。
+ */
+function 确保场景技能(): void {
+  const 标记 = path.join(技能源目录(), '.场景技能包-v1')
+  if (fs.existsSync(标记)) return
+  const 库 = 获取数据库()
+  let 全部成功 = true
+  for (const 技能 of 场景技能包) {
+    try {
+      const 源路径 = path.join(技能源目录(), 技能.文件名)
+      const 安装路径 = path.join(技能目录(), 技能.文件名)
+      if (!fs.existsSync(源路径)) fs.writeFileSync(源路径, 场景技能原文(技能), 'utf-8')
+      const 行 = 库
+        .prepare('SELECT installed FROM 技能安装表 WHERE file = ?')
+        .get(技能.文件名) as { installed: number } | undefined
+      if (!行) {
+        if (!fs.existsSync(安装路径)) fs.copyFileSync(源路径, 安装路径)
+        同步统计(解析技能(fs.readFileSync(安装路径, 'utf-8'), 技能.文件名))
+        设置安装状态(技能.文件名, {
+          installed: true,
+          enabled: true,
+          program: '神识',
+          installedAt: Date.now()
+        })
+      } else if (行.installed && !fs.existsSync(安装路径)) {
+        fs.copyFileSync(源路径, 安装路径)
+      }
+    } catch {
+      全部成功 = false
+    }
+  }
+  // 有任一失败时保留标记不写，下次启动重试；已成功的条目靠安装记录避免重复。
+  if (全部成功) fs.writeFileSync(标记, String(Date.now()), 'utf-8')
+}
+
 /** 首次运行时把内置模板复制到技能源和安装目录（之后卸载不会自动复活） */
 export function 确保技能目录(): void {
   技能目录()
   确保技能源()
   确保截图技能()
+  确保场景技能()
 }
 
 function 模板目录候选(): string[] {
@@ -1492,9 +1535,14 @@ export function 记录技能结果(文件名: string, 成功: boolean, 反馈 = 
 export function 技能索引(): string {
   const 列表 = 列出已挂载技能()
   if (列表.length === 0) return '（当前没有已启动的技能）'
+  const 场景名 = new Set(场景技能包.map((技能) => 技能.名称))
+  // 场景技能固定排在前面：本地引擎只截取前 10 行时，不会因为用户装得多而消失。
+  const 排序 = [...列表].sort(
+    (甲, 乙) => Number(场景名.has(乙.name)) - Number(场景名.has(甲.name))
+  )
   // 市场来的描述可能带换行或列表符号，压成一行，避免把技能索引顶成多条指令
   const 压一行 = (值: string): string => String(值 || '').replace(/\s+/g, ' ').trim()
-  return 列表
+  return 排序
     .map((技能) => {
       const 脚本说明 = 技能.scripts?.length ? `（含 ${技能.scripts.length} 个配套脚本，运行由行为规则沙箱确认）` : ''
       return `- ${压一行(技能.name)}：${压一行(技能.description) || '无描述'}（标签：${压一行(技能.tags) || '无'}）${脚本说明}`

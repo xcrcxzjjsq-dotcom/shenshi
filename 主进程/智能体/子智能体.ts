@@ -5,11 +5,12 @@
  * 执行器由调用方注入（工具层传真实模型执行器，测试传桩），本模块不直接依赖模型与窗口。
  */
 import path from 'node:path'
-import type { 智能体子任务, 子任务状态 } from '../../共享/多智能体'
+import type { 智能体子任务, 子任务状态, AgentRun, AgentRunStatus } from '../../共享/多智能体'
 import { 校验任务图, 排好序的子任务 } from './任务图'
 import { 创建子任务调度器, 子任务并发上限 } from './调度器'
 import { 创建子工作区, 清理子工作区 } from './子工作区'
 import { 取分支基线, type 分支基线 } from './合并器'
+import { 登记, 更新, 结束 } from './Agent运行'
 
 import { 取能力模块 } from '../内核/能力'
 const 会话仓库 = 取能力模块<typeof import('../数据层/会话仓库')>('数据层.会话仓库', '智能体')
@@ -43,6 +44,8 @@ export interface 派生子智能体选项 {
   /** 隔离副本的宿主目录；实际路径为 `<工作区根>/<父runId 净化>/<节点id>` */
   工作区根: string
   父runId: string
+  /** 发起派生的会话；用于把子运行挂到当前对话的 Agent 树 */
+  会话id?: string
   任务图: 智能体子任务[]
   并行上限?: number
   超时毫秒?: number
@@ -133,6 +136,19 @@ export async function 派生子智能体(选项: 派生子智能体选项): Prom
   }
 
   const 摘要表 = new Map<string, string>()
+  const 子运行根id = `${选项.父runId}:sub`
+  const 子运行id = (节点id: string): string => `${子运行根id}:${节点id}`
+  const 状态映射 = (状态: 子任务状态): AgentRunStatus => {
+    if (状态 === '已完成') return 'done'
+    if (状态 === '失败') return 'failed'
+    if (状态 === '已取消') return 'stopped'
+    if (状态 === '已中断') return 'skipped'
+    if (状态 === '运行中') return 'running'
+    return 'pending'
+  }
+  const 是终态 = (状态: AgentRunStatus): boolean =>
+    状态 === 'done' || 状态 === 'failed' || 状态 === 'stopped' || 状态 === 'skipped' || 状态 === 'partial'
+
   const 调度 = 创建子任务调度器({
     父runId: 选项.父runId,
     任务图: 图,
@@ -150,11 +166,89 @@ export async function 派生子智能体(选项: 派生子智能体选项): Prom
       })
       摘要表.set(id, 结果.摘要)
       return 结果
+    },
+    观察: (快照, 节点id) => {
+      if (节点id) {
+        const 原状态 = 快照.状态[节点id]
+        if (!原状态) return
+        const status = 状态映射(原状态)
+        const 摘要 = 摘要表.get(节点id) || (原状态 === '运行中' ? '执行中' : 原状态)
+        更新(子运行id(节点id), {
+          status,
+          currentStep: 摘要.slice(0, 160),
+          progress: 是终态(status) ? 100 : 0,
+          canStop: !是终态(status),
+          ...(是终态(status) ? { endedAt: Date.now() } : {})
+        })
+        const 全部 = Object.values(快照.状态).length || 1
+        const 已处理 = Object.values(快照.状态).filter((值) => 状态映射(值) !== 'pending' && 状态映射(值) !== 'running').length
+        更新(子运行根id, {
+          currentStep: `已处理 ${已处理}/${全部} 个子任务`,
+          progress: Math.round((已处理 / 全部) * 100)
+        })
+        return
+      }
+      const 全部 = Object.values(快照.状态).length || 1
+      const 已处理 = Object.values(快照.状态).filter((值) => 状态映射(值) !== 'pending' && 状态映射(值) !== 'running').length
+      更新(子运行根id, { currentStep: `已处理 ${已处理}/${全部} 个子任务`, progress: Math.round((已处理 / 全部) * 100) })
     }
   })
 
+  登记({
+    id: 子运行根id,
+    parentId: 选项.父runId,
+    会话id: 选项.会话id,
+    kind: 'subagent',
+    title: `子智能体 · ${图.length} 个`,
+    goal: 图.map((节点) => 节点.目标).join('；').slice(0, 600),
+    status: 'running',
+    model: '',
+    tools: [],
+    tokens: null,
+    currentStep: '准备隔离工作区',
+    progress: 0,
+    artifacts: [],
+    contextReceipts: [],
+    concurrencyLimit: 子任务并发上限,
+    canStop: true,
+    startedAt: Date.now(),
+    停止: () => 调度.停止()
+  })
+  for (const 节点 of 排好序的子任务(图)) {
+    登记({
+      id: 子运行id(String(节点.id)),
+      parentId: 子运行根id,
+      会话id: 选项.会话id,
+      kind: 'node',
+      title: `子任务 ${节点.id}`,
+      goal: 节点.目标,
+      status: 'pending',
+      model: '',
+      tools: [],
+      tokens: null,
+      currentStep: '等待调度',
+      progress: 0,
+      artifacts: [],
+      contextReceipts: [],
+      canStop: true,
+      停止: () => {
+        调度.停止一(String(节点.id))
+      }
+    })
+  }
+
   const 结果 = await 调度.启动()
   const 快照 = 结果.快照
+
+  const 状态们 = Object.values(快照.状态)
+  const 有取消 = 状态们.some((状态) => 状态 === '已取消')
+  const 全部完成 = 状态们.length > 0 && 状态们.every((状态) => 状态 === '已完成')
+  const 有失败 = 状态们.some((状态) => 状态 === '失败' || 状态 === '已中断')
+  结束(
+    子运行根id,
+    全部完成 ? 'done' : 有取消 ? 'stopped' : 有失败 ? 'partial' : 'failed',
+    `子任务 ${状态们.filter((状态) => 状态 === '已完成').length}/${状态们.length} 完成${有取消 ? '，运行已停止' : 有失败 ? '，存在失败或跳过' : ''}`
+  )
 
   const 清理: 派生结果['清理'] = []
   if (!选项.保留工作区) {
@@ -183,7 +277,6 @@ export async function 派生子智能体(选项: 派生子智能体选项): Prom
     }
   })
 
-  const 全部完成 = 子任务.length > 0 && 子任务.every((项) => 项.状态 === '已完成')
   return {
     ok: 结果.ok && 全部完成,
     错误: 结果.错误,

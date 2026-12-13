@@ -110,9 +110,19 @@ export interface 任务工作区结果 {
 /** 单个任务的执行模式：自动用工具办事，规划只出计划，问答不做工具调用 */
 export type 任务执行模式 = '自动' | '规划' | '问答'
 
+/** 产品模式：对话只回答，工作做通用任务，编码聚焦代码与终端。 */
+export type 工作模式 = '对话' | '工作' | '编码'
+
 export interface 任务模式结果 {
   ok: boolean
   模式: 任务执行模式
+  message: string
+}
+
+export interface 任务工作模式结果 {
+  ok: boolean
+  模式: 工作模式
+  执行模式: 任务执行模式
   message: string
 }
 
@@ -185,6 +195,8 @@ export interface 任务变更文件 {
   后内容: string | null
   前大小: number | null
   后大小: number | null
+  前哈希: string | null
+  后哈希: string | null
 }
 
 export interface 任务工作区变更结果 {
@@ -193,6 +205,30 @@ export interface 任务工作区变更结果 {
   变更: 任务变更文件[]
   统计: { 新增数: number; 修改数: number; 删除数: number }
   截断: boolean
+  message: string
+}
+
+export interface 任务变更块结果 {
+  ok: boolean
+  已拒绝块: number
+  message: string
+}
+
+/** 一次按块审阅的结果；只暴露可展示元数据，不把文件正文送进渲染进程。 */
+export interface 任务变更审阅记录 {
+  id: string
+  相对路径: string
+  保留块数: number
+  已拒绝块: number[]
+  应用时间: number
+  已重做: boolean
+  可重做: boolean
+  文件已删除: boolean
+}
+
+export interface 任务变更重做结果 {
+  ok: boolean
+  已重做块: number
   message: string
 }
 

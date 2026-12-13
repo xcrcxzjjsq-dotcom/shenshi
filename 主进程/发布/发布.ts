@@ -278,6 +278,10 @@ function 上一个指针(根: string): 发布指针 | null {
   return 读指针(path.join(根, '上一个.json'))
 }
 
+export function 读取发布状态(): 发布状态 {
+  return 发布状态()
+}
+
 function 发布状态(): 发布状态 {
   const 设置 = 读取设置()
   const 根 = 解析发布根(设置)

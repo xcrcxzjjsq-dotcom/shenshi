@@ -421,7 +421,7 @@
 
 /* Windows 11 设置式界面令牌：只给设置抽屉使用，避免影响主界面。 */
 :root {
-  --x-w11-字体: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --x-w11-字体: var(--x-字族);
   --x-w11-底: #f3f3f3;
   --x-w11-侧: #f3f3f3;
   --x-w11-卡: #fbfbfb;
@@ -501,12 +501,6 @@
 
 :root:root:root:root body .x-设置抽屉 {
   width: min(1180px, calc(100vw - 64px)) !important;
-  border-left: 1px solid var(--x-w11-线) !important;
-  border-radius: 12px 0 0 12px !important;
-  background: var(--x-w11-底) !important;
-  box-shadow: -12px 0 32px var(--x-w11-阴影) !important;
-  color: var(--x-w11-字) !important;
-  font-family: var(--x-w11-字体);
 }
 
 :root:root:root:root body .x-设置抽屉 .x-设置窗,
@@ -535,7 +529,6 @@
   gap: 0 !important;
   padding: 14px 10px 12px !important;
   border-right: 0 !important;
-  background: var(--x-w11-侧) !important;
   background-image: none !important;
   backdrop-filter: none !important;
 }
@@ -1163,9 +1156,6 @@
   gap: 18px;
   min-height: 112px;
   padding: 20px 22px;
-  border: 1px solid var(--x-w11-线);
-  border-radius: 8px;
-  background: var(--x-w11-卡);
 }
 
 :root:root:root:root body .x-设置抽屉 .x-设置主页徽 {
@@ -1175,9 +1165,6 @@
   flex: 0 0 64px;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--x-w11-徽线);
-  border-radius: 8px;
-  background: var(--x-w11-徽底);
 }
 
 :root:root:root:root body .x-设置抽屉 .x-设置主页设备文 {
@@ -1305,9 +1292,6 @@
 
 :root:root:root:root body .x-设置抽屉 .x-设置主页卡 {
   overflow: hidden;
-  border: 1px solid var(--x-w11-线);
-  border-radius: 8px;
-  background: var(--x-w11-卡);
 }
 
 :root:root:root:root body .x-设置抽屉 .x-设置主页卡头 {
@@ -1353,10 +1337,6 @@
 
 :root:root:root:root body .x-设置抽屉 .x-设置主页项 + .x-设置主页项 {
   border-top: 1px solid var(--x-w11-线);
-}
-
-:root:root:root:root body .x-设置抽屉 .x-设置主页项:hover {
-  background: var(--x-w11-卡悬);
 }
 
 :root:root:root:root body .x-设置抽屉 .x-设置主页项图标 {

@@ -3,6 +3,7 @@ import path from 'node:path'
 import { app, safeStorage } from 'electron'
 import { 数据库路径 } from '../基础/路径'
 import { 分类库列表, 分类库文件 } from './分类库'
+import { 待执行架构版本 } from '../../共享/数据库迁移计划'
 
 /** better-sqlite3 的连接类型 */
 export type 数据库连接 = import('better-sqlite3').Database
@@ -136,6 +137,14 @@ function 建主表(连接: 数据库连接): void {
       updated_at INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      scope TEXT NOT NULL,
+      version INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      applied_at INTEGER NOT NULL,
+      PRIMARY KEY (scope, version)
+    );
+
     CREATE TABLE IF NOT EXISTS 技能安装表 (
       file TEXT PRIMARY KEY,
       installed INTEGER NOT NULL DEFAULT 0,
@@ -231,6 +240,24 @@ function 建主表(连接: 数据库连接): void {
       created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS 任务产物运行索引 ON 任务产物表(run_id, created_at);
+
+    CREATE TABLE IF NOT EXISTS 任务变更审阅表 (
+      id TEXT PRIMARY KEY,
+      conversation_id TEXT NOT NULL DEFAULT '',
+      path TEXT NOT NULL DEFAULT '',
+      retained_blocks INTEGER NOT NULL DEFAULT 0,
+      rejected_blocks TEXT NOT NULL DEFAULT '[]',
+      applied_at INTEGER NOT NULL,
+      redone INTEGER NOT NULL DEFAULT 0,
+      redone_at INTEGER NOT NULL DEFAULT 0,
+      file_deleted INTEGER NOT NULL DEFAULT 0,
+      after_content TEXT NOT NULL DEFAULT '',
+      original_after_hash TEXT NOT NULL DEFAULT '',
+      post_reject_hash TEXT NOT NULL DEFAULT '',
+      baseline_dir TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS 任务变更审阅会话索引 ON 任务变更审阅表(conversation_id, applied_at DESC);
+    CREATE INDEX IF NOT EXISTS 任务变更审阅时间索引 ON 任务变更审阅表(applied_at);
 
     CREATE TABLE IF NOT EXISTS 智能体事件表 (
       id TEXT PRIMARY KEY,
@@ -570,15 +597,6 @@ function 建对话表(连接: 数据库连接): void {
 
 
   `)
-  // 定时任务表：旧的 ai_tier 已由行为规则沙箱取代，不再补列
-  // 已迁移到分类库的旧安装：项目表已存在时 CREATE IF NOT EXISTS 不会补列，这里单独补
-  补列(连接, 'duihua', '项目表', 'icon', "TEXT NOT NULL DEFAULT ''")
-  补列(连接, 'duihua', '项目表', 'index_on', 'INTEGER NOT NULL DEFAULT 0')
-  补列(连接, 'duihua', '消息表', 'run_id', "TEXT NOT NULL DEFAULT ''")
-  // 会话表：早期拆分类库版本缺 tags/project_id，CREATE IF NOT EXISTS 不补列
-  补列(连接, 'duihua', '会话表', 'tags', "TEXT NOT NULL DEFAULT ''")
-  补列(连接, 'duihua', '会话表', 'project_id', "TEXT NOT NULL DEFAULT ''")
-  补列(连接, 'duihua', '会话表', 'branch_json', "TEXT NOT NULL DEFAULT ''")
 }
 
 function 建设置表(连接: 数据库连接): void {
@@ -935,8 +953,72 @@ function 附加分类库(连接: 数据库连接): void {
   }
 }
 
-/** 当前代码期望的数据库架构版本；升级时先读旧版本，再执行幂等迁移并写回新版本 */
-export const 当前架构版本 = 7
+/** 当前代码期望的数据库架构版本；升级时按版本号逐级执行迁移 */
+export const 当前架构版本 = 8
+
+function 迁移对话索引(连接: 数据库连接): void {
+  try {
+    连接.exec('CREATE INDEX IF NOT EXISTS idx_消息_会话时间 ON duihua.消息表(conversation_id, created_at)')
+  } catch (错误) {
+    // 旧库没有消息表时留给后续建表处理；不阻断启动
+    console.warn(`[数据库] v8 对话索引迁移跳过：${错误 instanceof Error ? 错误.message : String(错误)}`)
+  }
+}
+
+interface 数据库迁移步骤 {
+  版本: number
+  名称: string
+  执行: (连接: 数据库连接) => void
+}
+
+/** 每个版本只跑自己的步骤；新库从 0 开始逐级补齐，旧库只跑落后版本 */
+const 数据库迁移步骤表: 数据库迁移步骤[] = [
+  {
+    版本: 7,
+    名称: '旧对话/设置/密钥/权限归一',
+    执行: (连接) => {
+      // v7 是旧库搬家的唯一入口：旧主表缺列先补齐，分类库早期缺列也在这里补齐，
+      // 后续启动只读 schema_migrations，不再每次启动做幂等补列。
+      升级旧列(连接)
+      补列(连接, 'duihua', '项目表', 'icon', "TEXT NOT NULL DEFAULT ''")
+      补列(连接, 'duihua', '项目表', 'index_on', 'INTEGER NOT NULL DEFAULT 0')
+      补列(连接, 'duihua', '消息表', 'run_id', "TEXT NOT NULL DEFAULT ''")
+      补列(连接, 'duihua', '会话表', 'tags', "TEXT NOT NULL DEFAULT ''")
+      补列(连接, 'duihua', '会话表', 'project_id', "TEXT NOT NULL DEFAULT ''")
+      补列(连接, 'duihua', '会话表', 'branch_json', "TEXT NOT NULL DEFAULT ''")
+      迁移对话(连接)
+      迁移设置(连接)
+      迁移密钥(连接)
+      迁移旧权限(连接)
+    }
+  },
+  {
+    版本: 8,
+    名称: '对话消息会话时间索引',
+    执行: 迁移对话索引
+  }
+]
+
+function 执行版本迁移(连接: 数据库连接, 旧版本: number): number {
+  let 当前 = Math.max(0, Math.floor(旧版本))
+  const 待跑 = new Set(待执行架构版本(旧版本, 数据库迁移步骤表.map((步骤) => 步骤.版本)))
+  for (const 步骤 of 数据库迁移步骤表) {
+    if (!待跑.has(步骤.版本)) continue
+    const 跑 = 连接.transaction(() => {
+      步骤.执行(连接)
+      写架构版本(连接, 'main', 步骤.版本)
+      连接
+        .prepare(
+          'INSERT INTO schema_migrations (scope, version, name, applied_at) VALUES (?, ?, ?, ?) ON CONFLICT(scope, version) DO UPDATE SET name = excluded.name, applied_at = excluded.applied_at'
+        )
+        .run('main', 步骤.版本, 步骤.名称, Date.now())
+    })
+    跑()
+    当前 = 步骤.版本
+    console.warn(`[数据库] 已执行 v${步骤.版本} ${步骤.名称}`)
+  }
+  return 当前
+}
 
 function 写架构版本(连接: 数据库连接, 库: string, 版本: number): void {
   连接
@@ -1016,16 +1098,11 @@ export function 初始化数据库(): 数据库连接 {
   try {
     附加分类库(连接)
     建主表(连接)
-    升级旧列(连接)
     建分类表(连接)
-    // schema_version 真正驱动迁移：已记录到当前版本就跳过整段幂等搬运，版本落后才执行
+    // schema_version 真正驱动迁移：逐版本执行，每个版本单独提交并写迁移日志
+    // 旧主表补列也只属于 v7，不在每次启动时执行。
     const 旧架构版本 = 读架构版本(连接)
-    if ((旧架构版本.get('main') ?? 0) < 当前架构版本) {
-      迁移对话(连接)
-      迁移设置(连接)
-      迁移密钥(连接)
-      迁移旧权限(连接)
-    }
+    执行版本迁移(连接, 旧架构版本.get('main') ?? 0)
     建消息索引(连接, 'duihua')
     记录架构版本(连接, 旧架构版本)
   } catch (错误) {

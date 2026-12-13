@@ -10,7 +10,7 @@ export interface 跟进建议 {
   提示词: string
   理由: string
   置信度: number
-  来源: '上下文' | '规则'
+  来源: '上下文' | '规则' | '模型'
 }
 
 interface 跟进推荐输入 {

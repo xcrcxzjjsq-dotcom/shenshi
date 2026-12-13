@@ -35,11 +35,14 @@
   width: 100%;
   margin: 8px 0;
   border-collapse: collapse;
+  table-layout: fixed;
 }
 .x-富文本 th, .x-富文本 td {
   padding: 6px 8px;
   border: 1px solid var(--x-玻璃边);
   text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
 }
 .x-富文本 th { background: var(--x-青-46); font-weight: 600; }
 .x-富文本 a { color: var(--x-主线); text-decoration: underline; }
@@ -1727,23 +1730,17 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
 
 .x-任务项题 {
   overflow: hidden;
   color: var(--x-字);
-  font-weight: 600;
-  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .x-任务项副 {
   overflow: hidden;
-  color: var(--x-次);
-  font-size: 11px;
-  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1977,13 +1974,6 @@
 .x-状态点[data-态='stop'] { background: var(--x-灰-10); }
 .x-状态点[data-态='wait'] { background: var(--x-橙-16); }
 
-.x-结果时间 {
-  margin-left: auto;
-  color: var(--x-次);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
 .x-结果路径 {
   max-width: 140px;
   overflow: hidden;
@@ -1996,12 +1986,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
-}
-
-.x-结果签 {
-  display: flex;
-  gap: 2px;
-  padding: 7px 10px 0;
 }
 
 .x-结果签钮 {
@@ -6359,7 +6343,7 @@ body {
 .x-汇聚 input:focus,
 .x-汇聚 select:focus { box-shadow: 0 0 0 2px color-mix(in srgb, var(--x-主) 24%, transparent); }
 .x-汇聚 textarea { width: 100%; box-sizing: border-box; padding: 9px 11px; line-height: 1.55; resize: vertical; }
-.x-汇聚网址 textarea { min-height: 74px; max-height: 220px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.x-汇聚网址 textarea { min-height: 74px; max-height: 220px; font-family: var(--x-字族等宽); }
 .x-汇聚 input { box-sizing: border-box; height: 34px; padding: 0 10px; }
 .x-汇聚 select { box-sizing: border-box; height: 34px; padding: 0 28px 0 9px; cursor: pointer; }
 .x-汇聚接入动作 { display: flex; align-items: center; gap: 7px; margin-top: 8px; }
@@ -6459,7 +6443,7 @@ body {
 .x-汇聚规则头 p { margin: 0; color: var(--x-次); font-size: 11px; }
 .x-汇聚规则网格 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 12px; margin-top: 14px; }
 .x-汇聚规则网格 label { display: flex; flex-direction: column; gap: 4px; color: var(--x-字); font-size: 11px; font-weight: 550; }
-.x-汇聚规则网格 input { width: 100%; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; }
+.x-汇聚规则网格 input { width: 100%; font-family: var(--x-字族等宽); font-size: 11px; }
 .x-汇聚规则说明 { margin: 10px 0 0; color: var(--x-次); font-size: 11px; line-height: 1.5; }
 .x-汇聚规则动作 { display: flex; justify-content: flex-end; gap: 7px; margin-top: 12px; }
 .x-汇聚历史 { display: flex; flex-direction: column; gap: 8px; }

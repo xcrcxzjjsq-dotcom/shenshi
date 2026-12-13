@@ -1723,13 +1723,9 @@ body {
 
 body {
   font-family: var(--ui-sans);
-  font-feature-settings: "tnum" 0, "ss01" 1;
-  text-rendering: optimizeLegibility;
-}
-
-::selection {
-  background: var(--ui-pine-deep);
-  color: var(--ui-surface);
+  /* 只保留比例数字；ss01 会换掉默认字形，在 13–15px 中文上显得发虚。 */
+  font-feature-settings: "tnum" 0;
+  text-rendering: auto;
 }
 
 :focus-visible {
@@ -1934,7 +1930,7 @@ body {
   border: 0;
   color: var(--ui-ink-2);
   font-size: 12.5px;
-  font-weight: 450;
+  font-weight: 400;
   letter-spacing: 0.02em;
 }
 
@@ -2257,10 +2253,6 @@ textarea::placeholder {
   background: var(--ui-surface) !important;
   box-shadow: inset 2px 0 0 var(--ui-vermilion) !important;
   color: var(--ui-ink) !important;
-}
-
-:root:root:root:root body .x-神识列表 .x-会话脚 {
-  border-top: 1px solid var(--ui-line) !important;
 }
 
 :root:root:root:root body .x-神识列表 .x-归档入口,
@@ -5723,8 +5715,9 @@ textarea::placeholder {
 }
 
 .x-对话[data-空='是'] .x-对话体 {
-  flex: 0 0 auto;
-  overflow: visible;
+  flex: 1 1 auto;
+  overflow-x: visible;
+  overflow-y: auto;
   padding: 0;
   background-image: none;
 }
@@ -6776,49 +6769,6 @@ textarea::placeholder {
 
 :root {
   /* 中性工作区：冷白纸面，替代原来的暖米色 */
-  --ui-paper: #f4f6f8;
-  --ui-paper-deep: #e9edf2;
-  --ui-paper-soft: #f8fafc;
-  --ui-surface: #ffffff;
-  --ui-surface-raised: #ffffff;
-  --ui-surface-sunken: #eef2f6;
-  --ui-ink: #0b1220;
-  --ui-ink-2: #475467;
-  --ui-ink-3: #667085;
-  --ui-line: rgba(15, 23, 42, 0.08);
-  --ui-line-strong: rgba(15, 23, 42, 0.14);
-  --ui-pine: #0f766e;
-  --ui-pine-deep: #0b5f59;
-  --ui-pine-soft: rgba(15, 118, 110, 0.08);
-  --ui-pine-mist: rgba(15, 118, 110, 0.04);
-  --ui-vermilion: #c2414f;
-  --ui-vermilion-soft: rgba(194, 65, 79, 0.08);
-  --ui-gold: #a16207;
-  --ui-gold-soft: rgba(161, 98, 7, 0.08);
-  --ui-blue: #2563eb;
-  --ui-task-chat: #0f9f86;
-  --ui-task-work: #3b82f6;
-  --ui-task-skill: #7c3aed;
-  --ui-task-task: #d97706;
-  --ui-task-knowledge: #0d9488;
-  --ui-task-note: #0284c7;
-  --ui-task-code: #db2777;
-  --ui-task-browser: #2563eb;
-  --ui-task-evolve: #ca8a04;
-  --ui-task-setting: #64748b;
-  --ui-danger: #c2414f;
-  --ui-danger-soft: rgba(194, 65, 79, 0.08);
-  --ui-success: #0f766e;
-  --ui-success-soft: rgba(15, 118, 110, 0.08);
-  --ui-warning: #a16207;
-  --ui-warning-soft: rgba(161, 98, 7, 0.09);
-  --ui-white: #ffffff;
-  --ui-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 18px 46px rgba(16, 24, 40, 0.08);
-  --ui-shadow-small: 0 1px 2px rgba(16, 24, 40, 0.05);
-  --ui-ring: 0 0 0 4px rgba(15, 118, 110, 0.12);
-  --ui-grain: rgba(15, 23, 42, 0.018);
-  --ui-sans: "Inter", "SF Pro Text", "Segoe UI Variable", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
-  --ui-serif: var(--ui-sans);
 
   /* 旧壳令牌：和上面的 ui 令牌保持同一套中性色 */
   --x-底: #f4f6f8;
@@ -7114,9 +7064,6 @@ textarea::placeholder {
 .x-壳 .x-品牌文 strong {
   color: var(--pm-nav-text);
   font-family: var(--ui-sans);
-  font-size: 16px;
-  font-weight: 650;
-  line-height: 1.2;
   letter-spacing: 0.01em;
 }
 
@@ -7281,12 +7228,21 @@ textarea::placeholder {
   padding: 18px 28px 14px;
 }
 
-.x-壳 .x-对话[data-空='是'] .x-对话流,
-.x-壳 .x-对话[data-空='是'] .x-对话体 {
+.x-壳 .x-对话[data-空='是'] .x-对话流 {
   width: 100%;
   max-width: none;
   flex: 0 0 auto;
   overflow: visible;
+  padding: 0;
+  background: none;
+}
+
+.x-壳 .x-对话[data-空='是'] .x-对话体 {
+  width: 100%;
+  max-width: none;
+  flex: 1 1 auto;
+  overflow-x: visible;
+  overflow-y: auto;
   padding: 0;
   background: none;
 }
@@ -7611,8 +7567,6 @@ textarea::placeholder {
   padding: 8px 16px 2px;
   color: var(--ui-ink);
   font-family: var(--ui-sans);
-  font-size: 14.5px;
-  line-height: 1.65;
 }
 
 .x-壳 .x-作曲文本::placeholder {
@@ -8255,8 +8209,6 @@ textarea::placeholder {
 
 .x-壳 .x-任务域境界名 {
   color: var(--ui-ink);
-  font-size: 20px;
-  font-weight: 650;
   letter-spacing: -0.02em;
 }
 
@@ -8617,8 +8569,6 @@ textarea::placeholder {
 .x-壳 .x-消息 .x-富文本 {
   max-width: 100%;
   color: var(--ui-ink);
-  font-size: 13.5px;
-  line-height: 1.78;
 }
 
 .x-壳 .x-消息 .x-富文本 :is(h1, h2, h3) {

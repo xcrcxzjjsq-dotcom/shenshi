@@ -30,3 +30,93 @@ export interface 任务图校验结果 {
 
 /** 任务图硬上限：一次派生最多 6 个子任务，防止父 run 被拆成无边界扇出 */
 export const 任务图节点上限 = 6
+
+/* ------------------------------------------------------------------ *
+ * AgentRun 只读快照
+ *
+ * 专家团、子智能体、编排原本各有一套运行记录；这里只做统一呈现契约，
+ * 不建新表、不复制执行状态。快照由主进程按现有账本与运行事件即时组装，
+ * 运行结束后仍保留在当前进程内，供右栏、对话车道和通知共用。
+ * ------------------------------------------------------------------ */
+
+/** main=主任务；team=专家团；expert=专家成员；subagent=子智能体；orchestration=编排；node=编排节点 */
+export type AgentRunKind = 'main' | 'team' | 'expert' | 'subagent' | 'orchestration' | 'node'
+
+/** pending=待运行；running=运行中；waiting=等待审批；done=已完成；partial=部分失败；failed=失败；stopped=已停止；skipped=已跳过 */
+export type AgentRunStatus = 'pending' | 'running' | 'waiting' | 'done' | 'partial' | 'failed' | 'stopped' | 'skipped'
+
+export interface AgentRunArtifact {
+  id: string
+  标题: string
+  路径?: string
+  类型?: string
+}
+
+/** 每个 Agent 实际拿到的上下文收据摘要；不复制完整提示词 */
+export interface AgentRunContextReceipt {
+  id: string
+  摘要: string
+  估算token?: number
+  时间?: number
+}
+
+export interface AgentRunTokens {
+  input: number
+  output: number
+  total: number
+  estimated: boolean
+}
+
+export interface AgentRun {
+  id: string
+  /** 父 AgentRun id；顶层运行为 null */
+  parentId: string | null
+  /** 所属会话；编排等独立运行可以为空 */
+  会话id?: string
+  kind: AgentRunKind
+  title: string
+  goal: string
+  status: AgentRunStatus
+  /** 实际使用的模型名；没有拿到时为空串，界面显示“—”，不要伪造 */
+  model: string
+  /** 实际可用工具名；没有拿到时为空数组 */
+  tools: string[]
+  /** 精确或估算用量；没有数据时为 null */
+  tokens: AgentRunTokens | null
+  currentStep: string
+  /** 0–100；没有可计算进度时为 null，界面不画假进度 */
+  progress: number | null
+  artifacts: AgentRunArtifact[]
+  contextReceipts: AgentRunContextReceipt[]
+  /** 该类运行的并发上限；主 Agent 与单个成员为空 */
+  concurrencyLimit?: number
+  /** 是否可以由界面停止；主任务走对话停止，子 Agent 走注册表停止 */
+  canStop: boolean
+  startedAt?: number
+  endedAt?: number
+  note?: string
+}
+
+/** 三类运行的并发上限；执行器必须沿用同一组数字，界面只读展示 */
+export const Agent并发上限 = {
+  subagent: 3,
+  team: 3,
+  orchestration: 2
+} as const
+
+export interface AgentRunSnapshot {
+  runs: AgentRun[]
+  updatedAt: number
+  concurrency: typeof Agent并发上限
+}
+
+/** 快照变化只发最小通知，渲染层按会话重新取快照，避免事件里复制整棵树 */
+export interface AgentRun变化事件 {
+  会话id?: string
+  时间: number
+}
+
+export interface AgentRunStopResult {
+  ok: boolean
+  message: string
+}

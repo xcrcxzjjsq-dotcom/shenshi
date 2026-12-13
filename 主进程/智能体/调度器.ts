@@ -34,6 +34,8 @@ export interface 调度器选项 {
   执行器: 子任务执行器
   /** 单个子任务超时，默认 10 分钟 */
   超时毫秒?: number
+  /** 状态变化观察者；用于把调度状态同步到 AgentRun 快照，不参与调度判断 */
+  观察?: (快照: 调度快照, 节点id?: string) => void
 }
 
 export interface 调度快照 {
@@ -56,6 +58,7 @@ export interface 调度结果 {
 export function 创建子任务调度器(选项: 调度器选项): {
   启动: () => Promise<调度结果>
   停止: () => void
+  停止一: (id: string) => boolean
   快照: () => 调度快照
 } {
   const 图 = 选项.任务图 ?? []
@@ -67,9 +70,19 @@ export function 创建子任务调度器(选项: 调度器选项): {
   for (const 节点 of 图) 状态表[String(节点.id || '')] = '待办'
 
   const 控制器 = new AbortController()
+  const 节点控制器 = new Map<string, AbortController>()
+  const 节点停止 = new Set<string>()
   const 日志: string[] = []
   const 错误: string[] = []
   let 已停止 = false
+
+  const 通知 = (id?: string): void => {
+    try {
+      选项.观察?.(快照(), id)
+    } catch {
+      // 观察者只做展示同步，失败不能改变调度结果
+    }
+  }
 
   const 快照 = (): 调度快照 => {
     const 运行中: string[] = []
@@ -89,6 +102,26 @@ export function 创建子任务调度器(选项: 调度器选项): {
       if (状态 === '待办' || 状态 === '就绪') 状态表[id] = '已取消'
     }
     控制器.abort()
+    通知()
+  }
+
+  /** 只停一个子任务；待办直接取消，运行中中断它自己的控制器 */
+  const 停止一 = (id: string): boolean => {
+    const 键 = String(id || '')
+    const 状态 = 状态表[键]
+    if (!状态) return false
+    if (状态 === '待办' || 状态 === '就绪') {
+      状态表[键] = '已取消'
+      通知(键)
+      return true
+    }
+    if (状态 !== '运行中') return false
+    节点停止.add(键)
+    节点控制器.get(键)?.abort()
+    状态表[键] = '已取消'
+    日志.push(`${键}：收到单节点停止请求`)
+    通知(键)
+    return true
   }
 
   const 启动 = async (): Promise<调度结果> => {
@@ -131,6 +164,7 @@ export function 创建子任务调度器(选项: 调度器选项): {
           状态表[id] = '已中断'
           日志.push(`第 ${轮次} 轮：${id} 因上游失败不再启动`)
           错误.push(`${id}：因上游失败未启动`)
+          通知(id)
         }
       }
 
@@ -145,6 +179,12 @@ export function 创建子任务调度器(选项: 调度器选项): {
         const 节点 = 节点表.get(id)!
         状态表[id] = '运行中'
         日志.push(`第 ${轮次} 轮：启动 ${id}`)
+        const 节点控制 = new AbortController()
+        节点控制器.set(id, 节点控制)
+        const 跟随父停止 = (): void => 节点控制.abort()
+        if (控制器.signal.aborted) 节点控制.abort()
+        else 控制器.signal.addEventListener('abort', 跟随父停止, { once: true })
+        通知(id)
         let 计时器: NodeJS.Timeout | null = null
         const 超时 = new Promise<子任务执行结果>((解决) => {
           计时器 = setTimeout(() => 解决({ ok: false, 摘要: `超时：超过 ${Math.round(超时毫秒 / 1000)} 秒未完成` }), 超时毫秒)
@@ -152,18 +192,27 @@ export function 创建子任务调度器(选项: 调度器选项): {
         try {
           // 执行器先挂一个 catch：超时赢了之后它才 reject 的话，不会变成未处理的 rejection 把主进程带崩
           const 执行 = 选项
-            .执行器(节点, { runId: `${选项.父runId}:sub:${id}`, 尝试: 1, 信号: 控制器.signal })
+            .执行器(节点, { runId: `${选项.父runId}:sub:${id}`, 尝试: 1, 信号: 节点控制.signal })
             .catch((异常) => ({ ok: false, 摘要: `执行异常：${异常 instanceof Error ? 异常.message : String(异常)}` }))
           const 结果 = await Promise.race([执行, 超时])
           if (计时器) clearTimeout(计时器)
-          状态表[id] = 结果.ok ? '已完成' : '失败'
-          日志.push(`${id}：${结果.ok ? '完成' : '失败'}（${结果.摘要}）`)
-          if (!结果.ok) 错误.push(`${id}：${结果.摘要}`)
+          if (节点停止.has(id)) {
+            状态表[id] = '已取消'
+            日志.push(`${id}：已按单节点请求停止`)
+          } else {
+            状态表[id] = 结果.ok ? '已完成' : '失败'
+            日志.push(`${id}：${结果.ok ? '完成' : '失败'}（${结果.摘要}）`)
+            if (!结果.ok) 错误.push(`${id}：${结果.摘要}`)
+          }
         } catch (异常) {
           if (计时器) clearTimeout(计时器)
-          状态表[id] = 已停止 ? '已取消' : '失败'
+          状态表[id] = 已停止 || 节点停止.has(id) ? '已取消' : '失败'
           日志.push(`${id}：异常 ${异常 instanceof Error ? 异常.message : String(异常)}`)
-          if (!已停止) 错误.push(`${id}：${异常 instanceof Error ? 异常.message : String(异常)}`)
+          if (!已停止 && !节点停止.has(id)) 错误.push(`${id}：${异常 instanceof Error ? 异常.message : String(异常)}`)
+        } finally {
+          节点控制器.delete(id)
+          控制器.signal.removeEventListener?.('abort', 跟随父停止)
+          通知(id)
         }
       })
 
@@ -176,5 +225,5 @@ export function 创建子任务调度器(选项: 调度器选项): {
     return { ok: 全部完成, 错误, 快照: 终态, 日志 }
   }
 
-  return { 启动, 停止, 快照 }
+  return { 启动, 停止, 停止一, 快照 }
 }

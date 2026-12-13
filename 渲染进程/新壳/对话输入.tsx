@@ -7,8 +7,6 @@ import {
   type ClipboardEvent,
   type DragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
-  type CSSProperties,
   type ReactNode,
   type MutableRefObject
 } from 'react'
@@ -20,15 +18,33 @@ import type {
   对话上下文类型,
   技能信息,
   连接器信息,
-  专家团信息
+  专家团信息,
+  项目
 } from '../../共享/类型'
 import type { 中枢概览 } from '../../共享/模型中枢'
 import { 模型快速选择 } from './模型快速选择'
+import { 工作模式项们, type 工作模式 } from './工作模式'
 import { 字节大小, 取末段, 复制到剪贴板 } from './壳工具'
 
-type 浮层类型 = '' | '添加' | '工作台' | '专家' | '触发'
+type 浮层类型 = '' | '添加' | '工作台' | '工作模式' | '专家' | '触发' | '项目'
 type 触发符 = '#' | '@' | '/'
 interface 已选上下文 extends 对话上下文条目 { 附件名: string }
+
+/** 输入框最小高度；高度上限跟随样式里的 max-height，最多长到六行。 */
+const 输入最小高 = 56
+
+function 取输入最大高(框: HTMLTextAreaElement): number {
+  const 样式上限 = Number.parseFloat(window.getComputedStyle(框).maxHeight)
+  if (Number.isFinite(样式上限) && 样式上限 > 0) return Math.max(输入最小高, 样式上限)
+  return Math.max(160, Math.min(520, window.innerHeight - 260))
+}
+
+function 取内容高(框: HTMLTextAreaElement, 最大高: number): number {
+  // 先把高度归零，再读 scrollHeight，才能拿到内容的真实高度而不是上一次的框高。
+  框.style.height = '0px'
+  return Math.min(最大高, Math.max(输入最小高, 框.scrollHeight))
+}
+
 interface 输入状态 {
   草稿: string
   上下文: 已选上下文[]
@@ -283,8 +299,8 @@ export function MentionPopover(属性: {
         {属性.触发符 === '#' ? (
           !属性.工作目录 ? (
             <div className="x-提及空">
-              <span>选择工作目录后即可检索文件、文件夹和 Git 提交</span>
-              <button type="button" onClick={属性.on选择目录}>选择工作目录</button>
+              <span>选择工作文件夹后即可检索文件、文件夹和 Git 提交</span>
+              <button type="button" onClick={属性.on选择目录}>选择工作文件夹</button>
             </div>
           ) : (
             <>
@@ -305,6 +321,136 @@ export function MentionPopover(属性: {
   )
 }
 
+/** 输入区工作文件夹菜单：当前文件夹、已有项目、退出项目与创建项目 */
+function 工作文件夹菜单(属性: {
+  工作目录: string
+  默认工作目录: string
+  项目们: 项目[]
+  当前项目id: string
+  on选择目录: () => void
+  on管理工作目录: () => void
+  on选择项目: (id: string) => void
+  on移出项目: () => void
+  on创建项目: () => void
+}) {
+  const 当前项目 = 属性.项目们.find((项) => 项.id === 属性.当前项目id)
+  const 任务路径 = 属性.工作目录 || 当前项目?.folder || ''
+  const 全局路径 = 属性.默认工作目录.trim()
+  const 用全局 = !任务路径 && Boolean(全局路径)
+  const 名称 = 当前项目?.name || (任务路径 ? 取末段(任务路径) : '选择工作文件夹')
+  const 其他项目 = 属性.项目们.filter((项) => 项.id !== 属性.当前项目id)
+  return (
+    <div className="x-输入浮层 x-项目菜单" role="menu" aria-label="工作文件夹">
+      <button
+        type="button"
+        className="x-项目当前"
+        role="menuitem"
+        title={任务路径 ? `更换工作文件夹：${任务路径}` : 用全局 ? `当前会话未绑定文件夹，使用全局默认：${全局路径}` : '选择工作文件夹'}
+        onClick={属性.on选择目录}
+      >
+        <span className="x-项目当前图标" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 7.2A1.8 1.8 0 0 1 4.8 5.4h4.5l1.9 2h8A1.8 1.8 0 0 1 21 9.2v7.6a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 16.8V7.2Z" />
+          </svg>
+        </span>
+        <span className="x-项目当前名">{名称}</span>
+        <span className="x-项目编辑" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+        </span>
+      </button>
+
+      {用全局 ? (
+        <button
+          type="button"
+          className="x-项目默认"
+          role="menuitem"
+          title={`全局默认工作区：${全局路径}；点击管理`}
+          onClick={属性.on管理工作目录}
+        >
+          <span className="x-项目默认图标" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 7.2A1.8 1.8 0 0 1 4.8 5.4h4.5l1.9 2h8A1.8 1.8 0 0 1 21 9.2v7.6a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 16.8V7.2Z" />
+            </svg>
+          </span>
+          <span className="x-项目默认文">
+            <span className="x-项目默认名">默认工作区</span>
+            <span className="x-项目默认路" title={全局路径}>{全局路径}</span>
+          </span>
+          <span className="x-项目默认改">管理</span>
+        </button>
+      ) : null}
+
+      {其他项目.length ? (
+        <>
+          <div className="x-项目组名">项目</div>
+          {其他项目.map((项) => (
+            <button
+              key={项.id}
+              type="button"
+              className="x-项目行"
+              role="menuitem"
+              disabled={!项.folder}
+              title={项.folder || '这个项目还没有绑定文件夹'}
+              onClick={() => 属性.on选择项目(项.id)}
+            >
+              <span className="x-项目行图标" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 7.2A1.8 1.8 0 0 1 4.8 5.4h4.5l1.9 2h8A1.8 1.8 0 0 1 21 9.2v7.6a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 16.8V7.2Z" />
+                </svg>
+              </span>
+              <span className="x-项目行文">
+                <span className="x-项目行名">{项.name}</span>
+                {!项.folder ? <span className="x-项目行注">未绑定文件夹</span> : null}
+              </span>
+            </button>
+          ))}
+        </>
+      ) : null}
+
+      <div className="x-添加分隔" role="separator" />
+      <button
+        type="button"
+        className="x-项目动作"
+        role="menuitem"
+        disabled={!任务路径 && !属性.当前项目id}
+        onClick={属性.on移出项目}
+      >
+        <span className="x-项目动作符" aria-hidden="true">×</span>
+        <span>不在项目中工作</span>
+      </button>
+      <button type="button" className="x-项目动作" role="menuitem" onClick={属性.on创建项目}>
+        <span className="x-项目动作符" aria-hidden="true">＋</span>
+        <span>创建项目</span>
+      </button>
+    </div>
+  )
+}
+
+function 工作模式图标(模式: 工作模式) {
+  if (模式 === '工作') {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3.5 8.5h17v10h-17zM9 8.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2.5M3.5 12.5h17" />
+      </svg>
+    )
+  }
+  if (模式 === '编码') {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 4.5l-3 15" />
+      </svg>
+    )
+  }
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H6a2 2 0 0 1-2-2V5Z" />
+    </svg>
+  )
+}
+
 export function Composer(属性: {
   会话id: string
   草稿: string
@@ -322,6 +468,10 @@ export function Composer(属性: {
   模型库: 中枢概览 | null
   on选择模型: (id: string) => void
   on去设置模型: (id?: string) => void
+  自动路由: boolean
+  自动路由可用: boolean
+  自动路由原因: string
+  on选择自动路由: () => void
   录音中: boolean
   on语音: () => void
   忙: boolean
@@ -330,8 +480,17 @@ export function Composer(属性: {
   on停止: () => void
   工作目录: string
   on选择目录: () => void
+  默认工作目录: string
+  on管理工作目录: () => void
+  项目们: 项目[]
+  当前项目id: string
+  on选择项目: (id: string) => void
+  on移出项目: () => void
+  on创建项目: () => void
   执行模式: '自动' | '规划' | '问答'
   on执行模式: (模式: '自动' | '规划' | '问答') => void
+  工作模式: 工作模式
+  on工作模式: (模式: 工作模式) => void
   团队id: string
   团队: 专家团信息[]
   技能: 技能信息[]
@@ -347,9 +506,11 @@ export function Composer(属性: {
   const [拖拽中, 设拖拽中] = useState(false)
   const [优化中, 设优化中] = useState(false)
   const [右键菜单, 设右键菜单] = useState<{ x: number; y: number; 有选区: boolean } | null>(null)
-  const [尺寸, 设尺寸] = useState<{ 宽: number; 高: number } | null>(null)
+  const [模型开, 设模型开] = useState(false)
   const 根 = useRef<HTMLDivElement | null>(null)
-  const 缩放 = useRef<{ x: number; y: number; 宽: number; 高: number } | null>(null)
+  /** 任务文件夹优先；没有任务文件夹时，文件检索跟随设置里的全局工作目录 */
+  const 有效工作目录 = 属性.工作目录 || 属性.默认工作目录.trim()
+  const 当前工作模式项 = 工作模式项们.find((项) => 项.键 === 属性.工作模式) || 工作模式项们[0]
 
   useEffect(() => {
     if (状态.草稿 !== 属性.草稿) 派发({ type: '草稿', 值: 属性.草稿 })
@@ -361,11 +522,28 @@ export function Composer(属性: {
   useLayoutEffect(() => {
     const 框 = 属性.输入引用.current
     if (!框) return
-    框.style.height = '0px'
-    const 高 = 尺寸?.高 ?? Math.min(200, Math.max(72, 框.scrollHeight))
-    框.style.height = `${高}px`
-    框.style.overflowY = 框.scrollHeight > 高 ? 'auto' : 'hidden'
-  }, [状态.草稿, 属性.输入引用, 尺寸?.高])
+    const 应用高度 = () => {
+      const 最大高 = 取输入最大高(框)
+      const 高 = 取内容高(框, 最大高)
+      框.style.height = `${高}px`
+      框.style.overflowY = 框.scrollHeight > 高 + 1 ? 'auto' : 'hidden'
+    }
+    应用高度()
+    // 窗口高度变化会改变最大高度；容器宽度变化会让占位文字重新折行，二者都要重算。
+    window.addEventListener('resize', 应用高度)
+    let 上次宽 = 根.current ? Math.round(根.current.getBoundingClientRect().width) : 0
+    const 观察宽度 = new ResizeObserver(() => {
+      const 宽 = 根.current ? Math.round(根.current.getBoundingClientRect().width) : 0
+      if (宽 === 上次宽) return
+      上次宽 = 宽
+      应用高度()
+    })
+    if (根.current) 观察宽度.observe(根.current)
+    return () => {
+      观察宽度.disconnect()
+      window.removeEventListener('resize', 应用高度)
+    }
+  }, [状态.草稿, 属性.输入引用])
 
   useEffect(() => {
     if (!状态.浮层) return
@@ -376,12 +554,35 @@ export function Composer(属性: {
     return () => window.removeEventListener('mousedown', 点外)
   }, [状态.浮层])
 
+  // 工作文件夹是贴在胶囊上的下拉，点输入区其他位置也应收起，而不是只在整张作曲卡外才关闭
   useEffect(() => {
-    if (状态.浮层 !== '触发' || 状态.触发符 !== '#' || !属性.工作目录) return
+    if (状态.浮层 !== '项目') return
+    const 点外 = (事件: MouseEvent) => {
+      const 包 = 根.current?.querySelector('.x-作曲目录包')
+      if (包 && !包.contains(事件.target as Node)) 派发({ type: '浮层', 值: '' })
+    }
+    const 按Esc = (事件: KeyboardEvent) => {
+      if (事件.key === 'Escape') 派发({ type: '浮层', 值: '' })
+    }
+    document.addEventListener('mousedown', 点外)
+    document.addEventListener('keydown', 按Esc)
+    return () => {
+      document.removeEventListener('mousedown', 点外)
+      document.removeEventListener('keydown', 按Esc)
+    }
+  }, [状态.浮层])
+
+  useEffect(() => {
+    if (!状态.浮层) return
+    设模型开(false)
+  }, [状态.浮层])
+
+  useEffect(() => {
+    if (状态.浮层 !== '触发' || 状态.触发符 !== '#' || !有效工作目录) return
     let 有效 = true
     派发({ type: '结果', 值: 状态.结果, 检索中: true })
     const 计时 = window.setTimeout(() => {
-      void 桥.系统.检索上下文(属性.工作目录, 状态.查询, 状态.类型).then((结果) => {
+      void 桥.系统.检索上下文(有效工作目录, 状态.查询, 状态.类型).then((结果) => {
         if (有效) 派发({ type: '结果', 值: 结果, 检索中: false })
       }).catch((错误) => {
         if (有效) 派发({ type: '提示', 值: 错误 instanceof Error ? 错误.message : String(错误) })
@@ -391,41 +592,32 @@ export function Composer(属性: {
       有效 = false
       window.clearTimeout(计时)
     }
-  }, [状态.浮层, 状态.触发符, 状态.查询, 状态.类型, 属性.工作目录])
+  }, [状态.浮层, 状态.触发符, 状态.查询, 状态.类型, 有效工作目录])
 
   const 写草稿 = (值: string) => {
     派发({ type: '草稿', 值 })
     属性.on草稿(值)
   }
 
-  const 开始缩放 = (事件: ReactPointerEvent<HTMLButtonElement>) => {
-    事件.preventDefault()
-    事件.stopPropagation()
-    const 器 = 根.current
+  const 插入表情 = (表情: string) => {
     const 框 = 属性.输入引用.current
-    if (!器 || !框) return
-    const 器框 = 器.getBoundingClientRect()
-    const 文本框 = 框.getBoundingClientRect()
-    缩放.current = { x: 事件.clientX, y: 事件.clientY, 宽: 器框.width, 高: 文本框.height }
-    设尺寸({ 宽: 器框.width, 高: 文本框.height })
-    事件.currentTarget.setPointerCapture(事件.pointerId)
+    const 起 = 框?.selectionStart ?? 状态.草稿.length
+    const 止 = 框?.selectionEnd ?? 状态.草稿.length
+    const 新值 = `${状态.草稿.slice(0, 起)}${表情}${状态.草稿.slice(止)}`
+    写草稿(新值)
+    window.requestAnimationFrame(() => {
+      if (!框) return
+      框.focus()
+      const 位 = 起 + 表情.length
+      框.setSelectionRange(位, 位)
+    })
   }
 
-  const 缩放移动 = (事件: ReactPointerEvent<HTMLButtonElement>) => {
-    const 起 = 缩放.current
-    if (!起) return
-    const 父宽 = 根.current?.parentElement?.clientWidth ?? (window.innerWidth - 24)
-    const 最大高 = Math.max(160, Math.min(520, window.innerHeight - 260))
-    const 宽 = Math.max(360, Math.min(Math.max(360, 父宽 - 4), 起.宽 + 事件.clientX - 起.x))
-    const 高 = Math.max(72, Math.min(最大高, 起.高 - (事件.clientY - 起.y)))
-    设尺寸({ 宽, 高 })
-  }
-
-  const 结束缩放 = (事件: ReactPointerEvent<HTMLButtonElement>) => {
-    if (事件.currentTarget.hasPointerCapture(事件.pointerId)) {
-      事件.currentTarget.releasePointerCapture(事件.pointerId)
+  const 切模型 = (开: boolean) => {
+    设模型开(开)
+    if (开) {
+      派发({ type: '浮层', 值: '' })
     }
-    缩放.current = null
   }
 
   /** 输入框右键只保留文字菜单：复制、剪切、粘贴、全选，和划词菜单一样不塞图标 */
@@ -715,8 +907,18 @@ export function Composer(属性: {
     if (事件.key === 'Tab' && 事件.defaultPrevented) 派发({ type: '清空上下文' })
   }
 
+  const 当前项目 = 属性.项目们.find((项) => 项.id === 属性.当前项目id)
+  const 任务目录路径 = 属性.工作目录 || 当前项目?.folder || ''
+  const 全局目录 = 属性.默认工作目录.trim()
+  const 目录路径 = 任务目录路径 || 全局目录
+  const 目录名 = 当前项目?.name || (任务目录路径 ? 取末段(任务目录路径) : 全局目录 ? 取末段(全局目录) : '')
+  const 有任务目录 = Boolean(任务目录路径)
+  const 用全局 = !有任务目录 && Boolean(全局目录)
+  const 有目录 = Boolean(目录路径)
+  const 项目菜单开 = 状态.浮层 === '项目'
+
   return (
-    <div className="x-作曲器" ref={根} style={尺寸 ? ({ '--x-作曲宽': `${尺寸.宽}px` } as CSSProperties) : undefined}>
+    <div className="x-作曲器" ref={根}>
       {属性.状态区}
       <div
         className="x-作曲卡"
@@ -738,16 +940,63 @@ export function Composer(属性: {
           if (!事件.dataTransfer.types.includes('application/x-shenshi-context')) 属性.on拖入(事件)
         }}
       >
-        <ContextChips
-          上下文={状态.上下文}
-          附件={属性.附件}
-          on删除上下文={(项) => {
-            派发({ type: '删除', id: 项.id })
-            属性.on删除附件名(项.附件名)
-          }}
-          on删除附件={属性.on删除附件}
-          on排序={(从, 到) => 派发({ type: '排序', 从, 到 })}
-        />
+        <div className="x-作曲上下文行">
+          <ContextChips
+            上下文={状态.上下文}
+            附件={属性.附件}
+            on删除上下文={(项) => {
+              派发({ type: '删除', id: 项.id })
+              属性.on删除附件名(项.附件名)
+            }}
+            on删除附件={属性.on删除附件}
+            on排序={(从, 到) => 派发({ type: '排序', 从, 到 })}
+          />
+          <div className="x-作曲目录包 x-作曲目录片包" data-开={项目菜单开 ? '是' : '否'}>
+            <button
+              type="button"
+              className="x-作曲目录片"
+              data-空={有目录 ? '否' : '是'}
+              data-默认={用全局 ? '是' : '否'}
+              aria-haspopup="menu"
+              aria-expanded={项目菜单开}
+              aria-label={用全局 ? `工作文件夹：未绑定，使用全局默认 ${目录路径}` : `工作文件夹：${目录名 || '未选择'}${目录路径 ? `，${目录路径}` : ''}`}
+              onClick={() => 派发({ type: '浮层', 值: 项目菜单开 ? '' : '项目' })}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+              <span className="x-作曲目录名">{有目录 ? 目录名 : '工作文件夹'}</span>
+              {用全局 ? <span className="x-作曲目录默认标">默认</span> : null}
+              <svg className="x-作曲目录雪" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+            </button>
+            {项目菜单开 ? (
+              <工作文件夹菜单
+                工作目录={属性.工作目录}
+                默认工作目录={属性.默认工作目录}
+                项目们={属性.项目们}
+                当前项目id={属性.当前项目id}
+                on选择目录={() => {
+                  派发({ type: '浮层', 值: '' })
+                  属性.on选择目录()
+                }}
+                on管理工作目录={() => {
+                  派发({ type: '浮层', 值: '' })
+                  属性.on管理工作目录()
+                }}
+                on选择项目={(id) => {
+                  派发({ type: '浮层', 值: '' })
+                  属性.on选择项目(id)
+                }}
+                on移出项目={() => {
+                  派发({ type: '浮层', 值: '' })
+                  属性.on移出项目()
+                }}
+                on创建项目={() => {
+                  派发({ type: '浮层', 值: '' })
+                  属性.on创建项目()
+                }}
+              />
+            ) : null}
+          </div>
+        </div>
         <div className="x-作曲输入包">
           <textarea
             ref={(节点) => {
@@ -757,7 +1006,7 @@ export function Composer(属性: {
             rows={1}
             value={状态.草稿}
             aria-label="输入任务"
-            placeholder="描述任务；输入 # 引用文件，@ 引用能力，/ 打开命令"
+            placeholder={当前工作模式项.输入提示}
             autoComplete="off"
             spellCheck={false}
             onChange={(事件) => {
@@ -777,18 +1026,6 @@ export function Composer(属性: {
               })
             }}
           />
-          <button
-            type="button"
-            className="x-优化输入"
-            disabled={!状态.草稿.trim() || 属性.忙 || 优化中}
-            aria-label="优化输入"
-            title="优化输入"
-            onClick={() => void 优化输入()}
-          >
-            {优化中 ? <span className="x-优化输入中" aria-hidden="true" /> : (
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 1.4 4.6L18 9l-4.6 1.4L12 15l-1.4-4.6L6 9l4.6-1.4L12 3Z"/><path d="m18.5 14 .8 2.7 2.7.8-2.7.8-.8 2.7-.8-2.7-2.7-.8 2.7-.8.8-2.7Z"/></svg>
-            )}
-          </button>
         </div>
         {状态.提示 ? <div className="x-作曲提示" role="status">{状态.提示}</div> : null}
         <div className="x-作曲工具条">
@@ -796,64 +1033,44 @@ export function Composer(属性: {
             <button type="button" className="x-作曲图标" aria-label="添加及更多" aria-expanded={状态.浮层 === '添加'} title="添加及更多" onClick={() => 派发({ type: '浮层', 值: 状态.浮层 === '添加' ? '' : '添加' })}>＋</button>
             <button
               type="button"
-              className="x-作曲目录"
-              data-空={属性.工作目录 ? '否' : '是'}
-              title={属性.工作目录 || '选择工作目录，把任务绑定到本地文件夹'}
-              onClick={属性.on选择目录}
+              className="x-作曲模式 x-作曲工作模式"
+              data-模式={属性.工作模式}
+              aria-label={`工作模式：${属性.工作模式}`}
+              title={`工作模式：${属性.工作模式}。${当前工作模式项.说明}`}
+              aria-expanded={状态.浮层 === '工作模式'}
+              onClick={() => 派发({ type: '浮层', 值: 状态.浮层 === '工作模式' ? '' : '工作模式' })}
             >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-              <span>{属性.工作目录 ? 取末段(属性.工作目录) : '选择工作目录'}</span>
+              {工作模式图标(属性.工作模式)}
+              <span>{属性.工作模式}</span>
             </button>
-            {(属性.任务队列数 ?? 0) > 0 || 属性.任务队列开 ? (
-              <button
-                type="button"
-                className="x-作曲队列"
-                data-开={属性.任务队列开 ? '是' : '否'}
-                aria-expanded={属性.任务队列开 ? 'true' : 'false'}
-                aria-label={`任务队列，共 ${属性.任务队列数 ?? 0} 个任务`}
-                title={`任务队列：${属性.任务队列数 ?? 0} 个任务，点击查看`}
-                onClick={属性.on打开任务队列}
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M4 6h9M4 12h7M4 18h5" />
-                  <path d="M18 10v8M14 14h8" />
-                </svg>
-                <span className="x-作曲队列文">任务队列</span>
-                <span className="x-作曲队列数">{(属性.任务队列数 ?? 0) > 99 ? '99+' : 属性.任务队列数 ?? 0}</span>
-              </button>
-            ) : null}
           </div>
           <div className="x-作曲工具右">
-            <button
-              type="button"
-              className="x-作曲图标 x-作曲专家"
-              aria-label="专家"
-              title="专家"
-              aria-expanded={状态.浮层 === '专家'}
-              onClick={() => 派发({ type: '浮层', 值: 状态.浮层 === '专家' ? '' : '专家' })}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </button>
-            <button
-              type="button"
-              className="x-作曲图标 x-作曲工作台"
-              aria-label={`执行方式：${属性.执行模式}`}
-              title={`执行方式：${属性.执行模式}`}
-              aria-expanded={状态.浮层 === '工作台'}
-              onClick={() => 派发({ type: '浮层', 值: 状态.浮层 === '工作台' ? '' : '工作台' })}
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6"/></svg>
-            </button>
+            {属性.工作模式 !== '对话' ? (
+              <button
+                type="button"
+                className="x-作曲图标 x-作曲模式"
+                aria-label={`执行方式：${属性.执行模式}`}
+                title={`执行方式：${属性.执行模式}。工作与编码可在这里先出计划。`}
+                aria-expanded={状态.浮层 === '工作台'}
+                onClick={() => 派发({ type: '浮层', 值: 状态.浮层 === '工作台' ? '' : '工作台' })}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6"/></svg>
+                <span>{属性.执行模式}</span>
+              </button>
+            ) : null}
             <模型快速选择
               模型列表={属性.模型库?.模型列表 || []}
               供应商列表={属性.模型库?.供应商列表 || []}
               当前模型id={属性.模型库?.当前模型id || ''}
               on选择={属性.on选择模型}
               on去配置={属性.on去设置模型}
+              自动路由={属性.自动路由}
+              自动路由可用={属性.自动路由可用}
+              自动路由原因={属性.自动路由原因}
+              on选择自动路由={属性.on选择自动路由}
+              开={模型开}
+              on开={切模型}
             />
-            <button type="button" className="x-作曲图标" data-录音={属性.录音中 ? '是' : '否'} disabled={属性.忙} aria-label={属性.录音中 ? '停止语音输入' : '语音输入'} title={属性.录音中 ? '停止语音输入' : '语音输入'} onClick={属性.on语音}>
-              {属性.录音中 ? <span className="x-作曲停止点" /> : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3M8 22h8"/></svg>}
-            </button>
             {属性.忙 ? (
               <button type="button" className="x-作曲发送 x-发送多态" data-态="发送中" aria-label="停止生成" title="正在处理，点击停止" onClick={属性.on停止}>
                 <span className="x-发送转" aria-hidden="true" />
@@ -874,46 +1091,97 @@ export function Composer(属性: {
         {拖拽中 ? <div className="x-作曲拖入"><span>松开以添加代码、图片或文档</span></div> : null}
 
         {状态.浮层 === '添加' ? (
-          <div className="x-输入浮层 x-添加浮层">
-            <button type="button" onClick={() => { 属性.on选择附件(); 关闭并聚焦() }}><strong>文件或图片</strong><small>代码、文档、PDF、图片；支持多选</small></button>
-            <button type="button" onClick={() => { 属性.on选择文件夹附件(); 关闭并聚焦() }}><strong>文件夹</strong><small>把目录内容作为本轮上下文</small></button>
-            <button type="button" onClick={() => 派发({ type: '浮层', 值: '触发', 触发符: '#' })}><strong>检索工作目录</strong><small>#file、#folder、#gitCommit</small></button>
-            <button type="button" onClick={() => 派发({ type: '浮层', 值: '触发', 触发符: '@' })}><strong>技能与灵脉</strong><small>引用已启用的能力</small></button>
+          <div className="x-输入浮层 x-添加浮层" role="group" aria-label="添加及更多">
+            <button type="button" onClick={() => { 属性.on选择附件(); 关闭并聚焦() }}>
+              <span className="x-添加项名">文件或图片</span><span className="x-添加项注">多选</span>
+            </button>
+            <button type="button" onClick={() => { 属性.on选择文件夹附件(); 关闭并聚焦() }}>
+              <span className="x-添加项名">文件夹</span><span className="x-添加项注">目录</span>
+            </button>
+            <div className="x-添加分隔" role="separator" />
+            <button type="button" onClick={() => 派发({ type: '浮层', 值: '触发', 触发符: '#' })}>
+              <span className="x-添加项名">检索工作目录</span><span className="x-添加项注">#</span>
+            </button>
+            <button type="button" onClick={() => 派发({ type: '浮层', 值: '触发', 触发符: '@' })}>
+              <span className="x-添加项名">技能与灵脉</span><span className="x-添加项注">@</span>
+            </button>
+            <div className="x-添加分隔" role="separator" />
+            <button type="button" onClick={() => 派发({ type: '浮层', 值: '专家' })}>
+              <span className="x-添加项名">专家</span><span className="x-添加项注">{属性.团队id ? '已加入' : '独立处理'}</span>
+            </button>
+            <button type="button" onClick={() => { 派发({ type: '浮层', 值: '' }); 属性.on打开任务队列?.() }}>
+              <span className="x-添加项名">任务队列</span><span className="x-添加项注">{属性.任务队列数 ?? 0}</span>
+            </button>
+            <button type="button" disabled={!状态.草稿.trim() || 属性.忙 || 优化中} onClick={() => { 派发({ type: '浮层', 值: '' }); void 优化输入() }}>
+              <span className="x-添加项名">{优化中 ? '优化中' : '优化输入'}</span><span className="x-添加项注">草稿</span>
+            </button>
+            <button type="button" disabled={属性.忙} onClick={() => { 派发({ type: '浮层', 值: '' }); 属性.on语音() }}>
+              <span className="x-添加项名">{属性.录音中 ? '停止语音' : '语音输入'}</span><span className="x-添加项注">麦克风</span>
+            </button>
+            <div className="x-添加分隔" role="separator" />
+            <div className="x-添加表情行" role="group" aria-label="插入表情">
+              {['🙂', '😊', '👍', '🎉', '🤔', '✅'].map((表情) => (
+                <button
+                  key={表情}
+                  type="button"
+                  className="x-添加表情"
+                  aria-label={`插入${表情}`}
+                  onClick={() => { 派发({ type: '浮层', 值: '' }); 插入表情(表情) }}
+                >
+                  {表情}
+                </button>
+              ))}
+            </div>
           </div>
         ) : null}
-        {状态.浮层 === '工作台' ? (
-          <div className="x-输入浮层 x-工作台浮层">
-            <div className="x-浮层简行">
-              <span className="x-浮层简题">执行方式</span>
-              <div className="x-浮层分段 x-浮层微" role="group" aria-label="执行方式">
-                {(['自动', '规划', '问答'] as const).map((模式) => (
-                  <button key={模式} type="button" data-选={属性.执行模式 === 模式 ? '是' : '否'} onClick={() => 属性.on执行模式(模式)}>{模式}</button>
-                ))}
-              </div>
-            </div>
-            <div className="x-浮层说明">
-              {属性.执行模式 === '自动' ? '直接推进，遇边界再问' : 属性.执行模式 === '规划' ? '先出计划，确认后执行' : '只分析回答，不执行操作'}
-            </div>
+        {状态.浮层 === '工作模式' ? (
+          <div className="x-输入浮层 x-选择菜单 x-工作模式浮层" role="group" aria-label="工作模式">
+            {工作模式项们.map((项) => (
+              <button
+                key={项.键}
+                type="button"
+                className="x-选择项"
+                data-选={属性.工作模式 === 项.键 ? '是' : '否'}
+                onClick={() => { 属性.on工作模式(项.键); 关闭并聚焦() }}
+              >
+                <span className="x-选择名">{项.名}</span>
+                <span className="x-选择注">{项.说明}</span>
+                {属性.工作模式 === 项.键 ? <span className="x-选择钩" aria-hidden="true">✓</span> : null}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {状态.浮层 === '工作台' && 属性.工作模式 !== '对话' ? (
+          <div className="x-输入浮层 x-选择菜单 x-工作台浮层" role="group" aria-label="执行方式">
+            {([
+              ['自动', '按当前工作模式直接推进'],
+              ['规划', '先出计划，确认后再执行']
+            ] as const).map(([模式, 说明]) => (
+              <button key={模式} type="button" className="x-选择项" data-选={属性.执行模式 === 模式 ? '是' : '否'} onClick={() => { 属性.on执行模式(模式); 关闭并聚焦() }}>
+                <span className="x-选择名">{模式}</span>
+                <span className="x-选择注">{说明}</span>
+                {属性.执行模式 === 模式 ? <span className="x-选择钩" aria-hidden="true">✓</span> : null}
+              </button>
+            ))}
           </div>
         ) : null}
         {状态.浮层 === '专家' ? (
-          <div className="x-输入浮层 x-专家浮层" role="dialog" aria-label="选择专家">
-            <div className="x-专家浮层头"><strong>选择专家</strong><small>本轮对话生效</small></div>
-            <button type="button" className="x-专家项" data-选={!属性.团队id ? '是' : '否'} onClick={() => { 属性.on团队(''); 关闭并聚焦() }}>
-              <span className="x-专家徽" aria-hidden="true">—</span>
-              <span className="x-专家文"><strong>不加入专家</strong><small>由当前模型独立处理</small></span>
-              {!属性.团队id ? <span className="x-专家钩" aria-hidden="true">✓</span> : null}
+          <div className="x-输入浮层 x-选择菜单 x-专家浮层" role="group" aria-label="选择专家">
+            <button type="button" className="x-选择项" data-选={!属性.团队id ? '是' : '否'} onClick={() => { 属性.on团队(''); 关闭并聚焦() }}>
+              <span className="x-选择名">不加入专家</span>
+              <span className="x-选择注">独立处理</span>
+              {!属性.团队id ? <span className="x-选择钩" aria-hidden="true">✓</span> : null}
             </button>
             {属性.团队.map((项) => (
-              <button key={项.id} type="button" className="x-专家项" data-选={属性.团队id === 项.id ? '是' : '否'} onClick={() => { 属性.on团队(项.id); 关闭并聚焦() }}>
-                <span className="x-专家徽" aria-hidden="true">{项.名称.slice(0, 1)}</span>
-                <span className="x-专家文"><strong>{项.名称}</strong><small>{项.编排}编排</small></span>
-                {属性.团队id === 项.id ? <span className="x-专家钩" aria-hidden="true">✓</span> : null}
+              <button key={项.id} type="button" className="x-选择项" data-选={属性.团队id === 项.id ? '是' : '否'} onClick={() => { 属性.on团队(项.id); 关闭并聚焦() }}>
+                <span className="x-选择名">{项.名称}</span>
+                {项.编排 ? <span className="x-选择注">{项.编排}编排</span> : null}
+                {属性.团队id === 项.id ? <span className="x-选择钩" aria-hidden="true">✓</span> : null}
               </button>
             ))}
             {!属性.团队.length ? (
-              <div className="x-专家空">
-                还没有可选专家。到左侧「能力市场 → 专家」导入或新建，完成后会出现在这个列表里。
+              <div className="x-选择空">
+                还没有可选专家。到「能力市场 → 专家」导入或新建，完成后会出现在这里。
               </div>
             ) : null}
           </div>
@@ -928,7 +1196,7 @@ export function Composer(属性: {
             高亮={状态.高亮}
             技能={属性.技能}
             连接器={属性.连接器}
-            工作目录={属性.工作目录}
+            工作目录={有效工作目录}
             动作={斜杠动作}
             已选={new Set(状态.上下文.map((项) => 项.id))}
             on类型={(类型) => 派发({ type: '类型', 值: 类型 })}
@@ -942,21 +1210,6 @@ export function Composer(属性: {
           />
         ) : null}
       </div>
-      <button
-        type="button"
-        className="x-作曲缩放"
-        aria-label="调整输入框大小"
-        title="拖动调整输入框大小；双击恢复默认"
-        onPointerDown={开始缩放}
-        onPointerMove={缩放移动}
-        onPointerUp={结束缩放}
-        onPointerCancel={结束缩放}
-        onDoubleClick={() => 设尺寸(null)}
-      >
-        <svg width="6" height="6" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-          <path d="M1 11 11 1M5 11 11 5" />
-        </svg>
-      </button>
       {属性.辅助信息 ? (
         <div className="x-作曲目录行">
           <div className="x-作曲辅助">{属性.辅助信息}</div>
@@ -984,3 +1237,5 @@ export function Composer(属性: {
     </div>
   )
 }
+
+

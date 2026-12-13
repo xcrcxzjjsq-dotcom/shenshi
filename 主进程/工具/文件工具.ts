@@ -86,6 +86,11 @@ function 解析路径(输入: string, ctx: 工具上下文, 模式: '读' | '写
   }
 }
 
+/** 读取类工具的公开入口：沿用同一套工作目录、安装目录与只读源码边界 */
+export function 解析读取路径(输入: string, ctx: 工具上下文): string {
+  return 解析路径(输入, ctx, '读')
+}
+
 /** 目标是否位于本次自我改造的写入根内；返回相对路径，否则返回空 */
 function 源码相对(绝对: string, ctx: 工具上下文): string {
   const 版本 = 取活动版本(ctx.conversationId)

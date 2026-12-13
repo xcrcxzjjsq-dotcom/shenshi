@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { AgentRunSnapshot, AgentRunStopResult, AgentRun变化事件 } from '../共享/多智能体'
 import type {
  神识接口,
   聊天事件,
@@ -41,7 +42,17 @@ import type {
   清除缓存结果,
   任务状态事件,
   市场本地化输入,
-  内置网页状态
+  内置网页状态,
+  浏览器控制台项,
+  浏览器网络项,
+  浏览器本地服务,
+  浏览器元素信息,
+  工作区运行时快照,
+  工作区运行时变化事件,
+  工作区运行时键,
+  停止工作区运行时结果,
+  启动工作区运行时结果,
+  编码Shell会话
 } from '../共享/类型'
 import type { 推荐反馈输入 } from '../共享/跟进推荐'
 import type { 用户确认请求 } from '../共享/安全'
@@ -93,6 +104,8 @@ const 接口: 神识接口 = {
   },
   会话: {
     列表: () => ipcRenderer.invoke('会话:列表'),
+    待你处理: () =>
+      ipcRenderer.invoke('会话:待你处理') as Promise<import('../共享/类型').待你处理项[]>,
     新建: (标题?: string, 项目id?: string) => ipcRenderer.invoke('会话:新建', 标题, 项目id),
     重命名: (id: string, 标题: string) => ipcRenderer.invoke('会话:重命名', id, 标题) as Promise<void>,
     删除: (id: string) => ipcRenderer.invoke('会话:删除', id) as Promise<void>,
@@ -259,11 +272,17 @@ const 接口: 神识接口 = {
     选工作区: (会话id: string) => ipcRenderer.invoke('任务:选工作区', 会话id),
     取执行模式: (会话id: string) => ipcRenderer.invoke('任务:取执行模式', 会话id),
     设执行模式: (会话id: string, 模式: string) => ipcRenderer.invoke('任务:设执行模式', 会话id, 模式),
+    取工作模式: (会话id: string) => ipcRenderer.invoke('任务:取工作模式', 会话id),
+    设工作模式: (会话id: string, 模式: string) => ipcRenderer.invoke('任务:设工作模式', 会话id, 模式),
     工作区文件: (会话id: string) => ipcRenderer.invoke('任务:工作区文件', 会话id),
     工作区树: (会话id: string, 根目录: string, 相对路径?: string) =>
       ipcRenderer.invoke('任务:工作区树', 会话id, 根目录, 相对路径),
     新建工作区条目: (会话id: string, 根目录: string, 相对路径: string, 目录: boolean) =>
       ipcRenderer.invoke('任务:新建工作区条目', 会话id, 根目录, 相对路径, 目录),
+    重命名工作区条目: (会话id: string, 根目录: string, 相对路径: string, 新名称: string) =>
+      ipcRenderer.invoke('任务:重命名工作区条目', 会话id, 根目录, 相对路径, 新名称),
+    删除工作区条目: (会话id: string, 根目录: string, 相对路径: string, 递归: boolean) =>
+      ipcRenderer.invoke('任务:删除工作区条目', 会话id, 根目录, 相对路径, 递归),
     终端启动: (会话id: string, 根目录: string) => ipcRenderer.invoke('任务:终端启动', 会话id, 根目录),
     终端执行: (id: string, 命令: string, 超时毫秒?: number) =>
       ipcRenderer.invoke('任务:终端执行', id, 命令, 超时毫秒),
@@ -276,6 +295,11 @@ const 接口: 神识接口 = {
       ipcRenderer.invoke('任务:保存到工作空间', 会话id, 目录) as Promise<任务保存产物结果>,
     回滚工作区: (会话id: string) => ipcRenderer.invoke('任务:回滚工作区', 会话id),
     回滚工作区文件: (会话id: string, 相对路径: string) => ipcRenderer.invoke('任务:回滚工作区文件', 会话id, 相对路径),
+    拒绝工作区变更块: (会话id: string, 相对路径: string, 块序号们: number[], 期望后哈希?: string) =>
+      ipcRenderer.invoke('任务:拒绝工作区变更块', 会话id, 相对路径, 块序号们, 期望后哈希),
+    变更审阅记录: (会话id: string) => ipcRenderer.invoke('任务:变更审阅记录', 会话id),
+    重做工作区变更块: (会话id: string, 记录id: string) =>
+      ipcRenderer.invoke('任务:重做工作区变更块', 会话id, 记录id),
     按会话: (会话id: string, 上限?: number) => ipcRenderer.invoke('任务:按会话', 会话id, 上限),
     轨迹: (ids: string[]) => ipcRenderer.invoke('任务:轨迹', ids) as Promise<执行轨迹[]>,
     详情: (id: string) => ipcRenderer.invoke('任务:详情', id) as Promise<任务运行记录 | null>,
@@ -284,7 +308,21 @@ const 接口: 神识接口 = {
     删除: (id: string) => ipcRenderer.invoke('任务:删除', id) as Promise<void>,
     重试: (id: string) => ipcRenderer.invoke('任务:重试', id) as Promise<操作结果>,
     继续: (id: string) => ipcRenderer.invoke('任务:继续', id) as Promise<操作结果>,
-    调用树: (id: string) => ipcRenderer.invoke('任务:调用树', id)
+    调用树: (id: string) => ipcRenderer.invoke('任务:调用树', id),
+    Agent快照: (会话id?: string) => ipcRenderer.invoke('任务:Agent快照', 会话id) as Promise<AgentRunSnapshot>,
+    Agent停止: (id: string) => ipcRenderer.invoke('任务:Agent停止', id) as Promise<AgentRunStopResult>,
+    Agent变化: (回调: (事件: AgentRun变化事件) => void) =>
+      订阅<AgentRun变化事件>('任务:Agent变化', 回调)
+  },
+  运行时: {
+    快照: (根目录?: string) =>
+      ipcRenderer.invoke('运行时:快照', 根目录) as Promise<工作区运行时快照>,
+    停止: (键: 工作区运行时键, 根目录?: string, 当前终端?: 编码Shell会话 | null) =>
+      ipcRenderer.invoke('运行时:停止', 键, 根目录, 当前终端) as Promise<停止工作区运行时结果>,
+    启动: (键: 工作区运行时键, 根目录?: string, 地址?: string) =>
+      ipcRenderer.invoke('运行时:启动', 键, 根目录, 地址) as Promise<启动工作区运行时结果>,
+    订阅变化: (回调: (事件: 工作区运行时变化事件) => void) =>
+      订阅<工作区运行时变化事件>('运行时:变化', 回调)
   },
   定时: {
     概览: () => ipcRenderer.invoke('定时:概览'),
@@ -322,6 +360,29 @@ const 接口: 神识接口 = {
       ipcRenderer.invoke('浏览器:设置边界', 边界) as Promise<void>,
     设可见: (可见: boolean) => ipcRenderer.invoke('浏览器:设可见', 可见) as Promise<void>,
     状态: () => ipcRenderer.invoke('浏览器:状态'),
+    控制台: () => ipcRenderer.invoke('浏览器:控制台') as Promise<浏览器控制台项[]>,
+    清空控制台: () => ipcRenderer.invoke('浏览器:清空控制台') as Promise<void>,
+    订阅控制台: (回调: (消息们: 浏览器控制台项[]) => void) => {
+      const 取消 = 订阅<浏览器控制台项[]>('浏览器:控制台变化', 回调)
+      void ipcRenderer.invoke('浏览器:订阅控制台').catch(() => undefined)
+      return () => {
+        取消()
+        void ipcRenderer.invoke('浏览器:取消控制台').catch(() => undefined)
+      }
+    },
+    网络: () => ipcRenderer.invoke('浏览器:网络') as Promise<浏览器网络项[]>,
+    清空网络: () => ipcRenderer.invoke('浏览器:清空网络') as Promise<void>,
+    订阅网络: (回调: (项们: 浏览器网络项[]) => void) => {
+      const 取消 = 订阅<浏览器网络项[]>('浏览器:网络变化', 回调)
+      void ipcRenderer.invoke('浏览器:订阅网络').catch(() => undefined)
+      return () => {
+        取消()
+        void ipcRenderer.invoke('浏览器:取消网络').catch(() => undefined)
+      }
+    },
+    探测本地服务: () => ipcRenderer.invoke('浏览器:探测本地服务') as Promise<浏览器本地服务[]>,
+    选择元素: () => ipcRenderer.invoke('浏览器:选择元素') as Promise<浏览器元素信息 | null>,
+    取消选择元素: () => ipcRenderer.invoke('浏览器:取消选择元素') as Promise<void>,
     视图诊断: () => ipcRenderer.invoke('浏览器:视图诊断') as Promise<{
       宿主: boolean
       活动标签: string
@@ -383,10 +444,11 @@ const 接口: 神识接口 = {
   },
   编码: {
     概览: () => ipcRenderer.invoke('编码:概览'),
+    设目录: (目录: string) => ipcRenderer.invoke('编码:设目录', 目录),
     选择目录: () => ipcRenderer.invoke('编码:选择目录'),
     列目录: (相对路径: string) => ipcRenderer.invoke('编码:列目录', 相对路径),
     读取: (相对路径: string) => ipcRenderer.invoke('编码:读取', 相对路径),
-    搜索: (关键词: string, 相对路径?: string, 上限?: number) => ipcRenderer.invoke('编码:搜索', 关键词, 相对路径, 上限),
+    搜索: (关键词: string, 相对路径?: string, 上限?: number, 根目录?: string) => ipcRenderer.invoke('编码:搜索', 关键词, 相对路径, 上限, 根目录),
     保存: (相对路径: string, 内容: string, 修订: number) => ipcRenderer.invoke('编码:保存', 相对路径, 内容, 修订),
     新建: (相对路径: string, 内容: string) => ipcRenderer.invoke('编码:新建', 相对路径, 内容),
     移动: (原路径: string, 新路径: string, 修订?: number) => ipcRenderer.invoke('编码:移动', 原路径, 新路径, 修订),
@@ -395,6 +457,9 @@ const 接口: 神识接口 = {
     批量复制: (路径们: string[], 目标目录: string) => ipcRenderer.invoke('编码:批量复制', 路径们, 目标目录),
     批量删除: (路径们: string[]) => ipcRenderer.invoke('编码:批量删除', 路径们),
     启动Shell: () => ipcRenderer.invoke('编码:启动Shell'),
+    启动交互Shell: () => ipcRenderer.invoke('编码:启动交互Shell') as Promise<import('../共享/类型').编码Shell会话>,
+    写入Shell: (id: string, 数据: string) => ipcRenderer.invoke('编码:写入Shell', id, 数据),
+    调整Shell: (id: string, 列: number, 行: number) => ipcRenderer.invoke('编码:调整Shell', id, 列, 行),
     执行Shell: (id: string, 命令: string) => ipcRenderer.invoke('编码:执行Shell', id, 命令),
     关闭Shell: (id: string) => ipcRenderer.invoke('编码:关闭Shell', id),
     最近变更: () => ipcRenderer.invoke('编码:最近变更'),
@@ -408,7 +473,36 @@ const 接口: 神识接口 = {
     Git取消暂存: (路径们: string[]) => ipcRenderer.invoke('编码:Git取消暂存', 路径们),
     Git提交变更: (消息: string) => ipcRenderer.invoke('编码:Git提交变更', 消息),
     Git切换分支: (分支: string) => ipcRenderer.invoke('编码:Git切换分支', 分支),
-    语义跳转: (相对路径: string, 行: number, 列: number) => ipcRenderer.invoke('编码:语义跳转', 相对路径, 行, 列),
+    Git冲突: () => ipcRenderer.invoke('编码:Git冲突') as Promise<import('../共享/类型').编码Git冲突结果>,
+    Git冲突详情: (相对路径: string) =>
+      ipcRenderer.invoke('编码:Git冲突详情', 相对路径) as Promise<import('../共享/类型').编码Git冲突详情>,
+    Git解决冲突: (相对路径: string, 选择: '我方' | '对方' | '两者') =>
+      ipcRenderer.invoke('编码:Git解决冲突', 相对路径, 选择) as Promise<import('../共享/类型').操作结果>,
+    Git写入合并: (相对路径: string, 内容: string) =>
+      ipcRenderer.invoke('编码:Git写入合并', 相对路径, 内容) as Promise<import('../共享/类型').操作结果>,
+    Git继续合并: () => ipcRenderer.invoke('编码:Git继续合并') as Promise<import('../共享/类型').操作结果>,
+    Git取消合并: () => ipcRenderer.invoke('编码:Git取消合并') as Promise<import('../共享/类型').操作结果>,
+    语义跳转: (相对路径: string, 行: number, 列: number, 内容?: string) =>
+      ipcRenderer.invoke('编码:语义跳转', 相对路径, 行, 列, 内容),
+    语义补全: (相对路径: string, 行: number, 列: number, 触发字符?: string, 内容?: string) =>
+      ipcRenderer.invoke('编码:语义补全', 相对路径, 行, 列, 触发字符, 内容) as Promise<import('../共享/符号图').编码补全结果>,
+    语义诊断: (相对路径: string, 内容?: string) =>
+      ipcRenderer.invoke('编码:语义诊断', 相对路径, 内容) as Promise<import('../共享/符号图').编码诊断结果>,
+    语义悬停: (相对路径: string, 行: number, 列: number, 内容?: string) =>
+      ipcRenderer.invoke('编码:语义悬停', 相对路径, 行, 列, 内容) as Promise<import('../共享/符号图').编码悬停结果>,
+    LSP查询: (动作: '悬停' | '补全' | '定义' | '诊断', 相对路径: string, 行: number, 列: number, 内容?: string) =>
+      ipcRenderer.invoke('编码:LSP查询', 动作, 相对路径, 行, 列, 内容) as Promise<import('../共享/符号图').编码LSP结果>,
+    LSP状态: () => ipcRenderer.invoke('编码:LSP状态') as Promise<import('../共享/符号图').编码LSP状态[]>,
+    运行时: () => ipcRenderer.invoke('编码:运行时') as Promise<import('../共享/类型').编码运行时状态>,
+    停止运行时: () => ipcRenderer.invoke('编码:停止运行时') as Promise<操作结果>,
+    LSP选择服务器: (扩展: string[], 语言?: string, 参数?: string[]) =>
+      ipcRenderer.invoke('编码:LSP选择服务器', 扩展, 语言, 参数) as Promise<{ ok: boolean; message: string }>,
+    LSP清除服务器: (扩展: string[]) =>
+      ipcRenderer.invoke('编码:LSP清除服务器', 扩展) as Promise<{ ok: boolean; message: string }>,
+    LSP重命名: (相对路径: string, 行: number, 列: number, 新名称: string) =>
+      ipcRenderer.invoke('编码:LSP重命名', 相对路径, 行, 列, 新名称) as Promise<import('../共享/符号图').编码重命名结果>,
+    语义重命名: (相对路径: string, 行: number, 列: number, 新名称: string) =>
+      ipcRenderer.invoke('编码:语义重命名', 相对路径, 行, 列, 新名称) as Promise<import('../共享/符号图').编码重命名结果>,
     符号索引: (上限?: number) => ipcRenderer.invoke('编码:符号索引', 上限),
     符号引用: (名称: string) => ipcRenderer.invoke('编码:符号引用', 名称),
     测试映射: (路径们: string[]) => ipcRenderer.invoke('编码:测试映射', 路径们)
@@ -601,8 +695,30 @@ const 接口: 神识接口 = {
       ipcRenderer.invoke('进化.审计校验') as Promise<import('../共享/类型').进化审计校验>,
     巡检: (选项?: import('../共享/巡检').巡检选项) =>
       ipcRenderer.invoke('进化.巡检', 选项) as Promise<import('../共享/巡检').巡检结果>,
+    巡检取消: () =>
+      ipcRenderer.invoke('进化.巡检取消') as Promise<{ ok: boolean }>,
     巡检最近: () =>
       ipcRenderer.invoke('进化.巡检最近') as Promise<import('../共享/巡检').巡检结果 | null>,
+    维护工单列表: () =>
+      ipcRenderer.invoke('进化.维护工单列表') as Promise<import('../共享/类型').维护工单[]>,
+    维护工单同步: (条目: import('../共享/类型').维护工单输入[]) =>
+      ipcRenderer.invoke('进化.维护工单同步', 条目) as Promise<import('../共享/类型').维护工单同步结果>,
+    维护工单更新: (
+      id: string,
+      状态: import('../共享/类型').维护工单状态,
+      说明?: string,
+      验证?: import('../共享/类型').维护工单验证,
+      版本id?: string
+    ) =>
+      ipcRenderer.invoke('进化.维护工单更新', id, 状态, 说明, 验证, 版本id) as Promise<
+        import('../共享/类型').维护工单 | null
+      >,
+    维护自动状态: () =>
+      ipcRenderer.invoke('进化.维护自动状态') as Promise<import('../共享/类型').维护自动状态>,
+    维护设置读取: () =>
+      ipcRenderer.invoke('进化.维护设置读取') as Promise<import('../共享/类型').维护自动设置>,
+    维护设置保存: (设置: import('../共享/类型').维护自动设置) =>
+      ipcRenderer.invoke('进化.维护设置保存', 设置) as Promise<import('../共享/类型').维护自动设置>,
     议题: (输入: import('../共享/类型').进化议题输入) =>
       ipcRenderer.invoke('进化.议题', 输入) as Promise<import('../共享/类型').进化议题[]>,
     议题列表: (上限?: number) =>
@@ -695,6 +811,8 @@ const 接口: 神识接口 = {
     导出会话: (会话id: string, 格式?: 导出格式) => ipcRenderer.invoke('数据:导出会话', 会话id, 格式),
     导出全部会话: (格式?: 导出格式) => ipcRenderer.invoke('数据:导出全部会话', 格式),
     导出知识库: (格式?: 'md' | 'json', 目标?: string) => ipcRenderer.invoke('数据:导出知识库', 格式, 目标) as Promise<操作结果>,
+    导出上下文对比: (文本: string, 建议文件名?: string) =>
+      ipcRenderer.invoke('数据:导出上下文对比', 文本, 建议文件名) as Promise<操作结果>,
     架构版本: () => ipcRenderer.invoke('数据:架构版本') as Promise<Array<{ 库: string; 版本: number; 更新时间: number }>>,
     备份数据: () => ipcRenderer.invoke('数据:备份数据'),
     生成诊断包: () => ipcRenderer.invoke('数据:生成诊断包'),
@@ -742,7 +860,9 @@ const 接口: 神识接口 = {
     打开会话: (回调: (数据: { 会话id: string }) => void) =>
       订阅<{ 会话id: string }>('会话:打开', 回调),
     市场安装进度: (回调: (进度: import('../共享/类型').市场安装进度) => void) =>
-      订阅<import('../共享/类型').市场安装进度>('市场:安装进度', 回调)
+      订阅<import('../共享/类型').市场安装进度>('市场:安装进度', 回调),
+    维护更新: (回调: (数据: { 时间: number; 新增: number; 严重: number; 错误?: string }) => void) =>
+      订阅<{ 时间: number; 新增: number; 严重: number; 错误?: string }>('维护:更新', 回调)
   },
   /** 结构化提问回答：供 ask_user_question 工具的弹窗回传 */
   结构化提问回复: (id: string, 回答: string | string[], 自定义输入?: string) =>

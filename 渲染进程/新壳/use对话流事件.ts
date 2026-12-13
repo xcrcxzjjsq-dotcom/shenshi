@@ -309,13 +309,19 @@ export function use对话流事件(属性: {
         void 桥.任务.列表(120).then(设任务总览).catch(() => {})
         if (会话id === 当前引用.current) {
           // 工具卡不能随完成一起消失：它是这一轮做过什么的唯一证据
+          const 待留推理 = 增缓冲.current.推理
+            .filter((行) => 行.标签 === '路由')
+            .slice(-3)
           增缓冲.current.文本 = ''
           增缓冲.current.思考 = ''
           增缓冲.current.推理 = []
           if (增缓冲.current.帧) window.cancelAnimationFrame(增缓冲.current.帧)
           增缓冲.current.帧 = 0
           现场缓存.current.delete(会话id)
-          设流(空流状态)
+          设流((旧) => ({
+            ...空流状态,
+            推理: [...旧.推理.filter((行) => 行.标签 === '路由'), ...待留推理].slice(-3)
+          }))
         } else {
           // 非当前会话收尾：它的现场留在缓存里也没用了，用户切回来会从数据库读到完整消息
           现场缓存.current.delete(会话id)

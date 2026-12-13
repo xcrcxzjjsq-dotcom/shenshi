@@ -1,5 +1,5 @@
 /**
- * 内置工具定义清单：46 个工具的 JSON Schema 与参数说明。
+ * 内置工具定义清单：51 个工具的 JSON Schema 与参数说明。
  *
  * 从 注册.ts 拆出，只放声明；注册、放行、分发与审计仍在 注册.ts，
  * 这样改一个工具的描述不用在 1300 行的分发逻辑里翻找。
@@ -46,6 +46,22 @@ export const 工具定义: 工具定义项[] = [
       parameters: {
         type: 'object',
         properties: { path: 字符串('文件路径，例如 src/index.ts') },
+        required: ['path']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'read_office',
+      description:
+        '读取 Word / Excel / PowerPoint / PDF 的结构化内容。返回文件大小、段落或页数、工作表、幻灯片与可读文本；PDF 会抽取文本层。改 Office 前先用它读原文件，不要用 read_file 读二进制。',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: 字符串('Office 文件路径，例如 报告/季度总结.docx'),
+          maxChars: 整数('正文最多返回多少字符，最大 60000', 30000)
+        },
         required: ['path']
       }
     }
@@ -744,6 +760,84 @@ export const 工具定义: 工具定义项[] = [
           keys: 字符串('keys 时的 SendKeys 表达式，例如 ^c、%{F4}、{ENTER}')
         },
         required: ['action']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'draft_email',
+      description:
+        '起草一封纯文本邮件并在回答里展示发件人、收件人、主题和正文，不发送、不联网、不写外部账号。用户说“先写一封邮件”或需要确认内容时用它；真正发送必须再用 send_email。',
+      parameters: {
+        type: 'object',
+        properties: {
+          connector: 字符串('可选：用哪个 SMTP 连接器显示发件人；不填时本机只有一个启用的 SMTP 就自动使用'),
+          to: 字符串('收件人邮箱'),
+          subject: 字符串('邮件主题'),
+          body: 字符串('纯文本正文')
+        },
+        required: ['to', 'subject']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'send_email',
+      description:
+        '通过本机 SMTP 连接器真实发送一封纯文本邮件。这是外发动作，执行前会要求用户确认；不要用它只生成草稿。发送成功返回服务端结果，失败返回明确原因，不编造已发送。',
+      parameters: {
+        type: 'object',
+        properties: {
+          connector: 字符串('可选：SMTP 连接器名称或 id；不填时本机只有一个启用的 SMTP 就自动使用'),
+          to: 字符串('收件人邮箱'),
+          subject: 字符串('邮件主题'),
+          body: 字符串('纯文本正文')
+        },
+        required: ['to', 'subject']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'list_events',
+      description:
+        '读取本机 CalDAV 日历的日程，按时间范围筛选。默认先刷新一次日历再读；刷新失败时退回上次同步结果并明确提示。只读外部日历，不创建或修改事件。',
+      parameters: {
+        type: 'object',
+        properties: {
+          connector: 字符串('可选：CalDAV 连接器名称或 id；不填时本机只有一个启用的 CalDAV 就自动使用'),
+          from: 字符串('可选：起始时间，ISO 格式，例如 2026-12-14T00:00:00+08:00'),
+          to: 字符串('可选：结束时间，ISO 格式'),
+          limit: 整数('最多返回多少项，默认 20，最大 100', 20),
+          refresh: {
+            type: 'boolean',
+            description: '是否先刷新日历；默认 true。只看本地缓存时可设为 false'
+          }
+        },
+        required: []
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_event',
+      description:
+        '通过本机 CalDAV 连接器真实创建日历事件。这是外部写入动作，执行前会要求用户确认；时间用 ISO 格式，省略 end 时默认 1 小时。创建成功返回事件地址，失败返回明确原因。',
+      parameters: {
+        type: 'object',
+        properties: {
+          connector: 字符串('可选：CalDAV 连接器名称或 id；不填时本机只有一个启用的 CalDAV 就自动使用'),
+          title: 字符串('事件标题'),
+          start: 字符串('开始时间，ISO 格式，例如 2026-12-14T10:00:00+08:00'),
+          end: 字符串('可选：结束时间，ISO 格式；省略时默认开始后 1 小时'),
+          location: 字符串('可选：地点'),
+          description: 字符串('可选：事件说明')
+        },
+        required: ['title', 'start']
       }
     }
   },

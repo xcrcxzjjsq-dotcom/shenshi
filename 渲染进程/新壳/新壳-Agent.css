@@ -1,0 +1,3040 @@
+/* Agent 维护官：微信式主聊天 + 二级状态/高级面板。只使用现有令牌，不引入新色值。 */
+.x-Agent页 {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--x-文);
+  background: var(--x-底);
+}
+
+.x-Agent侧栏 {
+  display: flex;
+  flex: 0 0 268px;
+  min-width: 220px;
+  min-height: 0;
+  flex-direction: column;
+  border-right: 1px solid var(--x-线);
+  background: var(--x-面);
+}
+
+.x-Agent侧头 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 20px 18px 12px;
+}
+
+.x-Agent侧头 h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.x-Agent侧头 p {
+  margin: 4px 0 0;
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-Agent新钮 {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.x-Agent新钮:hover {
+  border-color: var(--x-主线);
+  color: var(--x-主);
+}
+
+.x-Agent搜索 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 14px 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-底);
+  color: var(--x-次);
+}
+
+.x-Agent搜索 input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--x-文);
+  font: inherit;
+  font-size: 12px;
+}
+
+.x-Agent会话列 {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 8px;
+}
+
+.x-Agent会话 {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  margin: 2px 0;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--x-文);
+  cursor: pointer;
+  text-align: left;
+}
+
+.x-Agent会话:hover {
+  background: var(--x-块);
+}
+
+.x-Agent会话[data-选='是'] {
+  background: var(--x-主浅);
+  box-shadow: inset 3px 0 0 var(--x-主);
+}
+
+.x-Agent会话徽 {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--x-主);
+  color: var(--x-面);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.x-Agent会话文 {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.x-Agent会话文 strong {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent会话文 small {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent会话 time {
+  align-self: flex-start;
+  color: var(--x-次);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.x-Agent侧脚 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--x-线);
+}
+
+.x-Agent侧脚 button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--x-主);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.x-Agent侧脚 span {
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-Agent主 {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--x-底);
+}
+
+.x-Agent头 {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px clamp(16px, 3vw, 34px);
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-面);
+}
+
+.x-Agent头文 {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.x-Agent头文 strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent头文 span {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent头钮 {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.x-Agent头钮 button {
+  padding: 6px 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.x-Agent头钮 button:hover {
+  border-color: var(--x-主线);
+  color: var(--x-主);
+}
+
+.x-Agent流 {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px clamp(18px, 5vw, 72px) 30px;
+  scrollbar-gutter: stable;
+}
+
+.x-Agent消息 {
+  display: flex;
+  max-width: 860px;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0 auto 16px;
+}
+
+.x-Agent消息[data-角色='我'] {
+  justify-content: flex-end;
+}
+
+.x-Agent头像 {
+  display: grid;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--x-主);
+  color: var(--x-面);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.x-Agent头像[data-我='是'] {
+  background: var(--x-面2);
+  color: var(--x-次);
+}
+
+.x-Agent气泡组 {
+  display: flex;
+  max-width: min(74%, 680px);
+  flex-direction: column;
+  gap: 4px;
+}
+
+.x-Agent消息[data-角色='我'] .x-Agent气泡组 {
+  align-items: flex-end;
+}
+
+.x-Agent气泡 {
+  padding: 10px 13px;
+  border: 1px solid var(--x-线);
+  border-radius: 4px 13px 13px;
+  background: var(--x-面);
+  color: var(--x-文);
+  font-size: 13px;
+  line-height: 1.68;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.x-Agent气泡[data-角色='我'] {
+  border-color: transparent;
+  border-radius: 13px 4px 13px 13px;
+  background: var(--x-主);
+  color: var(--x-面);
+}
+
+.x-Agent时间 {
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-Agent欢迎 {
+  max-width: 560px;
+  margin: 9vh auto 0;
+  padding: 22px 22px 20px;
+  border: 1px solid var(--x-线);
+  border-radius: 14px;
+  background: var(--x-面);
+  box-shadow: 0 3px 14px var(--x-墨-03);
+}
+
+.x-Agent欢迎徽 {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--x-主);
+  color: var(--x-面);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.x-Agent欢迎 h2 {
+  margin: 12px 0 8px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.x-Agent欢迎 p {
+  margin: 0;
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.x-Agent欢迎数 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.x-Agent欢迎数 span {
+  padding: 5px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-Agent欢迎数 b {
+  margin-left: 4px;
+  color: var(--x-文);
+  font-weight: 600;
+}
+
+.x-Agent欢迎钮 {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.x-Agent欢迎钮 button {
+  padding: 7px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  background: var(--x-面2);
+  color: var(--x-主);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.x-Agent欢迎钮 button:first-child {
+  border-color: var(--x-主);
+  background: var(--x-主);
+  color: var(--x-面);
+}
+
+.x-Agent输入态 {
+  display: flex;
+  max-width: 860px;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto 16px;
+  padding-left: 41px;
+  color: var(--x-次);
+  font-size: 11px;
+}
+
+.x-Agent呼吸 {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--x-主);
+  animation: x-agent-breathe 1.2s ease-in-out infinite;
+}
+
+@keyframes x-agent-breathe {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+.x-Agent-错误 {
+  display: flex;
+  max-width: 860px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 auto 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--x-红-04);
+  border-radius: 8px;
+  background: var(--x-红-05);
+  color: var(--x-红-01);
+  font-size: 11px;
+}
+
+.x-Agent-错误 button {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border: 1px solid var(--x-红-04);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--x-红-01);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.x-Agent输入区 {
+  position: relative;
+  flex: 0 0 auto;
+  padding: 10px clamp(16px, 3vw, 34px) 12px;
+  border-top: 1px solid var(--x-线);
+  background: var(--x-面);
+}
+
+.x-Agent输入条 {
+  display: flex;
+  max-width: 920px;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0 auto;
+}
+
+.x-Agent加号 {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.x-Agent加号:hover {
+  border-color: var(--x-主线);
+  color: var(--x-主);
+}
+
+.x-Agent输入条 textarea {
+  min-height: 44px;
+  max-height: 130px;
+  flex: 1 1 auto;
+  resize: none;
+  padding: 9px 11px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  outline: 0;
+  background: var(--x-底);
+  color: var(--x-文);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.x-Agent输入条 textarea:focus {
+  border-color: var(--x-主线);
+}
+
+.x-Agent发送 {
+  flex: 0 0 auto;
+  min-width: 62px;
+  height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--x-主);
+  color: var(--x-面);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.x-Agent发送:disabled {
+  cursor: default;
+  opacity: 0.42;
+}
+
+.x-Agent底注 {
+  display: flex;
+  max-width: 920px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px auto 0;
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-Agent底注 button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--x-主);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.x-Agent快捷 {
+  position: absolute;
+  bottom: calc(100% - 6px);
+  left: clamp(16px, 3vw, 34px);
+  display: flex;
+  max-width: min(620px, calc(100vw - 48px));
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面);
+  box-shadow: 0 8px 26px var(--x-墨-03);
+}
+
+.x-Agent快捷 button {
+  padding: 6px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.x-Agent快捷 button:hover {
+  border-color: var(--x-主线);
+  color: var(--x-主);
+}
+
+.x-Agent二级 {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: var(--x-底);
+}
+
+.x-Agent二级头 {
+  display: flex;
+  min-height: 54px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px clamp(16px, 4vw, 40px);
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-面);
+}
+
+.x-Agent二级头 strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.x-Agent返回,
+.x-Agent二级刷新 {
+  padding: 5px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.x-Agent返回:hover,
+.x-Agent二级刷新:hover {
+  border-color: var(--x-主线);
+  color: var(--x-主);
+}
+
+.x-Agent二级体 {
+  width: min(860px, 100%);
+  margin: 0 auto;
+  padding: 22px clamp(16px, 4vw, 40px) 44px;
+  overflow-y: auto;
+}
+
+.x-Agent统计 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 22px;
+}
+
+.x-Agent统计 > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面);
+}
+
+.x-Agent统计 b {
+  overflow: hidden;
+  color: var(--x-文);
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent统计 span {
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-Agent二级标题 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 20px 0 9px;
+}
+
+.x-Agent二级标题 h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.x-Agent二级标题 span {
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-Agent二级标题 button {
+  padding: 4px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: var(--x-面2);
+  color: var(--x-主);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.x-Agent二级标题 button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.x-Agent工单组,
+.x-Agent议题组 {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.x-Agent工单,
+.x-Agent议题 {
+  padding: 11px 12px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面);
+}
+
+.x-Agent工单 p,
+.x-Agent议题 p {
+  margin: 6px 0 8px;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.x-Agent工单 button,
+.x-Agent议题 button,
+.x-Agent待确认 button {
+  padding: 4px 7px;
+  border: 1px solid var(--x-线);
+  border-radius: 5px;
+  background: var(--x-面2);
+  color: var(--x-主);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.x-Agent议题 > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.x-Agent巡检组 {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.x-Agent巡检 {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1.5fr);
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: var(--x-面);
+  font-size: 10px;
+}
+
+.x-Agent巡检 b {
+  color: var(--x-次);
+  font-weight: 600;
+}
+
+.x-Agent巡检[data-严重度='高'] b {
+  color: var(--x-红-01);
+}
+
+.x-Agent巡检 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent巡检 small {
+  overflow: hidden;
+  color: var(--x-次);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent待确认 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 11px 12px;
+  border: 1px solid var(--x-主线);
+  border-radius: 9px;
+  background: var(--x-主浅);
+}
+
+.x-Agent待确认 strong {
+  font-size: 12px;
+}
+
+.x-Agent待确认 span {
+  flex: 1 1 auto;
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-Agent空块,
+.x-Agent空 {
+  padding: 14px;
+  color: var(--x-次);
+  font-size: 11px;
+  text-align: center;
+}
+
+.x-Agent巡检说明 {
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.x-Agent高级说明 h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.x-Agent高级说明 p {
+  margin: 0 0 18px;
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+@media (max-width: 820px) {
+  .x-Agent侧栏 { display: none; }
+  .x-Agent流 { padding-right: 16px; padding-left: 16px; }
+  .x-Agent统计 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .x-Agent抽屉高级组 { grid-template-columns: 1fr; }
+  .x-Agent巡检 { grid-template-columns: 26px minmax(0, 1fr); }
+  .x-Agent巡检 small { display: none; }
+  .x-Agent底注 span { max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* 外壳有一层全局 border-color: transparent !important 的去线规则。
+   Agent 页的线框和阴影必须显式抬到同一层，否则欢迎卡和输入区会变成一片白。 */
+.x-Agent页 button,
+.x-Agent页 input,
+.x-Agent页 textarea,
+.x-Agent页 .x-Agent搜索,
+.x-Agent页 .x-Agent欢迎,
+.x-Agent页 .x-Agent气泡[data-角色='助手'],
+.x-Agent页 .x-Agent统计 > div,
+.x-Agent页 .x-Agent工单,
+.x-Agent页 .x-Agent议题,
+.x-Agent页 .x-Agent巡检,
+.x-Agent页 .x-Agent抽屉高级信息,
+.x-Agent页 .x-Agent抽屉高级组 button {
+  border-color: var(--x-线) !important;
+}
+
+.x-Agent侧栏,
+.x-Agent头,
+.x-Agent输入区,
+.x-Agent侧脚,
+.x-Agent二级头 {
+  border-color: var(--x-线) !important;
+}
+
+.x-Agent待确认 {
+  border-color: var(--x-主线) !important;
+}
+
+.x-Agent-错误 {
+  border-color: var(--x-红-04) !important;
+}
+
+/* 全局去线规则是 :root:root:root body *，需要同层或更高特异度才压得住。 */
+:root:root:root:root body .x-Agent页,
+:root:root:root:root body .x-Agent页 * {
+  border-color: var(--x-线) !important;
+}
+
+:root:root:root:root body .x-Agent页 .x-Agent气泡[data-角色='我'],
+:root:root:root:root body .x-Agent页 .x-Agent发送 {
+  border-color: transparent !important;
+}
+
+:root:root:root:root body .x-Agent页 .x-Agent待确认 {
+  border-color: var(--x-主线) !important;
+}
+
+:root:root:root:root body .x-Agent页 .x-Agent-错误 {
+  border-color: var(--x-红-04) !important;
+}
+
+:root:root:root:root body .x-Agent页 .x-Agent欢迎 {
+  box-shadow: 0 6px 24px var(--x-墨-03) !important;
+}
+
+:root:root:root:root body .x-Agent页 .x-Agent快捷 {
+  box-shadow: 0 8px 26px var(--x-墨-03) !important;
+}
+
+:root:root:root:root body .x-Agent页 .x-Agent会话[data-选='是'] {
+  box-shadow: inset 3px 0 0 var(--x-主) !important;
+}
+
+.x-Agent页 {
+  --x-Agent-用户气泡: #d9f5c8;
+  --x-Agent-用户文字: #182318;
+}
+
+/* 消息列表：像微信一样左右分开，助手在左、用户在右。 */
+.x-Agent聊天 {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.x-Agent-消息 {
+  display: flex;
+  max-width: min(78%, 760px);
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0 0 16px;
+  animation: x-agent-rise 0.18s ease-out both;
+}
+
+.x-Agent-消息[data-角色='我'] {
+  flex-direction: row-reverse;
+  margin-left: auto;
+}
+
+.x-Agent-头像 {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面2);
+  color: var(--x-主);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.x-Agent-气泡组 {
+  display: flex;
+  min-width: 0;
+  max-width: min(680px, calc(100% - 39px));
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.x-Agent-消息[data-角色='我'] .x-Agent-气泡组 {
+  align-items: flex-end;
+}
+
+.x-Agent-气泡 {
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--x-线);
+  border-radius: 4px 15px 15px 15px;
+  background: var(--x-面2);
+  color: var(--x-文);
+  font-size: 13px;
+  line-height: 1.72;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  box-shadow: 0 1px 2px var(--x-墨-03);
+}
+
+.x-Agent-气泡[data-角色='我'] {
+  border-color: transparent !important;
+  border-radius: 15px 4px 15px 15px;
+  background: var(--x-Agent-用户气泡);
+  color: var(--x-Agent-用户文字);
+}
+
+/* 维护官回复按聊天正文统一渲染 Markdown；字号压到气泡级，标题不做成页面大标题。 */
+.x-Agent-气泡[data-角色='助手'] .x-富文本 {
+  font-size: 13px;
+  line-height: 1.72;
+}
+
+.x-Agent-气泡[data-角色='助手'] .x-富文本 p,
+.x-Agent-气泡[data-角色='助手'] .x-富文本 ul,
+.x-Agent-气泡[data-角色='助手'] .x-富文本 ol,
+.x-Agent-气泡[data-角色='助手'] .x-富文本 blockquote,
+.x-Agent-气泡[data-角色='助手'] .x-富文本 pre {
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+
+.x-Agent-气泡[data-角色='助手'] .x-富文本 > :last-child {
+  margin-bottom: 0;
+}
+
+.x-Agent-气泡[data-角色='助手'] .x-富文本 h1,
+.x-Agent-气泡[data-角色='助手'] .x-富文本 h2,
+.x-Agent-气泡[data-角色='助手'] .x-富文本 h3,
+.x-Agent-气泡[data-角色='助手'] .x-富文本 h4 {
+  margin: 10px 0 5px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.x-Agent-气泡[data-角色='助手'] .x-富文本 h1:first-child,
+.x-Agent-气泡[data-角色='助手'] .x-富文本 h2:first-child,
+.x-Agent-气泡[data-角色='助手'] .x-富文本 h3:first-child {
+  margin-top: 0;
+}
+
+.x-Agent-气泡[data-角色='助手'] .x-码块 {
+  max-width: 100%;
+}
+
+.x-Agent-时间 {
+  padding: 0 3px;
+  color: var(--x-弱);
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+@keyframes x-agent-rise {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+
+
+/* ── 维护台：单页 Agent + 右侧抽屉，聊天始终留在原位 ───────────────────── */
+.x-Agent头钮 .x-Agent状态钮 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-color: var(--x-线);
+  background: var(--x-面2);
+  color: var(--x-次);
+}
+
+.x-Agent头钮 .x-Agent状态钮[data-警='是'] {
+  border-color: color-mix(in srgb, var(--x-危) 28%, var(--x-线));
+  background: var(--x-危浅);
+  color: var(--x-危);
+}
+
+.x-Agent状态点 {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: var(--x-绿);
+  box-shadow: 0 0 0 3px var(--x-绿弱);
+}
+
+.x-Agent状态钮[data-警='是'] .x-Agent状态点 {
+  background: var(--x-危);
+  box-shadow: 0 0 0 3px var(--x-危弱);
+}
+
+.x-Agent提醒条 {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 9px clamp(16px, 3vw, 34px);
+  border: 0;
+  border-bottom: 1px solid var(--x-线);
+  background: var(--x-警弱);
+  color: var(--x-文);
+  cursor: pointer;
+  text-align: left;
+}
+
+.x-Agent提醒条 b {
+  flex: 0 0 auto;
+  color: var(--x-警);
+  font-size: 11px;
+}
+
+.x-Agent提醒条 span {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent提醒条 em {
+  flex: 0 0 auto;
+  color: var(--x-主);
+  font-size: 11px;
+  font-style: normal;
+}
+
+/* 会话行改成容器，右侧「⋯」和菜单不再需要整页跳转 */
+.x-Agent会话 {
+  position: relative;
+  outline: none;
+}
+
+.x-Agent会话:focus-visible {
+  box-shadow: 0 0 0 2px var(--x-主线) inset;
+}
+
+.x-Agent会话更多 {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--x-次);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  opacity: 0;
+}
+
+.x-Agent会话:hover .x-Agent会话更多,
+.x-Agent会话更多:focus-visible {
+  opacity: 1;
+}
+
+.x-Agent会话更多:hover {
+  background: var(--x-块);
+  color: var(--x-主);
+}
+
+.x-Agent会话菜单 {
+  position: absolute;
+  z-index: 30;
+  top: 42px;
+  right: 8px;
+  display: flex;
+  min-width: 116px;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--x-线);
+  border-radius: 9px;
+  background: var(--x-面);
+  box-shadow: 0 10px 30px var(--x-墨-03);
+}
+
+.x-Agent会话菜单 button {
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--x-文);
+  cursor: pointer;
+  font-size: 12px;
+  text-align: left;
+}
+
+.x-Agent会话菜单 button:hover {
+  background: var(--x-块);
+}
+
+.x-Agent会话菜单 .x-Agent菜单危 {
+  color: var(--x-危);
+}
+
+/* 右侧维护台：不替换聊天，不整页跳 */
+.x-Agent抽屉 {
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  right: 0;
+  /* 底部导航是覆盖层；抽屉必须停在导航上方，否则工单最后一行会被导航压住。 */
+  bottom: 64px;
+  display: flex;
+  width: min(430px, 92%);
+  flex-direction: column;
+  border-left: 1px solid var(--x-线);
+  background: var(--x-面);
+  box-shadow: -14px 0 38px var(--x-墨-03);
+  animation: x-agent-drawer-in 0.16s ease-out both;
+}
+
+@keyframes x-agent-drawer-in {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.x-Agent抽屉头 {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px 10px 18px;
+  border-bottom: 1px solid var(--x-线);
+}
+
+.x-Agent抽屉头 div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.x-Agent抽屉头 strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.x-Agent抽屉头 small {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent抽屉关 {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+  color: var(--x-次);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.x-Agent抽屉关:hover {
+  border-color: var(--x-主线);
+  color: var(--x-主);
+}
+
+.x-Agent抽屉体 {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+}
+
+.x-Agent体检卡 {
+  padding: 13px;
+  border: 1px solid var(--x-线);
+  border-radius: 12px;
+  background: var(--x-主浅);
+}
+
+.x-Agent体检文 {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.x-Agent体检标 {
+  color: var(--x-绿);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.x-Agent体检标[data-态='警'] {
+  color: var(--x-危);
+}
+
+.x-Agent体检文 b {
+  color: var(--x-次);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.x-Agent体检文 small {
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+
+.x-Agent体检卡 > button {
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--x-主);
+  color: var(--x-面);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.x-Agent体检卡 > button:disabled {
+  cursor: progress;
+  opacity: 0.65;
+}
+
+.x-Agent体检卡 > p {
+  margin: 9px 0 0;
+  color: var(--x-次);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.x-Agent巡检行 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--x-线);
+  color: var(--x-次);
+  font-size: 10.5px;
+}
+
+.x-Agent巡检行 button {
+  padding: 4px 7px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: var(--x-面);
+  color: var(--x-次);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.x-Agent巡检错 {
+  margin-top: 7px;
+  color: var(--x-危);
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.x-Agent抽屉标题 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 18px 2px 8px;
+}
+
+.x-Agent抽屉标题 h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.x-Agent抽屉标题 span {
+  color: var(--x-弱);
+  font-size: 10.5px;
+}
+
+.x-Agent筛条 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 8px;
+}
+
+.x-Agent筛钮 {
+  padding: 3px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 999px;
+  background: var(--x-面);
+  color: var(--x-次);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.x-Agent筛钮[data-选='是'] {
+  border-color: var(--x-主);
+  background: var(--x-主浅);
+  color: var(--x-主);
+}
+
+.x-Agent筛条 input {
+  flex: 1 1 88px;
+  min-width: 72px;
+  padding: 3px 7px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: var(--x-面);
+  color: var(--x-主);
+  font-size: 10px;
+  outline: none;
+}
+
+.x-Agent筛条 input:focus {
+  border-color: var(--x-主线);
+}
+
+.x-Agent工单组 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.x-Agent更多工单 {
+  padding: 7px 10px;
+  border: 1px dashed var(--x-线);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--x-弱);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.x-Agent更多工单:hover {
+  color: var(--x-主);
+  border-color: color-mix(in srgb, var(--x-主) 36%, var(--x-线));
+}
+
+.x-Agent工单卡 {
+  padding: 11px;
+  border: 1px solid var(--x-线);
+  border-left: 3px solid var(--x-线);
+  border-radius: 10px;
+  background: var(--x-面2);
+}
+
+.x-Agent工单卡[data-严重度='高'] {
+  border-left-color: var(--x-危);
+}
+
+.x-Agent工单卡[data-严重度='中'] {
+  border-left-color: var(--x-警);
+}
+
+.x-Agent工单卡[data-态='分析中'] {
+  background: var(--x-主浅);
+}
+
+.x-Agent工单卡[data-态='待验证'] {
+  border-color: color-mix(in srgb, var(--x-绿) 30%, var(--x-线));
+}
+
+.x-Agent维护工单头 {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+
+.x-Agent维护工单头 strong {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: var(--x-文);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent维护工单头 small {
+  flex: 0 0 auto;
+  color: var(--x-弱);
+  font-size: 10px;
+}
+
+.x-Agent工单详情钮 {
+  flex: 0 0 auto;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--x-主);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.x-Agent严重度 {
+  display: inline-grid;
+  flex: 0 0 auto;
+  min-width: 20px;
+  height: 19px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--x-块);
+  color: var(--x-次);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.x-Agent工单卡[data-严重度='高'] .x-Agent严重度 {
+  background: var(--x-危浅);
+  color: var(--x-危);
+}
+
+.x-Agent工单卡[data-严重度='中'] .x-Agent严重度 {
+  background: var(--x-警弱);
+  color: var(--x-警);
+}
+
+.x-Agent工单卡 > p {
+  display: -webkit-box;
+  margin: 7px 0 0;
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.x-Agent工单证据 {
+  margin-top: 6px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: var(--x-块);
+  color: var(--x-弱);
+  font-family: var(--x-字族等宽);
+  font-size: 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.x-Agent工单详情 {
+  margin-top: 9px;
+  padding: 9px;
+  border: 1px dashed var(--x-线);
+  border-radius: 8px;
+  background: var(--x-块);
+}
+
+.x-Agent工单详情行 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.x-Agent工单详情行 span,
+.x-Agent工单详情标 {
+  color: var(--x-弱);
+  font-size: 10px;
+}
+
+.x-Agent工单详情行 b {
+  max-width: 72%;
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 10px;
+  font-weight: 500;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent工单说明 {
+  margin: 6px 0 0;
+  color: var(--x-次);
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.x-Agent工单验证 {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 7px;
+  padding: 7px 8px;
+  border-left: 2px solid var(--x-危);
+  border-radius: 4px;
+  background: var(--x-危浅);
+  color: var(--x-危);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.x-Agent工单验证[data-通过='是'] {
+  border-left-color: var(--x-绿);
+  background: var(--x-绿弱);
+  color: var(--x-绿);
+}
+
+.x-Agent工单验证 b {
+  font-size: 10.5px;
+}
+
+.x-Agent工单验证 span {
+  color: var(--x-次);
+  overflow-wrap: anywhere;
+}
+
+.x-Agent工单验证 small {
+  color: var(--x-弱);
+  font-family: var(--x-字族等宽);
+  font-size: 9px;
+  overflow-wrap: anywhere;
+}
+
+.x-Agent工单详情标 {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.x-Agent工单详情 pre {
+  max-height: 150px;
+  margin: 4px 0 0;
+  overflow: auto;
+  color: var(--x-次);
+  font-family: var(--x-字族等宽);
+  font-size: 9.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.x-Agent工单详情 p {
+  margin: 4px 0 0;
+  color: var(--x-次);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.x-Agent工单详情 ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.x-Agent工单详情 li {
+  padding: 3px 0;
+  border-top: 1px solid var(--x-线);
+  color: var(--x-次);
+  font-size: 9.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.x-Agent工单详情 li:first-child {
+  border-top: 0;
+}
+
+.x-Agent工单详情 li time {
+  display: block;
+  color: var(--x-弱);
+  font-size: 9px;
+}
+
+.x-Agent工单脚 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--x-线);
+}
+
+.x-Agent工单脚 > span {
+  color: var(--x-弱);
+  font-size: 10px;
+}
+
+.x-Agent工单钮 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.x-Agent工单钮 button,
+.x-Agent发布钮 button,
+.x-Agent回滚钮,
+.x-Agent刷新钮 {
+  padding: 5px 8px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: var(--x-面);
+  color: var(--x-次);
+  cursor: pointer;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.x-Agent工单钮 button:hover,
+.x-Agent发布钮 button:hover,
+.x-Agent回滚钮:hover,
+.x-Agent刷新钮:hover {
+  border-color: var(--x-主线);
+  color: var(--x-主);
+}
+
+.x-Agent工单钮 button:disabled {
+  cursor: progress;
+  opacity: 0.55;
+}
+
+.x-Agent工单钮 .x-Agent工单主钮,
+.x-Agent发布钮 .x-Agent工单主钮 {
+  border-color: transparent;
+  background: var(--x-主);
+  color: var(--x-面);
+  font-weight: 600;
+}
+
+.x-Agent工单钮 .x-Agent工单主钮:hover,
+.x-Agent发布钮 .x-Agent工单主钮:hover {
+  color: var(--x-面);
+  filter: brightness(1.05);
+}
+
+.x-Agent发布卡 {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--x-主) 28%, var(--x-线));
+  border-radius: 10px;
+  background: var(--x-主浅);
+}
+
+.x-Agent发布卡 > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.x-Agent发布卡 span {
+  color: var(--x-主);
+  font-size: 10.5px;
+}
+
+.x-Agent发布卡 strong {
+  font-size: 13px;
+}
+
+.x-Agent发布卡 p {
+  margin: 3px 0 0;
+  color: var(--x-次);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.x-Agent发布钮 {
+  display: flex;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.x-Agent抽屉空 {
+  padding: 18px 12px;
+  border: 1px dashed var(--x-线);
+  border-radius: 10px;
+  color: var(--x-弱);
+  font-size: 11.5px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.x-Agent高级 {
+  margin-top: 18px;
+  border-top: 1px solid var(--x-线);
+}
+
+.x-Agent高级 summary {
+  padding: 11px 2px 7px;
+  color: var(--x-次);
+  cursor: pointer;
+  font-size: 11px;
+  user-select: none;
+}
+
+.x-Agent抽屉高级组 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.x-Agent抽屉高级组 button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面2);
+  color: var(--x-文);
+  cursor: pointer;
+  text-align: left;
+}
+
+.x-Agent抽屉高级组 button:hover {
+  border-color: var(--x-主线);
+}
+
+.x-Agent抽屉高级组 b {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.x-Agent抽屉高级组 span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--x-弱);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent抽屉高级信息 {
+  display: grid;
+  gap: 6px;
+  margin: 9px 0;
+  padding: 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-块);
+}
+
+.x-Agent抽屉高级信息 div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.x-Agent抽屉高级信息 span {
+  color: var(--x-弱);
+  font-size: 10px;
+}
+
+.x-Agent抽屉高级信息 b {
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 10.5px;
+  font-weight: 500;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent验证队列 {
+  margin: 9px 0;
+  padding: 8px 9px;
+  border: 1px solid var(--x-主线);
+  border-radius: 8px;
+  background: var(--x-块);
+  color: var(--x-次);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.x-Agent调度 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 10px;
+  margin-top: 10px;
+  padding: 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-块);
+}
+
+.x-Agent调度 strong {
+  flex: 0 0 100%;
+  color: var(--x-主);
+  font-size: 10.5px;
+}
+
+.x-Agent调度 label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-Agent调度 input[type='checkbox'] {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: var(--x-主);
+}
+
+.x-Agent调度 select {
+  padding: 2px 4px;
+  border: 1px solid var(--x-线);
+  border-radius: 5px;
+  background: var(--x-面);
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-Agent调度 > button {
+  margin-left: auto;
+  padding: 4px 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: var(--x-面);
+  color: var(--x-主);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.x-Agent调度 > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.x-Agent回滚钮 {
+  width: 100%;
+  margin-top: 2px;
+  border-color: color-mix(in srgb, var(--x-危) 26%, var(--x-线));
+  color: var(--x-危);
+}
+
+.x-Agent刷新钮 {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.x-Agent复制 {
+  margin-left: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--x-次);
+  cursor: pointer;
+  font-size: 10px;
+  opacity: 0;
+}
+
+.x-Agent-消息:hover .x-Agent复制,
+.x-Agent复制:focus-visible {
+  opacity: 1;
+}
+
+@media (max-width: 980px) {
+  .x-Agent侧栏 {
+    flex-basis: 230px;
+    min-width: 200px;
+  }
+
+  .x-Agent流 {
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+
+  .x-Agent抽屉 {
+    width: min(400px, 96%);
+  }
+}
+
+@media (max-width: 760px) {
+  .x-Agent侧栏 {
+    flex-basis: 200px;
+    min-width: 184px;
+  }
+
+  .x-Agent头 {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .x-Agent流 {
+    padding: 16px;
+  }
+
+  .x-Agent抽屉 {
+    width: 100%;
+  }
+
+  .x-Agent提醒条 {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+}
+
+/* 全局去线规则压不住抽屉、工单和菜单的边界，这里统一恢复。 */
+:root:root:root:root body .x-Agent页 .x-Agent抽屉,
+:root:root:root:root body .x-Agent页 .x-Agent抽屉头,
+:root:root:root:root body .x-Agent页 .x-Agent体检卡,
+:root:root:root:root body .x-Agent页 .x-Agent工单卡,
+:root:root:root:root body .x-Agent页 .x-Agent工单脚,
+:root:root:root:root body .x-Agent页 .x-Agent发布卡,
+:root:root:root:root body .x-Agent页 .x-Agent会话菜单,
+:root:root:root:root body .x-Agent页 .x-Agent高级,
+:root:root:root:root body .x-Agent页 .x-Agent抽屉高级组 button,
+:root:root:root:root body .x-Agent页 .x-Agent抽屉高级信息,
+:root:root:root:root body .x-Agent页 .x-Agent工单详情,
+:root:root:root:root body .x-Agent页 .x-Agent调度,
+:root:root:root:root body .x-Agent页 .x-Agent巡检行 button,
+:root:root:root:root body .x-Agent页 .x-Agent抽屉关,
+:root:root:root:root body .x-Agent页 .x-Agent工单钮 button,
+:root:root:root:root body .x-Agent页 .x-Agent发布钮 button,
+:root:root:root:root body .x-Agent页 .x-Agent回滚钮,
+:root:root:root:root body .x-Agent页 .x-Agent刷新钮,
+:root:root:root:root body .x-Agent页 .x-Agent提醒条 {
+  border-color: var(--x-线) !important;
+}
+
+:root:root:root:root body .x-Agent页 .x-Agent工单卡[data-严重度='高'],
+:root:root:root:root body .x-Agent页 .x-Agent工单卡[data-态='待验证'],
+:root:root:root:root body .x-Agent页 .x-Agent发布卡,
+:root:root:root:root body .x-Agent页 .x-Agent状态钮[data-警='是'],
+:root:root:root:root body .x-Agent页 .x-Agent回滚钮 {
+  border-color: color-mix(in srgb, var(--x-危) 28%, var(--x-线)) !important;
+}
+
+:root:root:root:root body .x-Agent页 .x-Agent工单钮 .x-Agent工单主钮,
+:root:root:root:root body .x-Agent页 .x-Agent发布钮 .x-Agent工单主钮,
+:root:root:root:root body .x-Agent页 .x-Agent体检卡 > button {
+  border-color: transparent !important;
+}
+
+:root:root:root:root body .x-Agent页 .x-Agent抽屉 {
+  box-shadow: -14px 0 38px var(--x-墨-03) !important;
+}
+
+:root:root:root:root body .x-Agent页 .x-Agent会话菜单 {
+  box-shadow: 0 10px 30px var(--x-墨-03) !important;
+}
+
+/* 2026-12 去 AI 化：品牌更像一个本机工具，不用大面积徽章和悬浮卡片。 */
+.x-Agent侧栏 {
+  flex-basis: 252px;
+}
+
+.x-Agent品牌 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.x-Agent品牌标 {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--x-主);
+  color: var(--x-面);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.x-Agent品牌 h1 {
+  font-size: 15px;
+}
+
+.x-Agent品牌 p {
+  margin-top: 2px;
+  font-size: 10px;
+}
+
+/* Agents 一级页：角色 / 团队 / 运行 / 工作流。沿用本页令牌，不引入卡片阴影或彩色块。 */
+.x-Agents页 {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--x-文);
+  background: var(--x-底);
+}
+
+.x-Agents头 {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 26px 30px 16px;
+  border-bottom: 1px solid var(--x-线);
+}
+
+.x-Agents头文 {
+  min-width: 0;
+}
+
+.x-Agents眉 {
+  display: block;
+  color: var(--x-弱);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.x-Agents头文 h1 {
+  margin: 6px 0 0;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+
+.x-Agents头文 p {
+  margin: 6px 0 0;
+  color: var(--x-次);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.x-Agents头右 {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-end;
+  gap: 18px;
+}
+
+.x-Agents计数 {
+  display: flex;
+  gap: 14px;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.x-Agents计数 b {
+  margin-right: 4px;
+  color: var(--x-文);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.x-Agents计数 span[data-警='是'] b {
+  color: var(--x-暖);
+}
+
+.x-Agents头钮 {
+  display: flex;
+  gap: 6px;
+}
+
+.x-Agents签 {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 30px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--x-线);
+  scrollbar-width: none;
+}
+
+.x-Agents签::-webkit-scrollbar {
+  display: none;
+}
+
+.x-Agents签 button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 13px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--x-次);
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.x-Agents签 button:hover {
+  color: var(--x-文);
+}
+
+.x-Agents签 button[data-选='是'] {
+  border-bottom-color: var(--x-主);
+  color: var(--x-文);
+  font-weight: 600;
+}
+
+.x-Agents签 i {
+  color: var(--x-弱);
+  font-size: 10px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.x-Agents体 {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.x-Agents嵌 {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.x-Agents嵌 .x-ExpertHub {
+  flex: 1 1 auto;
+  min-height: 100%;
+}
+
+.x-Agents角色区,
+.x-Agents运行区 {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 30px 28px;
+}
+
+.x-Agents工具条 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.x-Agents搜 {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: center;
+  gap: 7px;
+  max-width: 360px;
+  padding: 7px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面);
+  color: var(--x-弱);
+}
+
+.x-Agents搜 input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--x-文);
+  font: inherit;
+  font-size: 12px;
+}
+
+.x-Agents搜 input::placeholder {
+  color: var(--x-弱);
+}
+
+.x-Agents次钮,
+.x-Agents主钮 {
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  background: var(--x-面);
+  color: var(--x-次);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.x-Agents次钮:hover,
+.x-Agents主钮:hover {
+  border-color: var(--x-主线);
+  color: var(--x-文);
+}
+
+.x-Agents次钮:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.x-Agents主钮 {
+  border-color: var(--x-主);
+  background: var(--x-主);
+  color: var(--x-面);
+}
+
+.x-Agents主钮:hover {
+  border-color: var(--x-主);
+  color: var(--x-面);
+}
+
+.x-Agents角色列,
+.x-Agents运行列 {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--x-线);
+}
+
+.x-Agents角色,
+.x-Agents运行 {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 2px;
+  border-bottom: 1px solid var(--x-线);
+}
+
+.x-Agents角色[data-停='是'] {
+  opacity: 0.68;
+}
+
+.x-Agents角色标 {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border: 1px solid var(--x-线);
+  border-radius: 8px;
+  background: var(--x-面);
+  color: var(--x-次);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.x-Agents角色文,
+.x-Agents运行文 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.x-Agents角色题,
+.x-Agents运行题 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.x-Agents角色题 strong,
+.x-Agents运行题 strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--x-文);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agents角色题 span,
+.x-Agents运行题 span {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border: 1px solid var(--x-线);
+  border-radius: 5px;
+  color: var(--x-弱);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.x-Agents角色题 span[data-态='启用'],
+.x-Agents运行题 span[data-态='完成'] {
+  border-color: var(--x-线);
+  color: var(--x-主);
+}
+
+.x-Agents运行题 span[data-态='失败'],
+.x-Agents运行题 span[data-态='中止'] {
+  color: var(--x-暖);
+}
+
+.x-Agents角色文 p,
+.x-Agents运行文 p {
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11.5px;
+  line-height: 1.65;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agents角色注,
+.x-Agents运行文 > span {
+  display: block;
+  margin-top: 3px;
+  color: var(--x-弱);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.x-Agents运行点 {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: var(--x-主);
+}
+
+.x-Agents运行[data-态='失败'] .x-Agents运行点,
+.x-Agents运行[data-态='中止'] .x-Agents运行点 {
+  background: var(--x-暖);
+}
+
+.x-Agents运行[data-态='部分失败'] .x-Agents运行点 {
+  background: var(--x-暖);
+}
+
+.x-Agents分段 {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--x-线);
+  border-radius: 7px;
+  background: var(--x-面);
+}
+
+.x-Agents分段 button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--x-次);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+
+.x-Agents分段 button[data-选='是'] {
+  background: var(--x-面2);
+  color: var(--x-文);
+  font-weight: 600;
+}
+
+.x-Agents空 {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  max-width: 520px;
+  padding: 44px 0;
+  color: var(--x-次);
+}
+
+.x-Agents空 strong {
+  color: var(--x-文);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.x-Agents空 span {
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+.x-Agents空 .x-Agents主钮 {
+  margin-top: 5px;
+}
+
+.x-Agents工作流 {
+  padding: 0;
+}
+
+@media (max-width: 760px) {
+  .x-Agents头 {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px 18px 13px;
+  }
+
+  .x-Agents头右 {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .x-Agents签 {
+    padding: 0 18px;
+  }
+
+  .x-Agents角色区,
+  .x-Agents运行区 {
+    padding: 14px 18px 22px;
+  }
+
+  .x-Agents角色,
+  .x-Agents运行 {
+    gap: 9px;
+  }
+
+  .x-Agents角色 .x-Agents次钮,
+  .x-Agents运行 .x-Agents次钮 {
+    margin-left: auto;
+  }
+}
+
+.x-Agents计数[data-隐='是'] {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ *
+ * M10 · AgentRun 统一运行视图
+ *
+ * 三类运行共用一套只读快照：右栏 Agent 树、对话 Agent 车道、上下文收据
+ * 与产物分组。只用细线、弱色和单一强调点，不引入彩色块、渐变或重阴影。
+ * ------------------------------------------------------------------ */
+
+.x-Agent树 {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--x-线);
+}
+
+.x-Agent树头 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px 8px;
+}
+
+.x-Agent树题 {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--x-文);
+  letter-spacing: 0.01em;
+}
+
+.x-Agent并发 {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 10.5px;
+  line-height: 1.4;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent并发值 {
+  padding: 0 14px 8px;
+  color: var(--x-次);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.x-Agent列 {
+  display: flex;
+  flex-direction: column;
+}
+
+.x-Agent行 {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 14px 8px 10px;
+  border-top: 1px solid var(--x-线);
+}
+
+.x-Agent行:first-child {
+  border-top: 0;
+}
+
+.x-Agent点 {
+  flex: 0 0 5px;
+  width: 5px;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--x-线);
+}
+
+.x-Agent行[data-态='running'] .x-Agent点,
+.x-Agent行[data-态='waiting'] .x-Agent点 {
+  background: var(--x-蓝-08);
+}
+
+.x-Agent行[data-态='done'] .x-Agent点 {
+  background: var(--x-次);
+}
+
+.x-Agent行[data-态='failed'] .x-Agent点,
+.x-Agent行[data-态='partial'] .x-Agent点,
+.x-Agent行[data-态='stopped'] .x-Agent点 {
+  background: var(--x-红-01);
+}
+
+.x-Agent主 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.x-Agent题行 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.x-Agent名 {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--x-文);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent种,
+.x-Agent态 {
+  flex: 0 0 auto;
+  color: var(--x-次);
+  font-size: 10px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.x-Agent态 {
+  margin-left: auto;
+}
+
+.x-Agent元 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 9px;
+  margin-top: 3px;
+  color: var(--x-次);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.x-Agent元 span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent步 {
+  margin-top: 3px;
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent计 {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+  color: var(--x-次);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.x-Agent停,
+.x-Agent卡停 {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border: 1px solid var(--x-线);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--x-次);
+  font: inherit;
+  font-size: 10.5px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.x-Agent停:hover,
+.x-Agent卡停:hover {
+  color: var(--x-文);
+  border-color: var(--x-次);
+}
+
+.x-Agent停:disabled,
+.x-Agent卡停:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.x-Agent空,
+.x-Agent错误 {
+  margin: 0 14px;
+  padding: 10px 0 12px;
+  color: var(--x-次);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.x-Agent空 span {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+}
+
+.x-Agent错误 {
+  color: var(--x-红-01);
+}
+
+.x-Agent车道 {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 8px 18px 10px;
+  border-bottom: 1px solid var(--x-线);
+}
+
+.x-Agent车道头 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.x-Agent车道题 {
+  color: var(--x-文);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.x-Agent车道数 {
+  color: var(--x-次);
+  font-size: 10.5px;
+}
+
+.x-Agent车道卷 {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.x-Agent卡 {
+  flex: 0 0 232px;
+  min-width: 232px;
+  padding: 8px 9px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+  background: var(--x-面);
+}
+
+.x-Agent卡头 {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.x-Agent卡点 {
+  flex: 0 0 4px;
+  width: 4px;
+  height: 4px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--x-蓝-08);
+}
+
+.x-Agent卡名 {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--x-文);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent卡种,
+.x-Agent卡态 {
+  flex: 0 0 auto;
+  color: var(--x-次);
+  font-size: 9.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.x-Agent卡态 {
+  margin-left: auto;
+}
+
+.x-Agent卡停 {
+  margin-left: 2px;
+  padding: 1px 6px;
+  font-size: 10px;
+}
+
+.x-Agent卡步 {
+  margin-top: 5px;
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 11px;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent卡元 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 4px;
+  color: var(--x-次);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.x-Agent卡进 {
+  height: 2px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: var(--x-线);
+}
+
+.x-Agent卡进 span {
+  display: block;
+  height: 100%;
+  background: var(--x-蓝-08);
+  transition: width 180ms ease;
+}
+
+.x-Agent上下文列 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 14px;
+}
+
+.x-Agent上下文组 {
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--x-线);
+}
+
+.x-Agent上下文组:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.x-Agent上下文头 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.x-Agent上下文头 strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--x-文);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent上下文头 span {
+  flex: 0 0 auto;
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-Agent收据 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 4px;
+  padding-left: 9px;
+  border-left: 1px solid var(--x-线);
+}
+
+.x-Agent收据文 {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 10.5px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent收据量 {
+  flex: 0 0 auto;
+  color: var(--x-次);
+  font-size: 9.5px;
+}
+
+.x-Agent上下文余 {
+  margin-top: 4px;
+  padding-left: 9px;
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-Agent产物段 {
+  margin: 8px 12px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--x-线);
+  border-radius: 6px;
+}
+
+.x-Agent产物头 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+}
+
+.x-Agent产物头 strong {
+  color: var(--x-文);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.x-Agent产物头 span {
+  color: var(--x-次);
+  font-size: 10px;
+}
+
+.x-Agent产物组 {
+  padding-top: 7px;
+  border-top: 1px solid var(--x-线);
+}
+
+.x-Agent产物组头 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 3px;
+}
+
+.x-Agent产物组头 strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--x-次);
+  font-size: 10.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent产物组头 span {
+  flex: 0 0 auto;
+  color: var(--x-次);
+  font-size: 9.5px;
+}
+
+.x-Agent产物行 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--x-文);
+  font: inherit;
+  font-size: 10.5px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.x-Agent产物行:hover {
+  color: var(--x-蓝-08);
+}
+
+.x-Agent产物行:disabled {
+  color: var(--x-次);
+  cursor: default;
+}
+
+.x-Agent产物名 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-Agent产物类 {
+  flex: 0 0 auto;
+  color: var(--x-次);
+  font-size: 9.5px;
+}
+
+.x-Agent产物余 {
+  padding: 2px 0 3px;
+  color: var(--x-次);
+  font-size: 9.5px;
+}
+
+@media (max-width: 760px) {
+  .x-Agent车道 {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .x-Agent卡 {
+    flex-basis: 204px;
+    min-width: 204px;
+  }
+
+  .x-Agent卡种 {
+    display: none;
+  }
+
+  .x-Agent树头 {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .x-Agent行 {
+    padding-right: 12px;
+  }
+
+  .x-Agent空,
+  .x-Agent错误 {
+    margin-right: 12px;
+    margin-left: 12px;
+  }
+
+  .x-Agent上下文列 {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+}

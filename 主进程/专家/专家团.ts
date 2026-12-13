@@ -6,9 +6,11 @@ import { 读取团队累计, 追加累计用量 } from './专家团用量库'
 import { 取专家工具名 } from '../工具/注册'
 import type { 专家个性信息, 专家团信息, 专家团成员记录, 专家团运行记录 } from '../../共享/类型'
 
-import { 取能力模块 } from '../内核/能力'
+import { 取能力模块, 取能力对象 } from '../内核/能力'
+import type { AgentRun } from '../../共享/多智能体'
 const 消息仓库 = 取能力模块<typeof import('../数据层/消息仓库')>('数据层.消息仓库', '专家')
 const 子智能体 = 取能力模块<typeof import('../智能体/子智能体')>('智能体.子智能体', '专家')
+const Agent运行 = 取能力对象<ReturnType<typeof import('../智能体/Agent运行').取接口>>('智能体.Agent运行', '专家')
 const { 创建影子会话, 销毁影子会话 } = 子智能体
 const { 最近消息 } = 消息仓库
 
@@ -516,7 +518,8 @@ export async function 运行专家团(
   conversationId: string,
   团队: 专家团信息,
   任务: string,
-  信号?: AbortSignal
+  信号?: AbortSignal,
+  父runId?: string
 ): Promise<专家团预审结果> {
   // 停用的客卿不再参与客卿团：否则「停用」只影响系统提示注入，却仍会在团里发言
   const 全部专家 = 列出专家个性().filter((项) => 项.类型 === '专家' && 项.启用)
@@ -559,14 +562,112 @@ export async function 运行专家团(
   if (成员.length === 0 && !团长) throw new Error('专家团没有可用成员；请先在设置 → 能力中心重新配置')
 
   const 开始时间 = Date.now()
+  const 团队控制 = new AbortController()
+  const 跟随外部停止 = () => 团队控制.abort()
+  if (信号?.aborted) 团队控制.abort()
+  else 信号?.addEventListener('abort', 跟随外部停止, { once: true })
+  const 运行信号 = 团队控制.signal
+  const 团队运行id = `team:${开始时间.toString(36)}:${团队.id}`
   const 预算截止 = 开始时间 + 团队预算秒 * 1000
   const 参与者: 专家团成员记录[] = []
   let 记录状态: 专家团运行记录['状态'] = '完成'
   let 结束说明 = ''
   const 已用替补 = new Set<string>()
+  const 已登记成员 = new Set<string>()
+
+  const 记运行 = (值: AgentRun & { 停止?: () => void }): void => {
+    try {
+      Agent运行.登记(值)
+    } catch {
+      // 运行快照是观测面，登记失败不能阻断专家团本身
+    }
+  }
+  const 改运行 = (id: string, 部分: Parameters<typeof Agent运行.更新>[1]): void => {
+    try {
+      Agent运行.更新(id, 部分)
+    } catch {
+      // 同上：界面看不到变化也不应影响本轮意见
+    }
+  }
+  const 成员运行id = (专家id: string, 角色: string) => `${团队运行id}:${专家id}:${角色}`
+  const 登记成员 = (专家: { id: string; 名称: string }, 角色: '成员' | '替补' | '团长'): string => {
+    const id = 成员运行id(专家.id, 角色)
+    if (已登记成员.has(id)) return id
+    已登记成员.add(id)
+    记运行({
+      id,
+      parentId: 团队运行id,
+      会话id: conversationId,
+      kind: 'expert',
+      title: 专家.名称,
+      goal: 任务,
+      status: 'pending',
+      model: '',
+      tools: 可工具(专家.id),
+      tokens: null,
+      currentStep: '等待提问',
+      progress: 0,
+      artifacts: [],
+      contextReceipts: [],
+      canStop: false,
+      startedAt: 开始时间,
+      note: 角色
+    })
+    return id
+  }
+
+  const 根工具 = [...new Set([...(团长 ? [团长] : []), ...成员].flatMap((专家) => 可工具(专家.id)))]
+  记运行({
+    id: 团队运行id,
+    parentId: 父runId?.trim() || null,
+    会话id: conversationId,
+    kind: 'team',
+    title: `专家团 · ${团队.名称}`,
+    goal: 任务,
+    status: 'running',
+    model: '',
+    tools: 根工具,
+    tokens: null,
+    currentStep: '准备成员',
+    progress: 0,
+    artifacts: [],
+    contextReceipts: [],
+    concurrencyLimit: 3,
+    canStop: true,
+    startedAt: 开始时间,
+    停止: () => 团队控制.abort(),
+    note: `${团队.编排}${团长 ? ` · 团长 ${团长.名称}` : ' · 无团长'}`
+  })
+  if (团长) 登记成员(团长, '团长')
+  for (const 专家 of 成员) 登记成员(专家, '成员')
 
   const 推一位 = (项: 单专家结果, 团队名: string) => {
     参与者.push(转成记录(项))
+    const 子id = 登记成员(
+      { id: 项.id, 名称: 项.名称 },
+      项.角色 === '团长' ? '团长' : 项.角色 === '替补' ? '替补' : '成员'
+    )
+    const 用量 = Number(项.tokens) > 0
+      ? { input: 0, output: Math.round(Number(项.tokens)), total: Math.round(Number(项.tokens)), estimated: 团队用量.估算 }
+      : null
+    改运行(子id, {
+      status: 项.ok ? 'done' : 'failed',
+      tools: 项.工具列表 ?? [],
+      tokens: 用量,
+      currentStep: 项.ok ? (项.摘要 || '已完成').slice(0, 160) : 项.错误 || '失败',
+      progress: 100,
+      canStop: false,
+      endedAt: Date.now(),
+      note: 项.角色
+    })
+    const 席位数 = Math.max(1, 成员.length + (团长 ? 1 : 0))
+    改运行(团队运行id, {
+      currentStep: `已收 ${参与者.length} 位`,
+      progress: Math.min(99, Math.round((参与者.length / 席位数) * 100)),
+      tokens: 团队用量.已用 > 0
+        ? { input: 0, output: 团队用量.已用, total: 团队用量.已用, estimated: 团队用量.估算 }
+        : null
+    })
     广播全部(频道.聊天, {
       type: '专家团',
       conversationId,
@@ -594,7 +695,7 @@ export async function 运行专家团(
     if (团队.编排 === '串行' && 成员.length > 1) {
       let 前序 = ''
       for (const 专家 of 成员) {
-        if (信号?.aborted) throw new Error('已停止')
+        if (运行信号.aborted) throw new Error('已停止')
         if (Token已耗尽(团队用量)) {
           const 跳过 = 预算耗尽结果(专家, '成员', 'token')
           推一位(跳过, 团队.名称)
@@ -616,7 +717,7 @@ export async function 运行专家团(
           失败提示.push(`${专家.名称}：个人 token 预算耗尽，未启动`)
           continue
         }
-        const 单项组 = await 问一位带替补(专家, 任务, 前序, 信号, 超时秒, 替补池, 已用替补, (项) => {
+        const 单项组 = await 问一位带替补(专家, 任务, 前序, 运行信号, 超时秒, 替补池, 已用替补, (项) => {
           推一位(项, 团队.名称)
           if (项.ok) 前序 += `\n${项.名称}：${项.摘要}`
         }, 预算截止, 可工具, 团队用量, 取单人用量)
@@ -626,7 +727,7 @@ export async function 运行专家团(
       成员结果 = await 并行问(
         成员,
         任务,
-        信号,
+        运行信号,
         超时秒,
         替补池,
         已用替补,
@@ -643,7 +744,7 @@ export async function 运行专家团(
     let 团长意见 = ''
     let 团长成功 = true
     if (团长) {
-      if (信号?.aborted) throw new Error('已停止')
+      if (运行信号.aborted) throw new Error('已停止')
       const 前序 = 成员结果
         .filter((项) => 项.ok)
         .map((项) => `${项.名称}：${项.摘要}`)
@@ -659,7 +760,7 @@ export async function 运行专家团(
           '要求：先给统一结论，再列成员之间的分歧或遗漏，最后给按优先级排序的下一步。不要逐条复述。'
         ].join('\n'),
         '',
-        信号,
+        运行信号,
         超时秒,
         '团长',
         预算截止,
@@ -710,9 +811,9 @@ export async function 运行专家团(
       失败数: 失败参与者
     }
   } catch (错误) {
-    记录状态 = 信号?.aborted ? '中止' : '失败'
+    记录状态 = 运行信号.aborted ? '中止' : '失败'
     const 原因 = 错误 instanceof Error ? 错误.message : String(错误)
-    结束说明 = 信号?.aborted ? `已中止：${原因}` : `失败：${原因}`
+    结束说明 = 运行信号.aborted ? `已中止：${原因}` : `失败：${原因}`
     广播全部(频道.聊天, {
       type: '专家团',
       conversationId,
@@ -722,6 +823,20 @@ export async function 运行专家团(
     })
     throw 错误
   } finally {
+    try {
+      Agent运行.结束(
+        团队运行id,
+        记录状态 === '完成' ? 'done' : 记录状态 === '部分失败' ? 'partial' : 记录状态 === '中止' ? 'stopped' : 'failed',
+        结束说明 || '已结束'
+      )
+    } catch {
+      // 同上：观测面失败不影响运行记录落库
+    }
+    try {
+      信号?.removeEventListener('abort', 跟随外部停止)
+    } catch {
+      // AbortSignal 已被销毁时忽略
+    }
     try {
       const 记录 = 追加专家团运行记录({
         id: `run-${开始时间.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,

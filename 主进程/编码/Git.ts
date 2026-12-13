@@ -15,8 +15,13 @@ import type {
   编码Git分支,
   编码Git分支列表,
   编码Git提交结果,
+  编码Git冲突文件,
+  编码Git冲突结果,
+  编码Git冲突选择,
+  编码Git冲突详情,
   操作结果
 } from '../../共享/类型'
+import { 计算三方合并 } from './三方合并'
 
 const 执行Git = promisify(execFile)
 const 最大差异字符 = 120000
@@ -51,14 +56,15 @@ interface Git结果 {
   code: number | null
 }
 
-async function 运行Git(根: string, 参数: string[]): Promise<Git结果> {
+async function 运行Git(根: string, 参数: string[], 额外环境?: NodeJS.ProcessEnv): Promise<Git结果> {
   try {
     const { stdout, stderr } = await 执行Git(Git可执行, ['-c', 'core.quotePath=false', ...参数], {
       cwd: 根,
       encoding: 'utf8',
       timeout: 超时毫秒,
       maxBuffer: 最大输出字节,
-      windowsHide: true
+      windowsHide: true,
+      env: { ...process.env, GIT_EDITOR: 'true', GIT_SEQUENCE_EDITOR: 'true', ...额外环境 }
     })
     return { ok: true, out: String(stdout ?? ''), err: String(stderr ?? ''), code: 0 }
   } catch (错误) {
@@ -81,6 +87,25 @@ function 同一路径(甲: string, 乙: string): boolean {
   return path.resolve(甲).toLowerCase() === path.resolve(乙).toLowerCase()
 }
 
+/** 变基时 HEAD 会处于分离状态，真正的分支名保存在 rebase-merge/head-name */
+async function 读取变基分支名(根: string): Promise<string> {
+  for (const 目录 of ['rebase-merge', 'rebase-apply']) {
+    const 路径结果 = await 运行Git(根, ['rev-parse', '--git-path', `${目录}/head-name`])
+    if (!路径结果.ok) continue
+    const 相对 = 路径结果.out.trim()
+    if (!相对) continue
+    const 绝对 = path.isAbsolute(相对) ? 相对 : path.join(根, 相对)
+    try {
+      if (!fs.existsSync(绝对)) continue
+      const 名称 = fs.readFileSync(绝对, 'utf8').trim().replace(/^refs\/heads\//, '')
+      if (名称) return 名称
+    } catch {
+      // 读不到时继续按分离 HEAD 展示
+    }
+  }
+  return ''
+}
+
 async function 取Git根(): Promise<{ 工作区: string; 仓库: string; 分支: string; 上游: string; 领先: number; 落后: number }> {
   const 概览 = 读取编码概览()
   if (!概览.已选择) throw new Error('尚未选择编码工作区。请先在侧栏「编码 / 本机文件夹编辑」里选择一个本地 Git 仓库根目录')
@@ -96,7 +121,11 @@ async function 取Git根(): Promise<{ 工作区: string; 仓库: string; 分支:
     throw new Error(`当前编码工作区是仓库的子目录，Git 仓库根在 ${仓库}；请把编码工作区切换为仓库根目录，避免读取工作区外路径`)
   }
   const 分支结果 = await 运行Git(工作区, ['symbolic-ref', '--short', 'HEAD'])
-  const 分支 = 分支结果.ok ? 分支结果.out.trim() : 'HEAD（分离）'
+  let 分支 = 分支结果.ok ? 分支结果.out.trim() : 'HEAD（分离）'
+  if (!分支结果.ok) {
+    const 变基分支 = await 读取变基分支名(工作区)
+    if (变基分支) 分支 = 变基分支
+  }
   const 上游结果 = await 运行Git(工作区, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'])
   const 上游 = 上游结果.ok ? 上游结果.out.trim() : ''
   let 领先 = 0
@@ -438,4 +467,246 @@ export async function 切换编码Git分支(分支输入: unknown): Promise<操�
   }
   if (!结果.ok) throw new Error(结果.err.trim() || '切换分支失败')
   return { ok: true, message: `已切换到 ${分支}` }
+}
+
+/* ============================== 冲突合并 ============================== */
+
+const 冲突预览上限 = 4000
+
+async function 读取合并操作(根: string): Promise<string> {
+  const 项 = [
+    ['MERGE_HEAD', '合并'],
+    ['rebase-merge', '变基'],
+    ['rebase-apply', '变基/打补丁'],
+    ['CHERRY_PICK_HEAD', '拣选提交'],
+    ['REVERT_HEAD', '还原提交']
+  ] as const
+  for (const [标记, 名称] of 项) {
+    const 路径结果 = await 运行Git(根, ['rev-parse', '--git-path', 标记])
+    if (!路径结果.ok) continue
+    const 相对 = 路径结果.out.trim()
+    if (!相对) continue
+    const 绝对 = path.isAbsolute(相对) ? 相对 : path.join(根, 相对)
+    if (fs.existsSync(绝对)) return 名称
+  }
+  return ''
+}
+
+/** 读取当前冲突文件和合并操作；不修改仓库 */
+export async function 读取编码Git冲突(): Promise<编码Git冲突结果> {
+  const 根 = await 取Git根()
+  const 操作中 = await 读取合并操作(根.工作区)
+  const 列表 = await 运行Git(根.工作区, ['ls-files', '-u', '-z'])
+  if (!列表.ok) throw new Error(列表.err.trim() || '读取 Git 冲突失败')
+  const 阶段表 = new Map<string, { 基准: string; 我方: string; 对方: string }>()
+  for (const 记录 of 列表.out.split('\0')) {
+    if (!记录) continue
+    const 制表 = 记录.indexOf('\t')
+    if (制表 < 0) continue
+    const 元 = 记录.slice(0, 制表).split(/\s+/)
+    const 相对路径 = 记录.slice(制表 + 1).replace(/\\/g, '/')
+    if (元.length < 3 || !相对路径) continue
+    const 阶段 = 元[2]
+    const 哈希 = 元[1]
+    const 项 = 阶段表.get(相对路径) || { 基准: '', 我方: '', 对方: '' }
+    if (阶段 === '1') 项.基准 = 哈希
+    else if (阶段 === '2') 项.我方 = 哈希
+    else if (阶段 === '3') 项.对方 = 哈希
+    阶段表.set(相对路径, 项)
+  }
+  const 状态结果 = await 运行Git(根.工作区, ['status', '--porcelain=v1', '-z'])
+  const 状态表 = new Map<string, string>()
+  if (状态结果.ok) {
+    for (const 记录 of 状态结果.out.split('\0')) {
+      if (!记录 || 记录.length < 4) continue
+      const 代码 = 记录.slice(0, 2)
+      if (!/[UAD][UAD]/.test(代码)) continue
+      状态表.set(记录.slice(3).replace(/\\/g, '/'), 代码)
+    }
+  }
+  const 文件: 编码Git冲突文件[] = []
+  for (const [相对路径, 项] of 阶段表) {
+    const 读一侧 = async (哈希: string): Promise<string> => {
+      if (!哈希) return ''
+      const 结果 = await 运行Git(根.工作区, ['show', 哈希])
+      return 结果.ok ? 结果.out : ''
+    }
+    const 我方全文 = await 读一侧(项.我方)
+    const 对方全文 = await 读一侧(项.对方)
+    const 截断 = 我方全文.length > 冲突预览上限 || 对方全文.length > 冲突预览上限
+    文件.push({
+      相对路径,
+      状态: 状态文字(状态表.get(相对路径)?.[0] || 'U', 状态表.get(相对路径)?.[1] || 'U'),
+      我方版本: 项.我方 ? 项.我方.slice(0, 7) : '（无）',
+      对方版本: 项.对方 ? 项.对方.slice(0, 7) : '（无）',
+      我方预览: 我方全文 ? 我方全文.slice(0, 冲突预览上限) : '（这一侧没有文件，例如对方删除）',
+      对方预览: 对方全文 ? 对方全文.slice(0, 冲突预览上限) : '（这一侧没有文件，例如我方删除）',
+      预览截断: 截断
+    })
+  }
+  文件.sort((甲, 乙) => 甲.相对路径.localeCompare(乙.相对路径, 'zh-CN'))
+  return {
+    有冲突: 文件.length > 0,
+    操作中,
+    文件,
+    说明: 文件.length
+      ? `有 ${文件.length} 个冲突文件${操作中 ? `，当前在${操作中}` : ''}`
+      : 操作中
+        ? `没有未解决冲突，当前在${操作中}，可以继续`
+        : '没有 Git 冲突'
+  }
+}
+
+/** 读取单个冲突文件的 base/ours/theirs，并计算三方合并块；不修改仓库 */
+export async function 读取编码Git冲突详情(相对路径输入: unknown): Promise<编码Git冲突详情> {
+  const 根 = await 取Git根()
+  const 相对路径 = 规范Git路径([相对路径输入])[0]
+  const 状态 = await 读取编码Git冲突()
+  if (!状态.文件.some((项) => 项.相对路径 === 相对路径)) throw new Error('这个文件当前不在冲突列表中')
+  const 读阶段 = async (阶段: number): Promise<string> => {
+    const 结果 = await 运行Git(根.工作区, ['show', `:${阶段}:${相对路径}`])
+    return 结果.ok ? 结果.out : ''
+  }
+  const 基准 = String(await 读阶段(1))
+  const 我方 = String(await 读阶段(2))
+  const 对方 = String(await 读阶段(3))
+  const 最大合并字节 = 2 * 1024 * 1024
+  const 二进制 = [基准, 我方, 对方].some((文本) => 文本.includes('\0'))
+  const 过大 = [基准, 我方, 对方].some((文本) => Buffer.byteLength(文本, 'utf8') > 最大合并字节)
+  if (二进制 || 过大) {
+    return {
+      ok: true,
+      说明: 二进制 ? '二进制文件不能做文本三方合并，只能选择保留哪一侧' : '文件超过 2 MB，不能做文本三方合并，只能选择保留哪一侧',
+      相对路径,
+      基准: '',
+      我方: '',
+      对方: '',
+      自动结果: '',
+      块: [],
+      冲突数: 0,
+      二进制,
+      过大
+    }
+  }
+  const 计算 = 计算三方合并(基准, 我方, 对方)
+  return {
+    ok: true,
+    说明: 计算.冲突数 ? `发现 ${计算.冲突数} 处冲突，共 ${计算.块.length} 个合并块` : '没有文本冲突，可以自动合并',
+    相对路径,
+    基准,
+    我方,
+    对方,
+    自动结果: 计算.自动结果,
+    块: 计算.块,
+    冲突数: 计算.冲突数,
+    二进制: false,
+    过大: false
+  }
+}
+
+/** 写入用户确认后的三方合并结果，并标记冲突已解决；失败时尽量恢复原文件 */
+export async function 写入编码Git合并结果(相对路径输入: unknown, 内容输入: unknown): Promise<操作结果> {
+  const 根 = await 取Git根()
+  const 相对路径 = 规范Git路径([相对路径输入])[0]
+  const 内容 = String(内容输入 ?? '')
+  if (Buffer.byteLength(内容, 'utf8') > 16 * 1024 * 1024) throw new Error('合并结果超过 16 MB，拒绝写入')
+  if (/^(?:<{7}|={7}|>{7})(?:\s|$)/m.test(内容)) {
+    throw new Error('合并结果里仍有未处理的冲突标记，请先逐块选择或手动删除')
+  }
+  const 状态 = await 读取编码Git冲突()
+  if (!状态.文件.some((项) => 项.相对路径 === 相对路径)) throw new Error('这个文件当前不在冲突列表中')
+  const 绝对 = 解析受限路径(相对路径, 根.工作区)
+  const 原内容 = fs.existsSync(绝对) && fs.statSync(绝对).isFile() ? fs.readFileSync(绝对) : null
+  const 临时 = `${绝对}.神识合并-${process.pid}-${Date.now()}.tmp`
+  try {
+    fs.mkdirSync(path.dirname(绝对), { recursive: true })
+    fs.writeFileSync(临时, 内容, 'utf8')
+    fs.copyFileSync(临时, 绝对)
+    fs.unlinkSync(临时)
+    const 暂存 = await 运行Git(根.工作区, ['add', '-A', '--', 相对路径])
+    if (!暂存.ok) throw new Error(暂存.err.trim() || '标记冲突已解决失败')
+    return { ok: true, message: `已写入合并结果并标记解决：${相对路径}` }
+  } catch (错误) {
+    try {
+      if (fs.existsSync(临时)) fs.unlinkSync(临时)
+    } catch {
+      // 临时文件清理失败不覆盖原始错误
+    }
+    try {
+      if (原内容) fs.writeFileSync(绝对, 原内容)
+      else if (fs.existsSync(绝对)) fs.unlinkSync(绝对)
+    } catch {
+      // 恢复失败时保留原始错误，调用方可重新读取冲突详情
+    }
+    throw 错误
+  }
+}
+
+/** 采用某一侧内容并标记已解决；不做自动三方合并 */
+export async function 解决编码Git冲突(相对路径输入: unknown, 选择: 编码Git冲突选择): Promise<操作结果> {  const 根 = await 取Git根()
+  const 相对路径 = 规范Git路径([相对路径输入])[0]
+  const 状态 = await 读取编码Git冲突()
+  if (!状态.文件.some((项) => 项.相对路径 === 相对路径)) throw new Error('这个文件当前不在冲突列表中')
+  const 绝对 = 解析受限路径(相对路径, 根.工作区)
+  if (选择 === '两者') {
+    const 我方 = await 运行Git(根.工作区, ['show', `:2:${相对路径}`])
+    const 对方 = await 运行Git(根.工作区, ['show', `:3:${相对路径}`])
+    const 内容 = `${我方.ok ? 我方.out : ''}\n${对方.ok ? 对方.out : ''}`
+    fs.writeFileSync(绝对, 内容, 'utf8')
+  } else {
+    const 参数 = 选择 === '我方' ? '--ours' : '--theirs'
+    const 取出 = await 运行Git(根.工作区, ['checkout', 参数, '--', 相对路径])
+    if (!取出.ok) {
+      // 删除/修改冲突时 checkout 可能没有该侧文件，直接按索引内容落盘
+      const 阶段 = 选择 === '我方' ? 2 : 3
+      const 内容 = await 运行Git(根.工作区, ['show', `:${阶段}:${相对路径}`])
+      if (!内容.ok) throw new Error(取出.err.trim() || `无法读取${选择}版本`)
+      fs.writeFileSync(绝对, 内容.out, 'utf8')
+    }
+  }
+  const 暂存 = await 运行Git(根.工作区, ['add', '--', 相对路径])
+  if (!暂存.ok) throw new Error(暂存.err.trim() || '标记冲突已解决失败')
+  return { ok: true, message: `已采用${选择}版本：${相对路径}` }
+}
+
+/** 继续当前的合并/变基/拣选/还原；要求所有冲突都已解决 */
+export async function 继续编码Git合并(): Promise<操作结果> {
+  const 根 = await 取Git根()
+  const 未解决 = await 运行Git(根.工作区, ['diff', '--name-only', '--diff-filter=U', '-z'])
+  if (未解决.ok && 未解决.out.split('\0').filter(Boolean).length) {
+    throw new Error('还有未解决的冲突，请先逐项选择保留哪一侧')
+  }
+  const 操作 = await 读取合并操作(根.工作区)
+  if (!操作) throw new Error('当前没有进行中的合并、变基、拣选或还原')
+  let 结果: Git结果
+  let 空收尾 = false
+  if (操作 === '合并') 结果 = await 运行Git(根.工作区, ['commit', '--no-edit'])
+  else if (操作.startsWith('变基')) 结果 = await 运行Git(根.工作区, ['rebase', '--continue'])
+  else if (操作 === '拣选提交') 结果 = await 运行Git(根.工作区, ['cherry-pick', '--continue'])
+  else 结果 = await 运行Git(根.工作区, ['revert', '--continue'])
+  // 解决冲突时整份采用当前分支，会让拣选/还原变成空提交；Git 会停下来等 allow-empty，这里按空提交收尾。
+  const 继续输出 = `${结果.err}\n${结果.out}`
+  if (!结果.ok && /(previous (cherry-pick|revert) is now empty|现在为空|nothing to commit)/i.test(继续输出)) {
+    const 空结果 = await 运行Git(根.工作区, ['commit', '--allow-empty', '--no-edit'])
+    if (空结果.ok) {
+      结果 = 空结果
+      空收尾 = true
+    }
+  }
+  if (!结果.ok) throw new Error(继续输出.trim() || 结果.err.trim() || `继续${操作}失败`)
+  return { ok: true, message: `${操作}已继续并完成${空收尾 ? '（结果为空，已按空提交收尾）' : ''}` }
+}
+
+/** 取消当前的合并/变基/拣选/还原，恢复到操作前 */
+export async function 取消编码Git合并(): Promise<操作结果> {
+  const 根 = await 取Git根()
+  const 操作 = await 读取合并操作(根.工作区)
+  if (!操作) throw new Error('当前没有进行中的合并、变基、拣选或还原')
+  let 结果: Git结果
+  if (操作 === '合并') 结果 = await 运行Git(根.工作区, ['merge', '--abort'])
+  else if (操作.startsWith('变基')) 结果 = await 运行Git(根.工作区, ['rebase', '--abort'])
+  else if (操作 === '拣选提交') 结果 = await 运行Git(根.工作区, ['cherry-pick', '--abort'])
+  else 结果 = await 运行Git(根.工作区, ['revert', '--abort'])
+  if (!结果.ok) throw new Error(结果.err.trim() || `取消${操作}失败`)
+  return { ok: true, message: `已取消${操作}` }
 }

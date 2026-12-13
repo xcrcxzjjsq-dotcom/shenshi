@@ -19,6 +19,7 @@ import type {
   消息,
   聊天事件,
   任务运行记录,
+  待你处理项,
   任务产物总览项,
   任务模板,
   专家团信息,
@@ -27,7 +28,8 @@ import type {
   项目,
   技能信息,
   连接器信息,
-  推理行
+  推理行,
+  知识来源 as 知识来源项
 } from '../../共享/类型'
 import { use全局队列 } from './队列状态'
 import { 错误文本 } from './反馈'
@@ -37,10 +39,20 @@ const 结果区 = lazy(() => import('./结果区').then((模块) => ({ default: 
 import { 神识标识 } from './神识标识'
 import { 播放提示音 } from './音频'
 import { Composer } from './对话输入'
+import type { 结果区视图 } from './结果区'
+import {
+  工作模式默认视图,
+  取工作模式,
+  读工作模式映射,
+  写工作模式映射,
+  type 工作模式
+} from './工作模式'
 import { use对话语音 } from './use对话语音'
 import { use项目操作 } from './use项目操作'
 import { use任务操作 } from './use任务操作'
 import type { 中枢概览 } from '../../共享/模型中枢'
+import { 是对话模型标识 } from '../../共享/模型中枢'
+import { 判断自动路由 } from '../../共享/自动路由'
 import {
   本地键,
   读本地,
@@ -48,6 +60,7 @@ import {
   取时间,
   秒,
   多久前,
+  会话显示名,
   字节大小,
   复制到剪贴板,
   工作区图标们,
@@ -63,7 +76,10 @@ import {
 } from './快速通道'
 import { 会话抽屉 } from './对话面-会话抽屉'
 import { ChatPanel, type 工具项 } from './对话消息'
-import { use聊天壳布局 } from './use聊天壳布局'
+import { Agent车道 } from './Agent车道'
+import { 取活跃Agent } from './Agent展示'
+import { useAgent运行 } from './useAgent运行'
+
 import {
   use对话流事件,
   空流状态,
@@ -102,7 +118,7 @@ function 附件署名(附件: 附件内容[]): string {
 
 /** F10：首次使用引导的三步指引；localStorage 标记 shenshi_onboarded 后不再出现 */
 const 引导步骤 = [
-  { 题: '① 选一个模型', 文: '打开「设置 → 模型」，添加并选中一个可用模型；模型不可用时，神识无法回复你。' },
+  { 题: '① 选一个模型', 文: '打开「设置 → 云模型」或「设置 → 本地AI」，添加并选中一个可用模型；模型不可用时，神识无法回复你。' },
   { 题: '② 建一个工作区', 文: '在左侧会话列表点「新建工作区」，选一个文件夹作为工作目录，对话产出的文件都会保存到这里。' },
   { 题: '③ 发出第一条消息', 文: '回到对话，输入一句话按 Enter 发送；右侧工作区会同步展示任务进度与产物。' }
 ]
@@ -122,6 +138,8 @@ export function 对话面(属性: {
   神识列表宿主: HTMLDivElement | null
   结果区宿主: HTMLDivElement | null
   on结果展开: (开: boolean) => void
+  /** 右栏内嵌浏览器是否占用原生网页层 */
+  on结果区浏览器激活?: (开: boolean) => void
   /** 左侧导航是否收起；与右侧工作区共用同一种「一颗按钮两头用」的交互 */
   导航收起: boolean
   on切换导航: () => void
@@ -135,8 +153,6 @@ export function 对话面(属性: {
   const [会话载入, 设会话载入] = useState(true)
   const [会话读取错误, 设会话读取错误] = useState('')
   const 会话请求序号 = useRef(0)
-  const 聊天台引用 = useRef<HTMLDivElement | null>(null)
-  const 聊天壳 = use聊天壳布局(聊天台引用)
   const [当前, 设当前] = useState(属性.初会话 || '')
   const [消息们, 设消息们] = useState<消息[]>([])
   /** 首屏只取最近一段，长会话不再整表读入；值为本会话已向库里请求的条数 */
@@ -148,7 +164,7 @@ export function 对话面(属性: {
   const [显示思考过程, 设显示思考过程] = useState(true)
   const [显示聚合过程, 设显示聚合过程] = useState(true)
   const [显示跟进推荐, 设显示跟进推荐] = useState(true)
-  const [显示区块导航, 设显示区块导航] = useState(true)
+  const [每轮跟进推荐, 设每轮跟进推荐] = useState(true)
   useEffect(() => {
     const 读显示设置 = () => {
       void 桥.设置
@@ -158,7 +174,7 @@ export function 对话面(属性: {
           设显示思考过程(项.自有网关.常规.聊天显示思考 !== false)
           设显示聚合过程(项.自有网关.常规.聊天聚合过程 !== false)
           设显示跟进推荐(项.自有网关.常规.聊天显示跟进推荐 !== false)
-          设显示区块导航(项.自有网关.常规.聊天显示区块导航 !== false)
+          设每轮跟进推荐(项.自有网关.常规.聊天每轮跟进推荐 !== false)
         })
         .catch(() => {})
     }
@@ -264,11 +280,14 @@ export function 对话面(属性: {
   const [划词处理, 设划词处理] = useState<'填输入框' | '直接发送'>('填输入框')
   const [划词上限, 设划词上限] = useState(4000)
   const [跟进方式, 设跟进方式] = useState<'引导' | '队列'>('队列')
+  /** 设置里的全局工作目录：当前会话没有任务文件夹时，输入区的 @ / # 检索也跟随它 */
+  const [全局工作目录, 设全局工作目录] = useState('')
   const 待发队列 = useRef<Record<string, Array<{ 会话id: string; 文本: string; 附件: 附件内容[]; 团队id?: string }>>>({})
   /** 发送成功后待清理的草稿会话id与附件（失败时恢复，避免用户输入丢失） */
   const 待清草稿会话id = useRef<string | null>(null)
   const 待清附件们 = useRef<附件内容[]>([])
   const 选目录中 = useRef(false)
+  const 项目切换中 = useRef(false)
   const 发送引用 = useRef<((传入?: { 会话id?: string; 文本: string; 附件: 附件内容[]; 团队id?: string }) => Promise<void>) | null>(null)
   const [队列数, 设队列数] = useState(0)
   const [队列恢复提示, 设队列恢复提示] = useState('')
@@ -276,8 +295,18 @@ export function 对话面(属性: {
   const [任务目录, 设任务目录] = useState('')
   const [任务目录提示, 设任务目录提示] = useState('')
   const [执行模式, 设执行模式] = useState<'自动' | '规划' | '问答'>('自动')
+  const [工作模式映射, 设工作模式映射] = useState<Partial<Record<string, 工作模式>>>(() => 读工作模式映射())
+  const [未建会话模式, 设未建会话模式] = useState<工作模式>('对话')
+  const 当前工作模式 = 当前 ? 取工作模式(工作模式映射[当前]) : 未建会话模式
+  /** 只在用户主动切模式且右栏已打开时强制跳一次；关闭右栏后清掉，后续仍按面板存档恢复 */
+  const [模式指定视图, 设模式指定视图] = useState<结果区视图 | null>(null)
+  const 未建会话模式引用 = useRef<工作模式>('对话')
+  const 工作模式切换序 = useRef(0)
+  const 执行模式切换序 = useRef(0)
+  const 上次当前 = useRef(当前)
   const [任务步, 设任务步] = useState<任务运行记录 | null>(null)
   const [任务总览, 设任务总览] = useState<任务运行记录[]>([])
+  const [待你处理, 设待你处理] = useState<待你处理项[]>([])
   const [任务产物, 设任务产物] = useState<任务产物总览项[]>([])
   const [已载会话, 设已载会话] = useState('')
   const [消息读取错误, 设消息读取错误] = useState('')
@@ -299,8 +328,11 @@ export function 对话面(属性: {
   const [改名任务, 设改名任务] = useState<{ id: string; 值: string } | null>(null)
   const [删除任务们, 设删除任务们] = useState<string[]>([])
   const [保存中, 设保存中] = useState(false)
+  const [过程请求, 设过程请求] = useState(0)
   const [任务模板们, 设任务模板们] = useState<任务模板[]>([])
   const [项目们, 设项目们] = useState<项目[]>([])
+  const 当前项目id = 会话列表.find((项) => 项.id === 当前)?.项目id || ''
+  const 当前项目 = 项目们.find((项) => 项.id === 当前项目id) || null
   const [工作区弹窗, 设工作区弹窗] = useState<{ 名: string; 文件夹: string; 图标: string; 颜色: string; 索引: boolean } | null>(null)
   const [工作区创建中, 设工作区创建中] = useState(false)
   const [技能们, 设技能们] = useState<技能信息[]>([])
@@ -309,6 +341,13 @@ export function 对话面(属性: {
   const [召集团队, 设召集团队] = useState('')
   const [团队进度, 设团队进度] = useState<团队进度项[]>([])
   const [团队说明, 设团队说明] = useState('')
+  const {
+    快照: Agent快照,
+    读取错误: Agent读取错误,
+    停止中: Agent停止中,
+    停止: 停止Agent
+  } = useAgent运行(当前)
+  const 活跃Agent = useMemo(() => (Agent快照 ? 取活跃Agent(Agent快照.runs) : []), [Agent快照])
   const 任务刷新中 = useRef(false)
   const 任务待刷新 = useRef(false)
   const 批量前展开 = useRef(false)
@@ -316,6 +355,23 @@ export function 对话面(属性: {
   const 历史游标 = useRef(-1)
   const 历史底稿 = useRef('')
   const [模型库, 设模型库] = useState<中枢概览 | null>(null)
+  const [路由设置, 设路由设置] = useState<{
+    自动路由: boolean
+    使用网关聊天: boolean
+    网关运行中: boolean
+  }>({ 自动路由: false, 使用网关聊天: false, 网关运行中: false })
+  const 自动路由判断 = useMemo(() => {
+    const 云端模型数 = (模型库?.模型列表 || []).filter(
+      (项) => 项.启用 && 项.来源 === '云端' && 是对话模型标识(项.模型标识)
+    ).length
+    return 判断自动路由({
+      使用网关聊天: 路由设置.使用网关聊天,
+      网关运行中: 路由设置.网关运行中,
+      云端模型数
+    })
+  }, [模型库, 路由设置.使用网关聊天, 路由设置.网关运行中])
+  // 本地模型不参与 AUTO：只有当前确实是云端模型，AUTO 才显示为选中。
+  const 自动路由生效 = 路由设置.自动路由 && 模型库?.当前模型?.来源 === '云端'
   const 底 = useRef<HTMLDivElement | null>(null)
   const [复制了, 设复制了] = useState('')
   const [编辑消息, 设编辑消息] = useState<{ id: string; 值: string } | null>(null)
@@ -482,6 +538,25 @@ export function 对话面(属性: {
   }, [])
 
   useEffect(() => {
+    let 有效 = true
+    const 读取全局工作目录 = () => {
+      void 桥.设置.读取()
+        .then((值) => {
+          if (有效) 设全局工作目录(String(值.workingDir || '').trim())
+        })
+        .catch(() => {
+          // 读取失败时保持空值，输入区会提示先选择文件夹
+        })
+    }
+    读取全局工作目录()
+    const 停 = 桥.设置窗口.在变更(读取全局工作目录)
+    return () => {
+      有效 = false
+      停()
+    }
+  }, [])
+
+  useEffect(() => {
     const 刷新专家团 = () => {
       void 桥.专家团.列表()
         .then((列表) => 设专家团队(列表.filter((项) => 项.启用)))
@@ -495,6 +570,12 @@ export function 对话面(属性: {
   useEffect(() => {
     if (召集团队 && !专家团队.some((项) => 项.id === 召集团队)) 设召集团队('')
   }, [专家团队, 召集团队])
+
+  const 刷新待你处理 = () => {
+    void 桥.会话.待你处理().then(设待你处理).catch(() => {
+      // 只读聚合失败时保留上一次结果，不把确认/提醒误报成“没有”
+    })
+  }
 
   const 拉会话 = async (显示载入 = false) => {
     const 序 = 会话请求序号.current + 1
@@ -511,8 +592,9 @@ export function 对话面(属性: {
       if (当前引用.current && !活跃.some((项) => 项.id === 当前引用.current)) {
         设当前(活跃[0]?.id || '')
       }
+      刷新待你处理()
     } catch (错误) {
-      // 列表刷新失败不应把「置顶/归档/改名」本身判成失败；保留旧列表并给出可重试的错误。
+      // 列表刷新失败不应把「归档/改名」本身判成失败；保留旧列表并给出可重试的错误。
       if (会话请求序号.current === 序) 设会话读取错误(错误文本(错误))
     } finally {
       if (会话请求序号.current === 序) 设会话载入(false)
@@ -520,7 +602,10 @@ export function 对话面(属性: {
   }
 
   const 刷新任务总览 = () => {
-    void 桥.任务.列表(120).then(设任务总览).catch(() => {})
+    void 桥.任务.列表(120).then((列表) => {
+      设任务总览(列表)
+      刷新待你处理()
+    }).catch(() => {})
   }
 
   const 概览时刻 = useRef(0)
@@ -532,9 +617,22 @@ export function 对话面(属性: {
     void 桥.模型中枢.概览().then(设模型库).catch(() => undefined)
   }
 
+  const 刷新路由设置 = () => {
+    void Promise.all([桥.设置.读取(), 桥.自有网关.状态()]).then(([设置, 网关]) => {
+      设路由设置({
+        自动路由: 设置.自有网关.常规.网关自动路由 !== false,
+        使用网关聊天: Boolean(设置.自有网关.常规.使用网关聊天),
+        网关运行中: Boolean(网关.运行中)
+      })
+    }).catch(() => {
+      设路由设置((旧) => ({ ...旧, 网关运行中: false }))
+    })
+  }
+
   useEffect(() => {
     void 拉会话(true)
     void 刷新模型概览()
+    void 刷新路由设置()
     void 桥.项目.列表().then(设项目们).catch(() => 设项目们([]))
     void 桥.任务.模板().then(设任务模板们).catch(() => 设任务模板们([]))
     void 刷新任务总览()
@@ -546,6 +644,7 @@ export function 对话面(属性: {
   useEffect(() => {
     const 刷新模型 = () => {
       刷新模型概览()
+      刷新路由设置()
     }
     window.addEventListener('focus', 刷新模型)
     return () => window.removeEventListener('focus', 刷新模型)
@@ -559,11 +658,71 @@ export function 对话面(属性: {
     设当前(目标)
   }, [属性.初会话])
 
+  const 保存自动路由 = async (开: boolean) => {
+    const 设置 = await 桥.设置.读取()
+    return 桥.设置.保存({
+      自有网关: {
+        ...设置.自有网关,
+        常规: { ...设置.自有网关.常规, 网关自动路由: 开 }
+      }
+    })
+  }
+
   const 切换模型 = async (id: string) => {
     if (忙) return
+    const 原自动 = 路由设置.自动路由
+    let 已关闭自动 = false
     try {
+      if (原自动) {
+        await 保存自动路由(false)
+        已关闭自动 = true
+        设路由设置((旧) => ({ ...旧, 自动路由: false }))
+      }
       const 概览 = await 桥.模型中枢.设为当前(id)
       设模型库(概览)
+      设聊天错误('')
+    } catch (原因) {
+      if (已关闭自动) {
+        try {
+          await 保存自动路由(true)
+          设路由设置((旧) => ({ ...旧, 自动路由: true }))
+        } catch {
+          // 恢复失败时仍保留具体错误，下一次刷新会重新读取设置真源
+        }
+      }
+      设聊天错误(错误文本(原因))
+    }
+  }
+
+  const 切自动路由 = async () => {
+    if (忙) return
+    if (!自动路由判断.可用) {
+      设聊天错误(自动路由判断.原因)
+      return
+    }
+    const 云端 = (模型库?.模型列表 || []).find(
+      (项) => 项.启用 && 项.来源 === '云端' && 是对话模型标识(项.模型标识)
+    )
+    if (!云端) {
+      设聊天错误('没有启用的云端对话模型')
+      return
+    }
+    const 原id = 模型库?.当前模型id || ''
+    try {
+      const 概览 = await 桥.模型中枢.设为当前(云端.id)
+      设模型库(概览)
+      try {
+        await 保存自动路由(true)
+      } catch (原因) {
+        // 设置没写成时把当前模型退回原选择，避免界面显示具体模型但后台仍在自动路由
+        try {
+          if (原id && 原id !== 云端.id) 设模型库(await 桥.模型中枢.设为当前(原id))
+        } catch {
+          // 回退失败时保留具体错误，下一次刷新会重新读取真源
+        }
+        throw 原因
+      }
+      设路由设置((旧) => ({ ...旧, 自动路由: true }))
       设聊天错误('')
     } catch (原因) {
       设聊天错误(错误文本(原因))
@@ -669,13 +828,46 @@ export function 对话面(属性: {
     }).catch(() => {
       if (!取消) 设任务目录('')
     })
-    void 桥.任务.取执行模式(当前).then((值) => {
-      if (!取消) 设执行模式(值 === '规划' || 值 === '问答' ? 值 : '自动')
+    // 模式真源在主进程；本地映射只做 M7-1 旧数据迁移和即时显示缓存。
+    const 本地模式 = 读工作模式映射()[当前]
+    const 继承模式 = !上次当前.current ? 未建会话模式引用.current : ''
+    const 加载序 = 工作模式切换序.current
+    const 仍可写入 = () => !取消 && 工作模式切换序.current === 加载序 && 当前引用.current === 当前
+    void 桥.任务.取工作模式(当前).then(async (结果) => {
+      if (!仍可写入()) return
+      let 模式 = 取工作模式(结果?.模式)
+      let 执行 = 结果?.执行模式
+      const 用本地 = Boolean(本地模式 && 本地模式 !== '对话' && 模式 === '对话')
+      const 用继承 = Boolean(!本地模式 && 模式 === '对话' && 继承模式 && 继承模式 !== '对话')
+      if (用本地 || 用继承) {
+        const 写入 = await 桥.任务.设工作模式(当前, 用本地 ? 本地模式! : (继承模式 || '对话')).catch(() => null)
+        if (!仍可写入()) return
+        if (写入?.ok) {
+          模式 = 写入.模式
+          执行 = 写入.执行模式
+        }
+      }
+      if (!仍可写入()) return
+      设执行模式(执行 || (模式 === '对话' ? '问答' : '自动'))
+      设工作模式映射((旧) => {
+        if (旧[当前] === 模式) return 旧
+        const 新 = { ...旧, [当前]: 模式 }
+        写工作模式映射(新)
+        return 新
+      })
     }).catch(() => {
-      if (!取消) 设执行模式('自动')
+      if (!仍可写入()) return
+      const 模式 = 本地模式 || 继承模式 || '对话'
+      设执行模式(模式 === '对话' ? '问答' : '自动')
     })
-    void 桥.任务.按会话(当前, 1).then((列表) => {
-      if (!取消) 设任务步(列表[0] || null)
+    void 桥.任务.按会话(当前, 1).then(async (列表) => {
+      const 基础 = 列表[0] || null
+      if (!基础) {
+        if (!取消) 设任务步(null)
+        return
+      }
+      const 完整 = await 桥.认知.任务详情(基础.id).catch(() => null)
+      if (!取消) 设任务步(完整 || 基础)
     }).catch(() => {
       if (!取消) 设任务步(null)
     })
@@ -683,6 +875,30 @@ export function 对话面(属性: {
       取消 = true
     }
   }, [当前, 会话列表])
+
+  useEffect(() => {
+    const 上次 = 上次当前.current
+    上次当前.current = 当前
+    if (!当前) {
+      设模式指定视图(null)
+      return
+    }
+    if (!上次) {
+      const 已有 = 工作模式映射[当前]
+      if (!已有) {
+        const 模式 = 未建会话模式引用.current
+        设工作模式映射((旧) => {
+          if (旧[当前]) return 旧
+          const 新 = { ...旧, [当前]: 模式 }
+          写工作模式映射(新)
+          return 新
+        })
+        设模式指定视图(工作模式默认视图[模式])
+        return
+      }
+    }
+    设模式指定视图(null)
+  }, [当前])
 
   const 任务提示计时 = useRef<number | null>(null)
   /** 统一管理任务提示的自动退场：连续操作时先撤掉旧计时，避免上一条提示把新提示提前清掉 */
@@ -697,14 +913,15 @@ export function 对话面(属性: {
     设任务目录提示(消息)
     安排清任务提示(毫秒)
   }
+  const 停止Agent并提示 = (id: string): void => {
+    void 停止Agent(id).then((结果) => 提示任务(结果.message))
+  }
 
   const {
     新建工作区,
     选择工作区文件夹,
     提交新建工作区,
     新建工作任务,
-    选中项目,
-    打开项目菜单,
     提交项目改名,
     删除项目
   } = use项目操作({
@@ -726,12 +943,10 @@ export function 对话面(属性: {
   })
 
   const {
-    切换置顶,
     归档任务,
     提交改名,
     打开任务文件夹,
     导出当前对话,
-    保存到工作空间,
     打开任务菜单,
     任务菜单于指针,
     任务菜单于键盘,
@@ -779,15 +994,79 @@ export function 对话面(属性: {
 
   const 切执行模式 = async (模式: '自动' | '规划' | '问答') => {
     if (!当前 || 模式 === 执行模式) return
+    if (当前工作模式 === '对话' || 模式 === '问答') return
+    const 序 = 执行模式切换序.current + 1
+    执行模式切换序.current = 序
     const 原来 = 执行模式
     设执行模式(模式)
     try {
       const 结果 = await 桥.任务.设执行模式(当前, 模式)
+      if (序 !== 执行模式切换序.current) return
+      if (!结果.ok) {
+        设执行模式(原来)
+        提示任务(结果.message || '执行方式切换失败', 2400)
+        return
+      }
       提示任务(结果.message, 2400)
     } catch (错误) {
+      if (序 !== 执行模式切换序.current) return
       设执行模式(原来)
       提示任务(`执行方式切换失败：${错误文本(错误)}`, 2400)
     }
+  }
+
+  const 切工作模式 = (模式: 工作模式) => {
+    if (模式 === 当前工作模式) return
+    const 序 = 工作模式切换序.current + 1
+    工作模式切换序.current = 序
+    const 旧模式 = 当前工作模式
+    const 旧执行 = 执行模式
+    const 旧视图 = 模式指定视图
+    const 会话 = 当前
+    const 回退 = () => {
+      if (会话) {
+        设工作模式映射((旧) => {
+          const 新 = { ...旧, [会话]: 旧模式 }
+          写工作模式映射(新)
+          return 新
+        })
+        if (当前引用.current === 会话) {
+          设执行模式(旧执行)
+          设模式指定视图(旧视图)
+        }
+      } else {
+        未建会话模式引用.current = 旧模式
+        设未建会话模式(旧模式)
+        设执行模式(旧执行)
+      }
+    }
+    if (!会话) {
+      未建会话模式引用.current = 模式
+      设未建会话模式(模式)
+      设执行模式(模式 === '对话' ? '问答' : '自动')
+      提示任务(`已切换到${模式}模式`, 1600)
+    } else {
+      设工作模式映射((旧) => {
+        const 新 = { ...旧, [会话]: 模式 }
+        写工作模式映射(新)
+        return 新
+      })
+      void 桥.任务.设工作模式(会话, 模式).then((结果) => {
+        if (序 !== 工作模式切换序.current) return
+        if (!结果.ok) {
+          回退()
+          提示任务(结果.message || '工作模式切换失败', 2400)
+          return
+        }
+        if (当前引用.current === 会话) 设执行模式(结果.执行模式)
+        提示任务(结果.message || `已切换到${模式}模式`, 1600)
+      }).catch((错误) => {
+        if (序 !== 工作模式切换序.current) return
+        回退()
+        提示任务(`工作模式切换失败：${错误文本(错误)}`, 2400)
+      })
+    }
+    if (属性.结果区宿主) 设模式指定视图(工作模式默认视图[模式])
   }
 
   useEffect(() => {
@@ -871,7 +1150,13 @@ export function 对话面(属性: {
     任务刷新中.current = true
     try {
       const 列表 = await 桥.任务.按会话(会话id, 1)
-      if (会话id === 当前引用.current) 设任务步(列表[0] || null)
+      const 基础 = 列表[0] || null
+      if (!基础) {
+        if (会话id === 当前引用.current) 设任务步(null)
+        return
+      }
+      const 完整 = await 桥.认知.任务详情(基础.id).catch(() => null)
+      if (会话id === 当前引用.current) 设任务步(完整 || 基础)
     } catch {
       /* 任务账本读取失败不影响对话 */
     } finally {
@@ -886,33 +1171,7 @@ export function 对话面(属性: {
   const 当前排队位 = 全局队列.排队.findIndex((项) => 项.conversationId === 当前) + 1
   const 提问可见 = Boolean(待提问 && 待提问.会话id === 当前)
 
-  const 任务状态映射 = useMemo(() => {
-    const 映射 = new Map<string, string>()
-    for (const 项 of 任务总览) {
-      if (!映射.has(项.conversationId)) 映射.set(项.conversationId, 项.status)
-    }
-    return 映射
-  }, [任务总览])
-
   const 过滤会话 = 会话列表
-
-  const 会话分组 = useMemo(() => {
-    const 组: Array<{ 名: string; id: string; 项: 会话[] }> = []
-    const 置顶 = 过滤会话.filter((项) => Boolean(项.pinned))
-    if (置顶.length) 组.push({ 名: '置顶', id: 'pinned', 项: 置顶 })
-    for (const 空间 of 项目们) {
-      const 项 = 过滤会话.filter((对话) => 对话.项目id === 空间.id)
-      if (项.length) 组.push({ 名: 空间.name, id: 空间.id, 项 })
-    }
-    const 未归 = 过滤会话.filter((项) => !项.pinned && !项.项目id)
-    if (未归.length) 组.push({ 名: '最近会话', id: 'recent', 项: 未归 })
-    return 组
-  }, [过滤会话, 项目们])
-
-  const 隐藏任务数 = useMemo(
-    () => 任务展开 ? 0 : 会话分组.reduce((数, 组) => 数 + Math.max(0, 组.项.length - 8), 0),
-    [会话分组, 任务展开]
-  )
 
   const 取消排队任务 = async (会话id: string) => {
     const 结果 = await 桥.队列.取消(会话id)
@@ -1034,6 +1293,14 @@ export function 对话面(属性: {
       }
       const 结果 = await 桥.任务.设工作区(id, 目录)
       if (!结果.ok) throw new Error(结果.message)
+      // 手动选择的文件夹不再属于原项目，避免项目名与文件夹路径互相矛盾
+      if (当前) {
+        const 原项目id = 会话列表.find((项) => 项.id === 当前)?.项目id || ''
+        if (原项目id) {
+          await 桥.会话.移到项目(当前, '')
+          设会话列表((旧) => 旧.map((项) => (项.id === 当前 ? { ...项, 项目id: '' } : 项)))
+        }
+      }
       if (新会话) {
         设会话列表((旧) => [新会话 as 会话, ...旧])
         设当前(id)
@@ -1042,7 +1309,7 @@ export function 对话面(属性: {
       写本地(本地键.上次目录, 目录)
       提示任务('任务已绑定到本地文件夹')
     } catch (错误) {
-      提示任务(`选择工作目录失败：${错误文本(错误)}`)
+      提示任务(`选择工作文件夹失败：${错误文本(错误)}`)
     } finally {
       选目录中.current = false
     }
@@ -1053,6 +1320,77 @@ export function 对话面(属性: {
       追加附件(await 桥.系统.选择文件夹附件())
     } catch (错误) {
       设聊天错误(`读取文件夹失败：${错误文本(错误)}`)
+    }
+  }
+
+  /** 输入区切换到某个项目：会话归入项目，并把任务工作目录绑定到项目文件夹 */
+  const 绑定项目 = async (项目id: string) => {
+    if (项目切换中.current) return
+    const 项目项 = 项目们.find((项) => 项.id === 项目id)
+    if (!项目项) {
+      提示任务('这个项目已经不存在，请刷新项目列表')
+      return
+    }
+    if (!项目项.folder) {
+      提示任务('这个项目还没有绑定文件夹')
+      return
+    }
+    项目切换中.current = true
+    const 原会话id = 当前
+    const 旧项目id = 原会话id ? 会话列表.find((项) => 项.id === 原会话id)?.项目id || '' : ''
+    let 新会话: 会话 | null = null
+    let id = 原会话id
+    try {
+      if (!id) {
+        新会话 = await 桥.会话.新建('新会话', 项目id)
+        id = 新会话.id
+      } else {
+        await 桥.会话.移到项目(id, 项目id)
+      }
+      const 结果 = await 桥.任务.设工作区(id, 项目项.folder)
+      if (!结果.ok) throw new Error(结果.message)
+
+      if (新会话) {
+        设会话列表((旧) => [新会话 as 会话, ...旧])
+        设当前(id)
+      } else {
+        设会话列表((旧) => 旧.map((项) => (项.id === id ? { ...项, 项目id } : 项)))
+      }
+      if (新会话 || 当前引用.current === id) {
+        设任务目录(项目项.folder)
+        写本地(本地键.上次目录, 项目项.folder)
+      }
+      提示任务(`已切换到项目「${项目项.name}」`)
+    } catch (错误) {
+      if (新会话) await 桥.会话.删除(新会话.id).catch(() => undefined)
+      else if (id && 旧项目id !== 项目id) await 桥.会话.移到项目(id, 旧项目id).catch(() => undefined)
+      提示任务(`切换项目失败：${错误文本(错误)}`)
+    } finally {
+      项目切换中.current = false
+    }
+  }
+
+  /** 退出当前项目并清除本会话的工作文件夹 */
+  const 移出项目 = async () => {
+    if (项目切换中.current) return
+    项目切换中.current = true
+    const id = 当前
+    try {
+      if (id) {
+        await 桥.会话.移到项目(id, '')
+        const 结果 = await 桥.任务.设工作区(id, '')
+        if (!结果.ok) throw new Error(结果.message)
+        设会话列表((旧) => 旧.map((项) => (项.id === id ? { ...项, 项目id: '' } : 项)))
+      }
+      if (!id || 当前引用.current === id) {
+        设任务目录('')
+        写本地(本地键.上次目录, '')
+      }
+      提示任务('已不在项目中工作')
+    } catch (错误) {
+      提示任务(`退出项目失败：${错误文本(错误)}`)
+    } finally {
+      项目切换中.current = false
     }
   }
 
@@ -1621,16 +1959,27 @@ export function 对话面(属性: {
     }
   }
 
-  const 全选任务 = 过滤会话.length > 0 && 过滤会话.every((项) => 选中任务.has(项.id))
   const 菜单任务 = 任务菜单 ? 会话列表.find((项) => 项.id === 任务菜单.id) || null : null
   const 归档显示 = 归档会话
   const 当前会话项 = 会话列表.find((项) => 项.id === 当前)
-  const 当前标题 = 当前会话项?.title || (当前 ? '当前对话' : '新对话')
+  const 当前标题 = 会话显示名(当前会话项?.title) || (当前 ? '当前对话' : '新对话')
   const 当前上下文 = 任务步?.goal || 当前会话项?.preview || '输入一句话开始，结果会进入右侧工作区'
+  const 头任务计划数 = 任务步?.plan.length || 0
+  const 头任务完成数 = 任务步?.plan.filter((步) => 步.状态 === 'completed').length || 0
+  const 头任务进度 = 头任务计划数 ? `${头任务完成数}/${头任务计划数}` : (任务步?.stepsCount ? `${任务步.stepsCount} 步` : '')
   const 用户历史 = useMemo(
     () => 消息们.filter((项) => 项.role === 'user').map((项) => String(项.content || '').trim()).filter(Boolean).reverse(),
     [消息们, 当前]
   )
+  const 本会话知识来源 = useMemo(() => {
+    const 见 = new Map<number, 知识来源项>()
+    for (const 项 of 消息们) {
+      for (const 源 of 项.sources || []) {
+        if (!见.has(源.id)) 见.set(源.id, 源)
+      }
+    }
+    return [...见.values()]
+  }, [消息们])
   const 输入字数 = [...草稿].length
   const 输入可发 = Boolean(草稿.trim() || 附件们.length) && 输入字数 <= 最大输入字数
   const 对话为空 = 消息们.length === 0 && !流.文本 && !流.思考 && 工具记录.length === 0
@@ -1660,7 +2009,7 @@ export function 对话面(属性: {
             <div className="x-顶对话菜单" role="menu" aria-label="当前对话管理">
               <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); void 打开任务文件夹(当前) }}>打开所在文件夹</button>
               <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); 打开当前浮窗() }}>打开独立浮窗</button>
-              <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); 设改名任务({ id: 当前, 值: 当前会话项.title || '' }) }}>重命名</button>
+              <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); 设改名任务({ id: 当前, 值: 会话显示名(当前会话项.title) }) }}>重命名</button>
               <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); void 导出当前对话() }}>导出</button>
               <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); void 归档任务(当前会话项, true) }}>归档</button>
               <button type="button" role="menuitem" data-危="是" onClick={() => { 设标题菜单开(false); 设删除任务们([当前]) }}>永久删除</button>
@@ -1678,10 +2027,26 @@ export function 对话面(属性: {
             任务={任务步}
             产物={本会话产物}
             工作区={任务目录}
+            项目={当前项目}
+            待你处理={待你处理}
+            团队={专家团队}
+            团队进度={团队进度}
+            团队说明={团队说明}
+            Agent快照={Agent快照}
+            Agent读取错误={Agent读取错误}
+            Agent停止中={Agent停止中}
+            on停止Agent={停止Agent并提示}
+            知识来源={本会话知识来源}
+            工作模式={当前工作模式}
+            默认视图={工作模式默认视图[当前工作模式]}
+            指定视图={模式指定视图}
+            嵌入
             on打开任务页={属性.on去任务页}
             on打开会话={设当前}
             on选择工作区={() => void 选择任务目录()}
-            on收起={() => 属性.on结果展开(false)}
+            on收起={() => { 设模式指定视图(null); 属性.on结果展开(false) }}
+            on浏览器激活={属性.on结果区浏览器激活}
+            请求过程={过程请求}
             on交给AI={(文本) => {
               写草稿((旧) => (旧.trim() ? `${旧}\n\n${文本}` : 文本))
               window.setTimeout(() => 输入引用.current?.focus(), 0)
@@ -1692,134 +2057,107 @@ export function 对话面(属性: {
       ) : null}
 
       <div className="x-主区 x-四卡主区 x-聊天主区">
-        <div className="x-聊天台" ref={聊天台引用}>
-          <section
-            className="x-聊天壳"
-            style={聊天壳.样式}
-            data-自由={聊天壳.布局 ? '是' : '否'}
-            data-置顶={聊天壳.置顶 ? '是' : '否'}
-            data-拖={聊天壳.拖动中 ? '是' : '否'}
-          >
-            <header
-              className="x-聊天头"
-              onPointerDown={聊天壳.开始拖}
-              onDoubleClick={(事件) => {
-                if ((事件.target as Element).closest('button, a, input, [role="menu"]')) return
-                聊天壳.重置()
-              }}
-              title={聊天壳.布局 ? '拖动聊天卡片；双击恢复铺满' : '拖动聊天卡片可自由摆放'}
-            >
-              <div className="x-卡牌">
-                <span className="x-卡标识"><神识标识 尺寸={24} /></span>
-                <span className="x-卡题文">
-                  <span className="x-卡名">神识</span>
-                  <span className="x-卡副" title={当前标题}>{当前标题}</span>
-                </span>
-              </div>
-              <div className="x-聊天作">
+        <section className="x-对话台" aria-label="当前对话">
+          <header className="x-对话头">
+            <div className="x-对话题">
+              <h1 className="x-对话题名" title={当前标题}>{当前标题 || '新对话'}</h1>
+              {任务步 ? (
                 <button
                   type="button"
-                  className="x-卡钮 x-聊天置顶钮"
-                  data-开={聊天壳.置顶 ? '是' : '否'}
-                  aria-pressed={聊天壳.置顶}
-                  title={聊天壳.置顶 ? '取消置顶' : '置顶聊天卡片'}
-                  aria-label={聊天壳.置顶 ? '取消置顶' : '置顶聊天卡片'}
-                  onClick={聊天壳.切换置顶}
+                  className="x-对话任务"
+                  data-态={任务步.status}
+                  title={`查看任务：${任务步.goal}`}
+                  onClick={() => 属性.on去任务页?.()}
                 >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M9 4h6l-1 5.5 4 4H6l4-4L9 4Z" />
-                    <path d="M12 13.5V21" />
-                  </svg>
+                  <span className="x-头任务点" aria-hidden="true" />
+                  <span>任务</span>
+                  <span className="x-头任务态">{任务步.status}</span>
+                  {头任务进度 ? <span className="x-头任务进">{头任务进度}</span> : null}
                 </button>
-                <button
-                  type="button"
-                  className="x-卡钮"
-                  disabled={!当前 || !当前会话项}
-                  aria-haspopup="menu"
-                  aria-expanded={标题菜单开}
-                  title={当前 ? `管理当前对话：${当前标题}` : '新对话'}
-                  onClick={() => 设标题菜单开((旧) => !旧)}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>
-                </button>
-              </div>
-              {标题菜单开 && 当前会话项 ? (
-                <div className="x-卡菜单" role="menu" aria-label="当前对话管理">
-                  <button type="button" role="menuitem" disabled={!聊天壳.布局} onClick={() => { 设标题菜单开(false); 聊天壳.重置() }}>恢复聊天卡片铺满</button>
-                  <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); void 打开任务文件夹(当前) }}>打开所在文件夹</button>
-                  <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); 打开当前浮窗() }}>打开独立浮窗</button>
-                  <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); 设改名任务({ id: 当前, 值: 当前会话项.title || '' }) }}>重命名</button>
-                  <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); void 导出当前对话() }}>导出</button>
-                  <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); void 归档任务(当前会话项, true) }}>归档</button>
-                  <button type="button" role="menuitem" data-危="是" onClick={() => { 设标题菜单开(false); 设删除任务们([当前]) }}>永久删除</button>
-                </div>
               ) : null}
-            </header>
-            <div className="x-聊天体 x-主聊体">
-              <ChatPanel
-                ref={底}
-                当前={当前}
-                已载会话={已载会话}
-                消息们={消息们}
-                消息读取错误={消息读取错误}
-                on重试载入={() => void 载入消息(当前)}
-                库里还有更早={会话消息总数 > 消息载入条数}
-                on取更早={取更早消息}
-                任务模板们={任务模板们}
-                显示工具调用={显示工具调用}
-                显示聚合过程={显示聚合过程}
-                显示思考过程={显示思考过程}
-                流={流}
-                工具记录={工具记录}
-                工具复制={工具复制}
-                忙={忙}
-                编辑消息={编辑消息}
-                on编辑消息={设编辑消息}
-                on提交编辑={() => void 提交编辑()}
-                on填入={(文本) => {
-                  写草稿(文本)
-                  window.setTimeout(() => 输入引用.current?.focus(), 0)
-                }}
-                on发送={(文本) => void 发送({ 文本, 附件: [] })}
-                朗读中={朗读中}
-                on朗读={(文本) => void 朗读文本(文本)}
-                on停止朗读={停止朗读}
-                复制了={复制了}
-                on复制消息={(id, 文本) => void 复制消息(id, 文本)}
-                on重新生成={() => void 重新生成回答()}
-                on去设置模型={() => 属性.on去设置模型(模型库?.当前模型id)}
-                on撤回提问={(消息id) => void 撤回提问(消息id)}
-                on删除回复={(消息id) => void 删除回复(消息id)}
-                on从这里分叉={(消息id) => void 从消息分叉(消息id)}
-                on从步骤分叉={从步骤分叉}
-                on导出会话={() => void 导出当前对话()}
-                on复制工具输出={(项) => void 复制工具输出(项)}
-                on引用工具输出={引用工具输出}
-                显示跟进推荐={显示跟进推荐}
-                显示区块导航={显示区块导航}
-                草稿为空={!草稿.trim()}
-                任务总览数={任务总览.length}
-                划词开={划词开}
-                on划词变化={设划词}
-                跟随底={跟随底}
-                恢复锁={恢复锁}
-                分叉信息={当前会话项?.分叉信息 ?? null}
-              />
             </div>
-            <button
-              type="button"
-              className="x-聊天缩放柄"
-              aria-label="调整聊天卡片大小"
-              title="拖动调整聊天卡片大小；双击恢复铺满"
-              onPointerDown={聊天壳.开始缩放}
-              onDoubleClick={() => 聊天壳.重置()}
-            >
-              <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
-                <path d="M2 10 10 2M6 10l4-4" />
-              </svg>
-            </button>
-          </section>
-        </div>
+            <div className="x-对话作">
+              <button
+                type="button"
+                className="x-卡钮"
+                disabled={!当前 || !当前会话项}
+                aria-haspopup="menu"
+                aria-expanded={标题菜单开}
+                title={当前 ? `管理当前对话：${当前标题}` : '新对话'}
+                onClick={() => 设标题菜单开((旧) => !旧)}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>
+              </button>
+            </div>
+            {标题菜单开 && 当前会话项 ? (
+              <div className="x-对话菜单" role="menu" aria-label="当前对话管理">
+                <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); void 打开任务文件夹(当前) }}>打开所在文件夹</button>
+                <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); 打开当前浮窗() }}>打开独立浮窗</button>
+                <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); 设改名任务({ id: 当前, 值: 会话显示名(当前会话项.title) }) }}>重命名</button>
+                <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); void 导出当前对话() }}>导出</button>
+                <button type="button" role="menuitem" onClick={() => { 设标题菜单开(false); void 归档任务(当前会话项, true) }}>归档</button>
+                <button type="button" role="menuitem" data-危="是" onClick={() => { 设标题菜单开(false); 设删除任务们([当前]) }}>永久删除</button>
+              </div>
+            ) : null}
+          </header>
+          <Agent车道 活跃={活跃Agent} 停止中={Agent停止中} on停止={停止Agent并提示} />
+          <div className="x-对话舞台 x-主聊体">
+            <ChatPanel
+              ref={底}
+              当前={当前}
+              标题={当前标题}
+              已载会话={已载会话}
+              消息们={消息们}
+              消息读取错误={消息读取错误}
+              on重试载入={() => void 载入消息(当前)}
+              库里还有更早={会话消息总数 > 消息载入条数}
+              on取更早={取更早消息}
+              任务模板们={任务模板们}
+              显示工具调用={显示工具调用}
+              显示聚合过程={显示聚合过程}
+              显示思考过程={显示思考过程}
+              流={流}
+              工具记录={工具记录}
+              工具复制={工具复制}
+              忙={忙}
+              编辑消息={编辑消息}
+              on编辑消息={设编辑消息}
+              on提交编辑={() => void 提交编辑()}
+              on填入={(文本) => {
+                写草稿(文本)
+                window.setTimeout(() => 输入引用.current?.focus(), 0)
+              }}
+              on发送={(文本) => void 发送({ 文本, 附件: [] })}
+              朗读中={朗读中}
+              on朗读={(文本) => void 朗读文本(文本)}
+              on停止朗读={停止朗读}
+              复制了={复制了}
+              on复制消息={(id, 文本) => void 复制消息(id, 文本)}
+              on重新生成={() => void 重新生成回答()}
+              on去设置模型={() => 属性.on去设置模型(模型库?.当前模型id)}
+              on撤回提问={(消息id) => void 撤回提问(消息id)}
+              on删除回复={(消息id) => void 删除回复(消息id)}
+              on从这里分叉={(消息id) => void 从消息分叉(消息id)}
+              on从步骤分叉={从步骤分叉}
+              on导出会话={() => void 导出当前对话()}
+              on复制工具输出={(项) => void 复制工具输出(项)}
+              on引用工具输出={引用工具输出}
+              on打开过程={() => {
+                设过程请求((旧) => 旧 + 1)
+                属性.on结果展开(true)
+              }}
+              显示跟进推荐={显示跟进推荐}
+              每轮跟进推荐={每轮跟进推荐}
+              草稿为空={!草稿.trim()}
+              任务总览数={任务总览.length}
+              划词开={划词开}
+              on划词变化={设划词}
+              跟随底={跟随底}
+              恢复锁={恢复锁}
+              分叉信息={当前会话项?.分叉信息 ?? null}
+            />
+          </div>
+        </section>
 
         {划词 ? (
           <div
@@ -1963,16 +2301,6 @@ export function 对话面(属性: {
             </div>
           ) : null}
           {任务目录提示 ? <div className="x-任务栏提示" data-态={/失败|错误|不可用|无法|不能/.test(任务目录提示) ? '错' : '成'} role="status">{任务目录提示}</div> : null}
-          {模型库 && !模型库.当前模型id && !模型库.模型列表.length ? (
-            <div className="x-未配模型条" role="alert" title="打开「设置 → 模型」接一个云端供应商并填入 API Key，或导入本地 GGUF 模型。">
-              <span className="x-未配模型文">
-                <b>还没有接入模型</b>，发消息会失败。
-              </span>
-              <button type="button" className="x-未配模型钮" onClick={() => 属性.on去设置模型('')}>
-                去接入
-              </button>
-            </div>
-          ) : null}
           <Composer
             会话id={当前}
             草稿={草稿}
@@ -1996,6 +2324,10 @@ export function 对话面(属性: {
             模型库={模型库}
             on选择模型={(id) => void 切换模型(id)}
             on去设置模型={属性.on去设置模型}
+            自动路由={自动路由生效}
+            自动路由可用={自动路由判断.可用}
+            自动路由原因={自动路由判断.原因}
+            on选择自动路由={() => void 切自动路由()}
             录音中={录音中}
             on语音={() => void (录音中 ? 停止录音() : 开始录音())}
             忙={忙}
@@ -2004,8 +2336,17 @@ export function 对话面(属性: {
             on停止={() => void 停止()}
             工作目录={任务目录}
             on选择目录={() => void 选择任务目录()}
+            默认工作目录={全局工作目录}
+            on管理工作目录={() => 属性.on去设置页?.('运行环境:工作目录')}
+            项目们={项目们}
+            当前项目id={当前项目id}
+            on选择项目={(id) => void 绑定项目(id)}
+            on移出项目={() => void 移出项目()}
+            on创建项目={新建工作区}
             执行模式={执行模式}
             on执行模式={(模式) => void 切执行模式(模式)}
+            工作模式={当前工作模式}
+            on工作模式={切工作模式}
             团队id={召集团队}
             团队={专家团队}
             技能={技能们}
@@ -2048,7 +2389,7 @@ export function 对话面(属性: {
                         title="切换到该会话查看生成进度"
                         onClick={() => 设当前(id)}
                       >
-                        {项.title || '未命名对话'}
+                        {会话显示名(项.title) || '未命名对话'}
                       </button>
                     ) : null
                   })}
@@ -2116,12 +2457,12 @@ export function 对话面(属性: {
         <div
           className="x-任务菜单"
           role="menu"
-          aria-label={`${菜单任务.title || '未命名'} 的操作`}
+          aria-label={`${会话显示名(菜单任务.title) || '未命名'} 的操作`}
           style={{ left: 任务菜单.x, top: 任务菜单.y }}
         >
           <div className="x-任务菜单头">
             <span>会话操作</span>
-            <strong title={菜单任务.title}>{菜单任务.title || '未命名'}</strong>
+            <strong title={会话显示名(菜单任务.title)}>{会话显示名(菜单任务.title) || '未命名'}</strong>
           </div>
           <button
             type="button"
@@ -2129,10 +2470,20 @@ export function 对话面(属性: {
             autoFocus
             onClick={() => {
               设任务菜单(null)
-              void 切换置顶(菜单任务)
+              设改名任务({ id: 菜单任务.id, 值: 会话显示名(菜单任务.title) })
             }}
           >
-            {菜单任务.pinned ? '取消置顶' : '置顶任务'}
+            重命名对话
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              设任务菜单(null)
+              void 归档任务(菜单任务, true)
+            }}
+          >
+            归档对话
           </button>
           <button
             type="button"
@@ -2140,22 +2491,10 @@ export function 对话面(属性: {
             onClick={() => {
               设任务菜单(null)
               进入批量()
+              设选中任务(new Set([菜单任务.id]))
             }}
           >
-            批量操作
-          </button>
-          <button type="button" role="menuitem" onClick={() => void 打开任务文件夹(菜单任务.id)}>
-            打开文件夹
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              设任务菜单(null)
-              设改名任务({ id: 菜单任务.id, 值: 菜单任务.title || '' })
-            }}
-          >
-            重命名
+            批量选择
           </button>
           <button
             type="button"
@@ -2171,12 +2510,6 @@ export function 对话面(属性: {
           >
             打开独立浮窗
           </button>
-          <button type="button" role="menuitem" onClick={() => void 保存到工作空间(菜单任务.id)}>
-            保存到工作空间
-          </button>
-          <button type="button" role="menuitem" onClick={() => void 归档任务(菜单任务, true)}>
-            归档任务
-          </button>
           <div className="x-任务菜单线" />
           <button
             type="button"
@@ -2187,7 +2520,7 @@ export function 对话面(属性: {
               设删除任务们([菜单任务.id])
             }}
           >
-            删除任务
+            删除对话
           </button>
         </div>,
         document.body
@@ -2361,122 +2694,119 @@ export function 对话面(属性: {
             }}
           >
             <header className="x-工作区头">
-              <h3 id="x-工作区标题">新建工作区</h3>
+              <h3 id="x-工作区标题">创建本地项目</h3>
               <button type="button" aria-label="关闭" disabled={工作区创建中} onClick={() => 设工作区弹窗(null)}>×</button>
             </header>
 
-            <div className="x-工作区体">
+            <div className="x-工作区体 x-项目创建体">
               <label className="x-工作区字段">
-                <span className="x-工作区题">文件所在位置</span>
-                <span className="x-工作区位置">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="3" y="4.5" width="18" height="12" rx="1.6" />
-                    <path d="M9 20.5h6M12 16.5v4" />
+                <span className="x-工作区题">名称</span>
+                <span className="x-项目名称框">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M3 7.2A1.8 1.8 0 0 1 4.8 5.4h4.5l1.9 2h8A1.8 1.8 0 0 1 21 9.2v7.6a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 16.8V7.2Z" />
                   </svg>
-                  此电脑
-                  <svg className="x-工作区位置箭" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+                  <input
+                    className="x-工作区输入"
+                    autoFocus
+                    value={工作区弹窗.名}
+                    maxLength={40}
+                    placeholder="输入项目名称"
+                    onChange={(事件) => 设工作区弹窗((旧) => (旧 ? { ...旧, 名: 事件.target.value } : 旧))}
+                  />
                 </span>
               </label>
 
               <div className="x-工作区字段">
-                <span className="x-工作区题">源文件夹</span>
-                <button type="button" className="x-工作区源" data-有={工作区弹窗.文件夹 ? '是' : '否'} onClick={() => void 选择工作区文件夹()}>
+                <span className="x-工作区题">文件夹</span>
+                <button type="button" className="x-项目文件夹板" data-有={工作区弹窗.文件夹 ? '是' : '否'} onClick={() => void 选择工作区文件夹()}>
                   {工作区弹窗.文件夹 ? (
                     <>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M2 5.4c0-.8.6-1.4 1.4-1.4h4.6l1.8 2h8.4c.8 0 1.4.6 1.4 1.4v9.2c0 .8-.6 1.4-1.4 1.4H3.4C2.6 18 2 17.4 2 16.6V5.4Z" />
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M3 7.2A1.8 1.8 0 0 1 4.8 5.4h4.5l1.9 2h8A1.8 1.8 0 0 1 21 9.2v7.6a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 16.8V7.2Z" />
                       </svg>
-                      <span className="x-工作区源路径" title={工作区弹窗.文件夹}>{工作区弹窗.文件夹}</span>
-                      <span className="x-工作区源换">更换</span>
+                      <span className="x-项目源路径" title={工作区弹窗.文件夹}>{工作区弹窗.文件夹}</span>
+                      <span className="x-项目源换">更换文件夹</span>
                     </>
                   ) : (
-                    <>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M2 5.4c0-.8.6-1.4 1.4-1.4h4.6l1.8 2h8.4c.8 0 1.4.6 1.4 1.4v9.2c0 .8-.6 1.4-1.4 1.4H3.4C2.6 18 2 17.4 2 16.6V5.4Z" />
+                    <span className="x-项目文件夹空">
+                      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M3 7.2A1.8 1.8 0 0 1 4.8 5.4h4.5l1.9 2h8A1.8 1.8 0 0 1 21 9.2v7.6a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 16.8V7.2Z" />
+                        <path d="M12 11v5M9.5 13.5h5" />
                       </svg>
-                      点击添加可读写文件夹
-                    </>
+                      <strong>添加本地文件夹</strong>
+                      <small>将文件夹内容用作项目上下文</small>
+                      <span className="x-项目去添加">去添加</span>
+                    </span>
                   )}
                 </button>
               </div>
 
-              <label className="x-工作区字段">
-                <span className="x-工作区题">工作区名称</span>
-                <input
-                  className="x-工作区输入"
-                  autoFocus
-                  value={工作区弹窗.名}
-                  maxLength={40}
-                  placeholder="输入名称…"
-                  onChange={(事件) => 设工作区弹窗((旧) => (旧 ? { ...旧, 名: 事件.target.value } : 旧))}
-                />
-              </label>
-
-              <div className="x-工作区字段">
-                <span className="x-工作区题">工作区图标</span>
-                <div className="x-工作区图标组" role="radiogroup" aria-label="工作区图标">
-                  {工作区图标们.map((项) => (
-                    <button
-                      key={项.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={工作区弹窗.图标 === 项.id}
-                      aria-label={项.名}
-                      title={项.名}
-                      className="x-工作区图标"
-                      data-选={工作区弹窗.图标 === 项.id ? '是' : '否'}
-                      style={{ color: 工作区弹窗.图标 === 项.id ? 'var(--x-主)' : 'var(--x-次)' }}
-                      onClick={() => 设工作区弹窗((旧) => (旧 ? { ...旧, 图标: 项.id } : 旧))}
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d={项.路径} />
-                      </svg>
-                    </button>
-                  ))}
+              <details className="x-项目高级">
+                <summary>更多设置</summary>
+                <div className="x-工作区字段">
+                  <span className="x-工作区题">项目图标</span>
+                  <div className="x-工作区图标组" role="radiogroup" aria-label="项目图标">
+                    {工作区图标们.map((项) => (
+                      <button
+                        key={项.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={工作区弹窗.图标 === 项.id}
+                        aria-label={项.名}
+                        title={项.名}
+                        className="x-工作区图标"
+                        data-选={工作区弹窗.图标 === 项.id ? '是' : '否'}
+                        style={{ color: 工作区弹窗.图标 === 项.id ? 'var(--x-主)' : 'var(--x-次)' }}
+                        onClick={() => 设工作区弹窗((旧) => (旧 ? { ...旧, 图标: 项.id } : 旧))}
+                      >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d={项.路径} />
+                        </svg>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              <div className="x-工作区字段">
-                <span className="x-工作区题">工作区颜色</span>
-                <div className="x-工作区色组" role="radiogroup" aria-label="工作区颜色">
-                  {工作区颜色们.map((项) => (
-                    <button
-                      key={项.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={工作区弹窗.颜色 === 项.id}
-                      aria-label={项.id}
-                      title={项.id}
-                      className="x-工作区色"
-                      data-选={工作区弹窗.颜色 === 项.id ? '是' : '否'}
-                      style={{ background: `var(${项.变量})` }}
-                      onClick={() => 设工作区弹窗((旧) => (旧 ? { ...旧, 颜色: 项.id } : 旧))}
-                    />
-                  ))}
+                <div className="x-工作区字段">
+                  <span className="x-工作区题">项目颜色</span>
+                  <div className="x-工作区色组" role="radiogroup" aria-label="项目颜色">
+                    {工作区颜色们.map((项) => (
+                      <button
+                        key={项.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={工作区弹窗.颜色 === 项.id}
+                        aria-label={项.id}
+                        title={项.id}
+                        className="x-工作区色"
+                        data-选={工作区弹窗.颜色 === 项.id ? '是' : '否'}
+                        style={{ background: `var(${项.变量})` }}
+                        onClick={() => 设工作区弹窗((旧) => (旧 ? { ...旧, 颜色: 项.id } : 旧))}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              <div className="x-工作区分割" />
-
-              <label className="x-工作区索引">
-                <span>
-                  <strong>工作区索引</strong>
-                  <em>建立工作区索引可增强上下文理解能力，从而提升智能体回复准确性。</em>
-                </span>
-                <input
-                  type="checkbox"
-                  checked={工作区弹窗.索引}
-                  disabled={!工作区弹窗.文件夹}
-                  onChange={(事件) => 设工作区弹窗((旧) => (旧 ? { ...旧, 索引: 事件.target.checked } : 旧))}
-                />
-                <i className="x-工作区开关" aria-hidden="true" />
-              </label>
+                <label className="x-工作区索引">
+                  <span>
+                    <strong>项目索引</strong>
+                    <em>建立项目索引可增强上下文理解能力，从而提升智能体回复准确性。</em>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={工作区弹窗.索引}
+                    disabled={!工作区弹窗.文件夹}
+                    onChange={(事件) => 设工作区弹窗((旧) => (旧 ? { ...旧, 索引: 事件.target.checked } : 旧))}
+                  />
+                  <i className="x-工作区开关" aria-hidden="true" />
+                </label>
+              </details>
             </div>
 
             <footer className="x-工作区脚">
               <button type="button" disabled={工作区创建中} onClick={() => 设工作区弹窗(null)}>取消</button>
-              <button type="submit" data-主="是" disabled={工作区创建中 || !工作区弹窗.名.trim()}>
-                {工作区创建中 ? '创建中…' : '创建'}
+              <button type="submit" data-主="是" disabled={工作区创建中 || !工作区弹窗.名.trim() || !工作区弹窗.文件夹}>
+                {工作区创建中 ? '创建中…' : '创建项目'}
               </button>
             </footer>
           </form>
@@ -2497,7 +2827,7 @@ export function 对话面(属性: {
           项目们={项目们}
           任务总览={任务总览}
           运行中id集合={new Set(全局队列.运行中)}
-          任务展开={任务展开}
+          待你处理={待你处理}
           归档开={归档开}
           批量={批量}
           选中任务={选中任务}
@@ -2507,15 +2837,13 @@ export function 对话面(属性: {
           on新建工作任务={(项目id) => void 新建工作任务(项目id)}
           on打开收件箱={属性.on打开收件箱}
           on重试拉取={() => void 拉会话(true)}
-          on切换任务展开={() => 设任务展开((旧) => !旧)}
           on切换归档开={() => 设归档开((旧) => !旧)}
           on批量开始={进入批量}
           on批量取消={退出批量}
           on切换选中={切换选中}
-          on全选切换={() => 设选中任务(全选任务 ? new Set() : new Set(过滤会话.map((项) => 项.id)))}
+          on全选切换={(ids) => 设选中任务(new Set(ids))}
           on批量归档={() => void 批量归档()}
           on请求批量删除={() => 设删除任务们(Array.from(选中任务))}
-          on请求单任务删除={(id) => 设删除任务们([id])}
           on打开任务菜单={(id, 位置) => {
             const 项 = 会话列表.find((i) => i.id === id) || 归档会话.find((i) => i.id === id)
             if (项) 打开任务菜单(位置.x, 位置.y, 项)
@@ -2524,19 +2852,10 @@ export function 对话面(属性: {
             const 项 = 归档会话.find((i) => i.id === id)
             if (项) void 归档任务(项, false)
           }}
-          当前项目id={会话列表.find((项) => 项.id === 当前)?.项目id || ''}
-          on选中项目={(id) => 选中项目(id)}
-          on打开项目菜单={(id, 位置) => 打开项目菜单(id, 位置)}
-          on切换置顶={(id) => {
-            const 项 = 会话列表.find((i) => i.id === id)
-            if (项) void 切换置顶(项)
-          }}
           on请求改名={(id) => {
             const 项 = 会话列表.find((i) => i.id === id) || 归档会话.find((i) => i.id === id)
-            if (项) 设改名任务({ id, 值: 项.title || '' })
+            if (项) 设改名任务({ id, 值: 会话显示名(项.title) })
           }}
-          on请求打开文件夹={打开任务文件夹}
-          on请求保存工作空间={保存到工作空间}
         />,
         属性.神识列表宿主
       ) : null}

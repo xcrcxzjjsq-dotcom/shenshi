@@ -10,6 +10,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import iconv from 'iconv-lite'
 import { app } from 'electron'
+import type { IPty } from '@homebridge/node-pty-prebuilt-multiarch'
+import { 广播全部 } from '../基础/事件总线'
 import { 读取编码概览 } from './工作区'
 import type { 编码Shell会话, 编码Shell执行结果, 操作结果, 工作区终端会话 } from '../../共享/类型'
 
@@ -67,6 +69,18 @@ interface 会话 {
 }
 
 const 会话表 = new Map<string, 会话>()
+
+interface 交互会话 {
+  id: string
+  根目录: string
+  程序: string
+  启动时间: number
+  进程: IPty
+  后端: 'ConPTY' | 'winpty'
+  已结束: boolean
+}
+
+const 交互表 = new Map<string, 交互会话>()
 let 退出钩子已挂 = false
 
 function 挂退出钩子(): void {
@@ -74,6 +88,7 @@ function 挂退出钩子(): void {
   退出钩子已挂 = true
   app.on('before-quit', () => {
     for (const 会话 of [...会话表.values()]) 关闭会话(会话)
+    for (const 会话 of [...交互表.values()]) 关闭交互会话(会话)
   })
 }
 
@@ -147,6 +162,7 @@ function 结束会话(会话: 会话, 说明: string): void {
     })
   }
   会话表.delete(会话.id)
+  广播终端变化()
 }
 
 function 关闭会话(会话: 会话): void {
@@ -156,11 +172,26 @@ function 关闭会话(会话: 会话): void {
   }
 }
 
+function 关闭交互会话(会话: 交互会话): void {
+  if (会话.已结束) return
+  会话.已结束 = true
+  交互表.delete(会话.id)
+  广播终端变化()
+  try {
+    会话.进程.kill()
+  } catch {
+    // 进程可能已经退出
+  }
+}
+
 function 清理空闲(): void {
   const 现在 = Date.now()
   for (const 会话 of [...会话表.values()]) {
     if (会话.待执行) continue
     if (现在 - 会话.启动时间 > 空闲毫秒) 关闭会话(会话)
+  }
+  for (const 会话 of [...交互表.values()]) {
+    if (现在 - 会话.启动时间 > 空闲毫秒) 关闭交互会话(会话)
   }
 }
 
@@ -215,6 +246,7 @@ export function 启动目录Shell(根目录: string): 编码Shell会话 {
     已结束: false
   }
   会话表.set(id, 会话)
+  广播终端变化()
 
   子进程.stdout?.on('data', (块: Buffer) => {
     const 文本 = 解码(块)
@@ -235,6 +267,7 @@ export function 启动目录Shell(根目录: string): 编码Shell会话 {
     会话.标准输出 = ''
     会话.待执行 = null
     clearTimeout(待.计时器)
+    广播终端变化()
     待.解决({
       ok: true,
       id: 会话.id,
@@ -272,11 +305,122 @@ export function 启动目录Shell(根目录: string): 编码Shell会话 {
     if (!会话.已结束) 结束会话(会话, `终端已退出（退出码 ${代码 ?? '未知'}）`)
   })
 
-  return { id, 根目录, 程序, 启动时间: 会话.启动时间 }
+  return { id, 根目录, 程序, 启动时间: 会话.启动时间, 模式: '命令' }
+}
+
+/** 启动一个真正的 PTY 交互终端；ConPTY 不可用时给出可操作的错误，不回退成假 PTY */
+export function 启动交互Shell(根覆盖?: string): 编码Shell会话 {
+  const 概览 = 读取编码概览(根覆盖)
+  if (!概览.已选择 || !概览.根目录) throw new Error('请先选择编码工作区')
+  return 启动目录交互Shell(概览.根目录)
+}
+
+export function 启动目录交互Shell(根目录: string): 编码Shell会话 {
+  const 根 = String(根目录 || '').trim()
+  if (!根) throw new Error('缺少终端工作目录')
+  if (!fs.existsSync(根) || !fs.statSync(根).isDirectory()) throw new Error('终端工作目录不可用')
+  挂退出钩子()
+  清理空闲()
+  if (交互表.size >= 最多会话) {
+    const 最旧 = [...交互表.values()].sort((甲, 乙) => 甲.启动时间 - 乙.启动时间)[0]
+    if (最旧) 关闭交互会话(最旧)
+  }
+  const Windows = process.platform === 'win32'
+  const 程序 = Windows ? 'powershell.exe' : 'bash'
+  const 参数 = Windows ? ['-NoLogo', '-NoProfile', '-NoExit'] : ['--noprofile', '--norc']
+  const 选项 = {
+    name: 'xterm-256color',
+    cols: 100,
+    rows: 30,
+    cwd: 根,
+    env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' }
+  }
+  let 进程: IPty
+  let 后端: 'ConPTY' | 'winpty' = 'ConPTY'
+  try {
+    // 懒加载：PTY 原生模块缺失时不能拖垮整个主进程启动
+    const pty = require('@homebridge/node-pty-prebuilt-multiarch') as typeof import('@homebridge/node-pty-prebuilt-multiarch')
+    try {
+      进程 = pty.spawn(程序, 参数, { ...选项, useConpty: true })
+    } catch (错误) {
+      // 某些远程桌面/受限会话无法创建 ConPTY；退回 winpty，仍然是真实 PTY，不是假终端
+      if (!Windows || !/conpty/i.test(错误 instanceof Error ? 错误.message : String(错误))) throw 错误
+      进程 = pty.spawn(程序, 参数, { ...选项, useConpty: false })
+      后端 = 'winpty'
+    }
+  } catch (错误) {
+    const 原因 = 错误 instanceof Error ? 错误.message : String(错误)
+    throw new Error(`完整 PTY 启动失败：${原因}。Windows 需要 ConPTY（Windows 10 1809+ / Windows 11）或 winpty 组件；可尝试在设置中修复 PTY 组件，或使用普通终端模式。`)
+  }
+  const id = randomUUID()
+  const 会话: 交互会话 = {
+    id,
+    根目录: 根,
+    程序,
+    启动时间: Date.now(),
+    进程,
+    后端,
+    已结束: false
+  }
+  交互表.set(id, 会话)
+  广播终端变化()
+  进程.onData((文本) => {
+    if (!会话.已结束) 发输出(id, 文本)
+  })
+  进程.onExit(() => {
+    会话.已结束 = true
+    交互表.delete(id)
+    广播终端变化()
+    发输出(id, '\r\n[终端已退出]\r\n')
+  })
+  // PowerShell 默认代码页会破坏中文；交互终端启动后先切 UTF-8，后续用户命令不受影响
+  if (Windows) {
+    try {
+      进程.write('chcp 65001 > $null; [Console]::OutputEncoding = [Text.Encoding]::UTF8; [Console]::InputEncoding = [Text.Encoding]::UTF8\r')
+    } catch {
+      // 某些旧 PowerShell 不支持 InputEncoding，忽略即可
+    }
+  }
+  return { id, 根目录, 程序, 启动时间: 会话.启动时间, 模式: '交互', pty后端: 后端 }
+}
+
+function 取交互会话(id: string): 交互会话 {
+  const 会话 = 交互表.get(String(id ?? ''))
+  if (!会话 || 会话.已结束) throw new Error('交互终端不存在或已退出，请重新打开')
+  return 会话
+}
+
+/** 向 PTY 原样写入按键/命令；支持方向键、Ctrl+C 等控制序列 */
+export function 写入交互Shell(id: string, 数据: string): 操作结果 {
+  const 会话 = 取交互会话(id)
+  const 文本 = String(数据 ?? '')
+  if (文本.length > 20000) throw new Error('单次写入过长（最多 20000 字符）')
+  if (!文本) return { ok: true, message: '没有需要写入的内容' }
+  try {
+    会话.进程.write(文本)
+    return { ok: true, message: '已写入终端' }
+  } catch (错误) {
+    throw new Error(`写入终端失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+  }
+}
+
+export function 调整交互Shell(id: string, 列: number, 行: number): 操作结果 {
+  const 会话 = 取交互会话(id)
+  const 新列 = Math.max(20, Math.min(400, Math.round(Number(列) || 100)))
+  const 新行 = Math.max(5, Math.min(200, Math.round(Number(行) || 30)))
+  try {
+    会话.进程.resize(新列, 新行)
+    return { ok: true, message: `终端已调整为 ${新列}×${新行}` }
+  } catch (错误) {
+    throw new Error(`调整终端大小失败：${错误 instanceof Error ? 错误.message : String(错误)}`)
+  }
 }
 
 /** 在持久终端里执行一条命令；同一会话同时只允许一条命令 */
 export function 执行编码Shell(id: string, 命令: string, 超时毫秒?: number): Promise<编码Shell执行结果> {
+  if (交互表.has(String(id ?? ''))) {
+    throw new Error('这是完整 PTY 交互终端，请直接在终端里输入命令；不要调用命令执行接口')
+  }
   const 会话 = 取会话(id)
   const 文本 = String(命令 ?? '').trim()
   if (!文本) throw new Error('命令不能为空')
@@ -331,11 +475,13 @@ export function 执行编码Shell(id: string, 命令: string, 超时毫秒?: num
     会话.待执行 = 待
     会话.标准输出 = ''
     会话.标准错误 = ''
+    广播终端变化()
     try {
       输入.write(输入行, 'ascii')
     } catch (错误) {
       会话.待执行 = null
       clearTimeout(待.计时器)
+      广播终端变化()
       解决({
         ok: false,
         id: 会话.id,
@@ -352,18 +498,22 @@ export function 执行编码Shell(id: string, 命令: string, 超时毫秒?: num
 
 /** 关闭终端会话；不存在时也返回成功，便于界面幂等清理 */
 export function 关闭编码Shell(id: string): 操作结果 {
+  const 交互 = 交互表.get(String(id ?? ''))
+  if (交互) {
+    关闭交互会话(交互)
+    return { ok: true, message: '交互终端已关闭' }
+  }
   const 会话 = 会话表.get(String(id ?? ''))
   if (!会话) return { ok: true, message: '终端已关闭' }
   关闭会话(会话)
   return { ok: true, message: '终端已关闭' }
 }
 
-/** 列出仍存活的终端会话；忙碌与当前命令用于右侧“后台进程” */
-export function 列出Shell会话(): 工作区终端会话[] {
-  清理空闲()
-  return [...会话表.values()]
+/** 收集终端会话；广播时不做空闲清理，避免清理过程反向触发新广播 */
+function 收集Shell会话(清理: boolean): 工作区终端会话[] {
+  if (清理) 清理空闲()
+  const 命令会话 = [...会话表.values()]
     .filter((会话) => !会话.已结束)
-    .sort((甲, 乙) => 乙.启动时间 - 甲.启动时间)
     .map((会话) => ({
       id: 会话.id,
       根目录: 会话.根目录,
@@ -372,4 +522,29 @@ export function 列出Shell会话(): 工作区终端会话[] {
       忙碌: Boolean(会话.待执行),
       当前命令: 会话.待执行?.命令 || ''
     }))
+  const 交互会话 = [...交互表.values()]
+    .filter((会话) => !会话.已结束)
+    .map((会话) => ({
+      id: 会话.id,
+      根目录: 会话.根目录,
+      程序: 会话.程序,
+      启动时间: 会话.启动时间,
+      忙碌: false,
+      当前命令: '完整 PTY 交互'
+    }))
+  return [...命令会话, ...交互会话].sort((甲, 乙) => 乙.启动时间 - 甲.启动时间)
+}
+
+/** 终端变化直接带上当前会话列表，右栏无需再拉一次任务通道 */
+function 广播终端变化(): void {
+  广播全部('运行时:变化', {
+    键: '终端',
+    时间: Date.now(),
+    终端: 收集Shell会话(false)
+  })
+}
+
+/** 列出仍存活的终端会话；忙碌与当前命令用于右侧“后台进程” */
+export function 列出Shell会话(): 工作区终端会话[] {
+  return 收集Shell会话(true)
 }

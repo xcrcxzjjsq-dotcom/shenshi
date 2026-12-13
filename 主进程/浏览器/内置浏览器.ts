@@ -1,9 +1,12 @@
-import { app, BrowserWindow, WebContentsView, dialog, session, shell, type DownloadItem, type NavigationEntry, type Session } from 'electron'
+import { app, BrowserWindow, WebContentsView, dialog, session, shell, type DownloadItem, type NavigationEntry, type Session, type WebFrameMain, type OnBeforeRequestListenerDetails, type OnBeforeSendHeadersListenerDetails, type OnCompletedListenerDetails, type OnErrorOccurredListenerDetails, type OnBeforeRedirectListenerDetails } from 'electron'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
 import { basename, isAbsolute, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { randomUUID } from 'node:crypto'
+import { request as http请求 } from 'node:http'
+import { request as https请求 } from 'node:https'
 import { 默认下载目录, 数据目录 } from '../基础/路径'
+import { 广播全部 } from '../基础/事件总线'
 import type {
   浏览器下载项,
   浏览器权限询问,
@@ -12,7 +15,11 @@ import type {
   浏览器权限项,
   内置网页正文,
   内置网页状态,
-  浏览器标签
+  浏览器标签,
+  浏览器控制台项,
+  浏览器元素信息,
+  浏览器网络项,
+  浏览器本地服务
 } from '../../共享/类型'
 
 /** 后台标签释放渲染进程后保留的恢复凭据 */
@@ -69,11 +76,258 @@ let 最近下载时刻 = 0
 let 查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
 let 存储: 存储结构 | null = null
 
-/** 后台标签 15 分钟没有回到前台就释放渲染进程；点击标签时再重建 */
-const 自动挂起毫秒 = 15 * 60 * 1000
+/** 后台标签 15 分钟没有回到前台就释放渲染进程；点击标签时再重建。自检可注入更短时长，默认不变。 */
+const 自动挂起毫秒 = Math.max(1000, Number(process.env.XIAOM_BROWSER_SUSPEND_MS) || 15 * 60 * 1000)
 const 挂起定时器 = new Map<string, NodeJS.Timeout>()
 const 状态监听者 = new Set<(状态: 内置网页状态) => void>()
 let 状态广播计时: NodeJS.Timeout | null = null
+const 控制台监听者 = new Set<(消息们: 浏览器控制台项[]) => void>()
+const 控制台项们: 浏览器控制台项[] = []
+let 控制台广播计时: NodeJS.Timeout | null = null
+const 控制台上限 = 500
+const 网络监听者 = new Set<(项们: 浏览器网络项[]) => void>()
+const 网络项们: 浏览器网络项[] = []
+const 网络请求表 = new Map<number, 浏览器网络项>()
+let 网络广播计时: NodeJS.Timeout | null = null
+const 网络上限 = 500
+
+/** 订阅浏览器控制台；合并短时间内的多条日志，避免逐条刷 IPC */
+export function 订阅浏览器控制台(回调: (消息们: 浏览器控制台项[]) => void): () => void {
+  控制台监听者.add(回调)
+  return () => {
+    控制台监听者.delete(回调)
+  }
+}
+
+export function 读取浏览器控制台(): 浏览器控制台项[] {
+  return 控制台项们.slice()
+}
+
+export function 清空浏览器控制台(): void {
+  控制台项们.length = 0
+  安排控制台广播()
+}
+
+function 安排控制台广播(): void {
+  if (控制台广播计时) return
+  控制台广播计时 = setTimeout(() => {
+    控制台广播计时 = null
+    const 快照 = 读取浏览器控制台()
+    for (const 监听 of [...控制台监听者]) {
+      try {
+        监听(快照)
+      } catch {
+        // 单个订阅者异常不能影响其它窗口
+      }
+    }
+  }, 60)
+}
+
+function 记入控制台(标签id: string, 详情: { level?: number | string; message?: string; sourceUrl?: string; sourceId?: string; lineNumber?: number }): void {
+  const 原文 = String(详情.message ?? '').trim()
+  if (!原文) return
+  // Electron 自己的安全提示不是页面日志，混进控制台会淹没真正的页面输出
+  if (原文.startsWith('Electron Security Warning')) return
+  const 原始级 = 详情.level
+  const 级别: 浏览器控制台项['级别'] =
+    原始级 === 'error' ? 'error'
+      : 原始级 === 'warning' ? 'warning'
+        : 原始级 === 'info' ? 'info'
+          : 原始级 === 'debug' ? 'verbose'
+            : Number(原始级) >= 3 ? 'error'
+              : Number(原始级) === 2 ? 'warning'
+                : Number(原始级) === 1 ? 'info'
+                  : 'verbose'
+  控制台项们.push({
+    id: randomUUID(),
+    标签id,
+    级别,
+    内容: 原文.slice(0, 4000),
+    来源: String(详情.sourceUrl || 详情.sourceId || ''),
+    行: Math.max(0, Number(详情.lineNumber) || 0),
+    时间: Date.now()
+  })
+  if (控制台项们.length > 控制台上限) 控制台项们.splice(0, 控制台项们.length - 控制台上限)
+  安排控制台广播()
+}
+
+/** 订阅浏览器网络请求；与状态、控制台一样由主进程合并推送，界面不轮询 */
+export function 订阅浏览器网络(回调: (项们: 浏览器网络项[]) => void): () => void {
+  网络监听者.add(回调)
+  return () => {
+    网络监听者.delete(回调)
+  }
+}
+
+export function 读取浏览器网络(): 浏览器网络项[] {
+  return 网络项们.slice()
+}
+
+export function 清空浏览器网络(): void {
+  网络项们.length = 0
+  网络请求表.clear()
+  安排网络广播()
+}
+
+function 安排网络广播(): void {
+  if (网络广播计时) return
+  网络广播计时 = setTimeout(() => {
+    网络广播计时 = null
+    const 快照 = 读取浏览器网络()
+    for (const 监听 of [...网络监听者]) {
+      try {
+        监听(快照)
+      } catch {
+        // 单个订阅者异常不能影响其它窗口
+      }
+    }
+  }, 80)
+}
+
+function 网络类型名(类型: string): string {
+  const 表: Record<string, string> = {
+    mainFrame: '文档',
+    subFrame: '子框架',
+    stylesheet: '样式',
+    script: '脚本',
+    image: '图片',
+    font: '字体',
+    object: '对象',
+    xhr: 'XHR',
+    fetch: 'Fetch',
+    ping: 'Ping',
+    cspReport: 'CSP',
+    media: '媒体',
+    webSocket: 'WebSocket',
+    other: '其它'
+  }
+  return 表[类型] || 类型 || '其它'
+}
+
+function 网络域名(地址: string): string {
+  try {
+    return new URL(地址).host
+  } catch {
+    return ''
+  }
+}
+
+function 清理网络头(头: Record<string, string | string[]> | undefined): Array<{ 名称: string; 值: string }> {
+  if (!头) return []
+  const 敏感 = /^(cookie|set-cookie|authorization|proxy-authorization|x-api-key|api-key|token)$/i
+  return Object.entries(头)
+    .slice(0, 40)
+    .map(([名称, 值]) => ({
+      名称: String(名称).slice(0, 80),
+      值: 敏感.test(String(名称)) ? '已隐藏' : String(Array.isArray(值) ? 值.join(', ') : 值).slice(0, 300)
+    }))
+}
+
+function 标签由网络内容(内容id?: number): 标签项 | null {
+  const id = Number(内容id)
+  if (!id) return null
+  return 标签们.find((项) => {
+    try {
+      return !项.视图.webContents.isDestroyed() && 项.视图.webContents.id === id
+    } catch {
+      return false
+    }
+  }) || null
+}
+
+function 标签标题(项: 标签项 | null): string {
+  if (!项) return ''
+  if (项.挂起) return 项.挂起.标题
+  try {
+    return 项.视图.webContents.getTitle() || 项.视图.webContents.getURL() || ''
+  } catch {
+    return ''
+  }
+}
+
+function 网络项开始(详情: OnBeforeRequestListenerDetails): void {
+  const 标签 = 标签由网络内容(详情.webContentsId)
+  const 项: 浏览器网络项 = {
+    id: randomUUID(),
+    标签id: 标签?.id || 活动id,
+    标签标题: 标签标题(标签),
+    方法: String(详情.method || 'GET').toUpperCase(),
+    地址: String(详情.url || ''),
+    域名: 网络域名(String(详情.url || '')),
+    类型: 网络类型名(String(详情.resourceType || 'other')),
+    状态: '进行中',
+    状态码: 0,
+    状态文本: '',
+    开始时间: Date.now(),
+    耗时: 0,
+    错误: '',
+    请求头: [],
+    响应头: []
+  }
+  网络项们.push(项)
+  网络请求表.set(详情.id, 项)
+  if (网络项们.length > 网络上限) {
+    const 旧 = 网络项们.splice(0, 网络项们.length - 网络上限)
+    for (const [请求id, 请求项] of 网络请求表) {
+      if (旧.some((项) => 项.id === 请求项.id)) 网络请求表.delete(请求id)
+    }
+  }
+  安排网络广播()
+}
+
+function 网络项请求头(详情: OnBeforeSendHeadersListenerDetails): void {
+  const 项 = 网络请求表.get(详情.id)
+  if (!项) return
+  项.请求头 = 清理网络头(详情.requestHeaders)
+  安排网络广播()
+}
+
+function 网络项完成(详情: OnCompletedListenerDetails): void {
+  const 项 = 网络请求表.get(详情.id)
+  if (!项) return
+  const 状态码 = Math.max(0, Number(详情.statusCode) || 0)
+  项.状态码 = 状态码
+  项.状态文本 = String(详情.statusLine || '').slice(0, 160)
+  项.响应头 = 清理网络头(详情.responseHeaders)
+  项.耗时 = Math.max(0, Date.now() - 项.开始时间)
+  const 完成错误 = String(详情.error || '').trim()
+  项.错误 = 完成错误 && 完成错误 !== 'net::OK' ? 完成错误.slice(0, 500) : ''
+  项.状态 = 项.错误 || 状态码 >= 400 ? '失败' : '成功'
+  网络请求表.delete(详情.id)
+  安排网络广播()
+}
+
+function 网络项失败(详情: OnErrorOccurredListenerDetails): void {
+  const 项 = 网络请求表.get(详情.id)
+  if (!项) return
+  项.状态 = '失败'
+  项.状态码 = 0
+  项.状态文本 = ''
+  项.错误 = String(详情.error || '请求失败').slice(0, 500)
+  项.耗时 = Math.max(0, Date.now() - 项.开始时间)
+  网络请求表.delete(详情.id)
+  安排网络广播()
+}
+
+function 网络项重定向(详情: OnBeforeRedirectListenerDetails): void {
+  const 项 = 网络请求表.get(详情.id)
+  if (!项) return
+  项.状态 = '重定向'
+  项.状态码 = Math.max(0, Number(详情.statusCode) || 0)
+  项.重定向至 = String(详情.redirectURL || '')
+  安排网络广播()
+}
+
+function 清理标签网络(标签id: string): void {
+  if (!标签id) return
+  for (let 序 = 网络项们.length - 1; 序 >= 0; 序 -= 1) {
+    if (网络项们[序].标签id === 标签id) 网络项们.splice(序, 1)
+  }
+  for (const [请求id, 项] of 网络请求表) {
+    if (项.标签id === 标签id) 网络请求表.delete(请求id)
+  }
+  安排网络广播()
+}
 
 /** 订阅浏览器状态变化；主进程推送完整状态，界面不再轮询 */
 export function 订阅内置浏览器状态(回调: (状态: 内置网页状态) => void): () => void {
@@ -85,16 +339,18 @@ export function 订阅内置浏览器状态(回调: (状态: 内置网页状态)
 
 /** 合并短时间内的多次变化，避免加载过程中每个事件都传一遍完整状态 */
 function 安排状态广播(): void {
-  if (状态监听者.size === 0 || 状态广播计时) return
+  if (状态广播计时) return
   状态广播计时 = setTimeout(() => {
     状态广播计时 = null
-    if (状态监听者.size === 0) return
     let 状态: 内置网页状态
     try {
       状态 = 读取内置浏览器状态()
     } catch {
+      广播全部('运行时:变化', { 键: '浏览器', 时间: Date.now() })
       return
     }
+    广播全部('运行时:变化', { 键: '浏览器', 时间: Date.now(), 浏览器: 状态 })
+    if (状态监听者.size === 0) return
     for (const 回调 of [...状态监听者]) {
       try {
         回调(状态)
@@ -282,6 +538,21 @@ export function 网页会话(): Session {
     安排状态广播()
   })
   独立会话.setPermissionCheckHandler((_内容, 权限, 来源地址) => 已允许(String(来源地址 || ''), 权限))
+
+  // 只做旁观记录，不修改请求；请求头和响应头会在界面里隐藏 Cookie/Authorization 等敏感字段。
+  const 网络 = 独立会话.webRequest
+  const 网络过滤 = { urls: ['*://*/*'] }
+  网络.onBeforeRequest(网络过滤, (详情, 回调) => {
+    网络项开始(详情)
+    回调({})
+  })
+  网络.onBeforeSendHeaders(网络过滤, (详情, 回调) => {
+    网络项请求头(详情)
+    回调({ requestHeaders: 详情.requestHeaders })
+  })
+  网络.onBeforeRedirect(网络过滤, (详情) => 网络项重定向(详情))
+  网络.onCompleted(网络过滤, (详情) => 网络项完成(详情))
+  网络.onErrorOccurred(网络过滤, (详情) => 网络项失败(详情))
 
   独立会话.on('will-download', async (_事件, 项, 来源内容) => {
     const id = randomUUID()
@@ -487,6 +758,16 @@ function 绑定事件(项: 标签项): void {
     查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
     安排状态广播()
   })
+  内容.on('console-message', (第一个, 等级, 消息, 行, 来源) => {
+    const 事件参数 = (第一个 as { params?: { level?: number | string; message?: string; sourceUrl?: string; sourceId?: string; lineNumber?: number }; message?: string }) 
+    if (事件参数?.params && typeof 事件参数.params.message === 'string') {
+      记入控制台(项.id, 事件参数.params)
+    } else if (typeof 事件参数?.message === 'string') {
+      记入控制台(项.id, 事件参数)
+    } else {
+      记入控制台(项.id, { level: 等级, message: 消息, sourceUrl: 来源, lineNumber: 行 })
+    }
+  })
   内容.on('did-stop-loading', () => {
     项.加载中 = false
     安排状态广播()
@@ -606,6 +887,7 @@ function 创建标签(窗口: BrowserWindow, 地址: string, 边界?: 浏览器�
 
 function 清理标签(项: 标签项): void {
   取消挂起定时器(项.id)
+  清理标签网络(项.id)
   const 位置 = 标签们.findIndex((标签) => 标签.id === 项.id)
   if (位置 >= 0) 标签们.splice(位置, 1)
   // 该标签触发的下载导航标记随标签一起清理，避免 webContents.id 复用误判
@@ -699,6 +981,7 @@ export async function 切换标签(id: string): Promise<内置网页状态> {
   const 目标 = 标签们.find((项) => 项.id === id)
   if (!目标) throw new Error('标签页不存在')
   const 旧活动 = 活动标签()
+  if (旧活动 && 旧活动.id !== 目标.id) void 取消选择元素()
   活动id = 目标.id
   if (旧活动 && 旧活动.id !== 目标.id) 安排挂起(旧活动)
   取消挂起定时器(目标.id)
@@ -1182,6 +1465,7 @@ export function 关闭内置浏览器(): void {
   活动id = ''
   当前边界 = null
   查找状态 = { 关键词: '', 当前: 0, 总数: 0 }
+  清空浏览器网络()
   for (const 询问 of 待授权队列) {
     try {
       询问.回调(false)
@@ -1411,6 +1695,102 @@ export function 读取浏览器下载目录(): string {
   return 下载目录()
 }
 
+const 预览候选端口 = [3000, 3001, 4173, 4200, 4321, 5000, 5173, 5174, 5500, 6006, 7000, 8000, 8080, 8081, 8888, 9000, 19000, 19001, 19002, 19003, 19004, 19005, 19006, 19007, 19008, 19009, 19010]
+
+/** 探测本机常用 HTTP 端口；只访问 127.0.0.1/localhost，不接收外部地址，避免变成 SSRF。 */
+function 探测一个本地服务(主机: string, 端口: number): Promise<浏览器本地服务 | null> {
+  return new Promise((完成) => {
+    let 已结束 = false
+    const 收尾 = (值: 浏览器本地服务 | null) => {
+      if (已结束) return
+      已结束 = true
+      完成(值)
+    }
+    const 请求 = (端口 === 443 ? https请求 : http请求)(
+      {
+        host: 主机,
+        port: 端口,
+        path: '/',
+        method: 'GET',
+        timeout: 650,
+        headers: { Accept: 'text/html,application/xhtml+xml' }
+      },
+      (响应) => {
+        let 正文 = ''
+        let 长度 = 0
+        响应.setEncoding('utf8')
+        响应.on('data', (块: string) => {
+          if (长度 >= 24576) return
+          正文 += 块.slice(0, 24576 - 长度)
+          长度 = 正文.length
+        })
+        响应.on('end', () => {
+          const 状态码 = Number(响应.statusCode) || 0
+          if (状态码 < 100 || 状态码 > 599) return 收尾(null)
+          const 标题匹配 = 正文.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
+          const 标题 = String(标题匹配?.[1] || '')
+            .replace(/<[^>]+>/g, '')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/&amp;/gi, '&')
+            .replace(/&lt;/gi, '<')
+            .replace(/&gt;/gi, '>')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 120)
+          const 头文本 = Object.entries(响应.headers)
+            .map(([键, 值]) => `${键}: ${Array.isArray(值) ? 值.join(',') : String(值 ?? '')}`)
+            .join('\n')
+            .toLowerCase()
+          const 正文小写 = 正文.slice(0, 20000).toLowerCase()
+          const 服务 =
+            头文本.includes('x-powered-by: next.js') || 正文小写.includes('__next_data__') ? 'Next.js'
+              : 正文小写.includes('/@vite/client') || 正文小写.includes('vite') ? 'Vite'
+                : 头文本.includes('x-powered-by: express') ? 'Express'
+                  : 正文小写.includes('webpack') ? 'Webpack'
+                    : '静态 HTTP'
+          收尾({
+            地址: `http://${主机}:${端口}/`,
+            标题: 标题 || `本机服务 :${端口}`,
+            状态码,
+            服务
+          })
+        })
+      }
+    )
+    请求.on('timeout', () => {
+      请求.destroy()
+      收尾(null)
+    })
+    请求.on('error', () => 收尾(null))
+    请求.end()
+  })
+}
+
+/** 并行但限流地探测本机常用端口；返回真实拿到 HTTP 响应的服务。 */
+export async function 探测本地服务(): Promise<浏览器本地服务[]> {
+  const 结果 = new Map<number, 浏览器本地服务>()
+  const 并发 = 4
+  for (let 起点 = 0; 起点 < 预览候选端口.length; 起点 += 并发) {
+    const 批 = 预览候选端口.slice(起点, 起点 + 并发)
+    await Promise.all(
+      批.map(async (端口) => {
+        for (const 主机 of ['127.0.0.1', 'localhost']) {
+          const 服务 = await 探测一个本地服务(主机, 端口)
+          if (服务) {
+            结果.set(端口, 服务)
+            return
+          }
+        }
+      })
+    )
+  }
+  return [...结果.values()].sort((甲, 乙) => {
+    const 甲端口 = Number(new URL(甲.地址).port) || 80
+    const 乙端口 = Number(new URL(乙.地址).port) || 80
+    return 甲端口 - 乙端口
+  })
+}
+
 export async function 选择浏览器下载目录(): Promise<string> {
   const 当前 = 下载目录()
   const 选项 = {
@@ -1520,4 +1900,172 @@ export async function 在内置浏览器外打开(): Promise<void> {
   const 地址 = 活动标签()?.视图.webContents.getURL() ?? ''
   if (!/^https?:\/\//i.test(地址)) throw new Error('当前没有可打开的网页地址')
   await shell.openExternal(地址)
+}
+
+const 选择元素脚本 = String.raw`(() => new Promise((resolve) => {
+  const 旧 = window.__shenshiElementPicker
+  if (旧 && typeof 旧.cancel === 'function') {
+    try { 旧.cancel() } catch (错误) {}
+  }
+  const 层 = document.createElement('div')
+  层.setAttribute('data-shenshi-picker', 'overlay')
+  层.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;cursor:crosshair;background:rgba(18,20,24,.045);'
+  const 框 = document.createElement('div')
+  框.style.cssText = 'position:fixed;z-index:2147483648;pointer-events:none;border:1px solid rgba(20,20,24,.72);background:rgba(255,255,255,.12);border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.72),0 2px 8px rgba(0,0,0,.12);transition:all 40ms linear;'
+  const 签 = document.createElement('div')
+  签.style.cssText = 'position:fixed;z-index:2147483649;pointer-events:none;max-width:min(420px,calc(100vw - 24px));padding:4px 7px;border-radius:4px;background:rgba(26,27,31,.92);color:#fff;font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.2);'
+  let 当前 = null
+  let 已结束 = false
+  const 原光标 = document.body ? document.body.style.cursor : ''
+  const 清理 = () => {
+    if (已结束) return
+    已结束 = true
+    document.removeEventListener('pointermove', 移动, true)
+    document.removeEventListener('click', 点击, true)
+    document.removeEventListener('keydown', 按键, true)
+    window.removeEventListener('scroll', 重算, true)
+    window.removeEventListener('resize', 重算, true)
+    层.remove()
+    框.remove()
+    签.remove()
+    if (document.body) document.body.style.cursor = 原光标
+    try { delete window.__shenshiElementPicker } catch (错误) { window.__shenshiElementPicker = undefined }
+  }
+  const 取消 = () => {
+    清理()
+    resolve(null)
+  }
+  const 描述 = (元素) => {
+    if (!元素) return ''
+    const 标 = 元素.tagName ? 元素.tagName.toLowerCase() : ''
+    const id = 元素.id ? '#' + 元素.id : ''
+    const 类 = 元素.classList && 元素.classList.length ? '.' + Array.from(元素.classList).slice(0, 2).join('.') : ''
+    return 标 + id + 类
+  }
+  const 选择器 = (元素) => {
+    if (!元素 || 元素.nodeType !== 1) return ''
+    if (元素.id) {
+      const 单 = '#' + CSS.escape(元素.id)
+      try { if (document.querySelector(单) === 元素) return 单 } catch (错误) {}
+    }
+    let 段 = []
+    let 节点 = 元素
+    while (节点 && 节点.nodeType === 1 && 节点 !== document.documentElement) {
+      let 名 = 节点.tagName.toLowerCase()
+      const 父 = 节点.parentElement
+      if (父) {
+        const 同类 = Array.from(父.children).filter((项) => 项.tagName === 节点.tagName)
+        if (同类.length > 1) 名 += ':nth-of-type(' + (同类.indexOf(节点) + 1) + ')'
+      }
+      段.unshift(名)
+      try {
+        const 试 = 段.join(' > ')
+        if (document.querySelectorAll(试).length === 1) return 试
+      } catch (错误) {}
+      节点 = 父
+    }
+    return 段.join(' > ')
+  }
+  const 重算 = () => {
+    if (!当前) return
+    const 矩形 = 当前.getBoundingClientRect()
+    框.style.left = Math.round(矩形.left) + 'px'
+    框.style.top = Math.round(矩形.top) + 'px'
+    框.style.width = Math.max(1, Math.round(矩形.width)) + 'px'
+    框.style.height = Math.max(1, Math.round(矩形.height)) + 'px'
+    const 顶 = Math.max(6, Math.round(矩形.top) - 26)
+    签.style.left = Math.max(6, Math.round(矩形.left)) + 'px'
+    签.style.top = 顶 + 'px'
+    签.textContent = 描述(当前) + (矩形.width > 1 ? '  ' + Math.round(矩形.width) + '×' + Math.round(矩形.height) : '')
+  }
+  const 移动 = (事件) => {
+    const 元素 = document.elementFromPoint(事件.clientX, 事件.clientY)
+    if (!元素 || 元素 === 层 || 元素 === 框 || 元素 === 签) return
+    当前 = 元素
+    重算()
+  }
+  const 点击 = (事件) => {
+    事件.preventDefault()
+    事件.stopPropagation()
+    事件.stopImmediatePropagation()
+    const 元素 = 当前 || document.elementFromPoint(事件.clientX, 事件.clientY)
+    if (!元素) { 取消(); return }
+    const 矩形 = 元素.getBoundingClientRect()
+     const 结果 = {
+      选择器: 选择器(元素),
+      标签: String(元素.tagName || '').toLowerCase(),
+      文本: String(元素.innerText || 元素.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 240),
+      地址: location.href,
+      属性: Array.from(元素.attributes || []).slice(0, 24).map((项) => ({ 名称: 项.name, 值: String(项.value || '').slice(0, 300) })),
+      边界: { x: Math.round(矩形.left), y: Math.round(矩形.top), width: Math.round(矩形.width), height: Math.round(矩形.height) },
+      HTML: String(元素.outerHTML || '').slice(0, 1600)
+    }
+    清理()
+    resolve(结果)
+  }
+  const 按键 = (事件) => {
+    if (事件.key === 'Escape') {
+      事件.preventDefault()
+      事件.stopPropagation()
+      取消()
+    }
+  }
+  window.__shenshiElementPicker = { cancel: 取消 }
+  document.documentElement.appendChild(层)
+  document.documentElement.appendChild(框)
+  document.documentElement.appendChild(签)
+  document.addEventListener('pointermove', 移动, true)
+  document.addEventListener('click', 点击, true)
+  document.addEventListener('keydown', 按键, true)
+  window.addEventListener('scroll', 重算, true)
+  window.addEventListener('resize', 重算, true)
+  document.body.style.cursor = 'crosshair'
+}))()`
+
+function 活动标签框架(项: 标签项): WebFrameMain[] {
+  try {
+    const 主框架 = 项.视图.webContents.mainFrame
+    const 框架们 = 主框架.framesInSubtree || []
+    return 框架们.includes(主框架) ? 框架们 : [主框架, ...框架们]
+  } catch {
+    return []
+  }
+}
+
+export async function 开始选择元素(): Promise<浏览器元素信息 | null> {
+  const 项 = 活动标签()
+  if (!项 || 项.视图.webContents.isDestroyed()) throw new Error('内置浏览器尚未打开')
+  const 框架们 = 活动标签框架(项)
+  if (!框架们.length) throw new Error('当前页面没有可检查的框架')
+  await 取消选择元素()
+  const 任务们 = 框架们.map(async (框架) => {
+    const 结果 = (await 框架.executeJavaScript(选择元素脚本, true)) as 浏览器元素信息 | null
+    if (结果 && 框架 !== 项.视图.webContents.mainFrame) {
+      结果.框架 = 框架.url || 框架.origin || 'iframe'
+    }
+    return 结果
+  })
+  try {
+    // 任意一个框架先完成选择即结束；注入失败的跨域框架会被 Promise.any 忽略
+    return await Promise.any(任务们)
+  } catch {
+    return null
+  } finally {
+    // 选中或取消后，收掉其它框架里还挂着的选择浮层
+    await 取消选择元素()
+  }
+}
+
+export async function 取消选择元素(): Promise<void> {
+  const 项 = 活动标签()
+  if (!项 || 项.视图.webContents.isDestroyed()) return
+  const 框架们 = 活动标签框架(项)
+  await Promise.allSettled(
+    框架们.map((框架) =>
+      框架.executeJavaScript(
+        "window.__shenshiElementPicker && window.__shenshiElementPicker.cancel ? window.__shenshiElementPicker.cancel() : undefined",
+        true
+      )
+    )
+  )
 }

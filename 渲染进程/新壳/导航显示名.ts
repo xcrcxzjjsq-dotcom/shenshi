@@ -6,6 +6,8 @@
  */
 export const 导航显示名: Record<string, string> = {
   对话: '对话',
+  Agent: '维护',
+  Agents: 'Agents',
   工作台: '工作台',
   能力: '能力',
   任务域: '任务',

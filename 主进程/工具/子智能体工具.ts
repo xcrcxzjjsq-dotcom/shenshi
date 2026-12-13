@@ -87,6 +87,7 @@ export async function 派生子智能体工具(参数: Record<string, unknown>, 
           编码根: 上下文.工作区,
           执行场景: '子智能体',
           允许工作区写入: 可写,
+          外部信号: 上下文.信号,
           错误回调: (信息: string) => { 错误信息 = 信息 }
         }
       )
@@ -107,6 +108,7 @@ export async function 派生子智能体工具(参数: Record<string, unknown>, 
     源码根,
     工作区根: path.join(数据根目录(), '子工作区'),
     父runId,
+    会话id: ctx.conversationId,
     任务图: 图,
     并行上限: 并行,
     // 合并阶段还要读副本，所以派生不自己清理
